@@ -1,0 +1,30 @@
+{
+  "name": "mindattic.orchestrator.webview",
+  "productName": "MindAttic Orchestrator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MindAttic Orchestrator renderer bundle for the WebView2 hosts (the WPF shell and the MAUI app)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && npm run csp:check",
+    "csp": "mindattic-webview2-csp dist/index.html",
+    "csp:check": "mindattic-webview2-csp dist/index.html --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@mindattic/electron-bridge": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-bridge-1.0.0.tgz",
+    "@mindattic/electron-build": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-build-1.0.0.tgz",
+    "@mindattic/electron-main": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-main-1.0.0.tgz",
+    "@mindattic/electron-react": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-react-1.0.0.tgz",
+    "@mindattic/electron-shell": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-shell-1.0.0.tgz",
+    "@mindattic/electron-tokens": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-tokens-1.0.0.tgz",
+    "@mindattic/orchestrator-contract": "file:../MindAttic.Orchestrator.Contract",
+    "@mindattic/webview2-shell": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-webview2-shell-1.0.0.tgz",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2"
+  }
+}
