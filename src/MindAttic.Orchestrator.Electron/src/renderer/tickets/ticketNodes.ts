@@ -59,7 +59,7 @@ export function ticketNodes(slice: TicketTreeSlice | undefined, filter: TicketFi
   if (!slice) return [];
   const children = new Map<string, TicketTreeNode[]>();
   for (const node of slice.nodes) {
-    const parent = node.parentId === null ? ticketKeys.repo(node.repo) : ticketKeys.ticket(node.id);
+    const parent = node.parentId === null ? ticketKeys.repo(node.repo) : ticketKeys.ticket(node.parentId);
     const list = children.get(parent);
     if (list) list.push(node);
     else children.set(parent, [node]);
