@@ -1842,10 +1842,16 @@ dependencies = [
 name = "mindattic-tauri-main"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-utils",
+ "tokio",
+ "tokio-tungstenite",
  "windows",
  "windows-sys 0.61.2",
 ]
