@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace MindAttic.Orchestrator.Blazor.Host;
+namespace MindAttic.Orchestrator.Client;
 
 /// <summary>
 /// The one JSON setting the protocol uses (M.ORCH-T4185), the same as UiHost's: camelCase names, and each contract enum

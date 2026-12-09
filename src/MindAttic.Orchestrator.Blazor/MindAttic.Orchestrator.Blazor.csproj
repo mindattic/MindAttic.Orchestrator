@@ -16,8 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- M.ORCH-T4185: the generated contract types, linked from where the generator writes them (src/MindAttic.Orchestrator.Contract). One source, never a copy. -->
-    <Compile Include="..\MindAttic.Orchestrator.Core\Ui\Contract\Orchestrator.Contract.g.cs" Link="Host\Contract\Orchestrator.Contract.g.cs" />
+    <!-- M.ORCH-T4361: the protocol client and the generated contract types the pages use. -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

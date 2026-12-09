@@ -85,7 +85,7 @@ The app does not start a backend of its own. It uses the same headless hosts as 
   seq only; the token is not written.
 - **Connection state for the pages.** `HostConnection` is a singleton service: `State` (Idle, Starting, Running,
   Restarting, Down), `Endpoint`, `LastError` and a `StateChanged` event. No page reads it yet.
-- **The pages' client (built, M.ORCH-T4204).** `MindAttic.Orchestrator.Blazor/Host` holds `OrchestratorClient` and
+- **The pages' client (built, M.ORCH-T4204).** `MindAttic.Orchestrator.Client` (M.ORCH-T4361) holds `OrchestratorClient` and
   `SliceStore`, registered by `AddOrchestratorClient`. The app gives them an `IHostLink` (`HostConnection`): the
   socket hello was already answered on, never the token. The client reads the socket, sends calls
   (`CallAsync<TResult>(method, params)`) and hands out the host's events (`On(name, handler)`). A page watches a state

@@ -5,7 +5,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using MindAttic.Orchestrator.Blazor.Host;
+using MindAttic.Orchestrator.Client;
 using MindAttic.Orchestrator.Maui.Hosting;
 using NUnit.Framework;
 

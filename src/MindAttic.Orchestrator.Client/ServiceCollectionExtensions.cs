@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace MindAttic.Orchestrator.Blazor.Host;
+namespace MindAttic.Orchestrator.Client;
 
 public static class ServiceCollectionExtensions
 {

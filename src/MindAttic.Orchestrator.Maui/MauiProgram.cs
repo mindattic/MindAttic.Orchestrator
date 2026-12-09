@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using MindAttic.Orchestrator.Blazor.Host;
+using MindAttic.Orchestrator.Client;
 using MindAttic.Orchestrator.Maui.Hosting;
 
 namespace MindAttic.Orchestrator.Maui;

@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MindAttic.Orchestrator.Blazor.Host;
+using MindAttic.Orchestrator.Client;
 using MindAttic.Orchestrator.Ui.Contract;
 using NUnit.Framework;
 

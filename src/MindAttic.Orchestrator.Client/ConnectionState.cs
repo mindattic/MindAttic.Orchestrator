@@ -1,6 +1,6 @@
 using System.Net.WebSockets;
 
-namespace MindAttic.Orchestrator.Blazor.Host;
+namespace MindAttic.Orchestrator.Client;
 
 /// <summary>Where the pages stand with UiHost.</summary>
 public enum ConnectionState

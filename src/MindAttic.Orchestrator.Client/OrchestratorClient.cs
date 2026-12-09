@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 
-namespace MindAttic.Orchestrator.Blazor.Host;
+namespace MindAttic.Orchestrator.Client;
 
 /// <summary>The protocol's error codes (docs/electron/protocol.md section 3).</summary>
 public static class HostErrorCodes

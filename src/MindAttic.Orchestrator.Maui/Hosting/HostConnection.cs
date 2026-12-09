@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
-using MindAttic.Orchestrator.Blazor.Host;
+using MindAttic.Orchestrator.Client;
 
 namespace MindAttic.Orchestrator.Maui.Hosting;
 

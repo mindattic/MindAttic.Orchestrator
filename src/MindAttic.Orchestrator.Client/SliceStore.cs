@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace MindAttic.Orchestrator.Blazor.Host;
+namespace MindAttic.Orchestrator.Client;
 
 /// <summary>
 /// The contract slices the pages show (M.ORCH-T4204, docs/electron/protocol.md section 4): each watched state path's last
