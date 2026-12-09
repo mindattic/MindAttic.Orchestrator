@@ -11,7 +11,8 @@
       MindAttic.Orchestrator\   the dashboard (self-contained Desktop exe) with the headless
                                 MindAttic.Orchestrator.Daemon.exe beside it, Cli\, and TermHost\, Gateway\, TermViewer\ each in
                                 its <version>-<yyyyMMddHHmmss>\ folder, published from this checkout as run.ps1 publishes them,
-                                and the WPF shell in WpfShell\ beside the self-contained UiHost\ it attaches to, and the
+                                and the WPF shell (its exe and renderer\, M.ORCH-T4602) in WpfShell\ beside the
+                                self-contained UiHost\ it attaches to, and the
                                 packaged Electron app in Electron\ with ChatHost's exe in ChatHost\ (M.ORCH-T3713)
       Tickets\                  the installed tickets tool (dotnet tool store), run through a tickets.cmd shim
       install.ps1, Install.cmd  put each where the apps look for it and open the dashboard, whose Welcome window does the rest
@@ -78,17 +79,21 @@ Invoke-Publish 'MindAttic.Orchestrator.Cli' (Join-Path $app 'Cli') @("-p:MindAtt
 # The WPF shell in WpfShell\ beside UiHost\, the backend it finds in ..\UiHost, as run.ps1 installs them (M.ORCH-T3712, M.ORCH-T4535).
 Invoke-Publish 'MindAttic.Orchestrator.UiHost' (Join-Path $app 'UiHost') @('--runtime', 'win-x64', '--self-contained', 'true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
     "-p:MindAtticRoot=$workspace", '/p:DebugType=None')
-$shell = Join-Path $app 'WpfShell'
-Invoke-Publish 'MindAttic.Orchestrator.WpfShell' $shell @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
-    '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
-Get-ChildItem $shell -File | Where-Object Name -ne 'MindAttic.Orchestrator.WpfShell.exe' | Remove-Item -Force
 # The Electron app in Electron\, where it finds UiHost in ..\UiHost, and ChatHost's exe in ChatHost\ (M.ORCH-T3713), packaged from the
 # export by check-electron.ps1 as run.ps1 packages them. The export has no .git, so the kit writes the app into this checkout's
-# artifacts\Release and versions it with this checkout's version.ps1, counted to the shipped commit.
+# artifacts\Release and versions it with this checkout's version.ps1, counted to the shipped commit. It also builds the WebView2
+# renderer bundle the WPF shell's publish copies to renderer\ (M.ORCH-T4602), so it runs before that publish.
 $env:ORCHESTRATOR_VERSION_REF = $commit
 try { & (Join-Path $PSScriptRoot 'tools\check-electron.ps1') -Repo $source -Workspace $workspace -Package }
 finally { Remove-Item Env:ORCHESTRATOR_VERSION_REF -ErrorAction SilentlyContinue }
 if ($LASTEXITCODE -ne 0) { throw 'Packaging the Electron app and ChatHost failed.' }
+# The WPF shell keeps its exe, the renderer\ its window loads and WebView2's loader if it is beside the exe; nothing else.
+$shell = Join-Path $app 'WpfShell'
+Invoke-Publish 'MindAttic.Orchestrator.WpfShell' $shell @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
+    '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
+Get-ChildItem $shell -File | Where-Object Name -notin 'MindAttic.Orchestrator.WpfShell.exe', 'WebView2Loader.dll' | Remove-Item -Force
+Get-ChildItem $shell -Directory | Where-Object Name -ne 'renderer' | Remove-Item -Recurse -Force
+if (-not (Test-Path (Join-Path $shell 'renderer\index.html'))) { throw "Publishing the WPF shell left no $shell\renderer\index.html." }
 $electron = Join-Path $PSScriptRoot 'artifacts\Release\MindAttic.Orchestrator.Electron'
 if (-not (Test-Path (Join-Path $electron 'MindAttic.Orchestrator.Electron.exe'))) { throw "Packaging produced no $electron\MindAttic.Orchestrator.Electron.exe." }
 Copy-Item -LiteralPath $electron -Destination (Join-Path $app 'Electron') -Recurse

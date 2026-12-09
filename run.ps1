@@ -28,8 +28,10 @@
       - publishes UiHost self-contained to <install>\UiHost.staging and swaps it into UiHost\ as the CLI is (M.ORCH-T3712), the
         one backend the frontends (Electron, the WPF shell, Tauri, MAUI) find beside their own folder; a running UiHost keeps
         its files (renamed aside) until it exits;
-      - copies the WPF shell, MindAttic.Orchestrator.WpfShell.exe (self-contained, one file, version vN), into <install>\WpfShell\
-        beside UiHost\ (M.ORCH-T4535); a running shell keeps its exe (renamed aside), and the old dashboard's install is untouched;
+      - copies the WPF shell, MindAttic.Orchestrator.WpfShell.exe (self-contained, one file, version vN) with the renderer\ bundle
+        its window loads (built from src\MindAttic.Orchestrator.WebView by check-electron.ps1, M.ORCH-T4602), into
+        <install>\WpfShell\ beside UiHost\ (M.ORCH-T4535); only when it differs from the installed copy, a running shell keeps its
+        files (renamed aside), and the old dashboard's install is untouched;
       - copies the packaged Electron app (check-electron.ps1's artifacts\Release\MindAttic.Orchestrator.Electron) into
         <install>\Electron\, where it finds the installed UiHost in ..\UiHost, and ChatHost's one exe into <install>\ChatHost\
         (M.ORCH-T3713); each only when it differs from the installed copy, and a running one keeps its files (renamed aside);
@@ -604,25 +606,38 @@ function Install-StagedUiHost {
     $script:uiHostStaged = $false
 }
 
-# The WPF shell (M.ORCH-T4535): its one self-contained exe from the build's folder into <install>\WpfShell\, so it finds the installed
-# UiHost in ..\UiHost (HostDiscovery). Only the exe goes: the build's folder also holds the dashboard's and daemon's files.
-function Install-WpfShell([string]$Out) {
+# The WPF shell (M.ORCH-T4535) into <install>\WpfShell\, so it finds the installed UiHost in ..\UiHost (HostDiscovery): its
+# self-contained exe, the renderer\ bundle its window loads (M.ORCH-T4588, M.ORCH-T4602) and WebView2's loader when it sits beside
+# the exe. Only those go: the build's folder also holds the dashboard's and daemon's files. They are gathered in the Temp stage and
+# installed as the Electron app is (Install-Packaged). A shell built here without renderer\index.html isn't installed: it would open
+# an empty window. -RequireRenderer is off for a mesh-delivered WpfShell\, which is installed as it came.
+function Install-WpfShell([string]$Out, [switch]$RequireRenderer) {
     $built = Join-Path $Out $wpfShellExe
     if (-not (Test-Path -LiteralPath $built)) { return }
-    $installed = Join-Path $wpfShellOut $wpfShellExe
-    if ((Test-Path -LiteralPath $installed) -and (Get-FileHash -LiteralPath $built).Hash -eq (Get-FileHash -LiteralPath $installed).Hash) {
-        Write-Host 'The WPF shell is unchanged.' -ForegroundColor DarkGray
+    $renderer = Join-Path $Out 'renderer'
+    if ($RequireRenderer -and -not (Test-Path -LiteralPath (Join-Path $renderer 'index.html'))) {
+        Write-Host "Installing the WPF shell FAILED: $Out has no renderer\index.html (the bundle from src\MindAttic.Orchestrator.WebView); the installed one is left as it is." -ForegroundColor Red
+        $script:failed = $true
         return
     }
-    $stage = Join-Path $appDir 'WpfShell.staging'
+    $gather = Join-Path $script:stageRoot 'WpfShell'
     try {
-        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-        New-Item -ItemType Directory -Force $stage | Out-Null
-        Copy-Item -LiteralPath $built -Destination $stage -ErrorAction Stop
-        Copy-Published $stage $wpfShellOut
-        Write-Host "Deployed $installed (v$((Get-Item -LiteralPath $installed).VersionInfo.FileMajorPart))" -ForegroundColor Green
-    } catch { Write-Host "Installing the WPF shell FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
-    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $gather) { Remove-Item -LiteralPath $gather -Recurse -Force }
+        New-Item -ItemType Directory -Force $gather | Out-Null
+        Copy-Item -LiteralPath $built -Destination $gather -ErrorAction Stop
+        $loader = Join-Path $Out 'WebView2Loader.dll'
+        if (Test-Path -LiteralPath $loader) { Copy-Item -LiteralPath $loader -Destination $gather -ErrorAction Stop }
+        if (Test-Path -LiteralPath $renderer) {
+            Copy-Item -LiteralPath $renderer -Destination $gather -Recurse -ErrorAction Stop
+            Get-ChildItem -LiteralPath (Join-Path $gather 'renderer') -Recurse -File -Filter '*.map' | Remove-Item -Force
+        }
+    } catch {
+        Write-Host "Installing the WPF shell FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true
+        Remove-Item -LiteralPath $gather -Recurse -Force -ErrorAction SilentlyContinue
+        return
+    }
+    Install-Packaged 'The WPF shell' $gather $wpfShellOut $wpfShellExe
+    Remove-Item -LiteralPath $gather -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # The Electron app and ChatHost (M.ORCH-T3713): the kit's flat Release folder into <install>\Electron\, so it finds the installed
@@ -955,7 +970,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     if (-not $UiOnly) {
         # A mesh deploy ships the sender's install folder, where the shell is in WpfShell\ (M.ORCH-T4568).
         $stagedShell = if ($Staged) { Join-Path $Staged 'WpfShell' } else { $null }
-        Install-WpfShell $(if ($stagedShell -and (Test-Path -LiteralPath (Join-Path $stagedShell $wpfShellExe))) { $stagedShell } else { $Out })
+        if ($stagedShell -and (Test-Path -LiteralPath (Join-Path $stagedShell $wpfShellExe))) { Install-WpfShell $stagedShell }
+        else { Install-WpfShell $Out -RequireRenderer:(-not $Staged) }
         # check-electron.ps1 -Package's output in the build tree (M.ORCH-T3712), or a staged build's Electron\ and ChatHost\
         $electronBuilt = if ($Staged) { Join-Path $Staged 'Electron' } else { Join-Path $script:repo 'artifacts\Release\MindAttic.Orchestrator.Electron' }
         $chatHostBuilt = if ($Staged) { Join-Path $Staged 'ChatHost' } else { Join-Path $script:repo 'src\MindAttic.Orchestrator.ChatHost\dist' }
@@ -1080,7 +1096,8 @@ $Override = @{
 if ($DryRun -and $Redeploy -and -not $UiOnly) {
     if (-not $Staged) { Write-Host "  would check and package the Electron app and ChatHost (tools\check-electron.ps1 -Package) in $repo" -ForegroundColor Yellow }
     Write-Host "  would publish UiHost self-contained -> $uiHostOut" -ForegroundColor Yellow
-    Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe)" -ForegroundColor Yellow
+    if (-not $Staged) { Write-Host "  would build the WPF shell's renderer bundle (npm ci --offline, typecheck and build in src\MindAttic.Orchestrator.WebView, with the Electron check) in $repo" -ForegroundColor Yellow }
+    Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe) with its renderer\ (and WebView2Loader.dll when it is beside the exe)" -ForegroundColor Yellow
     Write-Host "  would install the Electron app -> $(Join-Path $electronOut $electronExe) (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
     Write-Host "  would install ChatHost -> $(Join-Path $chatHostOut $chatHostExe)" -ForegroundColor Yellow
     Write-Host "  would write the shortcuts 'MindAttic.Orchestrator (Electron) v{N}' and '(WPF) v{N}' on the desktop and 'MindAttic Orchestrator (Electron)' and '(WPF)' in the Start menu's MindAttic folder" -ForegroundColor Yellow

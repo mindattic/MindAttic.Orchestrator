@@ -10,6 +10,9 @@
       the Electron app npm ci, typecheck, lint; with -Package `npm run release` (the kit's flat Release folder,
                        <Repo>\artifacts\Release\MindAttic.Orchestrator.Electron, versioned by version.ps1)
       ChatHost         npm ci, typecheck, lint; with -Package `npm run package` (dist\MindAttic.Orchestrator.ChatHost.exe)
+      the WebView2     npm ci, typecheck; with -Package `npm run build` (src\MindAttic.Orchestrator.WebView\dist, the Electron
+      renderer bundle  renderer built once for the WPF shell, which copies it to renderer\ beside its exe, and the MAUI app;
+                       M.ORCH-T4602), which must hold index.html
     Every npm ci is --offline: packages come from the npm cache and the kit's tgz files, never the network.
     No test suite runs (vitest, node --test, Playwright): the owner rules out tests until the frontends' Epic milestones.
     run.ps1 calls it with -Package before a Release build installs anything.
@@ -25,7 +28,7 @@
     The folder holding MindAttic.Components; defaults to the checkout's parent.
 
 .PARAMETER Package
-    Also package the Electron app and ChatHost.
+    Also package the Electron app and ChatHost and build the WebView2 renderer bundle.
 #>
 param(
     [string]$Repo = (Split-Path -Parent $PSScriptRoot),
@@ -77,14 +80,19 @@ Write-Host "Checking the Electron stack in $src$(if ($Package) { ' and packaging
 Install-Contract
 
 $parts = @(
-    @{ Name = 'Electron app'; Dir = Join-Path $src 'MindAttic.Orchestrator.Electron'; Package = 'release' },
-    @{ Name = 'ChatHost'; Dir = Join-Path $src 'MindAttic.Orchestrator.ChatHost'; Package = 'package' }
+    @{ Name = 'Electron app'; Dir = Join-Path $src 'MindAttic.Orchestrator.Electron'; Package = 'release'; Lint = $true },
+    @{ Name = 'ChatHost'; Dir = Join-Path $src 'MindAttic.Orchestrator.ChatHost'; Package = 'package'; Lint = $true },
+    @{ Name = 'WebView2 renderer bundle'; Dir = Join-Path $src 'MindAttic.Orchestrator.WebView'; Package = 'build'; Lint = $false }
 )
 foreach ($part in $parts) {
     Invoke-Npm $part.Dir $part.Name @('ci', '--offline', '--no-audit', '--no-fund')
     Invoke-Npm $part.Dir $part.Name @('run', 'typecheck')
-    Invoke-Npm $part.Dir $part.Name @('run', 'lint')
+    if ($part.Lint) { Invoke-Npm $part.Dir $part.Name @('run', 'lint') }
     if ($Package) { Invoke-Npm $part.Dir $part.Name @('run', $part.Package) }
 }
-Write-Host "The Electron stack check passed$(if ($Package) { ' and packaged the Electron app and ChatHost' })." -ForegroundColor Green
+if ($Package -and -not (Test-Path -LiteralPath (Join-Path $src 'MindAttic.Orchestrator.WebView\dist\index.html'))) {
+    Write-Host 'The Electron stack check failed: the WebView2 renderer bundle built no dist\index.html.' -ForegroundColor Red
+    exit 1
+}
+Write-Host "The Electron stack check passed$(if ($Package) { ', packaged the Electron app and ChatHost and built the WebView2 renderer bundle' })." -ForegroundColor Green
 exit 0
