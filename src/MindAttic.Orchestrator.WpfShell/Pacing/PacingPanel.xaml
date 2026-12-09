@@ -33,5 +33,6 @@
                 <StackPanel x:Name="Unplaced" AutomationProperties.AutomationId="PacingUnplaced" />
             </StackPanel>
         </ScrollViewer>
+        <mc:MaModal x:Name="Cutoffs" Title="User Settings" Closed="OnCutoffsClosed" AutomationProperties.AutomationId="UserSettingsModal" />
     </Grid>
 </UserControl>

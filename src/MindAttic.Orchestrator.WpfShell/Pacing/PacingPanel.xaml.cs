@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using MindAttic.Components.Wpf.Controls;
 using MindAttic.Orchestrator.Client;
 using MindAttic.Orchestrator.Ui.Contract;
+using MindAttic.Orchestrator.WpfShell.People;
 using MindAttic.Orchestrator.WpfShell.Shell;
 using MindAttic.Orchestrator.WpfShell.Slices;
 
@@ -12,7 +13,7 @@ namespace MindAttic.Orchestrator.WpfShell.Pacing;
 /// <summary>
 /// panel/pacing (M.ORCH-T4502), as Electron's pacing\PacingPanel.tsx and pacing.ts, over Core's unattended slice: the master
 /// /allocate switch (cmd.unattended.pauseAll and resumeAll), pacing on or off (cmd.settings.set Pacing), each login with its
-/// usage against its cutoffs, its allowance past the weekly target (cmd.orgs.allow and disallow) and its lock
+/// usage against its cutoffs (Cutoffs… opens User Settings over the panel, M.ORCH-T4562), its allowance past the weekly target (cmd.orgs.allow and disallow) and its lock
 /// (cmd.users.lock), and each CLI's /allocate (cmd.allocate.set for that CLI alone), the other machines' CLIs naming their
 /// machine. Nothing changes on its own: each control sends only what the person sets, on a pool thread, and is disabled
 /// while its call is out. The API key is never listed.
@@ -50,7 +51,20 @@ public partial class PacingPanel : UserControl, IDisposable
     public static string AllocateText(bool allocate, IReadOnlyList<string> repos) =>
         !allocate ? "/allocate off" : repos.Count > 0 ? $"/allocate on: {string.Join(", ", repos)}" : "/allocate on";
 
-    public void Dispose() => _unattended.Dispose();
+    public void Dispose()
+    {
+        _unattended.Dispose();
+        CloseCutoffs();
+    }
+
+    private void OnCutoffsClosed(object sender, RoutedEventArgs e) => CloseCutoffs();
+
+    /// <summary>Drops the User Settings form the modal holds, with its slices.</summary>
+    private void CloseCutoffs()
+    {
+        (Cutoffs.Content as IDisposable)?.Dispose();
+        Cutoffs.Content = null;
+    }
 
     private void Show()
     {
@@ -105,6 +119,13 @@ public partial class PacingPanel : UserControl, IDisposable
         facts.Children.Add(Muted(login.Line));
         facts.Children.Add(Muted($"5-hour {UsageText(login.FiveHourUsed, login.FiveHourCutoffPercent)} · weekly {UsageText(login.WeeklyUsed, login.WeeklyCutoffPercent)} · {AllowanceText(login)}"));
 
+        var cutoffs = Button("Cutoffs…", $"Cutoffs for {login.Email}");
+        cutoffs.Click += (_, _) =>
+        {
+            CloseCutoffs();
+            Cutoffs.Content = new UserSettingsModal(login.Email, () => Cutoffs.RequestClose());
+            Cutoffs.IsOpen = true;
+        };
         var (allowLabel, allow) = AllowAction(login);
         var allowance = Button(allowLabel, $"{(allow ? "Allow" : "Disallow")} {login.Email} past its weekly target");
         allowance.Click += (_, _) => Send(allowance, "Not allowed", async () =>
@@ -123,7 +144,7 @@ public partial class PacingPanel : UserControl, IDisposable
             _client.CallAsync<object>(OrchestratorMethodNames.CmdUsersLock, new CmdUsersLockParams(login.Email, locked)));
 
         var section = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        section.Children.Add(Row(facts, allowance, lockButton));
+        section.Children.Add(Row(facts, cutoffs, allowance, lockButton));
         foreach (var cli in login.Clis)
             section.Children.Add(CliRow(new Cli(cli.SessionId, cli.Pid, cli.Repo, cli.Allocate, cli.AllocateRepos, cli.Idle, cli.Node)));
         AutomationProperties.SetName(section, login.Name);

@@ -1,0 +1,33 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.People.UserSettingsModal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="UserSettings" MinWidth="420">
+    <!-- User Settings, as Electron's people\UserSettingsModal.tsx: the login's email (never edited), its name and its own 5-hour
+         and weekly cutoffs; Defaults, Cancel and Save at the foot. -->
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Defaults" Style="{StaticResource MaButton}" Margin="0,0,8,0" Click="OnDefaults"
+                    ToolTip="Fill in the default cutoffs, 98% of the 5-hour window and 90% of the week; Save keeps them"
+                    AutomationProperties.AutomationId="UserSettingsDefaults" />
+            <Button Content="Cancel" Style="{StaticResource MaButton}" Margin="0,0,8,0" Click="OnCancel"
+                    AutomationProperties.AutomationId="UserSettingsCancel" />
+            <Button x:Name="Save" Content="Save" Style="{StaticResource MaPrimaryButton}" Click="OnSave"
+                    AutomationProperties.AutomationId="UserSettingsSave" />
+        </StackPanel>
+        <StackPanel>
+            <TextBlock Text="Email" Margin="0,0,0,4" />
+            <TextBox x:Name="Email" Style="{StaticResource MaTextBox}" IsReadOnly="True" AutomationProperties.Name="Email" />
+            <TextBlock Style="{DynamicResource MaMutedText}" Text="The account's ID: it can't be changed" Margin="0,2,0,8" />
+            <TextBlock Text="Name" Margin="0,0,0,4" />
+            <TextBox x:Name="LoginName" Style="{StaticResource MaTextBox}" AutomationProperties.Name="Name" TextChanged="OnTyped" />
+            <TextBlock Style="{DynamicResource MaMutedText}" Text="What the Orchestrator calls this login, on its tab." Margin="0,2,0,8" />
+            <TextBlock Text="5-hour cutoff (% of the 5-hour window)" Margin="0,0,0,4" />
+            <TextBox x:Name="FiveHour" Style="{StaticResource MaTextBox}" Margin="0,0,0,8" AutomationProperties.Name="5-hour cutoff percent"
+                     TextChanged="OnTyped" />
+            <TextBlock Text="Weekly cutoff (% of the week)" Margin="0,0,0,4" />
+            <TextBox x:Name="Weekly" Style="{StaticResource MaTextBox}" AutomationProperties.Name="Weekly cutoff percent" TextChanged="OnTyped" />
+            <TextBlock x:Name="Problem" Foreground="{DynamicResource MaBad}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
+                       AutomationProperties.LiveSetting="Assertive" AutomationProperties.AutomationId="UserSettingsProblem" />
+        </StackPanel>
+    </DockPanel>
+</UserControl>
