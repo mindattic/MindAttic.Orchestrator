@@ -198,6 +198,11 @@ internal static class CliApp
                 m.AddCommand<MeshApproveCommand>("approve").WithDescription("The machines waiting to join on this node's codes (M.ORCH-T3780), each with its machine, user, OS, address and key; approve <key> signs its certificate for MeshNodeCertDays, --refuse turns it away. Nothing joins without it.");
                 m.AddCommand<MeshRevokeCommand>("revoke").WithDescription("revoke <node> [[--reason <why>]] [[--root]] (M.ORCH-T3696): on an issuer node, publishes the next signed roster with the machine (or NodeId) revoked, which every peer then refuses; an issuer can't revoke itself, --root signs with the mesh root and overrides any issuer.");
                 m.AddCommand<MeshRotateKeyCommand>("rotate-key").WithDescription("Give this node a new mesh key without joining again (M.ORCH-T3696): an issuer (this machine's, else --via <host> or one the roster names, M.ORCH-T3791) certifies it under the same machine name on the old key's signature and the roster keeps accepting the old key for MeshRotateGraceHours so open links drain.");
+                m.AddBranch("rendezvous", r =>
+                {
+                    r.SetDescription("The mesh rendezvous's certificate (M.ORCH-T4484, docs/electron/rendezvous-runbook.md).");
+                    r.AddCommand<MeshRendezvousIssueCommand>("issue").WithDescription("issue <csr> --name <host> --out <cer>: on an issuer node, signs the request MindAttic.Orchestrator.Rendezvous keygen made on the rendezvous box for MeshNodeCertDays, adds it to the roster with the rendezvous role (not node, so no link is kept to it) and writes its certificate, then this issuer's, as PEM to --out.");
+                });
                 m.AddCommand<MeshEnrolCommand>("enrol").IsHidden().WithDescription("The gateway's /mesh/enrol and /mesh/rotate run it (M.ORCH-T3780, M.ORCH-T3791): enrol submit|collect|rotate --from <address> --chain <hash>, the body on standard input; prints one line of JSON.");
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });

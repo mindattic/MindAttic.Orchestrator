@@ -8,6 +8,25 @@ using MindAttic.Orchestrator.Rendezvous.Relay;
 
 // The mesh rendezvous (M.ORCH-T3697): see RendezvousOptions.Usage, docs/electron/mesh-transport.md section 6 and
 // docs/electron/rendezvous-runbook.md.
+if (args is ["keygen", .. var keygenArgs])
+{
+    var keygen = RendezvousOptions.ParseKeygen(keygenArgs, out var keygenError);
+    if (keygen is null)
+    {
+        if (keygenError.Length > 0) Console.Error.WriteLine(keygenError);
+        Console.Error.WriteLine(RendezvousOptions.Usage);
+        return keygenError.Length > 0 ? 2 : 0;
+    }
+    if (File.Exists(keygen.Key)) { Console.Error.WriteLine($"{keygen.Key} already exists; it is left as it is."); return 1; }
+    using var made = NodeKeys.Create();
+    NodeKeys.Save(made, keygen.Key!, keygen.KeyScope);
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(keygen.Csr!))!);
+    File.WriteAllText(keygen.Csr!, PemEncoding.WriteString("CERTIFICATE REQUEST", Enrolment.CreateRequest(made, Environment.MachineName)));
+    Console.WriteLine($"Key {NodeKeys.NodeId(made)[..8]} sealed in {keygen.Key} ({(keygen.KeyScope == DataProtectionScope.LocalMachine ? "machine" : "user")} scope); "
+        + $"its certificate request is {keygen.Csr}. On an issuer: orchestrator mesh rendezvous issue <csr> --name <host> --out <cer>.");
+    return 0;
+}
+
 var options = RendezvousOptions.Parse(args, out var error);
 if (options is null)
 {
@@ -21,8 +40,13 @@ var rosters = new RendezvousRosters(options.Rosters ?? Path.Combine(Path.GetDire
 var gate = new RendezvousGate(roots, rosters.Refuses);
 using var key = NodeKeys.Load(options.Key!, options.KeyScope)
     ?? throw new InvalidOperationException($"no key in {options.Key}");
+// The certificate file is the DER certificate alone, or PEM with its issuer's after it (as orchestrator mesh rendezvous issue
+// writes it), which is sent with it so nodes can chain it to the root.
+var certs = new X509Certificate2Collection();
+if (File.ReadAllText(options.Cert!).Contains("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal)) certs.ImportFromPemFile(options.Cert!);
+else certs.Add(X509CertificateLoader.LoadCertificateFromFile(options.Cert!));
 // SChannel won't serve an ephemeral key, so the certificate and key go through PKCS#12 in memory (never to disk).
-using var withKey = NodeCertificate.WithKey(X509CertificateLoader.LoadCertificateFromFile(options.Cert!), key);
+using var withKey = NodeCertificate.WithKey(certs[0], key);
 var serverCert = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.EphemeralKeySet);
 using var echoKey = serverCert.GetECDsaPrivateKey() ?? throw new InvalidOperationException("the rendezvous certificate has no ECDSA key");
 
@@ -39,6 +63,7 @@ builder.Services.AddHostedService(sp => new RelayMetricsService(relay, TimeSpan.
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(options.Bind), options.Port, listen => listen.UseHttps(https =>
 {
     https.ServerCertificate = serverCert;
+    https.ServerCertificateChain = [.. certs.Skip(1)];
     // Allowed, not required, so a joiner with no certificate yet can reach the join mailbox (M.ORCH-T4493); a certificate that
     // is presented must still pass the gate, and every other route answers 401 without one.
     https.ClientCertificateMode = ClientCertificateMode.AllowCertificate;

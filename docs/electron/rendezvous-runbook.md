@@ -38,11 +38,24 @@ it. `--snapshot <file>` writes live registrations every 30 s and on stop and rea
 ## Its certificate and key
 
 The rendezvous is a mesh node like any other: an issuer issues it a node certificate (`NodeCertificate.Issue`) for a key made
-on the rendezvous box (`NodeKeys`), which will carry the `rendezvous` role in the roster once M.ORCH-T3696 lands. Seal the key
-with DPAPI machine scope for a service (`--key-scope machine`, the default) or user scope when it runs as a user. The key never
-leaves the box and is never logged; the process loads it into memory only.
+on the rendezvous box (`NodeKeys`), and the roster carries it with the `rendezvous` role, not `node`, so no node keeps a link
+to it. Two commands do it (M.ORCH-T4484):
 
-Copy to the box: each mesh root it serves (`root.cer`, public), its certificate (`.cer`) and its sealed key file.
+1. On the rendezvous box:
+   `MindAttic.Orchestrator.Rendezvous keygen --key C:\ProgramData\MindAttic\Rendezvous\rendezvous.key.dpapi --csr rendezvous.csr [--key-scope user|machine]`
+   makes its key, seals it with DPAPI (machine scope by default, for a service; user scope when it runs as a user) and writes
+   a PEM certificate request signed by that key. It refuses to overwrite a key file that exists. The sealed file is limited to
+   the account that ran keygen; when that isn't the service's account, grant it read (`icacls <key> /grant SYSTEM:R` for
+   LocalSystem).
+2. Copy the `.csr` (public) to an issuer node and run
+   `orchestrator mesh rendezvous issue rendezvous.csr --name <host> --out rendezvous.cer`. It checks the request's signature,
+   signs a certificate for `MeshNodeCertDays`, publishes the next roster with it as a `rendezvous` member and writes the certificate, then the issuer's, as PEM to `--out`.
+   Exit 1 when the machine isn't an issuer, 2 when the request or roster is refused.
+
+The rendezvous sends the issuer certificate from that file with its own, so nodes chain it to the root; a `--cert` holding the
+DER certificate alone still loads. The key never leaves the box and is never logged; the process loads it into memory only.
+
+Copy to the box: each mesh root it serves (`root.cer`, public) and the `.cer` that issue wrote; the sealed key is already there.
 
 ## Running
 

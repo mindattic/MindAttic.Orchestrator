@@ -8,10 +8,13 @@ internal sealed record RendezvousOptions
 {
     public const string Usage = """
         MindAttic.Orchestrator.Rendezvous [options]   run the mesh rendezvous
+        MindAttic.Orchestrator.Rendezvous keygen --key <file> --csr <file> [--key-scope user|machine]
+                                                      make its sealed key and a certificate request for an issuer's
+                                                      orchestrator mesh rendezvous issue
 
         Options:
           --root <file.cer>           a mesh root certificate it serves (repeatable; required)
-          --cert <file.cer>           its own mesh certificate (required)
+          --cert <file.cer>           its own mesh certificate, then its issuer's when the file holds both (required)
           --key <file>                that certificate's DPAPI-sealed private key (required)
           --key-scope user|machine    the DPAPI scope the key was sealed with (default machine, for a service)
           --bind <address>            listen address (default 0.0.0.0)
@@ -34,6 +37,7 @@ internal sealed record RendezvousOptions
     public List<string> Roots { get; } = [];
     public string? Cert { get; init; }
     public string? Key { get; init; }
+    public string? Csr { get; init; }
     public DataProtectionScope KeyScope { get; init; } = DataProtectionScope.LocalMachine;
     public string Bind { get; init; } = "0.0.0.0";
     public int Port { get; init; } = 7446;
@@ -74,17 +78,7 @@ internal sealed record RendezvousOptions
                     case "--root": o.Roots.Add(value); break;
                     case "--cert": o = o with { Cert = value }; break;
                     case "--key": o = o with { Key = value }; break;
-                    case "--key-scope":
-                        o = o with
-                        {
-                            KeyScope = value switch
-                            {
-                                "user" => DataProtectionScope.CurrentUser,
-                                "machine" => DataProtectionScope.LocalMachine,
-                                _ => throw new FormatException("--key-scope is user or machine"),
-                            },
-                        };
-                        break;
+                    case "--key-scope": o = o with { KeyScope = Scope(value) }; break;
                     case "--bind": o = o with { Bind = value }; break;
                     case "--port": o = o with { Port = Number(1, 65535) }; break;
                     case "--echo-port": o = o with { EchoPort = Number(1, 65535) }; break;
@@ -108,4 +102,39 @@ internal sealed record RendezvousOptions
         if (o.Roots.Count == 0 || o.Cert is null || o.Key is null) { error = "--root, --cert and --key are required"; return null; }
         return o;
     }
+
+    /// <summary>Parses keygen's <paramref name="args"/> (after the word keygen) into <see cref="Key"/>, <see cref="Csr"/> and
+    /// <see cref="KeyScope"/>; null with <paramref name="error"/> set when they are wrong, or for --help.</summary>
+    public static RendezvousOptions? ParseKeygen(string[] args, out string error)
+    {
+        error = "";
+        var o = new RendezvousOptions();
+        for (var i = 0; i < args.Length; i++)
+        {
+            var name = args[i];
+            if (name is "--help" or "-h" or "help") return null;
+            if (i + 1 >= args.Length) { error = $"{name} needs a value"; return null; }
+            var value = args[++i];
+            try
+            {
+                switch (name)
+                {
+                    case "--key": o = o with { Key = value }; break;
+                    case "--csr": o = o with { Csr = value }; break;
+                    case "--key-scope": o = o with { KeyScope = Scope(value) }; break;
+                    default: error = $"unknown keygen option {name}"; return null;
+                }
+            }
+            catch (FormatException e) { error = e.Message; return null; }
+        }
+        if (o.Key is null || o.Csr is null) { error = "keygen needs --key and --csr"; return null; }
+        return o;
+    }
+
+    private static DataProtectionScope Scope(string value) => value switch
+    {
+        "user" => DataProtectionScope.CurrentUser,
+        "machine" => DataProtectionScope.LocalMachine,
+        _ => throw new FormatException("--key-scope is user or machine"),
+    };
 }

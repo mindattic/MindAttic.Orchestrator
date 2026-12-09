@@ -146,6 +146,70 @@ internal sealed class MeshRotateKeyCommand : Command<MeshRotateKeyCommand.Settin
     }
 }
 
+/// <summary>
+/// <c>orchestrator mesh rendezvous issue &lt;csr&gt; --name &lt;host&gt; --out &lt;cer&gt;</c> (M.ORCH-T4484,
+/// docs/electron/rendezvous-runbook.md): on an issuer node, signs the request the rendezvous's <c>keygen</c> made on its box for
+/// <c>MeshNodeCertDays</c>, publishes the next roster with it as a <c>rendezvous</c> member (not a node, so no link is kept to it)
+/// and writes the certificate, then this issuer's, as PEM to --out. Exit 1 when this node can't issue, 2 when the request or
+/// the roster is refused.
+/// </summary>
+internal sealed class MeshRendezvousIssueCommand : Command<MeshRendezvousIssueCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<CSR>")]
+        [System.ComponentModel.Description("The certificate request MindAttic.Orchestrator.Rendezvous keygen wrote (PEM or DER).")]
+        public string Csr { get; init; } = "";
+
+        [CommandOption("--name <HOST>")]
+        [System.ComponentModel.Description("The rendezvous's host name, its certificate's and roster entry's name.")]
+        public string Name { get; init; } = "";
+
+        [CommandOption("--out <CER>")]
+        [System.ComponentModel.Description("Where its certificate is written, with this issuer's after it.")]
+        public string Out { get; init; } = "";
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        var name = settings.Name.Trim();
+        if (name.Length == 0 || settings.Out.Length == 0) { AnsiConsole.MarkupLine("[red]Give --name <host> and --out <cer>.[/]"); return 2; }
+        if (!File.Exists(settings.Csr)) { AnsiConsole.MarkupLine($"[red]No certificate request at {Markup.Escape(settings.Csr)}.[/]"); return 2; }
+        CertificateRequest csr;
+        try
+        {
+            var text = File.ReadAllText(settings.Csr);
+            csr = text.Contains("-----BEGIN CERTIFICATE REQUEST-----", StringComparison.Ordinal)
+                ? CertificateRequest.LoadSigningRequestPem(text, System.Security.Cryptography.HashAlgorithmName.SHA256)
+                : CertificateRequest.LoadSigningRequest(File.ReadAllBytes(settings.Csr), System.Security.Cryptography.HashAlgorithmName.SHA256);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(settings.Csr)} isn't a certificate request signed by its own key.[/]");
+            return 2;
+        }
+        using (var requested = csr.PublicKey.GetECDsaPublicKey())
+            if (requested is null) { AnsiConsole.MarkupLine("[red]The request isn't for an ECDSA key; make it with MindAttic.Orchestrator.Rendezvous keygen.[/]"); return 2; }
+
+        var now = DateTimeOffset.UtcNow;
+        if (MeshRosters.Root() is not { } root) return 1;
+        using (root)
+        {
+            using var issuer = MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile);
+            if (issuer is null) { AnsiConsole.MarkupLine("[red]This machine isn't a mesh issuer; issue from an issuer node.[/]"); return 1; }
+            using var cert = NodeCertificate.Issue(issuer, csr.PublicKey, name, MeshCa.MeshId(root), now, TimeSpan.FromDays(Ctx.Settings.MeshNodeCertDays));
+            var store = new RosterStore(RosterStore.DefaultFile);
+            var roster = (store.Roster ?? MeshRosters.First(issuer, root, now)).With(RosterMember.For(cert, [RosterMember.Rendezvous], Environment.UserName, now));
+            if (MeshRosters.Publish(store, roster, issuer, root, now) is { } refused) { AnsiConsole.MarkupLine($"[red]The roster wasn't taken: {Markup.Escape(refused)}[/]"); return 2; }
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(settings.Out))!);
+            File.WriteAllText(settings.Out, cert.ExportCertificatePem() + "\n" + issuer.ExportCertificatePem() + "\n");
+            AnsiConsole.MarkupLine($"[green]Issued[/] rendezvous {Markup.Escape(name)} key {Markup.Escape(NodeKeys.NodeId(cert)[..8])} until {cert.NotAfter:yyyy-MM-dd}, "
+                + $"in roster v{roster.Version}; its certificate and this issuer's are in {Markup.Escape(settings.Out)}.");
+            return 0;
+        }
+    }
+}
+
 /// <summary>This node's roster (M.ORCH-T3696): the first one an issuer makes, and signing and keeping the next.</summary>
 internal static class MeshRosters
 {
