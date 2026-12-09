@@ -479,6 +479,25 @@ CLIs directly) and a compromised owner who approves a join.
 **Security review (M.ORCH-T3709)** checks each row: key storage, certificate validation (including the expected
 NodeId on dial), replay, downgrade, join brute force, relay abuse, secrets in logs. Each finding is fixed or filed.
 
+### 11.1 What listens beyond loopback (M.ORCH-T4457)
+
+Every port the own transport opens on an address other than loopback. Nothing else in the transport listens off the
+machine: the UiHost, TermHost, Daemon and CLIs stay on loopback or named pipes as before. The firewall rules are the
+inbound Windows Firewall rules `setup-node.ps1` adds (M.ORCH-T4478, `Set-MeshTransportFirewall` in setup-common.ps1),
+on the Private and Domain profiles only, so a node on a network Windows calls Public takes no inbound transport traffic.
+
+| Process | Port and protocol | Bind address | What authenticates it | When it is open | Firewall rule |
+|---|---|---|---|---|---|
+| Gateway (`MeshLinkHost`) | UDP `MeshQuicPort` (7445), QUIC | `::` (every interface, IPv4 and IPv6) | mutual TLS 1.3 to the mesh root, NodeId in the roster and not refused (`PeerValidator`); ALPN `mindattic-mesh/1` | while the Gateway runs on a node that is enrolled (has its key, certificate and roster) and MsQuic is present | `MindAttic mesh transport QUIC (UDP 7445)` |
+| Gateway (`LanDiscovery`) | UDP 7447, multicast `239.255.77.77` and `ff02::7747` | `0.0.0.0` and `::`, joined to the groups | nothing at the socket; each announcement is signed with a member's node key and checked against the roster, 120 s window, newer than the last; it is only a hint and the link is still mutual TLS | while the node is enrolled and `MeshLanDiscovery` is on (until M.ORCH-T4475 lands, only when a rendezvous is set too) | `MindAttic mesh transport LAN (UDP 7447)`, remote address LocalSubnet only |
+| Gateway (`HolePunch`, then QUIC on the same port) | UDP `MeshPunchPort` (7448) | `0.0.0.0` | nothing at the socket for the probes (they carry the rendezvous's session id only); the QUIC connection that takes the port over is mutual TLS as on 7445 | only during a punch: from the rendezvous's start time until the peer is heard or `MeshPunchTimeoutSeconds` (8) pass, then for the one punched link | `MindAttic mesh transport punch (UDP 7448)` |
+| Rendezvous (`MindAttic.Orchestrator.Rendezvous`) | TCP `--port` (7446), HTTPS with the relay's WebSockets; UDP `--echo-port` (7446), the reflexive echo | `--bind` (`0.0.0.0` by default) on its public box | HTTPS: mutual TLS 1.3, a mesh certificate under a root it was given, not refused by that mesh's roster (re-read on every request). Echo: answers anyone, signed with the rendezvous key so a node can't be fooled about its own address | always, as a Windows service on the public box only; never on SnowCrash or Omni | the public box's own (see [rendezvous-runbook.md](rendezvous-runbook.md)); not added by setup-node |
+| Gateway (Kestrel) | TCP 7443, HTTPS | under `mindattic`: loopback only (`Gateway.Bind` = `localhost`). Today it is what `Gateway.Bind` names, which setup sets to the node's Tailscale address plus loopback | interact token on every request; `/mesh/*` routes check loopback and the owner's own token as section 12.1 says | while the Gateway runs | none: on loopback it needs none, and the Tailscale rule (setup-node's existing one) covers it only while Tailscale is the path |
+
+Under `mindattic` the WebSocket carrier's `/mesh/link` on 7443 is reached only through the relay, since the Gateway is
+not bound off loopback. A node behind a NAT whose router has no mapping open from inside takes inbound links only after
+a punch or over the relay, firewall rule or not.
+
 ## 12. Migration off Tailscale (M.ORCH-T3706 to T3710)
 
 1. **Install, off.** The transport ships with `mesh.transport = tailscale`. Nodes make keys, the first node creates the

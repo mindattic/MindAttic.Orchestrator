@@ -5,6 +5,11 @@ to the PC from anywhere, without port forwarding (it works on an apartment or HO
 The Orchestrator's phone layout (M.ORCH-T1543) fills the phone's screen with the CLI, with touch keys and a mic underneath.
 It switches on by itself whenever the window is phone-narrow or portrait, and off again when it widens.
 
+**What Tailscale is still for.** Once the mesh runs on the Orchestrator's own transport (`mesh.transport` = `mindattic`,
+docs/electron/mesh-transport.md section 12), the machines no longer use Tailscale to reach each other: links, sync,
+terminals, deploys and setup go over the transport. Tailscale is then only what gets the phone's Remote Desktop to the PC,
+which is all this guide uses it for. The ports the transport itself opens are listed in mesh-transport.md section 11.1.
+
 ## 1. Install the Orchestrator on the PC
 
 1. Download the newest `MindAttic.Orchestrator-<tag>.zip` from the repo's
