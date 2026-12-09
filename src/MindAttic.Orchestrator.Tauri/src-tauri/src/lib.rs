@@ -3,6 +3,7 @@ use std::sync::Arc;
 use mindattic_tauri_main::{builder, Backend, Options};
 use tauri::Manager;
 
+mod default_ui;
 mod native;
 mod relay;
 mod term;
@@ -17,6 +18,8 @@ fn uihost() -> Backend {
 }
 
 pub fn run() {
+    // M.ORCH-T4177: the orchestrator:// handler and start at login, only while this app is the default UI.
+    default_ui::register();
     builder(Options::default().backend(uihost()))
         .manage(relay::Relays::default())
         .manage(Arc::new(term::Terms::default()))
