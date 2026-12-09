@@ -16,6 +16,8 @@ TaskScheduler.UnobservedTaskException += (_, e) => log.Error(e.Exception, "Unobs
 try
 {
     var builder = UiHostStartup.Configure(WebApplication.CreateBuilder(args), UiHostOptions.Load());
+    // One ui edge per /ui connection (M.ORCH-T4122), fed from the kit's per-session counts.
+    builder.Services.AddHostedService<UiSessionFlow>();
     await using var app = builder.Build();
     if (!app.Services.GetRequiredService<IElectronHostInfo>().IsPrimary)
     {

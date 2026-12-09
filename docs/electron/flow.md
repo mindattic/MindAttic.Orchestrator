@@ -69,7 +69,7 @@ An edge has a source, a target, a kind and, for a mesh link, its channels. Ids a
 
 | Kind | From > to | Exists as |
 |---|---|---|
-| `ui` | renderer > uihost (through main's relay) | `/ui` (`UiHostOptions.SocketPath`), JSON-RPC 2.0 |
+| `ui` | renderer > uihost (through main's relay), one per connection | `/ui` (`UiHostOptions.SocketPath`), JSON-RPC 2.0; counted by the kit host per session (`HostSession.BytesSent`, `BytesReceived`, `MessagesSent`, `MessagesReceived`: whole text messages and their payload bytes, Electron.Host 5.0.0) and taken by `UiHost/UiSessionFlow.cs` once per `FlowSampleMs` as `ui:p:<nodeId>:renderer>p:<nodeId>:uihost:<sessionId>`, added when `HostSessions.SessionsChanged` reports the session open and removed when it reports it closed; sent is what UiHost wrote, received what it read. Every client of `/ui` (a window through main's relay, ChatHost, a browser session) is such an edge |
 | `term` | renderer > uihost, one per terminal page | `/term` (`TermSocket.Path`), binary |
 | `chat` | renderer > chathost | `/chat`, JSON-RPC 2.0 |
 | `log` | chathost or electron-main > uihost | `log.write` on `/ui` |
