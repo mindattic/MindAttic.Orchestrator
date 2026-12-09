@@ -18,6 +18,7 @@ export const panels = {
   orgs: "Organizations and billing",
   dashboard: "Dashboard",
   pacing: "Pacing and allocation",
+  guard: "Memory guard",
 } as const satisfies Readonly<Record<string, string>>;
 
 export type PanelName = keyof typeof panels;

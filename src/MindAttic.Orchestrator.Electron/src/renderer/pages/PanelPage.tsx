@@ -14,6 +14,7 @@ import { PacingPanel } from "../pacing/PacingPanel";
 import { PhasesView } from "../plans/PhasesView";
 import { PlansModal } from "../plans/PlansModal";
 import { PromptQueuePanel } from "../prompts/PromptQueuePanel";
+import { GuardPanel } from "../selfmanage/GuardPanel";
 import { AgentsPanel } from "../work/AgentsPanel";
 import { AssignedPanel } from "../work/AssignedPanel";
 import { RepoTiles } from "../work/RepoTiles";
@@ -38,6 +39,7 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   orgs: OrganizationsDialog,
   dashboard: DashboardWindow,
   pacing: PacingPanel,
+  guard: GuardPanel,
 };
 
 /** panel/{name}: one of the dashboard's panels. */

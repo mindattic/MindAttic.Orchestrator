@@ -6,6 +6,7 @@ import { commands, menus } from "./menus";
 import { codePages, flowPages, ticketsPages } from "./pages";
 import { pacingSettings } from "../pacing/PacingPanel";
 import { queueCommands } from "../prompts/queueCommands";
+import { selfManageSettings } from "../selfmanage/GuardPanel";
 import { dashboardSettings } from "./preferences";
 import { statusItems } from "./statusItems";
 
@@ -20,6 +21,6 @@ export const app = defineApp({
   commands: [...commands, ...queueCommands],
   menus,
   statusItems,
-  settings: [dashboardSettings, pacingSettings],
+  settings: [dashboardSettings, pacingSettings, selfManageSettings],
   about: aboutInfo,
 });
