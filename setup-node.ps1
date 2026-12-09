@@ -28,8 +28,9 @@
       2. Administrator part (one UAC prompt): D: and R: for the repos that still expect them, only when the machine has
          none (a blank disk with -FormatBlankDisk; else a hidden <workspace drive>:\MindAttic-D mapped as D: at every
          boot, its Projects\MindAttic a junction to the workspace, and R: mapped to the Temp and Cache folder), long paths, git,
-         GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS (winget), and the gateway's port open on the Tailscale
-         interface only.
+         GitHub CLI, the .NET 10 SDK, Python 3, Node.js LTS (winget), the gateway's port open on the Tailscale
+         interface only, and the mesh transport's inbound UDP rules (QUIC links, LAN announcements from the local subnet,
+         the punch port) on the Private and Domain profiles only (M.ORCH-T4478, docs/electron/mesh-transport.md 11.1).
       3. GitHub sign-in (a browser page), git settings, Claude Code.
       4. The workspace: the root repo (it carries mindattic-agent-standard), then the core repos (Vault, Tickets,
          Launcher, Orchestrator, Scheduler), each through mindattic-agent-standard\clone-repo.ps1. Every other repo tagged with the
@@ -111,6 +112,15 @@
     GitHub sign-in prints its one-time code for the asking terminal, and the dashboard starts in the signed-in user's session.
 .PARAMETER Logins
     The Claude logins this machine should have, named in the last step's reminder (they are signed in on this machine).
+.PARAMETER TransportFirewall
+    Only add the mesh transport's firewall rules (one UAC prompt), then stop: inbound UDP MeshQuicPort (7445), UDP 7447
+    from the local subnet and UDP MeshPunchPort (7448), Private and Domain profiles, named 'MindAttic mesh transport ...'.
+.PARAMETER RemoveTransportFirewall
+    Only remove every 'MindAttic mesh transport' firewall rule (one UAC prompt), then stop.
+.PARAMETER MeshQuicPort
+    The QUIC port the rules open, without reading it (default: the running gateway's --mesh-quic-port, else 7445).
+.PARAMETER MeshPunchPort
+    The punch port the rules open, without reading it (default: the running gateway's --mesh-punch-port, else 7448).
 #>
 [CmdletBinding()]
 param(
@@ -136,6 +146,12 @@ param(
     [switch]$ChooseFolders,
     [switch]$NonInteractive,
     [string[]]$Logins,
+    [switch]$TransportFirewall,
+    [switch]$RemoveTransportFirewall,
+    [ValidateRange(0, 65535)]
+    [int]$MeshQuicPort,
+    [ValidateRange(0, 65535)]
+    [int]$MeshPunchPort,
     # How long one `tailscale ssh` to the shared server may take before it is stopped (the package feed copy is the longest).
     [int]$TailscaleSshTimeoutSeconds = 1800,
     # Internal: the elevated half this script starts for itself.
@@ -181,6 +197,11 @@ if ($Topic -and -not (Test-GitHubTopic $Topic)) { throw "'$Topic' isn't a GitHub
 Set-DriveFolders
 $Feed = 'C:\LocalNuGet'
 $GatewayPort = 7443
+if (-not $MeshQuicPort -or -not $MeshPunchPort) {
+    $meshPorts = Get-MeshTransportPorts
+    if (-not $MeshQuicPort) { $MeshQuicPort = $meshPorts.Quic }
+    if (-not $MeshPunchPort) { $MeshPunchPort = $meshPorts.Punch }
+}
 $CoreRepos = @('MindAttic.Vault', 'MindAttic.Tickets', 'MindAttic.Launcher', 'MindAttic.Orchestrator', 'MindAttic.Scheduler')
 $TicketsCli = Join-Path $env:USERPROFILE '.dotnet\tools\tickets.exe'
 $VaultExe = Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop\MindAttic.Vault.Desktop.Wpf.exe'
@@ -211,10 +232,30 @@ function Invoke-AdminPhase {
         New-NetFirewallRule -DisplayName $rule -Direction Inbound -Action Allow -Protocol TCP -LocalPort $GatewayPort -InterfaceAlias 'Tailscale' | Out-Null
         Say "Firewall: inbound TCP $GatewayPort allowed on the Tailscale interface only."
     }
+    Set-MeshTransportFirewall $MeshQuicPort $MeshPunchPort
 }
 
 if ($AdminPhase) {
-    try { Invoke-AdminPhase; exit 0 } catch { Say $_.Exception.Message 'Red'; exit 1 }
+    try {
+        if ($RemoveTransportFirewall) { Remove-MeshTransportFirewall }
+        elseif ($TransportFirewall) { Set-MeshTransportFirewall $MeshQuicPort $MeshPunchPort }
+        else { Invoke-AdminPhase }
+        exit 0
+    } catch { Say $_.Exception.Message 'Red'; exit 1 }
+}
+
+# -TransportFirewall and -RemoveTransportFirewall do only that, elevated, and stop.
+if ($TransportFirewall -or $RemoveTransportFirewall) {
+    $which = if ($RemoveTransportFirewall) { '-RemoveTransportFirewall' } else { '-TransportFirewall' }
+    if (Test-Admin) {
+        if ($RemoveTransportFirewall) { Remove-MeshTransportFirewall } else { Set-MeshTransportFirewall $MeshQuicPort $MeshPunchPort }
+        return
+    }
+    Say 'Asking for administrator rights once (a UAC prompt).' 'Yellow'
+    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList `
+        "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -AdminPhase $which -MeshQuicPort $MeshQuicPort -MeshPunchPort $MeshPunchPort"
+    if ($p.ExitCode -ne 0) { Fail "The firewall part failed (exit $($p.ExitCode)); see $Log." }
+    return
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -248,14 +289,15 @@ function Test-AdminWork {
     foreach ($c in 'git', 'gh', 'dotnet', 'node', 'python') { if (-not (Test-Tool $c)) { return $true } }
     if (-not (Test-Path $Feed)) { return $true }
     if (-not (Get-NetFirewallRule -DisplayName 'MindAttic Orchestrator gateway (Tailscale)' -ErrorAction SilentlyContinue)) { return $true }
+    if (-not (Test-MeshTransportFirewall $MeshQuicPort $MeshPunchPort)) { return $true }
     return $false
 }
 
 function Invoke-AdminPart {
     $self = $PSCommandPath
-    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' }) -Workspace `"$($Workspace.TrimEnd('\'))`" -TempFolder `"$($TempFolder.TrimEnd('\'))`""
+    $adminArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$self`" -AdminPhase -ForUser `"$env:USERDOMAIN\$env:USERNAME`"$(if ($FormatBlankDisk) { ' -FormatBlankDisk' }) -Workspace `"$($Workspace.TrimEnd('\'))`" -TempFolder `"$($TempFolder.TrimEnd('\'))`" -MeshQuicPort $MeshQuicPort -MeshPunchPort $MeshPunchPort"
     if (Test-Admin) { Invoke-AdminPhase; return }
-    if (-not (Test-AdminWork)) { Step 'Administrator part'; Done 'Administrator part: nothing to do (drives, long paths, tools and firewall rule are in place).'; return }
+    if (-not (Test-AdminWork)) { Step 'Administrator part'; Done 'Administrator part: nothing to do (drives, long paths, tools and firewall rules are in place).'; return }
     Say 'Asking for administrator rights once (a UAC prompt).' 'Yellow'
     $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $adminArgs -Wait -PassThru
     if ($p.ExitCode -ne 0) { Fail "The administrator part failed (exit $($p.ExitCode)); see $Log." }

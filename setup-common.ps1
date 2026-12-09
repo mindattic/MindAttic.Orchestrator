@@ -491,3 +491,62 @@ function Mount-MappedDrives {
     }
     if (-not (Test-Path 'R:\')) { Fail 'There is no R: drive. Run this script again (it maps one), or add a second disk.' }
 }
+
+# The mesh transport's inbound firewall rules (M.ORCH-T4478, docs/electron/mesh-transport.md section 11.1): UDP MeshQuicPort
+# (QUIC links, mutual TLS), UDP 7447 (signed LAN announcements, from the local subnet only) and UDP MeshPunchPort (hole punch),
+# on the Private and Domain profiles only. The ports are the node's settings as the running gateway was given them (its
+# gateway.json), or the defaults when it hasn't run.
+$MeshTransportRuleGroup = 'MindAttic mesh transport'
+$MeshLanAnnouncePort = 7447
+
+function Get-MeshTransportPorts {
+    $ports = @{ Quic = 7445; Punch = 7448 }
+    $status = Join-Path $env:LOCALAPPDATA 'MindAttic\MindAttic.Orchestrator\gateway\gateway.json'
+    $config = try { [string](Get-Content $status -Raw -ErrorAction Stop | ConvertFrom-Json).Config } catch { '' }
+    $words = @($config -split '\s+' | Where-Object { $_ })
+    for ($i = 0; $i -lt $words.Count - 1; $i++) {
+        $n = 0
+        if (-not [int]::TryParse($words[$i + 1], [ref]$n) -or $n -lt 1024 -or $n -gt 65535) { continue }
+        if ($words[$i] -eq '--mesh-quic-port') { $ports.Quic = $n }
+        elseif ($words[$i] -eq '--mesh-punch-port') { $ports.Punch = $n }
+    }
+    $ports
+}
+
+function Get-MeshTransportRules([int]$quicPort, [int]$punchPort) {
+    @(
+        @{ Name = "$MeshTransportRuleGroup QUIC (UDP $quicPort)"; Port = $quicPort; Remote = 'Any' },
+        @{ Name = "$MeshTransportRuleGroup LAN (UDP $MeshLanAnnouncePort)"; Port = $MeshLanAnnouncePort; Remote = 'LocalSubnet' },
+        @{ Name = "$MeshTransportRuleGroup punch (UDP $punchPort)"; Port = $punchPort; Remote = 'Any' }
+    )
+}
+
+# Whether any of the three rules is missing (read-only, so it runs without administrator rights).
+function Test-MeshTransportFirewall([int]$quicPort, [int]$punchPort) {
+    foreach ($r in Get-MeshTransportRules $quicPort $punchPort) {
+        if (-not (Get-NetFirewallRule -DisplayName $r.Name -ErrorAction SilentlyContinue)) { return $false }
+    }
+    $true
+}
+
+# Adds the missing rules and removes the group's rules for ports no longer in the settings. Needs administrator rights.
+function Set-MeshTransportFirewall([int]$quicPort, [int]$punchPort) {
+    $rules = Get-MeshTransportRules $quicPort $punchPort
+    $wanted = $rules | ForEach-Object { $_.Name }
+    Get-NetFirewallRule -Group $MeshTransportRuleGroup -ErrorAction SilentlyContinue |
+        Where-Object { $wanted -notcontains $_.DisplayName } |
+        ForEach-Object { Remove-NetFirewallRule -Name $_.Name; Say "Firewall: removed '$($_.DisplayName)'." }
+    foreach ($r in $rules) {
+        if (Get-NetFirewallRule -DisplayName $r.Name -ErrorAction SilentlyContinue) { continue }
+        New-NetFirewallRule -DisplayName $r.Name -Group $MeshTransportRuleGroup -Direction Inbound -Action Allow -Protocol UDP `
+            -LocalPort $r.Port -RemoteAddress $r.Remote -Profile Private, Domain | Out-Null
+        Say "Firewall: inbound UDP $($r.Port) allowed on Private and Domain networks$(if ($r.Remote -ne 'Any') { ', from the local subnet only' }) ('$($r.Name)')."
+    }
+}
+
+# Removes every mesh transport rule. Needs administrator rights.
+function Remove-MeshTransportFirewall {
+    $rules = @(Get-NetFirewallRule -Group $MeshTransportRuleGroup -ErrorAction SilentlyContinue)
+    foreach ($r in $rules) { Remove-NetFirewallRule -Name $r.Name; Say "Firewall: removed '$($r.DisplayName)'." }
+    if ($rules.Count -eq 0) { Say 'Firewall: no mesh transport rule to remove.' }
+}
