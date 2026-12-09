@@ -7,11 +7,12 @@ namespace MindAttic.Orchestrator.WpfShell.Shell;
 
 /// <summary>
 /// The status bar's host.info (M.ORCH-T4369), as Electron's HostInfoStatus.tsx: UiHost's version and build, the node when
-/// this machine is in a mesh, the machine as its tooltip; nothing before the slice arrives. It shows last in the bar.
+/// this machine is in a mesh, the machine as its tooltip; nothing before the slice arrives. It shows at the bar's end, at
+/// statusItems.ts's order for host-info.
 /// </summary>
 public sealed class HostInfoModule : IShellModule
 {
-    public void Register(ShellRegistry registry) => registry.StatusItem(() => Create(registry), order: int.MaxValue);
+    public void Register(ShellRegistry registry) => registry.StatusItem(() => Create(registry), order: 30, side: StatusSide.End);
 
     /// <summary>"v884 · Release · node 1a2b" (the node part only when this machine is enrolled in a mesh), as hostInfo.ts.</summary>
     public static string Describe(HostInfo info) =>

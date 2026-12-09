@@ -19,6 +19,16 @@ no panel has. The modal panels (inbox, notifications, plans, users, people, orgs
 `Shell\ModalPanelHost.cs`, last in the window's root grid, shows the same `PanelPage` in the kit's `MaModal` over the page
 that was shown, and Esc, the close button or the backdrop goes back to it through `Navigator.ClosePanel`.
 
+## Status bar and connection
+
+`Shell\StatusBar.xaml` lays out the status items the modules registered (`ShellRegistry.StatusItem` with a `StatusSide`
+and an order, as `align` and `order` in Electron's `app\statusItems.ts`): the start side's items, the connected members
+(`hostStats`, "Connected: a, b", absent when nobody is), the connection text, then the end side's items, host.info at
+order 30. `StatusBar.Announce` puts a line in a polite live region for screen readers; losing the connection and getting
+it back are announced. `Shell\ConnectionBanner.xaml` is the strip over the top of the page while the connection is
+Reconnecting or Down, gone when it returns. `HostConnection` gives no attempt count, retry time or retry, so unlike
+Electron's banner it has no countdown and no Retry button.
+
 ## Kit gaps
 
 Where the kit lacks a control the shell uses the stock WPF control with the kit's brushes and styles. New ones go under
@@ -27,5 +37,8 @@ Where the kit lacks a control the shell uses the stock WPF control with the kit'
 | Gap | Where | What stands in |
 | --- | --- | --- |
 | Status bar item | `Shell\HostInfoModule.cs` | A stock `TextBlock` in the `MaMuted` brush |
-| Status bar text (the connection state) | `MainWindow.xaml` (`ConnectionStatus`) | A stock `TextBlock` in the window's `MaText` foreground |
+| Status bar text (the connection state) | `Shell\StatusBar.xaml` (`ConnectionStatus`) | A stock `TextBlock` in the window's `MaText` foreground |
+| Status bar with a start and an end side (the kit has only the `MaStatusBar` border style) | `Shell\StatusBar.xaml` | A `Grid` of two stock `StackPanel`s in a `MaStatusBar` border |
+| Live region (a line announced to screen readers) | `Shell\StatusBar.xaml` (`LiveRegion`) | An unseen stock `TextBlock` with `AutomationProperties.LiveSetting` |
+| Connection banner, Electron's `ConnectionBanner` | `Shell\ConnectionBanner.xaml` | A stock `Border` in `MaSurface` with a `MaWarn` or `MaBad` edge, the kit's `MaSpinner` beside a stock `TextBlock` |
 | Empty state (a title over a muted description, centred), Electron's `EmptyState` | `KitGaps\EmptyState.cs` | Two stock `TextBlock`s in the `MaHeading` and `MaMutedText` styles |

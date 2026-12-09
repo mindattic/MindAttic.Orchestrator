@@ -1,0 +1,15 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Shell.ConnectionBanner"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             Visibility="Collapsed" AutomationProperties.AutomationId="ConnectionBanner">
+    <!-- A strip over the top of the page, as the Electron shell's ConnectionBanner: a spinner beside the line while
+         reconnecting, the line alone when down. -->
+    <Border x:Name="Strip" Background="{DynamicResource MaSurface}" BorderThickness="0,0,0,1" Padding="12,6">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <mc:MaSpinner x:Name="Spinner" Width="14" Height="14" StrokeThickness="2" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="Message" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="ConnectionBannerText" />
+        </StackPanel>
+    </Border>
+</UserControl>

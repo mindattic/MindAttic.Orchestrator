@@ -12,15 +12,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         _host.Changed += OnHostChanged;
         Closed += (_, _) => _host.Changed -= OnHostChanged;
-        ShowConnection();
-        foreach (var item in ((App)Application.Current).Modules.CreateStatusItems()) StatusItems.Children.Add(item);
+        ShowTitle();
     }
 
-    private void OnHostChanged() => Dispatcher.BeginInvoke(ShowConnection);
+    private void OnHostChanged() => Dispatcher.BeginInvoke(ShowTitle);
 
-    private void ShowConnection()
-    {
-        Title = _host.WindowTitle();
-        ConnectionStatus.Text = _host.StatusText();
-    }
+    private void ShowTitle() => Title = _host.WindowTitle();
 }

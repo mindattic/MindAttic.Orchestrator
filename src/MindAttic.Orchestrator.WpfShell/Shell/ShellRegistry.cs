@@ -4,6 +4,13 @@ using MindAttic.Orchestrator.WpfShell.Hosting;
 
 namespace MindAttic.Orchestrator.WpfShell.Shell;
 
+/// <summary>The end of the status bar an item shows at, as <c>align</c> in Electron's statusItems.ts (M.ORCH-T4460).</summary>
+public enum StatusSide
+{
+    Start,
+    End,
+}
+
 /// <summary>
 /// What the shell's modules registered (M.ORCH-T4369): a page per route kind (the <see cref="OrchestratorRoute"/> record a
 /// route is), a panel per name (<see cref="OrchestratorPanels"/>), the status bar's items in order and the commands by name.
@@ -13,7 +20,7 @@ public sealed class ShellRegistry
 {
     private readonly Dictionary<Type, Func<OrchestratorRoute, FrameworkElement>> _pages = [];
     private readonly Dictionary<string, Func<FrameworkElement>> _panels = new(StringComparer.Ordinal);
-    private readonly List<(int Order, Func<FrameworkElement> Create)> _statusItems = [];
+    private readonly List<(StatusSide Side, int Order, Func<FrameworkElement> Create)> _statusItems = [];
     private readonly Dictionary<string, Action> _commands = new(StringComparer.Ordinal);
 
     private ShellRegistry(ShellHost host) => Host = host;
@@ -39,8 +46,9 @@ public sealed class ShellRegistry
     /// <summary>The panel named <paramref name="name"/>.</summary>
     public void Panel(string name, Func<FrameworkElement> create) => _panels.Add(name, create);
 
-    /// <summary>A status bar item; items show left to right by <paramref name="order"/>, then as registered.</summary>
-    public void StatusItem(Func<FrameworkElement> create, int order = 0) => _statusItems.Add((order, create));
+    /// <summary>A status bar item; a side's items show left to right by <paramref name="order"/>, then as registered.</summary>
+    public void StatusItem(Func<FrameworkElement> create, int order = 0, StatusSide side = StatusSide.Start) =>
+        _statusItems.Add((side, order, create));
 
     /// <summary>A command the menus and keys run by <paramref name="name"/>.</summary>
     public void Command(string name, Action run) => _commands.Add(name, run);
@@ -52,9 +60,9 @@ public sealed class ShellRegistry
     /// <summary>A new panel of that name, or null when no module has it.</summary>
     public FrameworkElement? CreatePanel(string name) => _panels.TryGetValue(name, out var create) ? create() : null;
 
-    /// <summary>New status bar items, in the order they show.</summary>
-    public IReadOnlyList<FrameworkElement> CreateStatusItems() =>
-        [.. _statusItems.OrderBy(item => item.Order).Select(item => item.Create())];
+    /// <summary>New status bar items for one side, in the order they show.</summary>
+    public IReadOnlyList<FrameworkElement> CreateStatusItems(StatusSide side) =>
+        [.. _statusItems.Where(item => item.Side == side).OrderBy(item => item.Order).Select(item => item.Create())];
 
     /// <summary>Runs the command; false when no module has it.</summary>
     public bool Run(string name)
