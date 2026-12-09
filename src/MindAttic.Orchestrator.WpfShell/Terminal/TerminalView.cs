@@ -65,6 +65,7 @@ public sealed class TerminalView : UserControl, IDisposable
         GotFocus += (_, e) => { if (ReferenceEquals(e.OriginalSource, this)) _terminal.Focus(); };
         _terminal.Loaded += OnTerminalLoaded;
         TermKeys.Attach(this);
+        TermClipboard.Attach(this, _terminal);
         TermFocus.ScrollUnderCursor(this);
     }
 

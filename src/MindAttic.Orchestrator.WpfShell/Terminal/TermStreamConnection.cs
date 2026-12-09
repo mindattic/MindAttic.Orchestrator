@@ -99,6 +99,9 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
 
     public TermState State { get; private set; } = new(TermStateKind.Connecting);
 
+    /// <summary>The CLI's modes, read from its output: /term forwards no Modes frame (M.ORCH-T4477).</summary>
+    public TermModes Modes { get; } = new();
+
     /// <summary>While set, the renderer's resizes aren't sent: they are it following the session's size.</summary>
     internal bool SuppressResize { get; set; }
 
@@ -232,6 +235,7 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
             if (opened) return;
             opened = true;
             _utf8.Reset();
+            Modes.Reset();
             _escEnded = false;
             if (reattach) Draw("\u001bc" + Win32InputMode);
             SetState(new(TermStateKind.Open));
@@ -239,6 +243,7 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
         stream.Output += bytes =>
         {
             First();
+            Modes.Feed(bytes.Span);
             Emit(bytes.Span);
         };
         stream.Resized += (c, r, owned) =>
