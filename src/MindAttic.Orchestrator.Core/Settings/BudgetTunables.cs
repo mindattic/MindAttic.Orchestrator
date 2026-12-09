@@ -15,12 +15,6 @@ public static class BudgetTunables
     /// <summary><see cref="OrchestratorSettings.LimitCalibrationRecentHits"/>.</summary>
     public static int RecentHits => settings.LimitCalibrationRecentHits > 0 ? settings.LimitCalibrationRecentHits : OrchestratorSettings.DefaultLimitCalibrationRecentHits;
 
-    /// <summary><see cref="OrchestratorSettings.PacePlanKeep"/>.</summary>
-    public static int PacePlanKeep => settings.PacePlanKeep > 0 ? settings.PacePlanKeep : OrchestratorSettings.DefaultPacePlanKeep;
-
-    /// <summary><see cref="OrchestratorSettings.PacePlanReach"/>.</summary>
-    public static double PacePlanReach => settings.PacePlanReach >= 0 ? settings.PacePlanReach : OrchestratorSettings.DefaultPacePlanReach;
-
     /// <summary><see cref="OrchestratorSettings.LoginLockKeepLog"/>.</summary>
     public static int LoginLockKeepLog => settings.LoginLockKeepLog > 0 ? settings.LoginLockKeepLog : OrchestratorSettings.DefaultLoginLockKeepLog;
 

@@ -135,8 +135,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         // Every agent works in its repo's own checkout on main (M.ORCH-T1122), touching only its ticket's files, so a repo
         // runs as many stories at once as its session limit and the pace allow.
         var running = Working.Count;
-        // Weekly-aware (M.ORCH-T666): a ticket must fit the week's room too.
-        var room = settings.WeeklyAwarePacing ? plan.Pace?.FitRoomTokens : plan.Pace?.RoomTokens;
+        var room = plan.Pace?.RoomTokens;
         // How many more the pace pays for, worked out fresh every tick. An agent started in the last control
         // window isn't in the measured draw yet, so it's counted as drawing already; unpaced, the session setting decides.
         var fresh = Working.Count(a => nowUtc - a.StartedUtc < BudgetCalculator.ControlWindow);
@@ -659,8 +658,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         string? self = null, Func<Assignment, bool>? pilotRunning = null, Func<string, string, bool>? stillOpen = null,
         int? cli = null, IReadOnlyDictionary<int, IReadOnlyList<string>>? pilots = null, Func<int, bool>? cliRunning = null,
         IReadOnlyDictionary<int, DateTime>? onSince = null, Func<int, string?>? loginOf = null,
-        IReadOnlyList<LoginRoom>? logins = null, Func<QueueItem, LoginRoom, string?>? redelegate = null, string? login = null,
-        bool canFallBack = false, OrgRouting? orgs = null, MachineTopology? topology = null, Func<QueueItem, string?>? scratchFor = null,
+        string? login = null, OrgRouting? orgs = null, MachineTopology? topology = null, Func<QueueItem, string?>? scratchFor = null,
         Func<string, string, IReadOnlyList<string>>? openPrerequisites = null, Func<QueueItem, string?>? meshClaim = null,
         Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null,
         Func<IReadOnlyList<Mesh.NodeCapacity>>? meshCapacity = null)
@@ -668,65 +666,9 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
         orgs ??= OrgRouting.Load(store, settings);
         openPrerequisites ??= OpenPrerequisites;
-        var (handed, why) = NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
+        return NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
             pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
             openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers, meshCapacity);
-        // Weekly-aware pacing (M.ORCH-T666): what this CLI's login can't fit goes to a login that can, else the fallback login, so
-        // no ticket waits on a full account. Only for a claim (a dry run hands nothing out), and never for a /pacing off CLI,
-        // whose own room isn't held to.
-        if (!claim || unthrottled || redelegate is null || !settings.WeeklyAwarePacing) return (handed, why);
-        var delegated = Redelegate(plan, settings, store, repos, handed, nowUtc, logins ?? [], redelegate, login, canFallBack, self,
-            pilotRunning ?? (a => a.Pilot is { } p && BackgroundAgent.IsRunning(p, a.PilotStartedUtc)), stillOpen ?? StillOpen, cli, orgs,
-            openPrerequisites);
-        return delegated.Count == 0 ? (handed, why) : ([.. handed, .. delegated], why);
-    }
-
-    /// <summary>
-    /// The tickets of <paramref name="repos"/> this CLI could work but its login can't fit (M.ORCH-T666): estimated past what's
-    /// left of its 5-hour room or its week's (<see cref="Pace.FitRoomTokens"/>), or every one while its login is stopped. A ticket assigned to a user (M.ORCH-T668) is never redelegated (<see cref="TicketPins.Redelegable"/>): it
-    /// waits for its user until "Redelegate now" drops its pin. Each goes to the roomiest other signed-in login it fits (<paramref name="logins"/>), one per login per
-    /// call, else, while this CLI runs on a login of its own (<paramref name="canFallBack"/>), to the fallback login, once per
-    /// <see cref="Redelegation.FallbackHold"/>;
-    /// <paramref name="redelegate"/> opens it there (an error, or null once it's open), and its reason is kept for the dashboard.
-    /// </summary>
-    private static List<Handout> Redelegate(SchedulePlan plan, OrchestratorSettings settings, JsonStore store, IReadOnlyList<string> repos,
-        IReadOnlyList<Handout> handed, DateTime nowUtc, IReadOnlyList<LoginRoom> logins, Func<QueueItem, LoginRoom, string?> redelegate,
-        string? login, bool canFallBack, string? self, Func<Assignment, bool> pilotRunning, Func<string, string, bool> stillOpen, int? cli,
-        OrgRouting orgs, Func<string, string, IReadOnlyList<string>> openPrerequisites)
-    {
-        var delegated = new List<Handout>();
-        if (!settings.Allocate || QuietHours.Active(settings.QuietHours, nowUtc.ToLocalTime()) is not null) return delegated;
-        if (cli is { } moving && new Sessions.MoveLocks(store).All().Any(m => m.Pid == moving || (self is not null && m.SessionId == self))) return delegated;
-        var pace = plan.Pace;
-        var closedHere = plan.Stopped;
-        var room = pace?.FitRoomTokens;
-        bool FitsHere(QueueItem q) => !closedHere && (room is not { } left || q.Estimate is not { } e || e.Fresh <= left);
-        var mine = handed.Select(h => h.Item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var elsewhere = plan.Worked.Where(w => !(w.Filed && w.AgentId is null && self is not null && w.SessionId == self))
-            .Select(w => w.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var candidates = plan.Queue.Where(q => Named(repos, q.Repo) && !mine.Contains(q.Id) &&
-            !settings.AllocateSkip.Contains(q.Repo, StringComparer.OrdinalIgnoreCase) && q.RepoPath.Length > 0 &&
-            !q.IsAssigned && !elsewhere.Contains(q.Id) && !(q.Assignment is { } a && pilotRunning(a)) &&
-            q.BlockedBy.Count == 0 && q.MayWork && TicketPins.Redelegable(q) && !plan.OverRepoCap.Contains(q.Repo) && !FitsHere(q) &&
-            orgs.MayTake(q, login)).ToList();
-        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // One to the fallback login at a time: the next waits out its hold rather than piling tabs on it.
-        var fallback = !canFallBack || Redelegation.FallbackHeld(store, nowUtc, settings) ? null : LoginRoom.Fallback;
-        foreach (var item in candidates)
-        {
-            // Only to a login of the ticket's own org (M.ORCH-T753): never another org's member; the API key stays the one fallback.
-            var ofOrg = orgs.Active ? logins.Where(l => l.IsFallback || orgs.OrgOfLogin(l.Email) == orgs.OrgOf(item)) : logins;
-            if (Redelegation.Choose(item, ofOrg, fallback, taken) is not { } to) continue;
-            if (!stillOpen(item.RepoPath, item.Id) || openPrerequisites(item.RepoPath, item.Id).Count > 0) continue;
-            var text = Redelegation.Text(item, login, pace, to);
-            if (redelegate(item, to) is not null) { taken.Add(to.Email ?? Redelegation.FallbackKey); continue; }
-            taken.Add(to.Email ?? Redelegation.FallbackKey);
-            Redelegation.Record(store, item.Id, text, to.IsFallback ? nowUtc : null);
-            var role = Roles.Of(item.Role);
-            delegated.Add(new Handout(item, null, null, ModelChoice.For(item.Ticket, item.Repo, settings, role, Roles.ModelOf(store.Db, role)))
-                { DelegatedTo = to, Delegated = text, Role = role });
-        }
-        return delegated;
     }
 
     /// <summary>The mesh peers with room for more subagents, roomiest first (M.ORCH-T3142): "Omni fits 6, Kepler fits 2". Only a
@@ -817,12 +759,9 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         if (QuietHours.Active(settings.QuietHours, nowUtc.ToLocalTime()) is { } quiet) return ([], $"quiet hours ({quiet}): nothing starts until they end");
         plan = DropClosedClaims(plan, store, stillOpen);
         bool Named(string repo) => Allocate.Named(repos, repo);
-        // Weekly-aware (M.ORCH-T666): a ticket must fit the week's room as well as the 5-hour window's; off, there's none.
-        var weekRoom = unthrottled || !settings.WeeklyAwarePacing ? null : plan.Pace?.WeeklyRoomTokens;
-        static double? Least(double? a, double? b) => a is { } x ? b is { } y ? Math.Min(x, y) : x : b;
-        var room = unthrottled ? null : Least(plan.Pace?.RoomTokens, weekRoom);
+        var room = unthrottled ? null : plan.Pace?.RoomTokens;
         // As the queue judges too big: a reserved ticket against the whole room, the rest against what isn't reserved.
-        double? RoomFor(QueueItem q) => q.Reserved > 0 ? room : unthrottled ? null : Least(plan.RoomForRest, weekRoom) ?? room;
+        double? RoomFor(QueueItem q) => q.Reserved > 0 ? room : unthrottled ? null : plan.RoomForRest ?? room;
         bool TooBigNow(QueueItem q) => RoomFor(q) is { } left && q.Estimate is { } e && e.Fresh > left;
         // Only what the calling CLI filed itself is free to it: the ticket it was started on is its own work (M.ORCH-T328).
         var elsewhere = plan.Worked.Where(w => !(w.Filed && w.AgentId is null && self is not null && w.SessionId == self))

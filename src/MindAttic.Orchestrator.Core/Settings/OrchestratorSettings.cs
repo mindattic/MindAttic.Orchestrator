@@ -78,16 +78,6 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="PaceGuardStartPercent"/>.</summary>
     public const double DefaultPaceGuardStartPercent = 90;
 
-    /// <summary>The weekly use a login with no 5-hour window (a solo Ultra account) is paced to reach by its weekly reset
-    /// (M.ORCH-T1885): a straight line from 0% at the week's start to this at its reset; above it, new subagents start slower
-    /// and tool calls are held. Never past the login's own weekly cutoff. A login with a 5-hour window is left to its cutoffs.
-    /// Not read since M.ORCH-T4540: the line ends at the login's own weekly cutoff (<see cref="WeeklyStopPercent"/>, org limit).</summary>
-    [MeshShared]
-    public double WeeklyPaceTargetPercent { get; init; } = DefaultWeeklyPaceTargetPercent;
-
-    /// <summary>The default <see cref="WeeklyPaceTargetPercent"/>.</summary>
-    public const double DefaultWeeklyPaceTargetPercent = 95;
-
     /// <summary>The points of the 5-hour window one more subagent is assumed to spend before the stop can reach it
     /// (M.ORCH-T959: four subagents started together at 88% burned the window to Claude's 100% in the 7 minutes the 99%
     /// stop needed to land; M.ORCH-T2336 made it a setting).</summary>
@@ -192,43 +182,12 @@ public sealed record OrchestratorSettings
     public const int DefaultLoginClaimMinutes = 3, MaxLoginClaimMinutes = 60;
 
     /// <summary>The percent of an account's week at which its CLIs stop: 100 minus <see cref="WeeklyReservePercent"/>
-    /// (kept to 0–<see cref="MaxWeeklyReservePercent"/>, so a hand-edited value can't stop it at nothing). Weekly-aware pacing
-    /// lands the week on this same line (<see cref="WeeklyAwareTarget"/>, M.ORCH-T680), so on or off it's one line.</summary>
+    /// (kept to 0–<see cref="MaxWeeklyReservePercent"/>, so a hand-edited value can't stop it at nothing).</summary>
     [JsonIgnore]
     public int WeeklyStopPercent => WeeklyStopFor(WeeklyReservePercent);
 
     /// <summary>The weekly stop percent for <paramref name="reservePercent"/>: 100 minus it, the reserve kept to 0–<see cref="MaxWeeklyReservePercent"/>.</summary>
     public static int WeeklyStopFor(int reservePercent) => 100 - Math.Clamp(reservePercent, 0, MaxWeeklyReservePercent);
-
-    /// <summary>Weekly-aware pacing (M.ORCH-T666), per login: each 5-hour window still aims at <see cref="PaceTargetPercent"/>, and
-    /// while a login's week is under <see cref="WeeklyAwareLine"/> nothing else changes. From there the week is taken in
-    /// too, against the login's own weekly reset: a window is held only when the week, spent as it's being spent, would reach
-    /// <see cref="WeeklyAwareTarget"/> before it resets, and then only as far as needed: the week's room spread over the hours
-    /// left, so it lands on its target seconds to minutes before its reset (<see cref="Budget.WeeklyPacing"/>, M.ORCH-T669); scarce
-    /// room goes to higher-priority tickets first; <c>next --claim</c> hands a ticket that doesn't fit what's left to another
-    /// signed-in login with room, else to the fallback login; the week stops at <see cref="WeeklyAwareTarget"/>. Each window's planned and actual end percent is logged
-    /// (<see cref="Budget.PacePlan"/>). Hard-coded off (M.ORCH-T706): the owner's rule is no weekly-aware pacing, ever, so a saved
-    /// value can't turn it back on.</summary>
-    [JsonIgnore]
-    public bool WeeklyAwarePacing => false;
-
-    /// <summary>The week's percent from which weekly-aware pacing takes the week in (M.ORCH-T680); below the weekly target.</summary>
-    [MeshShared]
-    public int WeeklyAwareLinePercent { get; init; } = DefaultWeeklyAwareLinePercent;
-
-    /// <summary>The default <see cref="WeeklyAwareLinePercent"/>.</summary>
-    public const int DefaultWeeklyAwareLinePercent = 75;
-
-    /// <summary>Weekly-aware pacing's numbers, the one place they're read from (M.ORCH-T669), each from the settings
-    /// (M.ORCH-T680): where each week lands and stops, 100 minus <see cref="WeeklyReservePercent"/> (50 to 100; 95 by default),
-    /// the same line as <see cref="WeeklyStopPercent"/>.</summary>
-    [JsonIgnore]
-    public int WeeklyAwareTarget => WeeklyStopPercent;
-
-    /// <summary>The line the week is taken in from, <see cref="WeeklyAwareLinePercent"/> as it applies: a hand-edited value at or
-    /// past the target is held one point under it.</summary>
-    [JsonIgnore]
-    public int WeeklyAwareLine => Math.Clamp(WeeklyAwareLinePercent, 0, WeeklyAwareTarget - 1);
 
     /// <summary>What's wrong with the weekly target as typed (50-100), or null.</summary>
     public static string? WeeklyTargetError(int target) =>
@@ -2486,20 +2445,6 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="LoginLockKeepLog"/>.</summary>
     public const int DefaultLoginLockKeepLog = 200;
 
-    /// <summary>A reading this many points under the plan counts as reaching it (Claude reports whole percents). (M.ORCH-T3235 made it a setting).</summary>
-    [MeshShared]
-    public double PacePlanReach { get; init; } = DefaultPacePlanReach;
-
-    /// <summary>The default <see cref="PacePlanReach"/>.</summary>
-    public const double DefaultPacePlanReach = 0.5;
-
-    /// <summary>The planned-window rows the pace plan keeps: a few weeks of every login's windows. (M.ORCH-T3235 made it a setting).</summary>
-    [MeshShared]
-    public int PacePlanKeep { get; init; } = DefaultPacePlanKeep;
-
-    /// <summary>The default <see cref="PacePlanKeep"/>.</summary>
-    public const int DefaultPacePlanKeep = 400;
-
     /// <summary>How many of the most recent complete limit hits of each kind the learned limit is the median of. (M.ORCH-T3235 made it a setting).</summary>
     [MeshShared]
     public int LimitCalibrationRecentHits { get; init; } = DefaultLimitCalibrationRecentHits;
@@ -2703,12 +2648,6 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="PacerStepSeconds"/>.</summary>
     public const double DefaultPacerStepSeconds = 20;
 
-    /// <summary>The week's points the readings must have risen by before the week-per-5-hour ratio is trusted. (M.ORCH-T3233 made it a setting).</summary>
-    [MeshShared]
-    public double WeeklyMinWeekRise { get; init; } = DefaultWeeklyMinWeekRise;
-
-    /// <summary>The default <see cref="WeeklyMinWeekRise"/>.</summary>
-    public const double DefaultWeeklyMinWeekRise = 1;
 
     /// <summary>Below this reported percent the report is too coarse to size a limit by. (M.ORCH-T3233 made it a setting).</summary>
     [MeshShared]

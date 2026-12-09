@@ -7,7 +7,7 @@ namespace MindAttic.Orchestrator.Scheduling;
 /// <summary>A login a ticket may be redelegated to (M.ORCH-T666): a signed-in per-CLI login, or the fallback login.</summary>
 /// <param name="Email">The per-CLI login's email; null for the fallback login.</param>
 /// <param name="ConfigDir">Its <c>CLAUDE_CONFIG_DIR</c>; null for the fallback login (~/.claude).</param>
-/// <param name="RoomTokens">What a new ticket's estimate must fit there (<see cref="Pace.FitRoomTokens"/>); null when it isn't paced
+/// <param name="RoomTokens">What a new ticket's estimate must fit there (<see cref="Pace.RoomTokens"/>); null when it isn't paced
 /// (the fallback on an API key, or a login with no limit learned yet), which fits anything.</param>
 /// <param name="Headroom">Percent left before its tighter limit, to pick the roomiest first.</param>
 /// <param name="Open">It may start new work now (not stopped).</param>
@@ -32,7 +32,7 @@ public sealed record LoginRoom(string? Email, string? ConfigDir, double? RoomTok
         // The login's own weekly line, as its budget was worked out: the wall while the user lets it past the target (M.ORCH-T694).
         var headroom = Math.Max(0, Math.Min(Math.Clamp(s.PaceTargetPercent, 1, 100) - five, b.WeeklyStopPercent - (b.WeeklyPercent ?? 0)));
         var open = !p.Stop && p.Mode != PaceMode.Over;
-        return new LoginRoom(a.Email, a.Directory, p.IsPaced ? p.FitRoomTokens : null, headroom, open);
+        return new LoginRoom(a.Email, a.Directory, p.IsPaced ? p.RoomTokens : null, headroom, open);
     }
 
     /// <summary>The fallback login (~/.claude): the API key, or whatever it's signed in to, taken to have room.</summary>
@@ -65,10 +65,9 @@ public static class Redelegation
         var why = here switch
         {
             { Stop: true } => "is at its limit",
-            { FitRoomTokens: { } room } => $"has {Formatting.Tokens((long)room)} left, too little for {cost}",
+            { RoomTokens: { } room } => $"has {Formatting.Tokens((long)room)} left, too little for {cost}",
             _ => "has no room for it",
         };
-        if (here?.Weekly is { WeekPercent: { } w }) why += $" (its week at {w.ToString("0", CultureInfo.InvariantCulture)}%)";
         var who = from ?? "this login";
         return to.IsFallback
             ? $"fell back to the API key: {who} {why} and no signed-in login has room"

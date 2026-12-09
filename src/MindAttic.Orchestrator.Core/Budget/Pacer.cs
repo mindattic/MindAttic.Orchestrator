@@ -113,20 +113,6 @@ public sealed record Pace(
     /// <summary>The profile the pace was worked out on (<see cref="OrchestratorSettings.PaceProfile"/>).</summary>
     public string Profile { get; init; } = OrchestratorSettings.LinearProfile;
 
-    /// <summary>Weekly-aware pacing's view of the week (M.ORCH-T666): whether it caps this window and why; null while it's off.</summary>
-    public WeeklyCap? Weekly { get; init; }
-
-    /// <summary>Uncached tokens left before the week reaches its weekly-aware stop (M.ORCH-T666); null while the week isn't
-    /// taken in (the toggle off, the week under its line, or no ratio learned).</summary>
-    public double? WeeklyRoomTokens { get; init; }
-
-    /// <summary>What a new ticket's estimate must fit: the smaller of <see cref="RoomTokens"/> and <see cref="WeeklyRoomTokens"/>.</summary>
-    public double? FitRoomTokens => (RoomTokens, WeeklyRoomTokens) switch
-    {
-        ({ } five, { } week) => Math.Min(five, week),
-        (var five, var week) => five ?? week,
-    };
-
     /// <summary>The memory guard's judgment when this pace was worked out (M.ORCH-T1494); null while it's off.</summary>
     public Activity.MemoryState? Memory { get; init; }
 
@@ -202,10 +188,8 @@ public static class Pacer
     /// <param name="recentDelaySeconds">The agent delay averaged over the recent-rate window (see
     /// <see cref="RateLimitStatusWriter.AgentDelay"/>): what the measured rate was slowed by.</param>
     /// <param name="subagents">Subagents running now across every CLI (the context gate's SubagentStart/Stop marks).</param>
-    /// <param name="week">Weekly-aware pacing's cap on this window (<see cref="WeeklyPacing.Cap"/>, M.ORCH-T666); null while it's
-    /// off, which changes nothing.</param>
     public static Pace Compute(BudgetStatus b, int activeSessions, double? typicalPerSession, OrchestratorSettings s, DateTime nowUtc,
-        double recentDelaySeconds = 0, int subagents = 0, WeeklyCap? week = null)
+        double recentDelaySeconds = 0, int subagents = 0)
     {
         var max = s.MaxConcurrentSessions;
         var recent = b.RecentFreshPerHour;
@@ -247,14 +231,10 @@ public static class Pacer
         }
 
         var windows = new List<(string Name, long Limit, long Used, DateTime StartUtc, DateTime ResetUtc)>();
-        // Weekly-aware (M.ORCH-T669): a window the week caps that the weekly reset cuts short is paced to the weekly reset, not its
-        // own, so its ceiling (all the week has left) is spent as the week resets: the week lands at its stop seconds to minutes
-        // before it, not hours early.
-        DateTime EndOf(DateTime end) => week is { Capped: true, WeekResetUtc: { } weekReset } && weekReset < end && weekReset > nowUtc ? weekReset : end;
         if (!b.BlockLimitIsPeak && b.BlockLimit > 0)
             windows.Add(b.CurrentBlock is { } block
-                ? ("5-hour", b.BlockLimit, block.Usage.Fresh, block.StartUtc, EndOf(block.EndUtc))
-                : ("5-hour", b.BlockLimit, 0, nowUtc, EndOf(nowUtc + BudgetCalculator.BlockLength)));
+                ? ("5-hour", b.BlockLimit, block.Usage.Fresh, block.StartUtc, block.EndUtc)
+                : ("5-hour", b.BlockLimit, 0, nowUtc, nowUtc + BudgetCalculator.BlockLength));
         // The week is shown, never paced: spending each 5-hour window to its target is the goal, and a
         // week-long stretch would hold agents for days. Only a real weekly wall, or Claude's week at the hooks' stop line
         // (both above), stops new work.
@@ -275,10 +255,6 @@ public static class Pacer
             };
 
         var target = Math.Clamp(s.PaceTargetPercent, 1, 100) / 100.0;
-        // Weekly-aware (M.ORCH-T666): a week past its line with less room than this window's share lowers the window's ceiling;
-        // the stop, the room and the rate all follow it, so the week lands at its stop line as it resets.
-        var fiveTarget = target;
-        if (week is { Capped: true, CeilingPercent: { } ceiling }) target = Math.Clamp(ceiling / 100, 0, target);
         var k = s.PaceExponent;
         var (gov, sustainable) = windows
             .Select(w => (w, Rate: SustainableRate(w.Limit, w.Used, target, w.StartUtc, w.ResetUtc, nowUtc, k)))
@@ -315,7 +291,7 @@ public static class Pacer
             PaceMode.Open => $"On pace: {rates}.",
             PaceMode.Throttled => $"Pacing: {rates}; capped at {cap} of {max} sessions.",
             _ => atTarget
-                ? $"Coasting: the {gov.Name} window is at its {(target * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture)}% {(target < fiveTarget ? "ceiling" : "target")} until {Clock(gov.ResetUtc, nowUtc)}; no new sessions."
+                ? $"Coasting: the {gov.Name} window is at its {(target * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture)}% target until {Clock(gov.ResetUtc, nowUtc)}; no new sessions."
                 : sustainable <= 0
                 ? $"Coasting: the {gov.Name} window is ahead of its front-loaded curve; held until the curve catches up (resets {Clock(gov.ResetUtc, nowUtc)})."
                 : $"Coasting: {rates}; not even one more session fits.",
@@ -330,12 +306,7 @@ public static class Pacer
         // A stop Claude's own number doesn't show yet says what it's judged by (M.ORCH-T1110).
         if (atTarget && b.StopBlockPercent is { } judged && b.BlockPercent / 100.0 < target)
             note += $" Claude last reported {b.BlockPercent:0.#}%; the tokens spent since and the next minute's burn put it at {judged:0.#}%.";
-        // Every pace note says weekly-aware pacing is on, and which limit governs (M.ORCH-T666).
-        if (week is not null) note += " " + week.Note;
-        // And what it plans this window and the week to end at, so the curve can be checked against how they end (M.ORCH-T669).
-        if (week is { Plan.Length: > 0 }) note += " (" + char.ToUpperInvariant(week.Plan[0]) + week.Plan[1..] + ".)";
         var room = windows.Min(w => Math.Max(0, w.Limit * target - w.Used));
-        double? weekRoom = week?.WeekRoom5HourPoints is { } points && b.BlockLimit > 0 ? points / 100 * b.BlockLimit : null;
         var demand = Unheld(b.ControlFreshPerHour, recentDelaySeconds, s);
         var allowance = atTarget ? 0 : SubagentAllowance(sustainable, demand, perSession, subagents, s.MaxSubagents);
         return new Pace(mode, cap, sustainable, recent, perSession, gov.Name, gov.ResetUtc, note, agentNote)
@@ -344,7 +315,6 @@ public static class Pacer
             SubagentAllowance = allowance, Subagents = subagents,
             SpareSessions = SpareSessions(sustainable, demand, perSession),
             Stop = atTarget,
-            Weekly = week, WeeklyRoomTokens = weekRoom,
             Profile = s.FrontLoaded ? OrchestratorSettings.FrontLoadedProfile : OrchestratorSettings.LinearProfile,
         };
     }
@@ -408,15 +378,10 @@ public static class Pacer
     /// Where this login's 5-hour window really stops, as a percent of Claude's meter, for <see cref="CapByStopHeadroom"/>
     /// (M.ORCH-T1003: it was handed the hooks' fixed 99%, so at a 90% stop and 84% used it let 5 subagents start, not 2): the
     /// lowest of the hooks' own stop (<see cref="PaceLedger.TargetPercent"/>), the pace target <paramref name="s"/> carries (its
-    /// <see cref="OrchestratorSettings.PaceTargetPercent"/>, a member's own 5-hour cutoff already laid over it) and, while the week
-    /// caps the window, its ceiling. At full precision: nothing here is rounded.
+    /// <see cref="OrchestratorSettings.PaceTargetPercent"/>, a member's own 5-hour cutoff already laid over it). At full precision:
+    /// nothing here is rounded.
     /// </summary>
-    public static double StopPercent(OrchestratorSettings s, WeeklyCap? week = null)
-    {
-        var stop = Math.Min(s.PaceLedgerTargetPercent, Math.Clamp(s.PaceTargetPercent, 1, 100));
-        if (week is { Capped: true, CeilingPercent: { } ceiling }) stop = Math.Min(stop, Math.Max(0, ceiling));
-        return stop;
-    }
+    public static double StopPercent(OrchestratorSettings s) => Math.Min(s.PaceLedgerTargetPercent, Math.Clamp(s.PaceTargetPercent, 1, 100));
 
     /// <summary>
     /// The room under the 5-hour stop limits how many subagents run at once (M.ORCH-T959). The stop is only read at tool calls, and
@@ -639,13 +604,13 @@ public static class Pacer
     /// zeroed here (M.ORCH-T1750: zeroing it let a lone CLI with no subagents to cap run a window from ~20% to 91.6% while its pace
     /// line sat at 34%, all of it under this line, with the UserPromptSubmit hook still saying "run at full speed"), so a burst this
     /// early still slows the CLI's own tool calls instead of coasting unthrottled to the stop. Left as it is at the stop, past a
-    /// limit, unpaced, while the week caps the window, and once either window reaches the line, from where the guards work as
+    /// limit, unpaced, and once either window reaches the line, from where the guards work as
     /// before. Run before <see cref="CapByStopHeadroom"/> and <see cref="CapByMemory"/>, which guard the hard stop and the machine,
     /// not the pace.
     /// </summary>
     public static Pace Dormant(Pace pace, BudgetStatus b, OrchestratorSettings s, int active)
     {
-        if (pace is not { IsPaced: true, Stop: false } || pace.Mode == PaceMode.Over || pace.Weekly is { Capped: true }) return pace;
+        if (pace is not { IsPaced: true, Stop: false } || pace.Mode == PaceMode.Over) return pace;
         // A wall Claude reported, or the week at its stop line, already made the pace Over; a peak-relative window has no real percent.
         if (b.BlockLimitIsPeak || b.AtLimitUntilUtc is not null) return pace;
         var line = Math.Clamp(s.PaceGuardStartPercent, 0, 100);

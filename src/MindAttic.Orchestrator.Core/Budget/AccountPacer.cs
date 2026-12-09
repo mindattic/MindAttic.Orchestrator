@@ -268,9 +268,6 @@ public sealed class AccountPacer
         var recentFrom = now - BudgetCalculator.RecentWindow;
         var active = sessions.Count(s => s.Events.Count > 0 && s.Events[^1].AtUtc >= recentFrom);
         var subagents = state.Marks.Subagents(out var seenThrough);
-        // Weekly-aware pacing (M.ORCH-T666): from its line the week caps this login's window; off, the cap is null and nothing changes.
-        // Held only as far as the week, spent as it's being spent, needs (M.ORCH-T669), against this login's own weekly reset.
-        var week = WeeklyPacing.Cap(budget, WeeklyRatio.Learn(samples, settings), settings, now, WeeklyBurn.PerHour(samples, budget.WeekResetUtc, now));
         // This login's own typical burn, from its own sessions alone (M.ORCH-T1469): never the global login's (or the one it
         // moved from), which could read a much heavier rate onto a fresh or lightly-spent login and make it look like not
         // even one more session fits when the window is barely touched.
@@ -279,14 +276,13 @@ public sealed class AccountPacer
         var clusterSubagents = subagents + (mesh is { Online: true } ? mesh.Others.Sum(r => r.Subagents) : 0);
         // A login with no 5-hour window (Ultra, owner 2026-12-08) gets no 5-hour pace, hold, stop or session cap (M.ORCH-T4543).
         var paceBudget = HasNoFiveHourWindow(state.Plan) ? Pacer.WithoutFiveHour(budget) : budget;
-        var pace = Pacer.Compute(paceBudget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), clusterSubagents, week) with
+        var pace = Pacer.Compute(paceBudget, active, ownTypicalPerSession, settings, now, state.Writer.AgentDelay(now), clusterSubagents) with
         {
             SubagentsSeenThroughUtc = seenThrough,
             SubagentsByCli = state.Marks.AliveSubagents(now).Where(x => x.Cli is not null)
                 .GroupBy(x => x.Cli!.Value).ToDictionary(g => g.Key, g => g.Count()),
         };
-        // A window the week caps is on course for its ceiling, not the 5-hour target: under it, more subagents start only as far as the cap allows.
-        var utilization = UtilizationSeries.Build(samples, budget, week is { Capped: true, CeilingPercent: { } ceiling } ? ceiling : settings.PaceTargetPercent,
+        var utilization = UtilizationSeries.Build(samples, budget, settings.PaceTargetPercent,
             now, settings.PaceExponent, settings.UtilizationMinSpacingSeconds);
         pace = Pacer.UnderTarget(pace, utilization, settings.MaxSubagents);
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
@@ -309,7 +305,7 @@ public sealed class AccountPacer
         pace = Pacer.WeeklySessions(pace, weekly, active);
         pace = Pacer.WeeklyWindDown(pace, weekly, active, settings);
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
-        pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(settings, week), settings);
+        pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(settings), settings);
         // The cluster's allowance split between the machines running this login by demand, the same on every peer; or, with the
         // shared database unreadable, this machine's slice of it and a stop short of each cutoff (M.ORCH-T2571).
         var demand = subagents + active;
@@ -320,7 +316,7 @@ public sealed class AccountPacer
         else if (mesh is not null)
         {
             pace = Orchestrator.Mesh.MeshPace.Offline(pace, mesh.MachinesLastSeen, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent,
-                Pacer.StopPercent(settings, week), ReportedUsage.Usable(reported?.Week, now)?.Percent, settings.WeeklyStopPercent,
+                Pacer.StopPercent(settings), ReportedUsage.Usable(reported?.Week, now)?.Percent, settings.WeeklyStopPercent,
                 fiveMargin, weekMargin);
             cluster = new(false, pace.RecentPerHour / 60, subagents, pace.SubagentAllowance, []);
         }
@@ -342,7 +338,6 @@ public sealed class AccountPacer
             // No statusline on this login has reported lately while it spends (a CLI waiting on its subagents): ask Claude.
             state.Meter?.Tick(ClaudeMeterProbe.SeenAt(reported, samples, now), events, now, samples: samples);
             if (state.Meter is { } probe) Observe(dir, state, probe, sessions.Count, events, now);
-            if (settings.WeeklyAwarePacing) Plan(dir.Email, budget, week, now);
             // This machine's burn on the login, for every peer's cluster pace (M.ORCH-T2570).
             Mesh?.Report(new Orchestrator.Mesh.MeshBurn.Row(Mesh.Machine ?? "", dir.Email, reported?.FiveHour?.Percent, reported?.FiveHour?.ResetUtc,
                 reported?.Week?.Percent, reported?.Week?.ResetUtc, reported?.AtUtc, pace.RecentPerHour / 60, subagents, demand));
@@ -434,27 +429,6 @@ public sealed class AccountPacer
         {
             ReportedUsage.DefaultDb.SaveState(ProbeStateName, json);
             probeRowsWritten = json;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
-    }
-
-    private List<PlannedWindow>? planRows;
-    private string? planWritten;
-
-    /// <summary>Keeps the planned-against-actual log of each login's windows (M.ORCH-T669, <see cref="PacePlan"/>), and says in the
-    /// log how each window ended against its plan as it closes.</summary>
-    private void Plan(string email, BudgetStatus budget, WeeklyCap? week, DateTime now)
-    {
-        try
-        {
-            planRows ??= PacePlan.Load(ReportedUsage.DefaultDb);
-            var closed = new List<string>();
-            if (!PacePlan.Observe(planRows, email, budget, week, now, closed)) return;
-            foreach (var line in closed) ClaudeMeterProbe.Say?.Invoke(Serilog.Events.LogEventLevel.Information, line);
-            var json = PacePlan.Serialize(planRows);
-            if (json == planWritten) return;
-            ReportedUsage.DefaultDb.SaveState(PacePlan.StateName, json);
-            planWritten = json;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
     }

@@ -10,8 +10,8 @@ public sealed record ReportedWindow(double Percent, DateTime ResetUtc);
 /// <summary>One 5-hour report, with the local uncached tokens counted in its window by then.</summary>
 public sealed record UsageSample(DateTime AtUtc, double Percent, DateTime ResetUtc, long WindowFresh)
 {
-    /// <summary>The week's percent in the same report (M.ORCH-T666), to learn how much of the week a 5-hour point costs
-    /// (<see cref="WeeklyRatio"/>); null when it didn't carry one, or for a sample kept before it was recorded.</summary>
+    /// <summary>The week's percent in the same report (M.ORCH-T666), which the week's burn and pace are read from
+    /// (<see cref="WeeklyBurn"/>); null when it didn't carry one, or for a sample kept before it was recorded.</summary>
     public double? WeekPercent { get; init; }
 
     /// <summary>When that week resets; null with <see cref="WeekPercent"/>.</summary>

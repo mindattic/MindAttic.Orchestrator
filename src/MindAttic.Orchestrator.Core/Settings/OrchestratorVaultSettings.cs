@@ -86,12 +86,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100)]
     public double PaceGuardStartPercent { get; set; } = OrchestratorSettings.DefaultPaceGuardStartPercent;
 
-    /// <summary>The weekly use a login with no 5-hour window is paced to reach by its reset (M.ORCH-T1885).</summary>
-    [Setting("Weekly pace target, no 5-hour window (%)", Group = "Pacing", Order = 3,
-        Help = "For a login with no 5-hour window (a solo Ultra account): the weekly use it's paced to reach by its reset, along a straight line. Above the line, new subagents start slower and tool calls are held. Never past the login's weekly cutoff.")]
-    [SettingRange(1, 100)]
-    public double WeeklyPaceTargetPercent { get; set; } = OrchestratorSettings.DefaultWeeklyPaceTargetPercent;
-
     /// <summary>Slash commands whose turns skip every pace gate (no hold, no subagent wait, no stop); their spend still counts.</summary>
     [Setting("Exempt from pacing", Group = "Pacing", Order = 3,
         Help = "Slash commands whose turns skip every pace gate (no hold, no subagent wait, no stop); their spend still counts. Empty exempts none.")]
@@ -108,12 +102,6 @@ public sealed class OrchestratorVaultSettings
         Help = "For a provider other than Claude: its own reported 5-hour use at which dispatching to it holds. 0 means never.")]
     [SettingRange(0, 100)]
     public int ProviderCapPercent { get; set; } = 90;
-
-    /// <summary>Weekly-aware pacing is locked off; kept for when it returns: the week's percent from which it would take the week in.</summary>
-    [Setting("Weekly-aware take-in line (%)", Group = "Pacing", Order = 6,
-        Help = "Weekly-aware pacing is locked off; kept for when it returns: the week's percent from which it would take the week in.")]
-    [SettingRange(0, 100)]
-    public int WeeklyAwareLinePercent { get; set; } = OrchestratorSettings.DefaultWeeklyAwareLinePercent;
 
     /// <summary>Pace profiles are locked to linear; kept for when they return: under 1 bends the curve up early, 1 is a straight line.</summary>
     [Setting("Front-loaded curve exponent", Group = "Pacing", Order = 7,
@@ -1018,18 +1006,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1000000)]
     public int LoginLockKeepLog { get; set; } = OrchestratorSettings.DefaultLoginLockKeepLog;
 
-    /// <summary>A reading this many points under the plan counts as reaching it (Claude reports whole percents).</summary>
-    [Setting("Pace plan reached within (points)", Group = "Pacing", Order = 20,
-        Help = "A meter reading this many points under the plan still counts as reaching it, because Claude reports whole percents.")]
-    [SettingRange(0, 100)]
-    public double PacePlanReach { get; set; } = OrchestratorSettings.DefaultPacePlanReach;
-
-    /// <summary>The planned-window rows the pace plan keeps: a few weeks of every login's windows.</summary>
-    [Setting("Pace plan rows kept", Group = "Pacing", Order = 20,
-        Help = "The planned 5-hour and weekly windows the pace plan keeps, oldest dropped first: a few weeks of every login's windows.")]
-    [SettingRange(1, 1000000)]
-    public int PacePlanKeep { get; set; } = OrchestratorSettings.DefaultPacePlanKeep;
-
     /// <summary>How many of the most recent complete limit hits of each kind the learned limit is the median of.</summary>
     [Setting("Learned limit: recent hits used", Group = "Pacing", Order = 20,
         Help = "The learned 5-hour and weekly limits are the median of this many of the most recent complete limit hits of each kind.")]
@@ -1204,11 +1180,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public double PacerStepSeconds { get; set; } = OrchestratorSettings.DefaultPacerStepSeconds;
 
-    /// <summary>The week's points the readings must have risen by before the week-per-5-hour ratio is trusted.</summary>
-    [Setting("Weekly ratio: smallest week rise (points)", Group = "Pacing", Order = 20,
-        Help = "The week's points the readings must have risen by, with the 5-hour rise, before the week-per-5-hour-point ratio is trusted.")]
-    [SettingRange(0.1, 100)]
-    public double WeeklyMinWeekRise { get; set; } = OrchestratorSettings.DefaultWeeklyMinWeekRise;
 
     /// <summary>Below this reported percent the report is too coarse to size a limit by.</summary>
     [Setting("Limit sizing: smallest percent", Group = "Pacing", Order = 20,
@@ -2738,11 +2709,9 @@ public sealed class OrchestratorVaultSettings
         Pacing = s.Pacing,
         PaceTargetPercent = s.PaceTargetPercent,
         PaceGuardStartPercent = s.PaceGuardStartPercent,
-        WeeklyPaceTargetPercent = s.WeeklyPaceTargetPercent,
         ExemptCommands = [.. s.ExemptCommands ?? []],
         ReportFreshMinutes = s.ReportFreshMinutes,
         ProviderCapPercent = s.ProviderCapPercent,
-        WeeklyAwareLinePercent = s.WeeklyAwareLinePercent,
         PaceCurveK = s.PaceCurveK,
         MaxAgentDelaySeconds = s.MaxAgentDelaySeconds,
         ThrottleStartPercent = s.ThrottleStartPercent,
@@ -2898,8 +2867,6 @@ public sealed class OrchestratorVaultSettings
         TicketCostsKeepDays = s.TicketCostsKeepDays,
         WeeklyAllowanceKeepLog = s.WeeklyAllowanceKeepLog,
         LoginLockKeepLog = s.LoginLockKeepLog,
-        PacePlanReach = s.PacePlanReach,
-        PacePlanKeep = s.PacePlanKeep,
         LimitCalibrationRecentHits = s.LimitCalibrationRecentHits,
         WatchdogRecentMinutes = s.WatchdogRecentMinutes,
         TranscriptHotMinutes = s.TranscriptHotMinutes,
@@ -2929,7 +2896,6 @@ public sealed class OrchestratorVaultSettings
         MilestoneForecastWindowDays = s.MilestoneForecastWindowDays,
         UnderTargetPercent = s.UnderTargetPercent,
         PacerStepSeconds = s.PacerStepSeconds,
-        WeeklyMinWeekRise = s.WeeklyMinWeekRise,
         ReportedMinPercent = s.ReportedMinPercent,
         ReportedMinDeltaPercent = s.ReportedMinDeltaPercent,
         PaceLedgerMinGapPercent = s.PaceLedgerMinGapPercent,
@@ -3217,11 +3183,9 @@ public sealed class OrchestratorVaultSettings
         Pacing = Pacing,
         PaceTargetPercent = PaceTargetPercent,
         PaceGuardStartPercent = PaceGuardStartPercent,
-        WeeklyPaceTargetPercent = WeeklyPaceTargetPercent,
         ExemptCommands = [.. ExemptCommands ?? []],
         ReportFreshMinutes = ReportFreshMinutes,
         ProviderCapPercent = ProviderCapPercent,
-        WeeklyAwareLinePercent = WeeklyAwareLinePercent,
         PaceCurveK = PaceCurveK,
         MaxAgentDelaySeconds = MaxAgentDelaySeconds,
         ThrottleStartPercent = ThrottleStartPercent,
@@ -3377,8 +3341,6 @@ public sealed class OrchestratorVaultSettings
         TicketCostsKeepDays = TicketCostsKeepDays,
         WeeklyAllowanceKeepLog = WeeklyAllowanceKeepLog,
         LoginLockKeepLog = LoginLockKeepLog,
-        PacePlanReach = PacePlanReach,
-        PacePlanKeep = PacePlanKeep,
         LimitCalibrationRecentHits = LimitCalibrationRecentHits,
         WatchdogRecentMinutes = WatchdogRecentMinutes,
         TranscriptHotMinutes = TranscriptHotMinutes,
@@ -3408,7 +3370,6 @@ public sealed class OrchestratorVaultSettings
         MilestoneForecastWindowDays = MilestoneForecastWindowDays,
         UnderTargetPercent = UnderTargetPercent,
         PacerStepSeconds = PacerStepSeconds,
-        WeeklyMinWeekRise = WeeklyMinWeekRise,
         ReportedMinPercent = ReportedMinPercent,
         ReportedMinDeltaPercent = ReportedMinDeltaPercent,
         PaceLedgerMinGapPercent = PaceLedgerMinGapPercent,
