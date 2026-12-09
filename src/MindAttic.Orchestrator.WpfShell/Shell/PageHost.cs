@@ -56,6 +56,8 @@ public sealed class PageHost : Grid
 
     private void Replace(ref FrameworkElement? page, FrameworkElement? with)
     {
+        // A module that keeps one page for many routes (the CLI page) hands back the page shown: it stays where it is.
+        if (ReferenceEquals(page, with)) return;
         if (page is not null)
         {
             Children.Remove(page);

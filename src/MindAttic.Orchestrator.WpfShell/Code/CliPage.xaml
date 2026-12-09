@@ -1,0 +1,11 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.CliPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="CliPage">
+    <!-- cli/{tabId}, as Electron's pages\CliPage.tsx: the picked CLI's terminal, or why there is none. -->
+    <Grid>
+        <Grid x:Name="Views" />
+        <gaps:EmptyState x:Name="Empty" Title="MindAttic Orchestrator" Description="Connecting to the backend..." />
+    </Grid>
+</UserControl>
