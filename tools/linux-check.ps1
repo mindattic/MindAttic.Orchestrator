@@ -1,0 +1,57 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Builds Core, Term, TermHost, Gateway, the Daemon, UiHost, the CLI and Rendezvous for linux-x64 in WSL and records what builds (M.ORCH-T4252).
+
+.DESCRIPTION
+    Runs tools/linux-check.sh inside a WSL distro (needs the .NET SDK there), which builds each project with
+    -r linux-x64 into a folder under the distro's /tmp, and writes a table of project, result, errors and warnings
+    to the output file. Exits 1 when any project fails, 2 when WSL or the distro or its SDK is missing.
+
+.PARAMETER Distro
+    The WSL distro to build in; defaults to Ubuntu.
+
+.PARAMETER Out
+    Where the table is written; defaults to docs\linux-check.md.
+#>
+param(
+    [string]$Distro = 'Ubuntu',
+    [string]$Out
+)
+
+$repo = Split-Path -Parent $PSScriptRoot
+if (-not $Out) { $Out = Join-Path $repo 'docs\linux-check.md' }
+
+function ConvertTo-WslPath([string]$path) {
+    $full = [IO.Path]::GetFullPath($path)
+    '/mnt/' + $full.Substring(0, 1).ToLower() + $full.Substring(2).Replace('\', '/')
+}
+
+$script = ConvertTo-WslPath (Join-Path $PSScriptRoot 'linux-check.sh')
+$wslRepo = ConvertTo-WslPath $repo
+
+$raw = & wsl.exe -d $Distro -- bash -c "tr -d '\r' < '$script' | bash -s -- '$wslRepo'" 2>&1
+$code = $LASTEXITCODE
+$lines = @($raw | ForEach-Object { ([string]$_).Replace([string][char]0, '') })
+
+$rows = @($lines | Where-Object { $_ -match '^RESULT ' } | ForEach-Object { $_.Split(' ') })
+if (-not $rows.Count) {
+    $lines | ForEach-Object { Write-Host $_ }
+    Write-Host "Nothing was built: WSL distro '$Distro' is missing, or has no .NET SDK."
+    exit 2
+}
+
+$md = @(
+    '# Linux build check',
+    '',
+    "linux-x64 in WSL $Distro, $(Get-Date -Format 'yyyy-MM-dd HH:mm'), by tools/linux-check.ps1 (M.ORCH-T4252).",
+    '',
+    '| Project | Result | Errors | Warnings |',
+    '| --- | --- | --- | --- |'
+)
+foreach ($r in $rows) { $md += "| $($r[1]) | $($r[2]) | $($r[3]) | $($r[4]) |" }
+Set-Content -LiteralPath $Out -Value $md -Encoding UTF8
+
+$rows | ForEach-Object { Write-Host ($_ -join ' ') }
+Write-Host "Recorded in $Out"
+if ($code -ne 0) { exit 1 }
