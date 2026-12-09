@@ -20,6 +20,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// going to the peers as HLC edits from the Gateway's <see cref="PeerReplicaSync"/> (M.ORCH-T3913). What the Gateway takes from
 /// the peers it keeps in the replica's row, which this process holds its own copy of, so each pass without a store takes that
 /// row in (<see cref="MeshUiReplica.Sync"/>), and every hint asks for one: a peer's edit has no store revision to compare (M.ORCH-T4154).
+/// Under <c>mesh.transport mindattic</c> no stream is opened (the peers' streams are on their Tailscale URLs) and a hinted pass
+/// with a store takes the kept row in as well, since the rows the Gateway took over the links' ui-sync channel are there (M.ORCH-T4472).
 /// </summary>
 public sealed class MeshUiFollower
 {
@@ -121,6 +123,7 @@ public sealed class MeshUiFollower
                         MeshPoker.PokeUi(rev, replica.Epoch, settings);
                     var (epoch, watermark) = (replica.Epoch, replica.Watermark);
                     var changes = store?.CatchUp() ?? replica.Sync();
+                    if (store is not null && hint && !MeshUiStreamClient.OverTailscale(current)) changes = [.. changes, .. replica.Sync()];
                     self = config?.Machine ?? self;
                     if (latency is not null && watermark > 0 && replica.Epoch == epoch)
                         latency.Record(changes, hint ? MeshUiLatency.Hint : MeshUiLatency.Poll, self);

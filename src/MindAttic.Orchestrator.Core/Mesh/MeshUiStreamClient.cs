@@ -68,10 +68,17 @@ public sealed class MeshUiStreamClient : IDisposable
         });
     }
 
-    /// <summary>The peers a stream is opened to: every gateway remote with a valid name and a peer key.</summary>
+    /// <summary>The peers a stream is opened to: every gateway remote with a valid name and a peer key, and none when
+    /// <c>mesh.transport</c> doesn't reach the peers over Tailscale (M.ORCH-T4472): under <c>mindattic</c> the Gateway carries the
+    /// rows over the links' ui-sync channel into the kept row, and its Absorbed hint has the follower read them there.</summary>
     public static IReadOnlyList<GatewayRemote> Peers(OrchestratorSettings settings) =>
+        !OverTailscale(settings) ? [] :
         [.. settings.Gateway.Remotes.Where(r => r.SealedPeerKey is not null && GatewayRemotes.IsValidName(r.Name))
             .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.First())];
+
+    /// <summary>Whether <c>mesh.transport</c> reaches the peers over Tailscale, where their UI streams are.</summary>
+    public static bool OverTailscale(OrchestratorSettings settings) =>
+        MeshTransportChoice.Kinds(settings.Gateway.MeshTransport).Contains(MeshOverlayKind.Tailscale);
 
     /// <summary>How many links are open now.</summary>
     public int Connected
