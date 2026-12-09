@@ -56,12 +56,12 @@ async function loadOrchestrator(): Promise<OrchestratorParts> {
   return {
     app,
     frame: {
+      title: <WindowTitle />,
       menu: <BadgedMenu />,
       actions: (
         <>
           <PhonePickers />
           <SessionRestore />
-          <WindowTitle />
         </>
       ),
     },
