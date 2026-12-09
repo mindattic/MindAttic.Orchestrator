@@ -1,0 +1,120 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Sidebar.LoginRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:sidebar="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Sidebar"
+             x:Name="Root">
+    <!-- A login's row in the tree (M.ORCH-T4409), as Electron's LoginCard.tsx: its colour, its locked or off badge, its name and
+         what its last remote start or stop said, and its weekly and 5-hour bars. Its DataContext is the tree node. The bars
+         give way before the name, as loginCard.css has them: each is up to 28 wide and shrinks to 8. -->
+    <UserControl.Resources>
+        <Style x:Key="UsageBar" TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource MaProgressBar}">
+            <Setter Property="MinWidth" Value="8" />
+            <Setter Property="Height" Value="5" />
+            <Setter Property="Margin" Value="3,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Value" Value="{Binding Value, Mode=OneWay}" />
+            <Setter Property="Foreground" Value="{DynamicResource MaGood}" />
+            <Setter Property="ToolTip" Value="{Binding Tip}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Tip}" />
+            <EventSetter Event="ToolTipOpening" Handler="OnBarToolTipOpening" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.Tag.Item.Login.ShowBars, ElementName=Root}" Value="True" />
+                        <Condition Binding="{Binding Card.HasCard, ElementName=Root}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="{x:Static sidebar:MaTone.Accent}">
+                    <Setter Property="Foreground" Value="{DynamicResource MaAccent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="{x:Static sidebar:MaTone.Warn}">
+                    <Setter Property="Foreground" Value="{DynamicResource MaWarn}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="BarLabel" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MaMutedText}">
+            <Setter Property="Text" Value="{Binding Label}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip" Value="{Binding Tip}" />
+            <EventSetter Event="ToolTipOpening" Handler="OnBarToolTipOpening" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.Tag.Item.Login.ShowBars, ElementName=Root}" Value="True" />
+                        <Condition Binding="{Binding Card.HasCard, ElementName=Root}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FiveHour" TargetType="{x:Type FrameworkElement}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Card.ShowFiveHour, ElementName=Root}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MaxWidth="31" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MaxWidth="31" />
+        </Grid.ColumnDefinitions>
+        <Border Width="4" Height="16" CornerRadius="2" Margin="0,0,6,0" VerticalAlignment="Center">
+            <Border.Style>
+                <Style TargetType="{x:Type Border}">
+                    <Setter Property="Background" Value="{Binding Card.Colour, ElementName=Root}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Card.Colour, ElementName=Root}" Value="{x:Null}">
+                            <Setter Property="Background" Value="{DynamicResource MaMuted}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+        </Border>
+        <!-- Locked takes the slice's word ("Locked" without one); off, not locked, the idle badge with its word ("Off"). -->
+        <mc:MaBadge Grid.Column="1" Margin="0,0,6,0" VerticalAlignment="Center" Content="{Binding Tag.Item.LightLabel}">
+            <mc:MaBadge.Style>
+                <Style TargetType="{x:Type mc:MaBadge}" BasedOn="{StaticResource {x:Type mc:MaBadge}}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tag.Item.Login.Off}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Setter Property="Glyph" Value="&#xE708;" />
+                            <Setter Property="Foreground" Value="{DynamicResource MaMuted}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Tag.Item.Login.Locked}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Setter Property="Glyph" Value="&#xE72E;" />
+                            <Setter Property="Foreground" Value="{DynamicResource MaBad}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </mc:MaBadge.Style>
+        </mc:MaBadge>
+        <TextBlock Grid.Column="2" Text="{Binding Tag.Item.Label}" MaxWidth="130" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="3" Text="{Binding Tag.Item.Login.Said}" Margin="6,0,0,0" Style="{StaticResource MaMutedText}"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="4" DataContext="{Binding Card.Weekly, ElementName=Root}" Style="{StaticResource BarLabel}" />
+        <ProgressBar Grid.Column="5" DataContext="{Binding Card.Weekly, ElementName=Root}" Style="{StaticResource UsageBar}" />
+        <Border Grid.Column="6" Style="{StaticResource FiveHour}">
+            <TextBlock DataContext="{Binding Card.FiveHour, ElementName=Root}" Style="{StaticResource BarLabel}" />
+        </Border>
+        <Border Grid.Column="7" Style="{StaticResource FiveHour}">
+            <ProgressBar DataContext="{Binding Card.FiveHour, ElementName=Root}" Style="{StaticResource UsageBar}" />
+        </Border>
+    </Grid>
+</UserControl>

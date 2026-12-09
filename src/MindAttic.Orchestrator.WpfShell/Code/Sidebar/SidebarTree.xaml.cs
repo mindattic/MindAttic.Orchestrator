@@ -136,10 +136,10 @@ public partial class SidebarTree : UserControl
     private void OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is not FrameworkElement source || source.Name == MaTreeItem.PartArrow) return;
-        if (source.DataContext is not MaTreeNode { Tag: SidebarRow { Item: { Kind: SidebarRowKind.Login, Login: { } login } } }) return;
         DependencyObject? item = source;
         while (item is not null and not MaTreeItem) item = VisualTreeHelper.GetParent(item);
-        (item as MaTreeItem)?.Focus();
+        if (item is not MaTreeItem { DataContext: MaTreeNode { Tag: SidebarRow { Item: { Kind: SidebarRowKind.Login, Login: { } login } } } } row) return;
+        row.Focus();
         Go(new OrchestratorRoute.Login(login.Email));
         e.Handled = true;
     }

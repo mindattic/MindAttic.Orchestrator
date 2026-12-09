@@ -44,13 +44,20 @@
                                                 <RotateTransform Angle="0" />
                                             </TextBlock.RenderTransform>
                                         </TextBlock>
-                                        <mc:MaStatusLight DockPanel.Dock="Left" Status="{Binding Tag.Item.Light}"
-                                                          Label="{Binding Tag.Item.LightLabel}" Margin="0,0,6,0"
-                                                          VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Tag.Item.Note}" Margin="6,0,0,0"
-                                                   Style="{StaticResource MaMutedText}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Tag.Item.Label}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
+                                        <!-- A login's row is its own control (LoginRow); the others are the light, the name and a note. -->
+                                        <Grid>
+                                            <ContentControl x:Name="Custom" Content="{Binding}" Focusable="False" IsTabStop="False"
+                                                            HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
+                                            <DockPanel x:Name="Plain">
+                                                <mc:MaStatusLight DockPanel.Dock="Left" Status="{Binding Tag.Item.Light}"
+                                                                  Label="{Binding Tag.Item.LightLabel}" Margin="0,0,6,0"
+                                                                  VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Tag.Item.Note}" Margin="6,0,0,0"
+                                                           Style="{StaticResource MaMutedText}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Tag.Item.Label}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Grid>
                                     </DockPanel>
                                 </Border>
                                 <Border x:Name="PART_SelectedBar" Grid.Column="1" Width="3" HorizontalAlignment="Left" Margin="1,4"
@@ -65,6 +72,17 @@
                             <DataTrigger Binding="{Binding Tag.Item.Elbow}" Value="{x:Static sidebar:SidebarElbow.Last}">
                                 <Setter TargetName="Elbow" Property="Visibility" Value="Visible" />
                                 <Setter TargetName="Spine" Property="Grid.RowSpan" Value="1" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Tag.Item.Kind}" Value="{x:Static sidebar:SidebarRowKind.Login}">
+                                <Setter TargetName="Plain" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Custom" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Custom" Property="ContentTemplate">
+                                    <Setter.Value>
+                                        <DataTemplate>
+                                            <sidebar:LoginRow />
+                                        </DataTemplate>
+                                    </Setter.Value>
+                                </Setter>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Tag.Item.Dim}" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
