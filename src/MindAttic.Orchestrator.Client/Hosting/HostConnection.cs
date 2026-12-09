@@ -227,6 +227,18 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
     /// <summary>Opens the host's socket and sends <c>session.hello</c> with the token; keeps the socket when it is answered.</summary>
     private async Task HelloAsync(HostEndpoint endpoint, string token, CancellationToken stop)
     {
+        var socket = await OpenHelloAsync(options, Capabilities, endpoint, token, stop).ConfigureAwait(false);
+        DropSocket();
+        _socket = socket;
+        _token = token;
+    }
+
+    /// <summary>
+    /// Opens <paramref name="endpoint"/>'s socket and sends <c>session.hello</c> with the token; answers the socket once the
+    /// hello is answered. Throws <see cref="TimeoutException"/> past <see cref="BackendOptions.HelloTimeoutMs"/>.
+    /// </summary>
+    internal static async Task<ClientWebSocket> OpenHelloAsync(BackendOptions options, IReadOnlyList<string> capabilities, HostEndpoint endpoint, string token, CancellationToken stop)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
         timeout.CancelAfter(options.HelloTimeoutMs);
         var socket = new ClientWebSocket();
@@ -245,7 +257,7 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
                     ["client"] = options.Client,
                     ["clientVersion"] = (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version?.ToString(3) ?? "0.0.0",
                     ["role"] = options.Role,
-                    ["capabilities"] = new JsonArray([.. Capabilities.Select(c => (JsonNode)c)]),
+                    ["capabilities"] = new JsonArray([.. capabilities.Select(c => (JsonNode)c)]),
                 },
             };
             await socket.SendAsync(Encoding.UTF8.GetBytes(hello.ToJsonString()), WebSocketMessageType.Text, true, timeout.Token).ConfigureAwait(false);
@@ -274,9 +286,7 @@ public sealed class HostConnection(BackendOptions options, ILogger<HostConnectio
             socket.Dispose();
             throw;
         }
-        DropSocket();
-        _socket = socket;
-        _token = token;
+        return socket;
     }
 
     /// <summary>
