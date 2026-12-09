@@ -1,0 +1,59 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Pacing.GuardPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="GuardPanel">
+    <!-- panel/guard, as Electron's selfmanage\GuardPanel.tsx: the guard's level and reading with Hold or Release new work and
+         Reclaim now, then what it holds back, its recent actions and its lines. -->
+    <Grid>
+        <gaps:EmptyState x:Name="Waiting" Title="Memory guard" Description="Waiting for UiHost's guard state." />
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel Margin="16">
+                <DockPanel Margin="0,0,0,12">
+                    <mc:MaButton x:Name="Reclaim" Content="Reclaim now" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,4"
+                                 VerticalAlignment="Center" ToolTip="Run the guard's reclaim pass now" Click="OnReclaim"
+                                 AutomationProperties.AutomationId="GuardReclaim" />
+                    <mc:MaButton x:Name="Hold" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center"
+                                 Click="OnHold" AutomationProperties.AutomationId="GuardHold" />
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Memory guard" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <mc:MaBadge x:Name="Level" Style="{DynamicResource MaTag}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        AutomationProperties.AutomationId="GuardLevel" />
+                        </StackPanel>
+                        <TextBlock x:Name="Reading" TextWrapping="Wrap" Foreground="{DynamicResource MaMuted}"
+                                   AutomationProperties.AutomationId="GuardReading" />
+                        <TextBlock x:Name="Why" TextWrapping="Wrap" Foreground="{DynamicResource MaMuted}" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="GuardWhy" />
+                    </StackPanel>
+                </DockPanel>
+                <mc:MaPanel Title="Held" Margin="0,0,0,12" AutomationProperties.AutomationId="GuardHeld">
+                    <StackPanel x:Name="Held" />
+                </mc:MaPanel>
+                <mc:MaPanel Title="Recent actions" Margin="0,0,0,12" AutomationProperties.AutomationId="GuardActions">
+                    <StackPanel x:Name="Actions" />
+                </mc:MaPanel>
+                <mc:MaPanel Title="Thresholds" AutomationProperties.AutomationId="GuardThresholds">
+                    <StackPanel>
+                        <Grid x:Name="Lines">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="120" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+                        <TextBlock x:Name="Problem" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MaBad}"
+                                   Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"
+                                   AutomationProperties.AutomationId="GuardProblem" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <mc:MaButton x:Name="Revert" Content="Revert" Padding="10,4" IsEnabled="False" Click="OnRevert"
+                                         AutomationProperties.AutomationId="GuardRevert" />
+                            <Button x:Name="Save" Content="Save" Margin="8,0,0,0" Style="{DynamicResource MaPrimaryButton}" Click="OnSave"
+                                    AutomationProperties.AutomationId="GuardSave" />
+                        </StackPanel>
+                    </StackPanel>
+                </mc:MaPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
