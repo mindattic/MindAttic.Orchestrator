@@ -92,6 +92,8 @@ public sealed class StressOptions
 
     /// <summary>How long a started frontend has to open its debugging port, and each DevTools command to answer.</summary>
     public double DriveTimeoutSeconds { get; set; } = 30;
+    /// <summary>How long one start has to paint and to show its first stress- tab, counted from when its page answers.</summary>
+    public double StartupTimeoutSeconds { get; set; } = 60;
     public string ResultsRoot { get; set; } = "";
 
     /// <summary>The settings file read, or null when the defaults stood alone.</summary>
@@ -134,6 +136,7 @@ public sealed class StressOptions
         ("--echo-ms <n>", "input-to-echo p95 that fails a run"),
         ("--stall-ms <n>", "time without an answer that counts as a stall"),
         ("--drive-timeout-seconds <n>", "seconds for a frontend's debugging port, and each command on it"),
+        ("--startup-timeout-seconds <n>", "seconds one start has to paint and show its first stress-N tab"),
         ("--results-root <dir>", @"where results\<utc>\<frontend>\ goes"),
     ];
 
@@ -223,6 +226,7 @@ public sealed class StressOptions
                 case "--echo-ms": ok = Number(value, out var echo); if (ok) Thresholds.EchoMs = echo; break;
                 case "--stall-ms": ok = Number(value, out var stall); if (ok) Thresholds.StallMs = stall; break;
                 case "--drive-timeout-seconds": ok = Number(value, out var drive); if (ok) DriveTimeoutSeconds = drive; break;
+                case "--startup-timeout-seconds": ok = Number(value, out var startup); if (ok) StartupTimeoutSeconds = startup; break;
                 case "--results-root": ResultsRoot = value; break;
                 case "--uihost-file": UiHostFile = value; break;
                 default:
@@ -246,6 +250,7 @@ public sealed class StressOptions
         else if (Frontends.Any(f => !Drive.Frontends.IsEngine(f.Engine))) error = $"a frontend's engine is {Drive.Frontends.Electron} or {Drive.Frontends.WebView2}";
         else if (UiHostFile.Length == 0) error = "uiHostFile is empty";
         else if (DriveTimeoutSeconds <= 0) error = "driveTimeoutSeconds must be above 0";
+        else if (StartupTimeoutSeconds <= 0) error = "startupTimeoutSeconds must be above 0";
         else if (Hosts.Any(h => h.Name.Length == 0 || h.Image.Length == 0)) error = "every host needs a name and an image";
         else if (Scenarios.Count == 0) error = "no scenarios";
         else if (Scenarios.Any(s => s.Name.Length == 0)) error = "every scenario needs a name";

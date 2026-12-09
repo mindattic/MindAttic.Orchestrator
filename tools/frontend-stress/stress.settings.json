@@ -13,6 +13,10 @@
   // A started frontend has this long to open its debugging port, and each DevTools command this long to answer.
   "driveTimeoutSeconds": 30,
 
+  // measure starts each frontend repeats times cold (no host running) and warm (the hosts up). One start has this long,
+  // from when its page answers, to paint and to show its first stress-N tab.
+  "startupTimeoutSeconds": 60,
+
   // The discovery file of the UiHost load starts its fake CLIs on and closes them on; each call waits driveTimeoutSeconds.
   "uiHostFile": "%LOCALAPPDATA%\\MindAttic\\Orchestrator\\uihost.json",
 
