@@ -19,11 +19,12 @@ frontends is the owner's, not the report's.
 |---|---|---|---|
 | Electron | `MindAttic.Orchestrator.Electron.exe` | the shell and renderer are built | [frontends.md](frontends.md), [parity.md](parity.md) |
 | Tauri | `MindAttic.Orchestrator.Tauri.exe` | the shell is built around the same renderer; `/term` and `/chat` relays are separate tickets (M.ORCH-T4170, M.ORCH-T4178) | [frontends.md](frontends.md) section 1 |
-| MAUI + Blazor | `MindAttic.Orchestrator.Maui.exe` | a scaffold that connects; no pages yet | [maui.md](maui.md), [maui-parity.md](maui-parity.md) |
+| WPF shell | `MindAttic.Orchestrator.WpfShell.exe` | the same renderer in WebView2 (M.ORCH-T4578) | [wpf-shell.md](wpf-shell.md) |
+| MAUI | `MindAttic.Orchestrator.Maui.exe` | the same renderer in WinUI's WebView2 (M.ORCH-T4578) | [maui.md](maui.md) |
 
-All three attach to the same UiHost. None runs a CLI or holds dashboard logic, so a difference between them is the cost
-of the shell and the renderer, not of the work. A frontend that cannot yet show the load (MAUI has no pages) is not
-comparable on the loaded rows until it can; the report marks that row "not comparable", not as a number.
+All four attach to the same UiHost and run the same renderer. None runs a CLI or holds dashboard logic, so a difference
+between them is the cost of the shell, not of the work or the pages. A frontend that cannot yet show a load is not
+comparable on that row until it can; the report marks that row "not comparable", not as a number.
 
 ## 2. How a run is made
 

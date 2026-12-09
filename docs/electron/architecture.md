@@ -16,12 +16,15 @@ Epic M.ORCH-T3575 (Electron desktop UI), feature M.ORCH-T3578, story M.ORCH-T357
   macOS and Linux (M.ORCH-T3824). A Linux run of the core proves it is platform-agnostic (M.ORCH-T3934). The web build
   (M.ORCH-T3826) and remote browser and phone clients (M.ORCH-T3820) are parked; the Android and iPad apps
   (M.ORCH-T3827) need the remote-client path and wait with it.
-- **Three frontends, built against that one backend and compared:** Electron + React, `MindAttic.Orchestrator.Electron.exe`
-  (M.ORCH-T3575, T3581); a Tauri 2 shell around the same React renderer, with the .NET hosts as sidecars (M.ORCH-T3911);
-  and MAUI + Blazor Hybrid, `MindAttic.Orchestrator.Maui.exe` (M.ORCH-T3927). A stress test (M.ORCH-T3944) decides which
-  stays, or whether more than one does.
-- **UI only from the kits.** Each frontend's UI is built only from its platform's kit in MindAttic.Components: the
-  Electron kit, the Tauri kit (M.COMP-T502) and the MAUI kit (M.COMP-T503). No app-local one-off controls.
+- **Four frontends, one renderer, one backend (M.ORCH-T4578, 2026-12-09):** Electron, `MindAttic.Orchestrator.Electron.exe`
+  (M.ORCH-T3575); Tauri 2 (M.ORCH-T3911); the WPF shell, `MindAttic.Orchestrator.WpfShell.exe` (M.ORCH-T4333); and the MAUI
+  app, `MindAttic.Orchestrator.Maui.exe` (M.ORCH-T3927). All four host the same React renderer, so they are
+  indistinguishable by construction; each shell supplies only its window and native calls ([frontends.md](frontends.md)).
+  Each stands alone: opened by itself it finds or starts UiHost, which starts the daemon (M.ORCH-T4613). A stress test
+  (M.ORCH-T3944) compares them.
+- **UI only from the kits.** The renderer's UI is built only from the Electron React kit in MindAttic.Components; each
+  shell's window is its platform's shell kit (Electron, Tauri M.COMP-T502, WebView2 for WPF and MAUI). No app-local one-off
+  controls.
 - **CLIs are headless.** A CLI never runs inside a frontend process and never depends on a UI thread. It runs in its own
   host (TermHost for terminals, ChatHost for Claude chats); a frontend attaches to its streams and sends input, and can
   close without stopping anything (section 9).
@@ -112,14 +115,15 @@ The Orchestrator owns:
 | claude.exe | the login's own Claude Code | ChatHost through the SDK (`pathToClaudeCodeExecutable`) | one per open chat | the chat's; ended by `chat.close`, ChatHost exit, or an SDK error | stdio to ChatHost only |
 | TermHost, Daemon, Gateway | unchanged | as today | as today | as today; a redeploy never stops a TermHost (ORCH-LAW-8) | as today |
 
-**Frontends.** The diagram and table show the Electron frontend. The other two take the place of the top box and attach
-to the same UiHost and ChatHost sockets with the same hello; nothing below the top box changes.
+**Frontends.** The diagram and table show the Electron frontend. The other three take the place of the top box and attach
+to the same UiHost sockets with the same hello; nothing below the top box changes.
 
-| Frontend | Exe | UI | Kit (MindAttic.Components) | Ticket |
+| Frontend | Exe (installed in) | UI | Shell kit (MindAttic.Components) | Ticket |
 |---|---|---|---|---|
-| Electron + React | `MindAttic.Orchestrator.Electron.exe` | the React renderer | Electron kit | M.ORCH-T3575, T3581 |
-| Tauri 2 shell | (named by its feature) | the same React renderer; the .NET hosts run as sidecars | Tauri kit (M.COMP-T502) | M.ORCH-T3911 |
-| MAUI + Blazor Hybrid | `MindAttic.Orchestrator.Maui.exe` | Blazor pages, a second UI codebase, built slice by slice | MAUI kit (M.COMP-T503) | M.ORCH-T3927 |
+| Electron | `MindAttic.Orchestrator.Electron.exe` (`Electron\`) | the React renderer | Electron kit | M.ORCH-T3575 |
+| Tauri 2 | `MindAttic.Orchestrator.Tauri.exe` (`Tauri\`) | the same renderer in the system's WebView2; the Rust shell relays to UiHost | Tauri kit (M.COMP-T502) | M.ORCH-T3911 |
+| WPF shell | `MindAttic.Orchestrator.WpfShell.exe` (`WpfShell\`) | the same renderer in WebView2 | WPF WebShell kit | M.ORCH-T4333, T4578 |
+| MAUI | `MindAttic.Orchestrator.Maui.exe` (`Maui\`) | the same renderer in WinUI's WebView2 | MAUI WebShell kit | M.ORCH-T3927, T4578 |
 
 More than one frontend can run at the same time on one machine, and the WPF dashboard beside them until it is retired
 (section 10). All read the same DashboardModel state from Core services and the mesh replica, so a change in one shows
@@ -295,8 +299,8 @@ SnowCrash and Omni.
 
 - Ticket screens: the Tickets tab holds the full tickets app (M.ORCH-T3822), beside Code and Flow (M.ORCH-T3821) as the
   three top-level tabs (M.ORCH-T3828).
-- The other two frontends, Tauri 2 (M.ORCH-T3911) and MAUI + Blazor Hybrid (M.ORCH-T3927), held to the same parity
-  checklist and compared by the stress test (M.ORCH-T3944).
+- The other three frontends, Tauri 2 (M.ORCH-T3911), the WPF shell (M.ORCH-T4333) and MAUI (M.ORCH-T3927), all on the one
+  renderer since M.ORCH-T4578, checked side by side (M.ORCH-T4584) and compared by the stress test (M.ORCH-T3944).
 - macOS and Linux (M.ORCH-T3824, T3934).
 
 **Parked:** the web app (M.ORCH-T3826), remote browser and phone clients (M.ORCH-T3820) and the Android and iPad apps

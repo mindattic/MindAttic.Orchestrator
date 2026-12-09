@@ -1,5 +1,9 @@
 # MAUI parity map
 
+> **Retired (M.ORCH-T4596).** Since 2026-12-09 (M.ORCH-T4578) the MAUI app shows the same React renderer as Electron, so
+> there are no MAUI pages to build and this per-page map is history. What the app is now: [maui.md](maui.md). Parity of
+> the four frontends is checked side by side under M.ORCH-T4584. The text below is kept as it was on 2026-12-08.
+
 One row for each area of the Electron renderer (`src/MindAttic.Orchestrator.Electron/src/renderer`): the Electron kit
 controls it uses, the MAUI kit component the MAUI app needs in their place, the slices and `cmd.*` methods it calls, and
 the task under feature M.ORCH-T3927 that builds it. `no task yet` means no ticket covers it; one has to be filed.
