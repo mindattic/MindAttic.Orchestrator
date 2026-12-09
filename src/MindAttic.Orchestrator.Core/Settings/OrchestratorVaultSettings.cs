@@ -3802,6 +3802,11 @@ public sealed class OrchestratorGatewayVaultSettings
     [SettingChoices(Term.MeshTransportChoice.Tailscale, Term.MeshTransportChoice.MindAttic, Term.MeshTransportChoice.Both)]
     public string MeshTransport { get; set; } = Term.MeshTransportChoice.Default;
 
+    /// <summary>Whether this node forbids Tailscale (M.ORCH-T4439); per node, like the rest of these.</summary>
+    [Setting("Forbid Tailscale", Group = "Gateway", Order = 2,
+        Help = "Off by default. On, this machine is to use no Tailscale address or name (100.64.0.0/10, fd7a:115c:a1e0::/48, *.ts.net) for the mesh; the gateway is told so when it starts.")]
+    public bool MeshForbidTailscale { get; set; }
+
     /// <summary>The TCP port the gateway listens on.</summary>
     [Setting("Port", Group = "Gateway", Order = 3)]
     [SettingRange(1, 65535)]
@@ -3868,6 +3873,7 @@ public sealed class OrchestratorGatewayVaultSettings
         Bind = g.Bind,
         MeshOverlay = Term.MeshOverlayChoice.Normalize(g.MeshOverlay) ?? Term.MeshOverlayChoice.Default,
         MeshTransport = Term.MeshTransportChoice.Normalize(g.MeshTransport) ?? Term.MeshTransportChoice.Default,
+        MeshForbidTailscale = g.MeshForbidTailscale,
         Port = g.Port,
         CertPath = g.CertPath,
         CertThumbprint = g.CertThumbprint,
@@ -3888,6 +3894,7 @@ public sealed class OrchestratorGatewayVaultSettings
         Bind = string.IsNullOrWhiteSpace(Bind) ? g.Bind : Bind,
         MeshOverlay = Term.MeshOverlayChoice.Normalize(MeshOverlay) ?? g.MeshOverlay,
         MeshTransport = Term.MeshTransportChoice.Normalize(MeshTransport) ?? g.MeshTransport,
+        MeshForbidTailscale = MeshForbidTailscale,
         Port = Port,
         CertPath = string.IsNullOrWhiteSpace(CertPath) ? null : CertPath,
         CertThumbprint = string.IsNullOrWhiteSpace(CertThumbprint) ? null : CertThumbprint,

@@ -66,6 +66,36 @@ public static class MeshOverlayChoice
     /// <summary>Whether <paramref name="ip"/> lies in the range of any overlay <paramref name="choice"/> selects.</summary>
     public static bool IsOverlayAddress(string? choice, IPAddress ip) => Kinds(choice).Any(k => InRange(k, ip));
 
+    /// <summary>Whether this node forbids Tailscale (M.ORCH-T4439): the per-node <c>MeshForbidTailscale</c> setting, off by default,
+    /// set once by each process at start (the gateway from <c>--mesh-forbid-tailscale</c>).</summary>
+    public static bool ForbidTailscale { get; set; }
+
+    /// <summary>Whether <paramref name="ip"/> is a Tailscale address: 100.64.0.0/10 or fd7a:115c:a1e0::/48; pure, no I/O.</summary>
+    public static bool IsTailscale(IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (ip.AddressFamily == AddressFamily.InterNetwork) return InRange(MeshOverlayKind.Tailscale, ip);
+        if (ip.AddressFamily != AddressFamily.InterNetworkV6) return false;
+        var a = ip.GetAddressBytes();
+        return a[0] == 0xfd && a[1] == 0x7a && a[2] == 0x11 && a[3] == 0x5c && a[4] == 0xa1 && a[5] == 0xe0;
+    }
+
+    /// <summary>Whether <paramref name="hostOrAddress"/> (an address, a host name, or either with a port or in a URL) names Tailscale:
+    /// a Tailscale address or a MagicDNS name under ts.net; pure, no I/O.</summary>
+    public static bool IsTailscale(string? hostOrAddress)
+    {
+        var text = hostOrAddress?.Trim() ?? "";
+        if (text.Length == 0) return false;
+        if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Host.Length > 0) text = uri.Host;
+        text = text.Trim('[', ']');
+        if (IPAddress.TryParse(text, out var ip)) return IsTailscale(ip);
+        var colon = text.LastIndexOf(':');
+        var host = (colon > 0 ? text[..colon] : text).Trim('[', ']');
+        if (IPAddress.TryParse(host, out ip)) return IsTailscale(ip);
+        host = host.TrimEnd('.');
+        return host.Equals("ts.net", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static IMeshOverlay? mindAtticMesh, mindAtticTransport;
 
     /// <summary>Registers the MindAttic.Mesh implementation (M.ORCH-T3390) or the MindAttic transport's (M.ORCH-T3706); until then

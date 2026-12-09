@@ -22,6 +22,10 @@ public sealed record GatewaySettings
     /// <c>mindattic</c> or <c>both</c> (<see cref="Term.MeshTransportChoice"/>).</summary>
     public string MeshTransport { get; init; } = Term.MeshTransportChoice.Default;
 
+    /// <summary>Whether this node forbids Tailscale (M.ORCH-T4439), off by default: the gateway gets it as
+    /// <c>--mesh-forbid-tailscale on</c> and holds it in <see cref="Term.MeshOverlayChoice.ForbidTailscale"/>.</summary>
+    public bool MeshForbidTailscale { get; init; }
+
     /// <summary>The addresses in <see cref="Bind"/>, trimmed, without blanks.</summary>
     public static IReadOnlyList<string> BindList(string? bind) =>
         (bind ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -124,6 +128,7 @@ public sealed record GatewaySettings
             args.AddRange(["--ui-stream-timeout-seconds", Math.Clamp(UiStreamTimeoutSeconds, 1, MaxUiStreamTimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (UiFollowPollMs != DefaultUiFollowPollMs)
             args.AddRange(["--ui-follow-poll-ms", Math.Clamp(UiFollowPollMs, MinUiFollowPollMs, MaxUiFollowPollMs).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        if (MeshForbidTailscale) args.AddRange(["--mesh-forbid-tailscale", "on"]);
         if (MeshLinks is { } l && l != Mesh.Transport.PeerLinkOptions.Default)
         {
             static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);

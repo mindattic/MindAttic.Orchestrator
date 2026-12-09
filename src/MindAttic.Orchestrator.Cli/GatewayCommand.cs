@@ -28,6 +28,10 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         [Description("How this machine reaches its mesh peers (mesh.transport): tailscale (default), mindattic, or both (the MindAttic transport first, Tailscale as the fallback).")]
         public string? Transport { get; init; }
 
+        [CommandOption("--forbid-tailscale <ON_OFF>")]
+        [Description("on: this machine uses no Tailscale address or name (100.64.0.0/10, fd7a:115c:a1e0::/48, *.ts.net) for the mesh; off (default) allows it.")]
+        public string? ForbidTailscale { get; init; }
+
         [CommandOption("--port <PORT>")]
         public int? Port { get; init; }
 
@@ -83,6 +87,11 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
             { AnsiConsole.MarkupLine($"[red]--transport is one of {string.Join(", ", MeshTransportChoice.Names)}.[/]"); return 1; }
             g = g with { MeshTransport = chosen };
         }
+        if (settings.ForbidTailscale is { } forbid)
+        {
+            if (forbid.Trim().ToLowerInvariant() is not ("on" or "off")) { AnsiConsole.MarkupLine("[red]--forbid-tailscale is on or off.[/]"); return 1; }
+            g = g with { MeshForbidTailscale = forbid.Trim().Equals("on", StringComparison.OrdinalIgnoreCase) };
+        }
         if (settings.Port is { } port)
         {
             if (port is < 1 or > 65535) { AnsiConsole.MarkupLine("[red]--port is 1 to 65535.[/]"); return 1; }
@@ -111,6 +120,7 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
         AnsiConsole.MarkupLine($"Mesh overlay: {Markup.Escape(MeshOverlayChoice.Normalize(g.MeshOverlay) ?? g.MeshOverlay)}" +
                                (settings.Overlay is not null && g.Enabled ? " [grey](orchestrator mesh serve rebinds the gateway on its addresses)[/]" : ""));
         AnsiConsole.MarkupLine($"Mesh transport: {Markup.Escape(MeshTransportChoice.Normalize(g.MeshTransport) ?? g.MeshTransport)}");
+        AnsiConsole.MarkupLine($"Forbid Tailscale: {(g.MeshForbidTailscale ? "[yellow]on[/]" : "off")}");
         AnsiConsole.MarkupLine("Certificate: " + Markup.Escape(
             !string.IsNullOrWhiteSpace(g.CertThumbprint) ? $"thumbprint {g.CertThumbprint}"
             : !string.IsNullOrWhiteSpace(g.CertPath) ? g.CertPath

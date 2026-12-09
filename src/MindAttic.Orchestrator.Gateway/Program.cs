@@ -11,6 +11,7 @@ if (options is null || options.Command == "help")
     return options is null ? 2 : 0;
 }
 
+MeshOverlayChoice.ForbidTailscale = options.MeshForbidTailscale;
 var log = new GatewayLog(options.Command == "serve" ? options.DataDir : null);
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>
     log.Write($"unhandled exception (terminating={e.IsTerminating}): {(e.ExceptionObject as Exception)?.GetType().Name}: {(e.ExceptionObject as Exception)?.Message}");
@@ -182,6 +183,9 @@ try
     {
         var roster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
         GatewayTermChannel.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses);
+        // M.ORCH-T4459: and call the routes a peer key may call over their links' gateway channels, replayed on loopback as that peer.
+        GatewayPeerHttp.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses,
+            options.ListenAddresses().FirstOrDefault(IPAddress.IsLoopback) ?? IPAddress.Loopback, options.Port, pin);
     }
 
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
@@ -207,7 +211,7 @@ try
         // Whatever a previous run left: nobody is attached yet.
         watchers.Reset();
         log.Write($"gateway {GatewayApp.Version} listening on https://{options.Bind}:{options.Port} for {options.Owner}, certificate " +
-                  $"{(options.UsesDevCert ? "self-signed dev" : "configured")} SHA-256 {pin}");
+                  $"{(options.UsesDevCert ? "self-signed dev" : "configured")} SHA-256 {pin}, Tailscale {(MeshOverlayChoice.ForbidTailscale ? "forbidden" : "allowed")}");
     });
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
     await app.RunAsync().ConfigureAwait(false);

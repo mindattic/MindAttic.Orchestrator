@@ -48,6 +48,7 @@ internal sealed record GatewayOptions
           --mesh-file-stall-seconds <n>   a mesh file transfer waits on its next message, 5 to 3600 (default 60)
           --mesh-deploy-max-mb <n>        largest build the deploy channel brings here, in MB, 16 to 65536 (default 4096)
           --mesh-deploy-timeout-minutes <n>  a build's install here may take, 5 to 240 (default 30)
+          --mesh-forbid-tailscale on|off  this node uses no Tailscale address or name for the mesh (default off)
           Mesh links run only on a node enrolled in the mesh (orchestrator mesh join).
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
@@ -153,6 +154,9 @@ internal sealed record GatewayOptions
         new(TimeSpan.FromSeconds(MeshPunchTimeoutSeconds), TimeSpan.FromSeconds(MeshDirectRetrySeconds), TimeSpan.FromMilliseconds(MeshPunchProbeMs),
             MeshPunchPort, MindAttic.Orchestrator.Mesh.Transport.RendezvousRegistry.MaxCandidates));
 
+    /// <summary>The daemon's <c>MeshForbidTailscale</c> (M.ORCH-T4439); the process holds it in <see cref="MeshOverlayChoice.ForbidTailscale"/>.</summary>
+    public bool MeshForbidTailscale { get; init; }
+
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
     public int? Minutes { get; init; }
@@ -257,6 +261,7 @@ internal sealed record GatewayOptions
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
                 case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;
                 case "--mesh-lan-discovery" when value is "on" or "off": o = o with { MeshLanDiscovery = value == "on" }; break;
+                case "--mesh-forbid-tailscale" when value is "on" or "off": o = o with { MeshForbidTailscale = value == "on" }; break;
                 case "--mesh-lan-announce-seconds" when int.TryParse(value, out var la) && la is >= 1 and <= 3600: o = o with { MeshLanAnnounceSeconds = la }; break;
                 case "--mesh-punch-timeout-seconds" when int.TryParse(value, out var pt) && pt is >= 1 and <= 120: o = o with { MeshPunchTimeoutSeconds = pt }; break;
                 case "--mesh-direct-retry-seconds" when int.TryParse(value, out var dr) && dr is >= 5 and <= 3600: o = o with { MeshDirectRetrySeconds = dr }; break;
