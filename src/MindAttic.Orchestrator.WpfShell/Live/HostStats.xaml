@@ -1,0 +1,14 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Live.HostStats"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="HostStats">
+    <!-- panel/hostStats, as Electron's HostStats.tsx: this machine's Resources card, then a card per mesh node with its RAM
+         and CPU trend; "Connecting to the backend..." until the slice arrives. -->
+    <Grid>
+        <gaps:EmptyState x:Name="Connecting" Title="Host stats" Description="Connecting to the backend..." />
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel x:Name="Cards" Margin="16" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>
