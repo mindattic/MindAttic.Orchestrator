@@ -19,6 +19,9 @@ internal static class CallerRoles
     /// <summary>The MAUI app (M.ORCH-T4163); a frontend with <see cref="Electron"/>'s rights.</summary>
     public const string Maui = "maui";
 
+    /// <summary>The WPF shell (M.ORCH-T4333); a frontend with <see cref="Electron"/>'s rights.</summary>
+    public const string WpfShell = "wpfshell";
+
     /// <summary>The Node ChatHost running the Agent SDK.</summary>
     public const string ChatHost = "chathost";
 

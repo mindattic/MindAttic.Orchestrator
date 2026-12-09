@@ -23,6 +23,11 @@
     <PackageReference Include="MindAttic.Components.Wpf" Version="50.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The UiHost protocol client every .NET frontend shares; the shell's only project reference. -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
+  </ItemGroup>
+
   <!-- M.ORCH-T1888: N.0.0, N = 1 + the commits since OrchestratorVersionBase that touch src\. release.ps1, building from a
        git archive, passes OrchestratorVersion itself (counted on the commit it ships); version.ps1 prints the same number. -->
   <Target Name="OrchestratorVersionFromGit" BeforeTargets="GetAssemblyVersion" Condition="'$(OrchestratorVersion)' == ''">

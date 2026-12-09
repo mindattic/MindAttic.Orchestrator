@@ -24,6 +24,8 @@
             <Grid x:Name="SidebarHost" Grid.Column="0" />
             <Grid x:Name="PageHost" Grid.Column="1" />
         </Grid>
-        <Grid x:Name="StatusBarHost" Grid.Row="3" />
+        <Grid x:Name="StatusBarHost" Grid.Row="3">
+            <TextBlock x:Name="ConnectionStatus" Margin="8,2" TextTrimming="CharacterEllipsis" />
+        </Grid>
     </Grid>
 </Window>
