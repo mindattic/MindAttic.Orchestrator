@@ -92,6 +92,20 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
             if (forbid.Trim().ToLowerInvariant() is not ("on" or "off")) { AnsiConsole.MarkupLine("[red]--forbid-tailscale is on or off.[/]"); return 1; }
             g = g with { MeshForbidTailscale = forbid.Trim().Equals("on", StringComparison.OrdinalIgnoreCase) };
         }
+        // M.ORCH-T4548: a choice that uses Tailscale is refused while the machine forbids it.
+        if (g.MeshForbidTailscale)
+        {
+            if (settings.Overlay is not null && g.MeshOverlay is MeshOverlayChoice.Tailscale or MeshOverlayChoice.Both)
+            {
+                AnsiConsole.MarkupLine($"[red]--overlay {g.MeshOverlay} uses Tailscale, and this machine forbids Tailscale (MeshForbidTailscale); choose {MeshOverlayChoice.MindAtticMesh}, or turn it off with --forbid-tailscale off.[/]");
+                return 1;
+            }
+            if (settings.Transport is not null && g.MeshTransport is MeshTransportChoice.Tailscale or MeshTransportChoice.Both)
+            {
+                AnsiConsole.MarkupLine($"[red]--transport {g.MeshTransport} uses Tailscale, and this machine forbids Tailscale (MeshForbidTailscale); choose {MeshTransportChoice.MindAttic}, or turn it off with --forbid-tailscale off.[/]");
+                return 1;
+            }
+        }
         if (settings.Port is { } port)
         {
             if (port is < 1 or > 65535) { AnsiConsole.MarkupLine("[red]--port is 1 to 65535.[/]"); return 1; }

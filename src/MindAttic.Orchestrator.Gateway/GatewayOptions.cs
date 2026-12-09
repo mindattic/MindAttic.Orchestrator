@@ -196,15 +196,34 @@ internal sealed record GatewayOptions
     /// <summary>The addresses Kestrel listens on: <see cref="BindAddresses"/>, plus loopback when none of them already covers it,
     /// so the local dashboard and CLIs still reach a gateway bound to overlay addresses (M.ORCH-T2559). While
     /// <see cref="MeshForbidTailscale"/> is on a Tailscale address is dropped (M.ORCH-T4441), so a gateway bound to its Tailscale
-    /// address and loopback listens on loopback only.</summary>
+    /// address and loopback listens on loopback only. A wildcard (0.0.0.0 or ::) would still take connections on the Tailscale
+    /// interface, so while it is on a wildcard becomes each address this machine has now (0.0.0.0 its IPv4 ones, :: which Kestrel
+    /// listens on dual-mode, its IPv4 and IPv6 ones), minus Tailscale's and IPv6 link-local ones (M.ORCH-T4548); an interface that
+    /// comes up later isn't listened on until the gateway restarts.</summary>
     public IReadOnlyList<IPAddress> ListenAddresses()
     {
         var bound = BindAddresses;
-        var list = bound.Where(a => !MeshForbidTailscale || !MeshOverlayChoice.IsTailscale(a)).ToList();
+        var list = new List<IPAddress>();
+        foreach (var a in bound)
+        {
+            IReadOnlyList<IPAddress> expanded = !MeshForbidTailscale ? [a] : a.Equals(IPAddress.Any) ? LocalAddresses(ipv6: false)
+                : a.Equals(IPAddress.IPv6Any) ? LocalAddresses(ipv6: true) : [a];
+            foreach (var e in expanded)
+                if (!(MeshForbidTailscale && MeshOverlayChoice.IsTailscale(e)) && !list.Contains(e)) list.Add(e);
+        }
         if (bound.Count > 0 && !list.Any(a => IPAddress.IsLoopback(a) || a.Equals(IPAddress.Any) || a.Equals(IPAddress.IPv6Any)))
             list.Add(IPAddress.Loopback);
         return list;
     }
+
+    /// <summary>The IPv4 (and with <paramref name="ipv6"/> the IPv6) unicast addresses on this machine's interfaces that are up, IPv6
+    /// link-local left out.</summary>
+    private static IReadOnlyList<IPAddress> LocalAddresses(bool ipv6) =>
+        [.. System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses.Select(u => u.Address))
+            .Where(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                         || ipv6 && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && !ip.IsIPv6LinkLocal)];
 
     public static GatewayOptions? Parse(IReadOnlyList<string> args, out string error)
     {

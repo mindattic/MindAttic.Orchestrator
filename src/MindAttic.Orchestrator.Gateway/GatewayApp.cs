@@ -1335,6 +1335,13 @@ internal static class GatewayApp
         if (g.MeshLink is not { } links) { http.Response.StatusCode = StatusCodes.Status404NotFound; return; }
         if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = StatusCodes.Status400BadRequest; return; }
         var from = http.Connection.RemoteIpAddress ?? IPAddress.None;
+        // M.ORCH-T4548: as PeerConnectionManager.Adopt does for a QUIC link (M.ORCH-T4440); Core's WssPeerLink has no remote address.
+        if (MeshOverlayChoice.ForbidTailscale && MeshOverlayChoice.IsTailscale(from))
+        {
+            g.Log.Write($"mesh link from {from} refused: it is a Tailscale address, and this node forbids Tailscale (MeshForbidTailscale)");
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
         if (!g.Throttle.TryBegin(from, out var attempt)) { http.Response.StatusCode = StatusCodes.Status429TooManyRequests; return; }
         var socket = await http.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext
         {
