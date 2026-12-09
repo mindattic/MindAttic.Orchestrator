@@ -110,6 +110,17 @@ pub fn native_capabilities() -> Value {
     json!({ "hostInstructions": on, "desktopPin": on, "timelapse": on, "adminShell": on })
 }
 
+/// The orchestrator:// link this start's command line holds, handed out once (M.ORCH-T4171), as Electron's
+/// takeDeepLink: the page routes it, and a later start's link reaches the page as the kit's second-instance event.
+#[tauri::command]
+pub fn launch_link() -> Option<String> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return None;
+    }
+    std::env::args().skip(1).find(|arg| arg.len() <= 2048 && arg.to_ascii_lowercase().starts_with("orchestrator://"))
+}
+
 /// Carries out the HostInstruction `instruction`; answers why it couldn't, or null once done.
 #[tauri::command]
 pub fn carry_out(instruction: Value) -> Option<String> {

@@ -8,6 +8,7 @@
     "core:window:allow-set-title",
     "mindattic:default",
     "allow-native-capabilities",
+    "allow-launch-link",
     "allow-carry-out",
     "allow-open-admin-shell",
     "allow-window-handle",

@@ -5,6 +5,7 @@ import { createBridge } from "@mindattic/electron-react";
 import { setWindowTitle, tauriShell } from "@mindattic/tauri-shell";
 import { mountOrchestrator } from "../../MindAttic.Orchestrator.Electron/src/renderer/mount";
 import { setOrchestratorNative } from "../../MindAttic.Orchestrator.Electron/src/renderer/native";
+import { withDeepLinks } from "./tauriDeepLinks";
 import { tauriNative } from "./tauriNative";
 import { tauriOpenStream } from "./tauriStreams";
 import { tauriTransport } from "./tauriTransport";
@@ -13,7 +14,8 @@ import { tauriTransport } from "./tauriTransport";
 // and the Bridge through the shell's relay, which holds UiHost's token (M.ORCH-T4168).
 // The terminal page opens its stream with window.mindattic.openStream, which the shell answers here (M.ORCH-T4170).
 (globalThis as { mindattic?: { readonly openStream: typeof tauriOpenStream } }).mindattic = { openStream: tauriOpenStream };
-const shell = await tauriShell();
+// M.ORCH-T4171: orchestrator:// links, the start's and each a second start hands over, route as in Electron.
+const shell = withDeepLinks(await tauriShell());
 void mountOrchestrator({
   shell,
   native: await tauriNative(setOrchestratorNative),
