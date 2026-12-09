@@ -29,7 +29,8 @@ public static class TermSocket
     /// <summary>The session can't be reached: no live host serves it.</summary>
     public const int NoSessionCode = 4404;
 
-    /// <summary>How long reaching the session's pipe may take, as <c>RelayConnection.ConnectPipeAsync</c>.</summary>
+    /// <summary>How long reaching the session's pipe may take, as <c>RelayConnection.ConnectPipeAsync</c>; a peer machine's
+    /// tab takes <see cref="PeerTabStream.ConnectTimeout"/> instead.</summary>
     public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>This node in a Flow id (docs/electron/flow.md section 1): its mesh NodeId, the machine's name outside a mesh.</summary>
@@ -113,7 +114,7 @@ public static class TermSocket
         try
         {
             using var connecting = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            connecting.CancelAfter(ConnectTimeout);
+            connecting.CancelAfter((model is null ? null : PeerTabStream.ConnectTimeout(model, request.SessionId)) ?? ConnectTimeout);
             // Another mesh machine's CLI opened as a tab here streams through that machine's gateway (M.ORCH-T4128).
             if (model is not null) opened = await PeerTabStream.ConnectAsync(model, request.SessionId, connecting.Token, peerConnect);
             host = opened?.Stream ?? await connect(request.SessionId, connecting.Token);
@@ -125,12 +126,13 @@ public static class TermSocket
             return;
         }
 
-        // One edge pair per attach (M.ORCH-T3928): the page's socket and the session's pipe, gone with the attach.
+        // One edge pair per attach (M.ORCH-T3928): the page's socket and the session's pipe, gone with the attach. A peer's
+        // session is named on its own machine, as this machine's remote names it (MeshHttpFlow does the same).
         var flow = services.GetService<FlowRegistry>() ?? FlowRegistry.Process;
         var attach = Guid.NewGuid().ToString("N")[..8];
         var uiHost = $"p:{node.Value}:uihost";
         var pageEdge = FlowEdgeId.Of("term", $"p:{node.Value}:renderer", uiHost, $"{request.SessionId}:{attach}");
-        var pipeEdge = FlowEdgeId.Of("term-pipe", uiHost, $"p:{node.Value}:term:{request.SessionId}", attach);
+        var pipeEdge = FlowEdgeId.Of("term-pipe", uiHost, $"p:{opened?.Node ?? node.Value}:term:{opened?.SessionId ?? request.SessionId}", attach);
         var peer = opened?.Owner;
         try
         {
@@ -140,11 +142,12 @@ public static class TermSocket
             var attached = new TermAttach(socket, host, page, flow.Counter(pipeEdge))
             {
                 Watch = opened?.Watch == true,
+                Peer = opened?.Node,
                 PendingInputMaxBytes = opened is null ? 0 : model!.Store.LoadSettings().MirrorPendingInputMaxBytes,
                 // A peer's stream that dropped is opened again while its tab keeps attaching; the one before is let go first.
                 Reattach = opened is null ? null : async c =>
                 {
-                    if (await PeerTabStream.ReattachAsync(model!, request.SessionId, ConnectTimeout, c, peerConnect) is not { } next) return null;
+                    if (await PeerTabStream.ReattachAsync(model!, request.SessionId, c, peerConnect) is not { } next) return null;
                     await host.DisposeAsync();
                     peer?.Dispose();
                     (host, peer) = (next.Stream, next.Owner);

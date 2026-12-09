@@ -39,7 +39,8 @@ public sealed record TermAttachRequest(string Token, string SessionId, ushort Co
 /// to host: binary as Input, <c>{type:"resize",cols,rows}</c> as Resize. Nothing about the host's wire changes.
 /// <paramref name="page"/> counts each WebSocket message and <paramref name="pipe"/> each host frame, sent and received as the
 /// UiHost sees them (M.ORCH-T3928). With <see cref="Reattach"/> (a peer machine's CLI, M.ORCH-T4211) a host stream that drops is
-/// opened again and greeted with a new Hello, as WPF's mirrored tab does, the keys typed meanwhile held and sent after it.
+/// opened again and greeted with a new Hello, as WPF's mirrored tab does, the keys typed meanwhile held and sent after it;
+/// the page is told, as output in its pane, that it is reconnecting and when the held keys passed their bound (M.ORCH-T4248).
 /// </summary>
 internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? page = null, FlowCounter? pipe = null)
 {
@@ -64,8 +65,22 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
     /// <c>MirrorPendingInputMaxBytes</c> setting); past it none of them is sent.</summary>
     public int PendingInputMaxBytes { get; init; }
 
-    // Writes to the host and what is held while it is down, one at a time.
+    /// <summary>The machine the session is on, as the reconnecting notice names it; null says "the session".</summary>
+    public string? Peer { get; init; }
+
+    /// <summary>What the page shows while the host's stream is opened again, as <c>RelayConnection.ReconnectingNotice</c>.</summary>
+    internal static string ReconnectingNotice(string? peer) =>
+        Notice($"Reconnecting to {(string.IsNullOrWhiteSpace(peer) ? "the session" : peer.Trim())}…");
+
+    /// <summary>What the page shows once keys typed while the stream is down pass <paramref name="maxBytes"/>, as
+    /// <c>RelayConnection.HoldInput</c>'s.</summary>
+    internal static string DroppedNotice(int maxBytes) => Notice($"Keys typed while reconnecting passed {maxBytes} bytes: none of them will be sent.");
+
+    private static string Notice(string text) => $"\r\n\u001b[33m{text}\u001b[0m\r\n";
+
+    // Writes to the host and what is held while it is down, one at a time; so are the page's messages, which both directions send.
     private readonly SemaphoreSlim hostGate = new(1, 1);
+    private readonly SemaphoreSlim pageGate = new(1, 1);
     private readonly MemoryStream held = new();
     private bool down, overflowed, exited;
     private ushort cols = DefaultCols, rows = DefaultRows;
@@ -111,6 +126,7 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
         await hostGate.WaitAsync(ct).ConfigureAwait(false);
         down = true;
         hostGate.Release();
+        await SendBinaryAsync(Encoding.UTF8.GetBytes(ReconnectingNotice(Peer)), ct).ConfigureAwait(false);
         if (await Reattach!(ct).ConfigureAwait(false) is not { } next) return false;
         await hostGate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -214,6 +230,7 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
                 overflowed = true;
                 held.SetLength(0);
                 OrchestratorLog.For(UiHostOptions.Component).Information("Keys typed into a peer's terminal while its stream was down passed {Bytes} bytes; dropped", PendingInputMaxBytes);
+                await SendBinaryAsync(Encoding.UTF8.GetBytes(DroppedNotice(PendingInputMaxBytes)), ct).ConfigureAwait(false);
             }
         }
         finally { hostGate.Release(); }
@@ -241,12 +258,17 @@ internal sealed class TermAttach(WebSocket socket, Stream host, FlowCounter? pag
         return host.WriteAsync(frame, ct);
     }
 
-    private Task SendTextAsync(JsonObject message, CancellationToken ct) => SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, ct).AsTask();
+    private Task SendTextAsync(JsonObject message, CancellationToken ct) => SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, ct);
 
-    private ValueTask SendAsync(ReadOnlyMemory<byte> bytes, WebSocketMessageType type, CancellationToken ct)
+    private async Task SendAsync(ReadOnlyMemory<byte> bytes, WebSocketMessageType type, CancellationToken ct)
     {
-        page?.Sent(bytes.Length);
-        return socket.SendAsync(bytes, type, true, ct);
+        await pageGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            page?.Sent(bytes.Length);
+            await socket.SendAsync(bytes, type, true, ct).ConfigureAwait(false);
+        }
+        finally { pageGate.Release(); }
     }
 
     private async Task SendBinaryAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct)

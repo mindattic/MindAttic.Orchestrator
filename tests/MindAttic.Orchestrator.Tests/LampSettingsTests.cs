@@ -502,6 +502,8 @@ public sealed class LampSettingsTests
         Case("mirrorCheckTimeoutSeconds", s => s with { MirrorCheckTimeoutSeconds = 31 }, 31, v => v.MirrorCheckTimeoutSeconds = 3, 3, s => s.MirrorCheckTimeoutSeconds),
         Case("mirrorEchoMaxMs", s => s with { MirrorEchoMaxMs = 2001 }, 2001, v => v.MirrorEchoMaxMs = 3, 3, s => s.MirrorEchoMaxMs),
         Case("mirrorPendingInputMaxBytes", s => s with { MirrorPendingInputMaxBytes = 4097 }, 4097, v => v.MirrorPendingInputMaxBytes = 3, 3, s => s.MirrorPendingInputMaxBytes),
+        Case("peerTermConnectTimeoutSeconds", s => s with { PeerTermConnectTimeoutSeconds = 8 }, 8, v => v.PeerTermConnectTimeoutSeconds = 12, 12, s => s.PeerTermConnectTimeoutSeconds),
+        Case("peerTermReattachSeconds", s => s with { PeerTermReattachSeconds = 9 }, 9, v => v.PeerTermReattachSeconds = 2, 2, s => s.PeerTermReattachSeconds),
         Case("allocateSettleMinutes", s => s with { AllocateSettleMinutes = 13 }, 13, v => v.AllocateSettleMinutes = 3, 3, s => s.AllocateSettleMinutes),
         Case("coolOffMinClis", s => s with { CoolOffMinClis = 3 }, 3, v => v.CoolOffMinClis = 5, 5, s => s.CoolOffMinClis),
         Case("screenUsageTailChars", s => s with { ScreenUsageTailChars = 24577 }, 24577, v => v.ScreenUsageTailChars = 24578, 24578, s => s.ScreenUsageTailChars),

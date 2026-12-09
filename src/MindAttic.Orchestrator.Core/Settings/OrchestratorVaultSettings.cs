@@ -837,6 +837,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1048576)]
     public int MirrorPendingInputMaxBytes { get; set; } = 4096;
 
+    /// <summary>Seconds one try at opening a peer tab's stream may take (M.ORCH-T4248).</summary>
+    [Setting("Peer tab connect timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds one try at opening another machine's CLI as a tab here may take, through that machine's gateway (the direct link first, then Tailscale, both within it): the first connect and each try again after its stream dropped.")]
+    [SettingRange(1, 120)]
+    public int PeerTermConnectTimeoutSeconds { get; set; } = 5;
+
+    /// <summary>Seconds a peer tab whose stream dropped waits before trying again without a mesh read (M.ORCH-T4248).</summary>
+    [Setting("Peer tab reattach (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a peer tab whose stream dropped waits before it tries to open it again, when no mesh read came sooner; a mesh read always brings a try. 0 tries only after each mesh read.")]
+    [SettingRange(0, 3600)]
+    public int PeerTermReattachSeconds { get; set; } = 5;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -2843,6 +2855,8 @@ public sealed class OrchestratorVaultSettings
         PresenceIdleMinutes = s.PresenceIdleMinutes,
         PresenceExpirySeconds = s.PresenceExpirySeconds,
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
+        PeerTermConnectTimeoutSeconds = s.PeerTermConnectTimeoutSeconds,
+        PeerTermReattachSeconds = s.PeerTermReattachSeconds,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -3318,6 +3332,8 @@ public sealed class OrchestratorVaultSettings
         PresenceIdleMinutes = PresenceIdleMinutes,
         PresenceExpirySeconds = PresenceExpirySeconds,
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
+        PeerTermConnectTimeoutSeconds = PeerTermConnectTimeoutSeconds,
+        PeerTermReattachSeconds = PeerTermReattachSeconds,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

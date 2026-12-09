@@ -16,8 +16,14 @@ public static class PeerTabStream
     /// and the transport setting.</summary>
     public sealed record Target(GatewayRemote Remote, string SessionId, bool Watch, string? Transport);
 
-    /// <summary>An open stream, what must be let go once it closes, and whether it was opened to only watch.</summary>
-    public sealed record Opened(Stream Stream, IDisposable Owner, bool Watch = false);
+    /// <summary>An open stream, what must be let go once it closes, whether it was opened to only watch, and the machine it
+    /// reaches, as its gateway is named here, with the session's id there.</summary>
+    public sealed record Opened(Stream Stream, IDisposable Owner, bool Watch = false, string? Node = null, string? SessionId = null);
+
+    /// <summary>How long one try at opening tab <paramref name="tabId"/>'s stream may take (the
+    /// <c>PeerTermConnectTimeoutSeconds</c> setting); null when it isn't a peer machine's tab.</summary>
+    public static TimeSpan? ConnectTimeout(DashboardModel model, string tabId) =>
+        model.Tabs.Get(tabId) is { Node: not null } ? TimeSpan.FromSeconds(Math.Max(1, model.Store.LoadSettings().PeerTermConnectTimeoutSeconds)) : null;
 
     /// <summary>Tab <paramref name="tabId"/>'s target; null when it isn't a peer machine's tab (no such tab, or one of this
     /// machine's). Throws <see cref="IOException"/> when no gateway to its machine is paired here.</summary>
@@ -42,7 +48,7 @@ public static class PeerTabStream
         Func<Target, CancellationToken, Task<Opened>>? connect = null)
     {
         if (Of(model, tabId) is not { } target) return null;
-        try { return await (connect ?? ((t, c) => OverGatewayAsync(model, t, c)))(target, ct).ConfigureAwait(false) with { Watch = target.Watch }; }
+        try { return await (connect ?? ((t, c) => OverGatewayAsync(model, t, c)))(target, ct).ConfigureAwait(false) with { Watch = target.Watch, Node = target.Remote.Name, SessionId = target.SessionId }; }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException and not IOException)
         {
             throw new IOException(ex.Message, ex);
@@ -61,21 +67,24 @@ public static class PeerTabStream
     }
 
     /// <summary>Opens tab <paramref name="tabId"/>'s stream again after it dropped: one try after each mesh read
-    /// (<see cref="MeshFeed.Passed"/>) while <see cref="Keeps"/> holds, each given <paramref name="timeout"/>. Null once the tab
-    /// no longer keeps attaching.</summary>
-    public static async Task<Opened?> ReattachAsync(DashboardModel model, string tabId, TimeSpan timeout, CancellationToken ct,
+    /// (<see cref="MeshFeed.Passed"/>), or once the <c>PeerTermReattachSeconds</c> setting passed without one (0: never, only
+    /// after a read), while <see cref="Keeps"/> holds on the last read's sources, each try given <see cref="ConnectTimeout"/>.
+    /// Null once the tab no longer keeps attaching.</summary>
+    public static async Task<Opened?> ReattachAsync(DashboardModel model, string tabId, CancellationToken ct,
         Func<Target, CancellationToken, Task<Opened>>? connect = null)
     {
         while (true)
         {
+            var sooner = model.Store.LoadSettings().PeerTermReattachSeconds;
             var passed = new TaskCompletionSource<MeshDashboardRead>(TaskCreationOptions.RunContinuationsAsynchronously);
             void Read(MeshDashboardRead read) => passed.TrySetResult(read);
             model.MeshFeed.Passed += Read;
-            try
-            {
-                if (!Keeps(model, tabId, (await passed.Task.WaitAsync(ct).ConfigureAwait(false)).Sources)) return null;
-            }
+            MeshDashboardRead? last;
+            try { last = await passed.Task.WaitAsync(sooner > 0 ? TimeSpan.FromSeconds(sooner) : Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false); }
+            catch (TimeoutException) { last = model.MeshFeed.Last; }
             finally { model.MeshFeed.Passed -= Read; }
+            if (last is not null && !Keeps(model, tabId, last.Sources)) return null;
+            if (ConnectTimeout(model, tabId) is not { } timeout) return null;
             using var trying = CancellationTokenSource.CreateLinkedTokenSource(ct);
             trying.CancelAfter(timeout);
             try { return await ConnectAsync(model, tabId, trying.Token, connect).ConfigureAwait(false); }

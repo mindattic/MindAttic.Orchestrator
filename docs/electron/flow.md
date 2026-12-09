@@ -73,7 +73,7 @@ An edge has a source, a target, a kind and, for a mesh link, its channels. Ids a
 | `term` | renderer > uihost, one per terminal page | `/term` (`TermSocket.Path`), binary |
 | `chat` | renderer > chathost | `/chat`, JSON-RPC 2.0 |
 | `log` | chathost or electron-main > uihost | `log.write` on `/ui` |
-| `term-pipe` | uihost > termhost, one per attached session | the TermHost relay (`UiHost/Term/TermAttach.cs`) |
+| `term-pipe` | uihost > termhost, one per attached session | the TermHost relay (`UiHost/Term/TermAttach.cs`). For another mesh machine's CLI opened as a tab here the far end is that machine's termhost, `p:<peer>:term:<its session id there>`, the peer named as its gateway remote is here (as the `mesh` edge over Tailscale names it), since the stream goes through its gateway (M.ORCH-T4248) |
 | `viewer` | a viewer (TermViewer, the WPF TerminalView, a peer's term-stream) > termhost | TermHost's viewer links; counted by the host for all its viewers together and reported on its `term-session` messages (`Core/Flow/TermFlow.cs`: `viewer:p:<nodeId>:viewers>p:<nodeId>:term:<sessionId>`) |
 | `cli` | termhost > its CLI, one per hosted session | the CLI's own pipe (its ConPTY), counted by the host and reported the same way (`cli:p:<nodeId>:term:<sessionId>>p:<nodeId>:term:<sessionId>:cli`); a host that reports no totals has neither edge: unknown, not zero |
 | `bus` | daemon, gateway, uihost > the app bus | `Core/Status/AppBus.cs` |

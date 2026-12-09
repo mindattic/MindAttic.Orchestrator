@@ -791,6 +791,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MirrorPendingInputMaxBytes { get; init; } = 4096;
 
+    /// <summary>Seconds one try at opening a peer tab's stream through its machine's gateway may take, the first and each again after a drop (M.ORCH-T4248).</summary>
+    [MeshShared]
+    public int PeerTermConnectTimeoutSeconds { get; init; } = 5;
+
+    /// <summary>Seconds a peer tab whose stream dropped waits before trying again without a mesh read; 0 tries only after each mesh read (M.ORCH-T4248).</summary>
+    [MeshShared]
+    public int PeerTermReattachSeconds { get; init; } = 5;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     [MeshShared]
     public string DefaultProvider { get; init; } = "Claude";
