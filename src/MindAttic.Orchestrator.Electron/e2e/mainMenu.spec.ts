@@ -57,6 +57,7 @@ const enabled = {
     "Settings",
     "Dashboard window",
     "Quick Save All",
+    "Quick Load All",
     "About",
   ],
   Git: ["Commit and push projects…", "Refresh projects", "Commit + push all dirty projects…"],
@@ -64,10 +65,10 @@ const enabled = {
   Shells: ["Command Prompt (Admin)", "PowerShell (Admin)", "Restart Daemon"],
 } as const;
 
-// Team Wall and Quick Load All are still pending; Quicksave shown CLI and Project settings need a CLI's page shown, and the
-// fake host's roster has none. Nothing here is clicked: Quick Save All and the rest act on real CLIs.
+// Team Wall is still pending; Quicksave shown CLI and Project settings need a CLI's page shown, and the
+// fake host's roster has none. Nothing here is clicked: Quick Save All, Quick Load All and the rest act on real CLIs.
 const disabled = {
-  Dashboard: ["Team Wall", "Quicksave shown CLI", "Quick Load All"],
+  Dashboard: ["Team Wall", "Quicksave shown CLI"],
   Settings: ["Project settings"],
 } as const;
 

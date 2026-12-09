@@ -15,7 +15,6 @@ import { setProviderChoices, type ProviderPick } from "./providers";
  */
 export const pendingReasons = {
   teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
-  quickLoadAll: "Quick Load All still runs in WPF's dashboard only (M.ORCH-T4082).",
 } as const;
 
 /** Dashboard > About's version line, as WPF's AboutText: "v884 (Release)", or undefined before host.info arrives. */
@@ -39,6 +38,7 @@ interface MenuCalls {
   readonly ticketsApp: () => Promise<boolean>;
   readonly restartDaemon: () => Promise<boolean>;
   readonly quickSaveAll: () => Promise<boolean>;
+  readonly quickLoadAll: () => Promise<boolean>;
   readonly vault: () => Promise<boolean>;
   readonly pick: (pick: ProviderPick) => Promise<boolean>;
   readonly loadProviders: () => Promise<void>;
@@ -64,6 +64,9 @@ export const restartDaemon = (): Promise<boolean> => calls?.restartDaemon() ?? P
 
 /** Dashboard > Quick Save All: cmd.sessions.quickSaveAll, which Core runs and reports in a toast; false when one is running. */
 export const quickSaveAll = (): Promise<boolean> => calls?.quickSaveAll() ?? Promise.resolve(notConnected());
+
+/** Dashboard > Quick Load All: cmd.sessions.quickLoadAll, which Core runs and reports in a toast; false when one is running. */
+export const quickLoadAll = (): Promise<boolean> => calls?.quickLoadAll() ?? Promise.resolve(notConnected());
 
 /** Settings > Vault: cmd.settings.openVault, MindAttic.Vault.Desktop at the Orchestrator tab; says so when it didn't open. */
 export async function openVault(): Promise<boolean> {
@@ -135,6 +138,7 @@ export function MainMenuHost() {
   const ticketsApp = host.useHostCall("cmd.tickets.app");
   const daemon = host.useHostCall("cmd.daemon.restart");
   const saveAll = host.useHostCall("cmd.sessions.quickSaveAll");
+  const loadAll = host.useHostCall("cmd.sessions.quickLoadAll");
   const vault = host.useHostCall("cmd.settings.openVault");
   const { call: listProviders } = host.useHostCall("cmd.providers.list");
   const { call: setDefault } = host.useHostCall("cmd.providers.setDefault");
@@ -163,6 +167,7 @@ export function MainMenuHost() {
       ticketsApp: () => ticketsApp.call({}).then(carryOut),
       restartDaemon: () => daemon.call({}).then((ok) => ok === true),
       quickSaveAll: () => saveAll.call({}).then((ok) => ok === true),
+      quickLoadAll: () => loadAll.call({}).then((ok) => ok === true),
       vault: () => vault.call({}).then((ok) => ok === true),
       pick: (pick) =>
         (pick.call === "setDefault"
@@ -177,6 +182,6 @@ export function MainMenuHost() {
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, daemon, saveAll, vault, setDefault, setModel, loadProviders, projectSettings, projects]);
+  }, [roadmap, ticketsApp, daemon, saveAll, loadAll, vault, setDefault, setModel, loadProviders, projectSettings, projects]);
   return null;
 }

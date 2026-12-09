@@ -6,7 +6,8 @@ import { aboutVersion, pendingReasons } from "../src/renderer/app/mainMenu.tsx";
 
 void test("every disabled item's reason names what it waits on", () => {
   for (const reason of Object.values(pendingReasons)) assert.match(reason, /\.$/);
-  assert.match(pendingReasons.quickLoadAll, /M\.ORCH-T4082/);
+  assert.match(pendingReasons.teamWall, /M\.ORCH-T3738/);
+  assert.equal("quickLoadAll" in pendingReasons, false);
   assert.equal("quickSaveAll" in pendingReasons, false);
   assert.equal("vault" in pendingReasons, false);
   assert.equal("projectSettings" in pendingReasons, false);

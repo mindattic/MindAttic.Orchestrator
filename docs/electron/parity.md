@@ -19,7 +19,7 @@ named below that were written with their commits are written, not run.
   (M.ORCH-T4290, 980010a0), the Claude session id on the open-CLI seam so a saved tab reopens with `claude --resume`
   (M.ORCH-T4292, f05ef2be), peer CLIs mirrored as tabs while `MeshMirrorPeerTabs` is on (M.ORCH-T4181, 6c592ae6), and
   `cmd.allocate.set` reaching the other mesh machines' CLIs through `POST /mesh/allocate` (M.ORCH-T4293, eb753b41).
-  Not done: Electron's Quick Load All menu item stays disabled (M.ORCH-T4300), and each person's last tab is not
+  Not done: each person's last tab is not
   reselected at start (M.ORCH-T4302).
 - Daemon test runs: suite runs have a memory ceiling (`MainTestsMemoryCeilingGb`, default 16, 0 is off) and are the first
   thing the memory guard ends (M.ORCH-T4312, bc10bbe0). The setting `MainTestsEnabled` (default true, mesh-shared;
@@ -78,7 +78,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 35 | `PlansModal` and Roadmap | xaml `PlansModal`, Dashboard menu Plans and Roadmap | M.ORCH-T3606 |
 | 36 | `NotificationsModal` | xaml `NotificationsModal` | M.ORCH-T3604 |
 | 37 | About message box (version, Debug or Release) | `MainWindow.MainMenu.cs` `ShowAbout`, `AboutText`, `VersionedTitle` | M.ORCH-T3612 |
-| 38 | Quick Save All and Quick Load All confirm and elapsed-time report | cs `RunQuickAllAsync` | none for the confirm and elapsed-time report; Quick Load All is in Core and toasts what it did (M.ORCH-T4112), its Electron menu item stays disabled (M.ORCH-T4300) |
+| 38 | Quick Save All and Quick Load All confirm and elapsed-time report | cs `RunQuickAllAsync` | none for the confirm and elapsed-time report; Quick Load All is in Core and toasts what it did (M.ORCH-T4112), which Electron's menu item calls (M.ORCH-T4300) |
 
 ### Menus
 
@@ -92,7 +92,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 44 | Dashboard > Open Tickets | `MainWindow.MainMenu.cs` `OpenTicketsAppCommand` | M.ORCH-T3905 |
 | 45 | Dashboard > User Management | `MainWindow.MainMenu.cs` | M.ORCH-T3745 |
 | 46 | Dashboard > Settings | `MainWindow.MainMenu.cs` | M.ORCH-T3748 |
-| 47 | Dashboard > Quick Save All, Quicksave shown CLI, Quick Load All | `MainWindow.MainMenu.cs` | M.ORCH-T4113 (Quicksave shown CLI), M.ORCH-T4082 (Quick Load All runs in Core, M.ORCH-T4112; the item is still disabled, M.ORCH-T4300) |
+| 47 | Dashboard > Quick Save All, Quicksave shown CLI, Quick Load All | `MainWindow.MainMenu.cs` | M.ORCH-T4113 (Quicksave shown CLI), M.ORCH-T4082 (Quick Load All runs in Core, M.ORCH-T4112; the item calls it, M.ORCH-T4300) |
 | 48 | Dashboard > About | `MainWindow.MainMenu.cs` | M.ORCH-T3612 |
 | 49 | Projects > Open Project... | `MainWindow.MainMenu.cs`, cs `ShowOpenProjectWindow` | M.ORCH-T3742 |
 | 50 | Git > Commit and push projects... | `MainWindow.MainMenu.cs`, cs `OpenCommitProjects` | M.ORCH-T3744 |
