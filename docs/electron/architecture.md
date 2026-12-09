@@ -326,5 +326,5 @@ The values in brackets are defaults.
 | [cross-platform.md](cross-platform.md) | every Windows-only use and the plan for the platform seams | M.ORCH-T3878, T3879, T3881, T3910 | audit of Core and hosts written; scripts and the plan to come |
 | tickets-tab.md | how the full tickets app runs inside the Orchestrator without a second copy | M.ORCH-T3870 | to come |
 | wpf-retirement.md | every reference to the WPF projects and the order they leave the build | M.ORCH-T3867 | to come |
-| remote-clients.md | how a browser or mobile app that is not a mesh node pairs with and reaches a node | M.ORCH-T3883 | parked with M.ORCH-T3820 |
+| [remote-clients.md](remote-clients.md) | how a browser or mobile app that is not a mesh node pairs with and reaches a node | M.ORCH-T3883 | written as design; nothing built, parked with M.ORCH-T3820 |
 | mobile.md | the mobile shell, its device key, notifications and builds | M.ORCH-T3998 | parked with M.ORCH-T3827 |

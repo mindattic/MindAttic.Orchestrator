@@ -571,3 +571,5 @@ Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNo
 - Whether the overlay (MindAttic.Mesh, M.ORCH-T3363) is still wanted once this transport carries all Orchestrator
   traffic; it would then serve RDP and non-Orchestrator traffic only.
 - Where the root key's offline copy lives (a USB key in a drawer, or the owner's password manager as an attachment).
+- Browsers and phone apps that are not nodes (paired devices, not mesh members) are designed in
+  [remote-clients.md](remote-clients.md) (M.ORCH-T3883); they reuse sections 4, 5 and 6 and are not part of this transport.
