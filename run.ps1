@@ -34,6 +34,8 @@
         files (renamed aside), and the old dashboard's install is untouched;
       - publishes the MAUI app, MindAttic.Orchestrator.Maui.exe, self-contained and unpackaged with its renderer\ bundle, into
         <install>\Maui\ beside UiHost\ (M.ORCH-T4191), only when its sources or the bundle changed;
+      - builds the Tauri app (npm run app:release, where Rust's cargo is installed) and copies its one exe into <install>\Tauri\
+        beside UiHost\ (M.ORCH-T4192), only when its sources or the shared renderer changed;
       - copies the packaged Electron app (check-electron.ps1's artifacts\Release\MindAttic.Orchestrator.Electron) into
         <install>\Electron\, where it finds the installed UiHost in ..\UiHost, and ChatHost's one exe into <install>\ChatHost\
         (M.ORCH-T3713); each only when it differs from the installed copy, and a running one keeps its files (renamed aside);
@@ -194,6 +196,8 @@ $chatHostExe  = 'MindAttic.Orchestrator.ChatHost.exe'
 $mauiOut      = Join-Path $appDir 'Maui'
 $mauiExe      = 'MindAttic.Orchestrator.Maui.exe'
 $mauiStage    = Join-Path $stageRoot 'Maui.publish'
+$tauriOut     = Join-Path $appDir 'Tauri'
+$tauriExe     = 'MindAttic.Orchestrator.Tauri.exe'
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
     $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
@@ -684,6 +688,41 @@ function Install-Maui {
     Remove-Item -LiteralPath $mauiStage -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# The Tauri app (M.ORCH-T4192) into <install>\Tauri\, so it finds the installed UiHost in ..\UiHost (the Tauri kit's install_folder)
+# and stands alone: one exe with the renderer inside, on the system's WebView2. Built with `npm run app:release` (vN in its version
+# and title, copied to src-tauri\target\flat) when its sources or the shared renderer are newer than the installed exe; a machine
+# without Rust's cargo skips it and says so. A mesh-delivered Tauri\ is installed as it came.
+function Install-Tauri {
+    if ($Staged) {
+        $delivered = Join-Path $Staged 'Tauri'
+        if (Test-Path -LiteralPath (Join-Path $delivered $tauriExe)) { Install-Packaged 'The Tauri app' $delivered $tauriOut $tauriExe }
+        return
+    }
+    $project = Join-Path $repo 'src\MindAttic.Orchestrator.Tauri'
+    $flat = Join-Path $project 'src-tauri\target\flat'
+    $installed = Join-Path $tauriOut $tauriExe
+    $sources = @((Join-Path $project 'src'), (Join-Path $project 'src-tauri\src'), (Join-Path $project 'src-tauri\tauri.conf.json'),
+        (Join-Path $project 'src-tauri\Cargo.toml'), (Join-Path $project 'package.json'), (Join-Path $repo 'src\MindAttic.Orchestrator.Electron\src\renderer'))
+    $stale = $Force -or -not (Test-Path -LiteralPath $installed)
+    if (-not $stale) {
+        $since = (Get-Item -LiteralPath $installed).LastWriteTimeUtc
+        $stale = [bool](Get-ChildItem -Path $sources -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -gt $since } | Select-Object -First 1)
+    }
+    if (-not $stale) { Write-Host 'The Tauri app is unchanged.' -ForegroundColor DarkGray; return }
+    $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $cargoBin 'cargo.exe'))) { $env:PATH = "$cargoBin;$env:PATH" }
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Write-Host "The Tauri app isn't built: this machine has no Rust toolchain (cargo); the installed one is left as it is." -ForegroundColor DarkYellow; return }
+    Write-Host "Building the Tauri app (npm run app:release) in $project" -ForegroundColor Cyan
+    Push-Location $project
+    try {
+        if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli'))) { npm ci --offline --no-audit --no-fund | Out-Host }
+        if ($LASTEXITCODE -eq 0) { npm run app:release | Out-Host }
+        $ok = $LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath (Join-Path $flat $tauriExe))
+    } finally { Pop-Location }
+    if (-not $ok) { Write-Host 'Building the Tauri app FAILED; the installed one is left as it is.' -ForegroundColor Red; $script:failed = $true; return }
+    Install-Packaged 'The Tauri app' $flat $tauriOut $tauriExe
+}
+
 # The Electron app and ChatHost (M.ORCH-T3713): the kit's flat Release folder into <install>\Electron\, so it finds the installed
 # UiHost in ..\UiHost (the kit's installFolder), and ChatHost's one exe (its dist folder also holds the bundle) into <install>\ChatHost\.
 # One identical to the installed copy is left as it is; a running one's files are renamed aside (Copy-Published) and it runs on.
@@ -1022,6 +1061,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         Install-Packaged 'The Electron app' $electronBuilt $electronOut $electronExe
         Install-Packaged 'ChatHost' $chatHostBuilt $chatHostOut $chatHostExe -ExeOnly
         Install-Maui
+        Install-Tauri
     }
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
@@ -1105,6 +1145,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
             Write-VersionShortcut (Join-Path $electronOut $electronExe) ' (Electron)'
             Write-VersionShortcut (Join-Path $wpfShellOut $wpfShellExe) ' (WPF)'
             if (Test-Path -LiteralPath (Join-Path $mauiOut $mauiExe)) { Write-VersionShortcut (Join-Path $mauiOut $mauiExe) ' (MAUI)' }
+            if (Test-Path -LiteralPath (Join-Path $tauriOut $tauriExe)) { Write-VersionShortcut (Join-Path $tauriOut $tauriExe) ' (Tauri)' }
         }
         # The install folder names the build it now holds, so the next deploy's kept copy is labelled with its commit and the daemon
         # reports it to mesh_builds. Also when nothing was replaced but the installed exe is this build (M.ORCH-T2909): the same
@@ -1147,6 +1188,7 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
     Write-Host "  would install the Electron app -> $(Join-Path $electronOut $electronExe) (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
     Write-Host "  would install ChatHost -> $(Join-Path $chatHostOut $chatHostExe)" -ForegroundColor Yellow
     Write-Host "  would publish the MAUI app self-contained and install it -> $(Join-Path $mauiOut $mauiExe) with its renderer\ (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
+    Write-Host "  would build the Tauri app (npm run app:release, when cargo is installed) and install it -> $(Join-Path $tauriOut $tauriExe)" -ForegroundColor Yellow
     Write-Host "  would write the shortcuts 'MindAttic.Orchestrator (Electron) v{N}' and '(WPF) v{N}' on the desktop and 'MindAttic Orchestrator (Electron)' and '(WPF)' in the Start menu's MindAttic folder" -ForegroundColor Yellow
 }
 
