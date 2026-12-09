@@ -94,10 +94,20 @@ public static partial class MeshDoctor
         /// <summary>This machine's MindAttic transport links, from its gateway (<see cref="MeshPaths.Fetch"/>); null when it doesn't
         /// answer.</summary>
         public Func<OrchestratorSettings, IReadOnlyList<MeshPaths.Link>?> Links { get; init; } = s => MeshPaths.Fetch(s.Gateway.Port, TimeSpan.FromSeconds(5));
+        /// <summary>This machine's Flow mesh edges, from its gateway's <see cref="MindAttic.Orchestrator.Flow.MeshFlow.Route"/>; null when it doesn't answer.</summary>
+        public Func<OrchestratorSettings, IReadOnlyList<MindAttic.Orchestrator.Flow.MeshFlow.Link>?> Flow { get; init; } = s => FetchFlow(s.Gateway.Port, TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>Runs every check. A probe that throws is that check's failure; nothing stops the rest.</summary>
-    public static IReadOnlyList<Check> Run(Probes p, OrchestratorSettings settings)
+    /// <summary>Runs every check. A probe that throws is that check's failure; nothing stops the rest. The <c>no-tailscale</c> check
+    /// runs when <paramref name="noTailscale"/> or the node forbids Tailscale (M.ORCH-T4445).</summary>
+    public static IReadOnlyList<Check> Run(Probes p, OrchestratorSettings settings, bool noTailscale = false)
+    {
+        var checks = RunChecks(p, settings);
+        if (noTailscale || settings.Gateway.MeshForbidTailscale) checks.Add(Guard("no-tailscale", () => NoTailscaleOf(p, settings)));
+        return checks;
+    }
+
+    private static List<Check> RunChecks(Probes p, OrchestratorSettings settings)
     {
         var transport = settings.Gateway.MeshTransport;
         var tailnet = MeshPaths.UsesTailscale(transport);
@@ -165,6 +175,82 @@ public static partial class MeshDoctor
 
     /// <summary>0 when every check is ok, 1 when any warns, 2 when any fails.</summary>
     public static int ExitCode(IEnumerable<Check> checks) => checks.Select(c => (int)c.Verdict).DefaultIfEmpty(0).Max();
+
+    /// <summary>The <c>no-tailscale</c> check from this machine's probes: its gateway's links and Flow edges, its peer remotes and
+    /// every mesh_members gateway URL, the mesh database address and its gateway bind addresses.</summary>
+    private static Check NoTailscaleOf(Probes p, OrchestratorSettings settings)
+    {
+        var config = p.Config();
+        IReadOnlyList<MeshMembers.Member>? members = null;
+        if (config is not null)
+            try { members = p.Members(config); }
+            catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException) { }
+        return NoTailscale(p.Links(settings), p.Flow(settings), settings.Gateway.Remotes.Select(r => (r.Name, r.Url)),
+            members?.Select(m => (m.Machine, m.GatewayUrl)), config?.ConnectionString, GatewaySettings.BindList(settings.Gateway.Bind));
+    }
+
+    /// <summary>Fails naming each use of a Tailscale address (<see cref="MeshOverlayChoice.IsTailscale(string?)"/>): a mesh link whose
+    /// remote address is one, a <see cref="MeshPaths.Tailscale"/> Flow edge that carried bytes, a peer remote or mesh_members gateway
+    /// URL on a Tailscale host, the mesh database address, a gateway bind address. Ok when there is none; a warning when the gateway's
+    /// links or Flow (null) or mesh_members (null) couldn't be read, since then the absence isn't proven.</summary>
+    public static Check NoTailscale(IReadOnlyList<MeshPaths.Link>? links, IReadOnlyList<MindAttic.Orchestrator.Flow.MeshFlow.Link>? flow,
+        IEnumerable<(string Name, string Url)> remotes, IEnumerable<(string Machine, string? GatewayUrl)>? members, string? meshConnection,
+        IEnumerable<string> binds)
+    {
+        var found = new List<string>();
+        found.AddRange((links ?? []).Where(l => MeshOverlayChoice.IsTailscale(l.Remote)).Select(l => $"the link to {l.Machine} is from {l.Remote}"));
+        found.AddRange((flow ?? []).Where(l => l.Path == MeshPaths.Tailscale && l.Flow.BytesSent + l.Flow.BytesReceived > 0)
+            .Select(l => $"the {MeshPaths.Tailscale} edge to {(l.NodeId.Length > 8 ? l.NodeId[..8] : l.NodeId)} carried {l.Flow.BytesSent + l.Flow.BytesReceived} bytes"));
+        found.AddRange(remotes.Where(r => MeshOverlayChoice.IsTailscale(r.Url)).Select(r => $"peer remote {r.Name} is at {r.Url}"));
+        found.AddRange((members ?? []).Where(m => MeshOverlayChoice.IsTailscale(m.GatewayUrl)).Select(m => $"mesh_members gives {m.Machine}'s gateway as {m.GatewayUrl}"));
+        var database = DataSourceHost(meshConnection);
+        if (MeshOverlayChoice.IsTailscale(database)) found.Add($"the mesh database is at {database} ({MeshConfig.FilePath})");
+        found.AddRange(binds.Where(b => MeshOverlayChoice.IsTailscale(b)).Select(b => $"the gateway binds {b}"));
+        var unread = new List<string>();
+        if (links is null) unread.Add("links");
+        if (flow is null) unread.Add("Flow");
+        if (members is null) unread.Add("mesh_members");
+        var figures = new { found, unread };
+        if (found.Count > 0)
+            return new("no-tailscale", Verdict.Fail, "Tailscale is used: " + string.Join("; ", found) + ".",
+                "Move each to a non-Tailscale address (the mesh transport, a LAN address or the rendezvous).", figures);
+        return unread.Count > 0
+            ? new("no-tailscale", Verdict.Warn, $"No Tailscale address found, but the {string.Join(", ", unread)} couldn't be read.",
+                "Check the gateway runs here (orchestrator gateway) and the mesh database answers.", figures)
+            : new("no-tailscale", Verdict.Ok, "No link, Flow edge, remote, gateway URL, database address or bind uses Tailscale.", Figures: figures);
+    }
+
+    /// <summary>The host of a SQL connection string's Data Source (<c>tcp:host\instance,port</c> gives host); null when none.</summary>
+    public static string? DataSourceHost(string? connection)
+    {
+        if (string.IsNullOrWhiteSpace(connection)) return null;
+        string source;
+        try { source = new SqlConnectionStringBuilder(connection).DataSource; }
+        catch (ArgumentException) { return null; }
+        source = source.Trim();
+        var colon = source.IndexOf(':');
+        if (colon >= 0 && colon < 4 && source[..colon].ToLowerInvariant() is "tcp" or "np" or "lpc") source = source[(colon + 1)..];
+        var end = source.IndexOfAny([',', '\\']);
+        var host = (end >= 0 ? source[..end] : source).Trim();
+        return host.Length == 0 ? null : host;
+    }
+
+    /// <summary>This machine's Flow mesh edges from its gateway on <paramref name="port"/>; null when it doesn't answer.</summary>
+    public static IReadOnlyList<MindAttic.Orchestrator.Flow.MeshFlow.Link>? FetchFlow(int port, TimeSpan timeout)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = timeout };
+            using var response = http.GetAsync($"http://127.0.0.1:{port}{MindAttic.Orchestrator.Flow.MeshFlow.Route}").GetAwaiter().GetResult();
+            return response.IsSuccessStatusCode
+                ? System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<List<MindAttic.Orchestrator.Flow.MeshFlow.Link>>(response.Content).GetAwaiter().GetResult()
+                : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return null;
+        }
+    }
 
     public static Check Tailscale(string? state, string? ipv4) =>
         state is null ? new("tailscale", Verdict.Fail, "The tailscale CLI isn't installed or tailscaled doesn't answer.", "Install Tailscale and start its service (tailscale up).")

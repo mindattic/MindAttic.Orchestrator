@@ -108,7 +108,7 @@ internal sealed class MeshServeCommand : Command
 }
 
 /// <summary>
-/// <c>orchestrator mesh doctor [--json]</c> (M.ORCH-T2709): runs <see cref="MeshDoctor"/>'s checks of this machine's mesh links and
+/// <c>orchestrator mesh doctor [--json] [--no-tailscale]</c> (M.ORCH-T2709, M.ORCH-T4445): runs <see cref="MeshDoctor"/>'s checks of this machine's mesh links and
 /// prints them as a table (or JSON). Exit 0 when all are ok, 1 when any warns, 2 when any fails. The ui-latency checks read the
 /// samples this machine's daemon and dashboard kept (M.ORCH-T3022); in JSON each carries its per-peer figures.
 /// </summary>
@@ -119,11 +119,15 @@ internal sealed class MeshDoctorCommand : Command<MeshDoctorCommand.Settings>
         [CommandOption("--json")]
         [System.ComponentModel.Description("Print the checks as JSON instead of a table.")]
         public bool Json { get; init; }
+
+        [CommandOption("--no-tailscale")]
+        [System.ComponentModel.Description("Also prove no Tailscale address is used (always on when the node forbids Tailscale).")]
+        public bool NoTailscale { get; init; }
     }
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        var checks = MeshDoctor.Run(new MeshDoctor.Probes { UiLatency = () => MeshUiLatency.Load(Ctx.Store()) }, Ctx.Settings);
+        var checks = MeshDoctor.Run(new MeshDoctor.Probes { UiLatency = () => MeshUiLatency.Load(Ctx.Store()) }, Ctx.Settings, settings.NoTailscale);
         if (settings.Json)
         {
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(checks.Select(c => new { check = c.Name, verdict = c.Verdict.ToString().ToLowerInvariant(), detail = c.Detail, fix = c.Fix, figures = c.Figures }),

@@ -17,8 +17,9 @@ public static class MeshPaths
     /// <summary>The path a peer reached over Tailscale reports.</summary>
     public const string Tailscale = "tailscale";
 
-    /// <summary>One link as the gateway reports it: the peer's NodeId and machine, its path kind, round trip and whether it is up.</summary>
-    public sealed record Link(string NodeId, string Machine, string Path, double RttMs, bool Open);
+    /// <summary>One link as the gateway reports it: the peer's NodeId and machine, its path kind, round trip, whether it is up and
+    /// the peer's address at the other end when the carrier knows it (M.ORCH-T4445).</summary>
+    public sealed record Link(string NodeId, string Machine, string Path, double RttMs, bool Open, string? Remote = null);
 
     /// <summary>How a peer was reached: <see cref="Path"/> null when no selected transport reaches it.</summary>
     public sealed record PeerPath(string Machine, string? Path, double? LatencyMs)
@@ -61,7 +62,7 @@ public static class MeshPaths
         return [.. links.Select(l =>
         {
             var m = l.Metrics;
-            return new Link(l.PeerNodeId, machines.GetValueOrDefault(l.PeerNodeId, l.PeerNodeId), Kind(m.Path), m.Rtt.TotalMilliseconds, l.IsOpen);
+            return new Link(l.PeerNodeId, machines.GetValueOrDefault(l.PeerNodeId, l.PeerNodeId), Kind(m.Path), m.Rtt.TotalMilliseconds, l.IsOpen, l.Remote?.ToString());
         })];
     }
 
