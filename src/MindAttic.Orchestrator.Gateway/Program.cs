@@ -185,7 +185,7 @@ try
         GatewayTermChannel.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses);
         // M.ORCH-T4459: and call the routes a peer key may call over their links' gateway channels, replayed on loopback as that peer.
         GatewayPeerHttp.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses,
-            options.ListenAddresses().FirstOrDefault(IPAddress.IsLoopback) ?? IPAddress.Loopback, options.Port, pin);
+            options.ListenAddresses().FirstOrDefault(System.Net.IPAddress.IsLoopback) ?? System.Net.IPAddress.Loopback, options.Port, pin);
     }
 
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
