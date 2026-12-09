@@ -3,7 +3,6 @@ import "@mindattic/electron-shell/styles.css";
 import "../../MindAttic.Orchestrator.Electron/src/renderer/theme/orchestrator.css";
 import { createBridge } from "@mindattic/electron-react";
 import { setWindowTitle, tauriShell } from "@mindattic/tauri-shell";
-import { invoke } from "@tauri-apps/api/core";
 import { mountOrchestrator } from "../../MindAttic.Orchestrator.Electron/src/renderer/mount";
 import { setOrchestratorNative } from "../../MindAttic.Orchestrator.Electron/src/renderer/native";
 import { tauriNative } from "./tauriNative";
@@ -16,12 +15,7 @@ import { tauriTransport } from "./tauriTransport";
 (globalThis as { mindattic?: { readonly openStream: typeof tauriOpenStream } }).mindattic = { openStream: tauriOpenStream };
 const shell = await tauriShell();
 void mountOrchestrator({
-  shell: {
-    ...shell,
-    // M.ORCH-T4330: the kit's openExternal is window.open, which the Tauri webview refuses; the shell hands an
-    // http(s) address to the default browser.
-    openExternal: (url) => void invoke<string | null>("open_external", { url }),
-  },
+  shell,
   native: await tauriNative(setOrchestratorNative),
   // M.ORCH-T4299: a Tauri window does not follow document.title.
   title: { platform: "Tauri", apply: (title) => void setWindowTitle(title) },

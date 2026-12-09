@@ -10,7 +10,6 @@
     "allow-native-capabilities",
     "allow-carry-out",
     "allow-open-admin-shell",
-    "allow-open-external",
     "allow-window-handle",
     "allow-capture-window",
     "allow-bridge-open",

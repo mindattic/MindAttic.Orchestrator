@@ -32,7 +32,6 @@ pub fn run() {
             native::native_capabilities,
             native::carry_out,
             native::open_admin_shell,
-            native::open_external,
             native::window_handle,
             native::capture_window,
             relay::bridge_open,
