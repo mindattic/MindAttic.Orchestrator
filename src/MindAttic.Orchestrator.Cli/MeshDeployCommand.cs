@@ -11,8 +11,9 @@ using Spectre.Console.Cli;
 /// (M.ORCH-T2739): brings every other online mesh member to this node's build of each app, the nodes in parallel, one line per
 /// node as each finishes. <c>ssh</c> runs <c>node update</c>, which has the node build the commit; <c>mesh</c> ships this node's
 /// deployed build over the node's mesh link through this machine's gateway (<c>POST /mesh/deploy</c>, M.ORCH-T3798); <c>auto</c>
-/// ships it when there is a link and runs <c>node update</c> otherwise. This node's own deploy is never touched; a node that
-/// fails is reported with its log.</summary>
+/// ships it when there is a link and runs <c>node update</c> otherwise. Under <c>mesh.transport</c> mindattic, <c>auto</c> is the
+/// link only: the targets are the online roster members whatever their names, and one with no link fails with that reason instead of
+/// going over SSH (M.ORCH-T4520). This node's own deploy is never touched; a node that fails is reported with its log.</summary>
 internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
 {
     public sealed class Settings : CommandSettings
@@ -43,7 +44,10 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine("[red]This machine isn't in a mesh.[/]"); return 1; }
 
         var setup = SetupConfig.Current;
-        var overLink = settings.Transport != MeshDeployPlan.Ssh;
+        var options = Ctx.Store().LoadSettings();
+        var linkOnly = MeshDeployPlan.LinkOnly(options.Gateway.MeshTransport);
+        var transport = linkOnly && settings.Transport == MeshDeployPlan.Auto ? MeshDeployPlan.Mesh : settings.Transport;
+        var overLink = transport != MeshDeployPlan.Ssh;
         var builds = new List<(string App, string Commit, string? Folder)>();
         foreach (var app in MeshDeployPlan.Apps(settings.App))
         {
@@ -61,14 +65,17 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
             // Only the build deployed here can go over a link: its folder holds that commit and no other.
             var folder = overLink && MeshDeployPlan.ReadSidecar(Path.Combine(setup.AppDir(app), ".publish.json")) is (string deployed, false, _)
                 && MeshDeployPlan.SameCommit(deployed, commit) ? setup.AppDir(app) : null;
-            if (folder is null && settings.Transport == MeshDeployPlan.Mesh)
-            { AnsiConsole.MarkupLine($"[red]{Markup.Escape(app)} {Markup.Escape(MeshDeployPlan.Short(commit))} isn't the clean build deployed here, so it can't be shipped over the mesh links; deploy it here first, or use --transport auto or ssh.[/]"); return 1; }
+            if (folder is null && transport == MeshDeployPlan.Mesh)
+            {
+                var instead = settings.Transport == MeshDeployPlan.Mesh ? "or use --transport auto or ssh" : "mesh.transport is mindattic, so --transport auto doesn't fall back to SSH";
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(app)} {Markup.Escape(MeshDeployPlan.Short(commit))} isn't the clean build deployed here, so it can't be shipped over the mesh links; deploy it here first, {instead}.[/]");
+                return 1;
+            }
             builds.Add((app, commit, folder));
         }
 
-        var options = Ctx.Store().LoadSettings();
         var members = new MeshMembers(config, options.MeshConnectTimeoutSeconds);
-        var plan = MeshDeployPlan.Build(config.Machine, members.List(), DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds);
+        var plan = MeshDeployPlan.Build(config.Machine, members.List(), DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds, linkOnly);
         foreach (var skip in plan.Skipped) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(skip.Node)}: {Markup.Escape(skip.Reason)}[/]");
         if (plan.Targets.Count == 0) { AnsiConsole.MarkupLine("No other online node to update."); return 0; }
 
@@ -89,11 +96,13 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
             foreach (var (app, commit, folder) in builds)
             {
                 MeshDeployPlan.NodeResult? result = null;
-                if (folder is not null)
+                if (linkOnly && path.Path is null)
+                    result = new(false, $"{node}: {app} failed: no mesh link to it");
+                else if (folder is not null)
                 {
                     var (shipped, error) = gateway is null ? (null, "this machine's gateway isn't running")
                         : gateway.DeployAsync(node, app, commit, 0, folder, timeout, CancellationToken.None).GetAwaiter().GetResult();
-                    result = MeshDeployPlan.LinkResult(node, app, commit, shipped, error, settings.Transport);
+                    result = MeshDeployPlan.LinkResult(node, app, commit, shipped, error, transport);
                 }
                 if (result is null)
                 {
@@ -226,10 +235,14 @@ internal static class MeshDeployPlan
         return transport == Mesh ? new(false, $"{node}: {app} failed: {error ?? "no mesh link to it"} (--transport mesh)") : null;
     }
 
+    /// <summary>Whether <paramref name="meshTransport"/> (<c>mesh.transport</c>) reaches peers over MindAttic links alone, so a deploy
+    /// goes only over a node's link and never falls back to <c>node update</c> over SSH (M.ORCH-T4520).</summary>
+    internal static bool LinkOnly(string? meshTransport) => MeshTransportChoice.Normalize(meshTransport) == MeshTransportChoice.MindAttic;
+
     /// <summary>Every member but <paramref name="self"/> whose heartbeat is within <paramref name="staleSeconds"/> of
     /// <paramref name="nowUtc"/> (the database's clock), by its tailnet name; the offline ones, and any whose name can't be an SSH
-    /// target, are skipped with the reason.</summary>
-    internal static Plan Build(string self, IEnumerable<MeshMembers.Member> members, DateTime nowUtc, int staleSeconds)
+    /// target, are skipped with the reason. With <paramref name="linkOnly"/> no node is reached over SSH, so its name isn't checked.</summary>
+    internal static Plan Build(string self, IEnumerable<MeshMembers.Member> members, DateTime nowUtc, int staleSeconds, bool linkOnly = false)
     {
         var targets = new List<string>();
         var skipped = new List<Skip>();
@@ -238,7 +251,7 @@ internal static class MeshDeployPlan
             if (string.Equals(m.Machine, self, StringComparison.OrdinalIgnoreCase)) continue;
             var name = string.IsNullOrWhiteSpace(m.DisplayName) ? m.Machine : m.DisplayName.Trim();
             if (MeshCompat.IsStale(DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc), nowUtc, staleSeconds)) skipped.Add(new(name, "offline, catches up when it returns"));
-            else if (NodeInstall.ValidateName(name) is not null) skipped.Add(new(name, "its name isn't a tailnet machine name, so it can't be reached over SSH"));
+            else if (!linkOnly && NodeInstall.ValidateName(name) is not null) skipped.Add(new(name, "its name isn't a tailnet machine name, so it can't be reached over SSH"));
             else targets.Add(name);
         }
         return new(targets, skipped);
