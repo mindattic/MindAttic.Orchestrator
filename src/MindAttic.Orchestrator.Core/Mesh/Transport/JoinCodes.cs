@@ -25,7 +25,10 @@ public sealed class JoinCodes(string file)
     /// <summary>Where this node keeps its live codes' hashes.</summary>
     public static string DefaultFile => Path.Combine(NodeKeys.Dir, "join-codes.json");
 
-    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures);
+    /// <summary>How long past its expiry a used code's mailbox is still asked after, so a join approved near the end is collected.</summary>
+    public static readonly TimeSpan CollectGrace = TimeSpan.FromMinutes(2);
+
+    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures, bool Used = false);
 
     /// <summary>A fresh code of <see cref="Words"/> words joined by hyphens.</summary>
     public static string Generate() =>
@@ -57,21 +60,28 @@ public sealed class JoinCodes(string file)
 
     /// <summary>Tries <paramref name="code"/> at <paramref name="now"/>: <see cref="JoinRedeem.Ok"/> uses it up (with when it
     /// would have expired, which bounds the approval prompt), <see cref="JoinRedeem.Expired"/> drops it, anything else counts as
-    /// a wrong try against every live code.</summary>
+    /// a wrong try against every live code. A used code stays on file, unredeemable, so its mailbox is still asked after
+    /// (<see cref="LiveHashes"/>) while the join it started waits on a person and is collected.</summary>
     public (JoinRedeem Result, DateTimeOffset Expires) Redeem(string? code, DateTimeOffset now) => Update(entries =>
     {
         entries.RemoveAll(e => e.Expires <= now - TimeSpan.FromDays(1));
         var hash = Normalize(code) is { } normalized ? Hash(normalized) : null;
-        var match = hash is null ? -1 : entries.FindIndex(e => CryptographicOperations.FixedTimeEquals(
+        var match = hash is null ? -1 : entries.FindIndex(e => !e.Used && CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(e.Hash), Encoding.ASCII.GetBytes(hash)));
         if (match >= 0)
         {
             var entry = entries[match];
-            entries.RemoveAt(match);
-            return entry.Expires > now ? (JoinRedeem.Ok, entry.Expires) : (JoinRedeem.Expired, entry.Expires);
+            if (entry.Expires <= now)
+            {
+                entries.RemoveAt(match);
+                return (JoinRedeem.Expired, entry.Expires);
+            }
+            entries[match] = entry with { Used = true };
+            return (JoinRedeem.Ok, entry.Expires);
         }
         for (var i = entries.Count - 1; i >= 0; i--)
         {
+            if (entries[i].Used) continue;
             var failed = entries[i] with { Failures = entries[i].Failures + 1 };
             if (failed.Failures >= failed.MaxFailures || failed.Expires <= now) entries.RemoveAt(i);
             else entries[i] = failed;
@@ -80,10 +90,12 @@ public sealed class JoinCodes(string file)
     });
 
     /// <summary>How many codes are live at <paramref name="now"/>.</summary>
-    public int Live(DateTimeOffset now) => Update(entries => entries.Count(e => e.Expires > now));
+    public int Live(DateTimeOffset now) => Update(entries => entries.Count(e => !e.Used && e.Expires > now));
 
-    /// <summary>The hashes of the codes live at <paramref name="now"/>, which name their rendezvous mailboxes (M.ORCH-T4501).</summary>
-    public IReadOnlyList<string> LiveHashes(DateTimeOffset now) => Update(entries => entries.Where(e => e.Expires > now).Select(e => e.Hash).ToList());
+    /// <summary>The hashes whose rendezvous mailboxes (M.ORCH-T4501) are asked after at <paramref name="now"/>: each live code's,
+    /// and each used code's until <see cref="CollectGrace"/> past its expiry, so its join's collects are answered (M.ORCH-T4550).</summary>
+    public IReadOnlyList<string> LiveHashes(DateTimeOffset now) =>
+        Update(entries => entries.Where(e => e.Expires + (e.Used ? CollectGrace : TimeSpan.Zero) > now).Select(e => e.Hash).ToList());
 
     private T Update<T>(Func<List<Entry>, T> change) => LockedJson.Update(file, change);
 }
