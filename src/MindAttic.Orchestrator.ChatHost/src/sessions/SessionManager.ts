@@ -3,11 +3,12 @@ import path from "node:path";
 import type { CanUseTool } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import type { Logger } from "../log.js";
-import type { ChatEvent, ChatSubscribed } from "../protocol/chat-events.js";
+import type { ChatEvent, ChatHistory, ChatSubscribed } from "../protocol/chat-events.js";
 import type {
   ChatCloseParams,
   ChatCreated,
   ChatCreateParams,
+  ChatHistoryParams,
   ChatInfo,
   ChatSearchFilesParams,
   ChatSendParams,
@@ -15,6 +16,8 @@ import type {
   ChatSubscribeParams,
   ChatUnsubscribeParams,
 } from "../protocol/chat-rpc.js";
+import type { ChatIndex } from "../store/ChatIndex.js";
+import type { TranscriptStore } from "../store/TranscriptStore.js";
 import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
@@ -28,6 +31,10 @@ export interface SessionManagerOptions {
   /** The largest image attachment taken, in bytes. */
   readonly imageMaxBytes?: number;
   readonly files?: FileSearch;
+  /** Where each chat's events are written. */
+  readonly transcripts: TranscriptStore;
+  /** The chats made, kept across restarts. */
+  readonly index: ChatIndex;
   /** Sends a `chat.event` notification to the connected clients. */
   readonly emit: (event: ChatEvent) => void;
   /** Answers a tool's permission request; without one every request is denied. */
@@ -41,7 +48,8 @@ const denyAll: CanUseTool = () =>
 
 /**
  * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.list`, `chat.subscribe`, `chat.unsubscribe`,
- * `chat.searchFiles` and `chat.close`. A chat's events are sent while a client session is subscribed to it.
+ * `chat.history`, `chat.searchFiles` and `chat.close`. A chat's events are written to its transcript and sent while a
+ * client session is subscribed to it.
  */
 export class SessionManager {
   readonly #options: SessionManagerOptions;
@@ -55,17 +63,27 @@ export class SessionManager {
   }
 
   async create(params: ChatCreateParams): Promise<ChatCreated> {
-    const { queryFn, launchEnv, log, emit, canUseTool } = this.#options;
+    const { queryFn, launchEnv, log, emit, canUseTool, transcripts, index } = this.#options;
     const launch = await launchEnv(params.login, params.cwd);
     const chatId = randomUUID();
     const cwd = launch.cwd || params.cwd;
+    const title = params.title ?? (path.basename(cwd) || cwd);
+    index.add({
+      chatId,
+      login: params.login,
+      cwd,
+      title,
+      sdkSessionId: null,
+      model: params.model ?? null,
+      permissionMode: params.permissionMode ?? null,
+    });
     this.#chats.set(
       chatId,
       new ChatSession({
         chatId,
         login: params.login,
         cwd,
-        title: params.title ?? (path.basename(cwd) || cwd),
+        title,
         model: params.model,
         permissionMode: params.permissionMode,
         launch,
@@ -73,6 +91,12 @@ export class SessionManager {
         launchEnv,
         canUseTool: canUseTool ?? denyAll,
         onEvent: (event) => {
+          transcripts.append(event);
+          if (event.kind === "session.init") {
+            index.update(chatId, { sdkSessionId: event.sdkSessionId, model: event.model, permissionMode: event.permissionMode });
+          } else if (event.kind === "turn.end") {
+            index.update(chatId, {});
+          }
           if (this.#subscribers.has(chatId)) emit(event);
         },
         log,
@@ -98,13 +122,31 @@ export class SessionManager {
     return [...this.#chats.values()].map((chat) => chat.info);
   }
 
-  /** Subscribes the client session `sessionId` to a chat. Answers the events it already has from `fromSeq`. */
-  subscribe(params: ChatSubscribeParams, sessionId: string): ChatSubscribed {
+  /**
+   * Subscribes the client session `sessionId` to a chat. Answers the events it already has from `fromSeq`: the ones
+   * older than those held in memory from its transcript, then the rest from memory, taken in the same tick the
+   * subscription starts so live events follow with no gap or duplicate.
+   */
+  async subscribe(params: ChatSubscribeParams, sessionId: string): Promise<ChatSubscribed> {
+    const { fromSeq } = params;
+    const { firstSeq } = this.#chat(params.chatId).events;
+    const older =
+      fromSeq !== undefined && fromSeq < firstSeq
+        ? ((await this.#options.transcripts.read(params.chatId)) ?? []).filter((event) => event.seq >= fromSeq && event.seq < firstSeq)
+        : [];
     const { events } = this.#chat(params.chatId);
     const subscribers = this.#subscribers.get(params.chatId) ?? new Set<string>();
     subscribers.add(sessionId);
     this.#subscribers.set(params.chatId, subscribers);
-    return { events: params.fromSeq === undefined ? [] : events.from(params.fromSeq), nextSeq: events.nextSeq };
+    return { events: fromSeq === undefined ? [] : [...older, ...events.from(fromSeq)], nextSeq: events.nextSeq };
+  }
+
+  /** A page of a chat's transcript, open or closed. A block still being written is not in it until it ends. */
+  async history(params: ChatHistoryParams): Promise<ChatHistory> {
+    const known = this.#chats.has(params.chatId) || this.#options.index.get(params.chatId) !== undefined;
+    if (!known) throw new BridgeError("notFound", `No chat ${params.chatId} is known.`);
+    const page = await this.#options.transcripts.history(params.chatId, params.beforeSeq, params.limit);
+    return page ?? { events: [], hasMore: false };
   }
 
   unsubscribe(params: ChatUnsubscribeParams, sessionId: string): void {
@@ -116,14 +158,20 @@ export class SessionManager {
     this.#chat(params.chatId).close();
     this.#chats.delete(params.chatId);
     this.#subscribers.delete(params.chatId);
+    void this.#options.transcripts.close(params.chatId);
+    this.#options.index.update(params.chatId, { closedAt: new Date().toISOString() });
     this.#options.log.info("Chat closed", { chatId: params.chatId });
   }
 
-  /** Ends every chat's query, as ChatHost stops. */
-  closeAll(): void {
+  /** Ends every chat's query, as ChatHost stops, and resolves once their transcripts and the index are written. */
+  async closeAll(): Promise<void> {
+    const { transcripts, index } = this.#options;
     for (const chat of this.#chats.values()) chat.close();
+    const ids = [...this.#chats.keys()];
     this.#chats.clear();
     this.#subscribers.clear();
+    await Promise.all(ids.map((chatId) => transcripts.close(chatId)));
+    await index.flush();
   }
 
   #chat(chatId: string): ChatSession {

@@ -68,11 +68,33 @@ export type ChatEventKind = ChatEventBody["kind"];
 /** `seq` starts at 1 and has no gaps within a chat; `at` is an ISO 8601 UTC time. */
 export type ChatEvent = { readonly chatId: string; readonly seq: number; readonly at: string } & ChatEventBody;
 
+/**
+ * A transcript's whole block: a block's deltas and its `block.end` kept as one record at the `block.end`'s seq, so the
+ * seqs its deltas had are skipped. Only a replay from disk and `chat.history` give one; the live stream never does.
+ */
+export type ChatBlockBody =
+  | { readonly kind: "text.block"; readonly blockId: string; readonly text: string; readonly parentToolUseId: string | null }
+  | { readonly kind: "thinking.block"; readonly blockId: string; readonly text: string; readonly parentToolUseId: string | null };
+
+export type ChatBlockEvent = { readonly chatId: string; readonly seq: number; readonly at: string } & ChatBlockBody;
+
+/** What a chat's transcript holds: its events, with each ended block's deltas compacted into one block record. */
+export type ChatTranscriptEvent = ChatEvent | ChatBlockEvent;
+
 /** The notification's name on the wire: the kit sends a host's events as `event.<name>`. */
 export const chatEventName = "chat.event";
 
-/** `chat.subscribe`'s result: the chat's events from `fromSeq` on, and the seq its next event gets. */
+/**
+ * `chat.subscribe`'s result: the chat's events from `fromSeq` on, and the seq its next event gets. Events older than
+ * the ones ChatHost holds in memory come from the transcript, compacted.
+ */
 export interface ChatSubscribed {
-  readonly events: readonly ChatEvent[];
+  readonly events: readonly ChatTranscriptEvent[];
   readonly nextSeq: number;
+}
+
+/** `chat.history`'s result: a page of the transcript, oldest first, and whether older events are left. */
+export interface ChatHistory {
+  readonly events: readonly ChatTranscriptEvent[];
+  readonly hasMore: boolean;
 }

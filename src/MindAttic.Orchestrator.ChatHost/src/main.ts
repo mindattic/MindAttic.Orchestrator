@@ -1,13 +1,24 @@
+import path from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindattic/electron-bridge/node";
 import type { z } from "zod";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
-import { dataDir, discoveryFileName, lockFile, promptImagesDir } from "./paths.js";
+import { chatsDir, dataDir, discoveryFileName, lockFile, promptImagesDir } from "./paths.js";
 import { chatEventName } from "./protocol/chat-events.js";
-import { chatCloseParams, chatCreateParams, chatSearchFilesParams, chatSendParams, chatSubscribeParams, chatUnsubscribeParams } from "./protocol/chat-rpc.js";
+import {
+  chatCloseParams,
+  chatCreateParams,
+  chatHistoryParams,
+  chatSearchFilesParams,
+  chatSendParams,
+  chatSubscribeParams,
+  chatUnsubscribeParams,
+} from "./protocol/chat-rpc.js";
 import { SessionManager } from "./sessions/SessionManager.js";
+import { ChatIndex } from "./store/ChatIndex.js";
+import { TranscriptStore } from "./store/TranscriptStore.js";
 import { UiHostClient } from "./uihost/UiHostClient.js";
 
 const dir = dataDir();
@@ -28,10 +39,10 @@ function stop(reason: string, code = 0): void {
   if (stopping) return;
   stopping = true;
   log.info("ChatHost stopping", { reason });
-  chats.closeAll();
+  const written = chats.closeAll();
   uiHost.close();
   host.shutdown(reason);
-  void (listener?.stop() ?? Promise.resolve()).finally(() => {
+  void Promise.allSettled([written, listener?.stop()]).finally(() => {
     lock.release();
     process.exit(code);
   });
@@ -50,6 +61,8 @@ const chats = new SessionManager({
   launchEnv: (login, cwd) => uiHost.launchEnv(login, cwd),
   log,
   imagesDir: promptImagesDir(),
+  transcripts: new TranscriptStore(chatsDir(dir), log),
+  index: new ChatIndex(path.join(chatsDir(dir), "chats.json"), log),
   emit: (event) => {
     host.emit(chatEventName, event);
   },
@@ -69,6 +82,7 @@ host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
   chats.unsubscribe(parse(chatUnsubscribeParams, params), sessionId);
   return {};
 });
+host.mapMethod("chat.history", (params) => chats.history(parse(chatHistoryParams, params)));
 host.mapMethod("chat.searchFiles", (params) => chats.searchFiles(parse(chatSearchFilesParams, params)));
 host.mapMethod("chat.close", (params) => {
   chats.close(parse(chatCloseParams, params));

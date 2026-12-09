@@ -53,6 +53,14 @@ export const chatUnsubscribeParams = z.object({
 });
 export type ChatUnsubscribeParams = z.infer<typeof chatUnsubscribeParams>;
 
+export const chatHistoryParams = z.object({
+  chatId: z.string().min(1),
+  /** Only events whose seq is below this; without it the newest. */
+  beforeSeq: z.number().int().min(1).optional(),
+  limit: z.number().int().min(1).max(500),
+});
+export type ChatHistoryParams = z.infer<typeof chatHistoryParams>;
+
 export const chatSearchFilesParams = z.object({
   chatId: z.string().min(1),
   query: z.string(),
