@@ -146,6 +146,7 @@ internal static class CliApp
             {
                 term.SetDescription("The headless CLIs on this machine, each under its own TermHost (M.ORCH-T4623): list [[--json]] works with no frontend, UiHost or daemon running.");
                 term.AddCommand<TermListCommand>("list").WithDescription("Every headless CLI on this machine: id, repo, login, state, size, host pid and start, from the TermHost session registry (M.ORCH-T4625).");
+                term.AddCommand<TermScreenCommand>("screen").WithDescription("A headless CLI's visible screen as plain text, read once from its TermHost without joining its viewers (M.ORCH-T4627).");
             });
             config.AddBranch("gateway", gw =>
             {
