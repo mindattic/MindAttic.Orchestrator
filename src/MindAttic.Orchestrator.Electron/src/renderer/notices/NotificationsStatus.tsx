@@ -1,5 +1,5 @@
 import type { MindatticApi } from "@mindattic/electron-bridge";
-import { toast, type ToastAction } from "@mindattic/electron-react";
+import { toast, usePlatform, type ToastAction } from "@mindattic/electron-react";
 import { NotificationBell, notificationSnapshot, notify } from "@mindattic/electron-react/rich";
 import { useEffect, useRef } from "react";
 import { deepLinkUrl } from "../../shared/deeplink";
@@ -41,10 +41,12 @@ function useToastBridge(): void {
 
 /**
  * A desktop notification each time a CLI starts waiting on the person (the waiting slice is Core's, so which CLIs wait
- * and when a wait starts over are Core's rules); clicking it opens that CLI through its orchestrator:// link. Held back
+ * and when a wait starts over are Core's rules); clicking it opens that CLI through its orchestrator:// link (Electron's
+ * preload), or else through the shell's ShellApi.notify with its onClick (the Tauri kit's, M.ORCH-T4570). Held back
  * while the notification center's Do Not Disturb is on; an in-app notification stands in where the OS shows none.
  */
 function useWaitingNotifications(): void {
+  const shell = usePlatform();
   const waiting = host.useHostState("waiting");
   const tabs = host.useHostState("tabs");
   const seen = useRef<ReadonlySet<string> | undefined>(undefined);
@@ -75,15 +77,22 @@ function useWaitingNotifications(): void {
             },
           ],
         });
-      if (!desktop) {
+      const shown = desktop
+        ? desktop.notify({ title: notice.title, body: notice.body, link: deepLinkUrl(notice.route) })
+        : shell.notify?.({
+            title: notice.title,
+            body: notice.body,
+            onClick: () => {
+              openRoute(notice.route);
+            },
+          });
+      if (!shown) {
         inApp();
         continue;
       }
-      void desktop
-        .notify({ title: notice.title, body: notice.body, link: deepLinkUrl(notice.route) })
-        .then((shown) => shown || inApp(), inApp);
+      void shown.then((ok) => ok || inApp(), inApp);
     }
-  }, [waiting]);
+  }, [waiting, shell]);
 }
 
 /** The status bar's notification bell (the kit's history of every toast) and the bridges that fill it. */
