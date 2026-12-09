@@ -49,6 +49,7 @@ export function TicketTree({
       expandedKeys={expandedKeys}
       onExpandedChange={onExpandedChange}
       selectedKeys={selectedKeys}
+      revealKey={selectedKey}
       onSelectionChange={(keys) => { open([...keys][0]); }}
       onActivate={(node) => { open(node.key); }}
       renderNode={renderRow}
