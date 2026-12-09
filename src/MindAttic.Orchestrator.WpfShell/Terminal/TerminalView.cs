@@ -36,13 +36,16 @@ public sealed class TerminalView : UserControl, IDisposable
 
     private readonly TerminalControl _terminal = new() { Focusable = true, AutoResize = true };
     private readonly MaBadge _status = new() { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 4, 8, 4) };
+    private readonly TermSizing _sizing;
     private bool _loaded, _disposed;
 
     public TerminalView(HostConnection host, string sessionId)
     {
         Connection = new TermStreamConnection(host, sessionId);
+        _sizing = new TermSizing(this, _terminal, Connection);
         Connection.StateChanged += Show;
-        Connection.SizeChanged += (cols, rows, owned) => _ = FollowSizeAsync(cols, rows, owned);
+        Connection.SizeChanged += (cols, rows, owned) => { if (!_disposed) _ = _sizing.FollowAsync(cols, rows, owned); };
+        _terminal.SizeChanged += (_, _) => { if (!_disposed) _ = _sizing.PaneResizedAsync(); };
 
         AutomationProperties.SetAutomationId(_status, "TerminalStatus");
         Show(Connection.State);
@@ -80,7 +83,7 @@ public sealed class TerminalView : UserControl, IDisposable
         _loaded = true;
         try
         {
-            _terminal.SetTheme(Campbell, FontFamilyName, FontPoints);
+            _sizing.Theme();
             // Resets the renderer, then Start()s the connection; the session's replay follows.
             _terminal.Connection = Connection;
             // The renderer reported its grid before the connection existed.
@@ -97,34 +100,8 @@ public sealed class TerminalView : UserControl, IDisposable
         _status.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>
-    /// The host said the session's size and whether this stream owns it. Not owning it, the renderer stops sizing itself to
-    /// the control and shows the session's grid, letterboxed, its own resize kept from the host; owning it, it sizes itself
-    /// to the control again. The replay's size (no owner said) changes nothing. UI thread; never throws.
-    /// </summary>
-    private async Task FollowSizeAsync(int cols, int rows, bool? owned)
-    {
-        try
-        {
-            if (_disposed || owned is not { } own || !IsLive()) return;
-            if (own)
-            {
-                _terminal.AutoResize = true;
-                return;
-            }
-            Connection.SuppressResize = true;
-            try
-            {
-                _terminal.AutoResize = false;
-                if (_terminal.Rows != rows || _terminal.Columns != cols) await _terminal.ResizeAsync((uint)rows, (uint)cols, CancellationToken.None);
-            }
-            finally { Connection.SuppressResize = false; }
-        }
-        catch (Exception ex) { Trace.TraceError("Following the session's size failed; contained: {0}", ex); }
-    }
-
     /// <summary>Whether the renderer's native window exists: calling into one that is gone is an access violation no catch contains.</summary>
-    private bool IsLive() =>
+    internal bool IsLive() =>
         _terminal.IsLoaded && PresentationSource.FromVisual(_terminal) is not null && Hosts(_terminal).ToList() is { Count: > 0 } hosts
         && hosts.All(h => h.Handle != IntPtr.Zero);
 

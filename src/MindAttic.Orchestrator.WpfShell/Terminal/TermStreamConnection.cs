@@ -93,9 +93,9 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
     /// <summary>The state changed. Raised on the UI thread, in order with the output.</summary>
     public event Action<TermState>? StateChanged;
 
-    /// <summary>The session's size (cols, rows) and whether this stream owns it (false: show it at that size and letterbox;
-    /// null: the replay's size). Raised on the UI thread.</summary>
-    public event Action<int, int, bool?>? SizeChanged;
+    /// <summary>The session's size (cols, rows) and whether this page owns it (false: show it at that size and letterbox; a
+    /// replay's size counts as this page's when it is the size asked for). Raised on the UI thread.</summary>
+    public event Action<int, int, bool>? SizeChanged;
 
     public TermState State { get; private set; } = new(TermStateKind.Connecting);
 
@@ -238,7 +238,10 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
         stream.Resized += (c, r, owned) =>
         {
             First();
-            Post(() => SizeChanged?.Invoke(c, r, owned));
+            // A replay's size has no owner: it is another viewer's when it isn't the size this page asks for (M.ORCH-T4320).
+            bool mine;
+            lock (_gate) mine = owned ?? (c == (_cols > 0 ? _cols : DefaultCols) && r == (_rows > 0 ? _rows : DefaultRows));
+            Post(() => SizeChanged?.Invoke(c, r, mine));
         };
         stream.Exited += code =>
         {
