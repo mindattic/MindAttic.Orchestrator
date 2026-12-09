@@ -56,5 +56,9 @@
             <Separator Style="{StaticResource MaSeparator}" />
             <MenuItem Header="About" Tag="shell.about" />
         </MenuItem>
+        <MenuItem Header="Projects" Style="{StaticResource MenuBarItem}" AutomationProperties.AutomationId="MenuProjects"
+                  SubmenuOpened="OnSubmenuOpened">
+            <MenuItem Header="Open Project…" Tag="orchestrator.project.open" />
+        </MenuItem>
     </Menu>
 </UserControl>

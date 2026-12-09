@@ -1,0 +1,59 @@
+<Window x:Class="MindAttic.Orchestrator.WpfShell.Dialogs.OpenProjectDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+        xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+        Title="Open Project" AutomationProperties.AutomationId="OpenProjectDialog"
+        mc:MaWindow.ThemedTitleBar="True"
+        Width="520" Height="600" MinWidth="400" MinHeight="360" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource MaChrome}" Foreground="{DynamicResource MaText}">
+    <!-- Electron's OpenProjectDialog.tsx: the hint and the filter, the ticked tree of General Prompt and the roster, the
+         provider projects open on and its model, and a footer saying why Add can't run. -->
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <TextBox x:Name="FilterBox" DockPanel.Dock="Right" Width="180" Style="{DynamicResource MaTextBox}"
+                     mc:MaTextBox.Placeholder="Filter…" AutomationProperties.Name="Filter" AutomationProperties.AutomationId="OpenProjectFilter"
+                     TextChanged="OnFilterChanged" />
+            <TextBlock x:Name="Hint" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
+                       AutomationProperties.AutomationId="OpenProjectHint" />
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <mc:MaTree x:Name="Tree" ShowCheckBoxes="True" AutomationProperties.Name="Projects" AutomationProperties.AutomationId="OpenProjectTree"
+                       PreviewMouseRightButtonUp="OnTreeRightClick" />
+            <TextBlock x:Name="Empty" Style="{DynamicResource MaMutedText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.AutomationId="OpenProjectEmpty" />
+        </Grid>
+        <Grid Grid.Row="2" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Provider" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <gaps:KitCombo x:Name="ProviderBox" Grid.Column="1" AutomationProperties.Name="Provider"
+                           AutomationProperties.AutomationId="OpenProjectProvider" SelectionChanged="OnProviderChanged" />
+            <TextBlock Grid.Row="1" Text="Model" VerticalAlignment="Center" Margin="0,6,12,0" />
+            <TextBlock x:Name="ModelText" Grid.Row="1" Grid.Column="1" Style="{DynamicResource MaMutedText}" VerticalAlignment="Center"
+                       Margin="0,6,0,0" AutomationProperties.AutomationId="OpenProjectModel" />
+        </Grid>
+        <DockPanel Grid.Row="3" Margin="0,12,0,0" LastChildFill="True">
+            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" IsDefault="True" Style="{DynamicResource MaPrimaryButton}"
+                    Margin="8,0,0,0" MinWidth="80" AutomationProperties.AutomationId="OpenProjectAdd" Click="OnAdd" />
+            <Button DockPanel.Dock="Right" Content="Cancel" Style="{DynamicResource MaButton}" MinWidth="80" Margin="8,0,0,0"
+                    AutomationProperties.AutomationId="OpenProjectCancel" Click="OnCancel" />
+            <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Refresh" Style="{DynamicResource MaButton}" MinWidth="80"
+                    AutomationProperties.AutomationId="OpenProjectRefresh" Click="OnRefresh" />
+            <TextBlock x:Name="Problem" Style="{DynamicResource MaMutedText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="OpenProjectProblem" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</Window>
