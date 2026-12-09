@@ -1,0 +1,90 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Installs and checks the Electron app and ChatHost with the kit's @mindattic/electron-build scripts, stopping on the first
+    failure (M.ORCH-T3712); -Package also packages them.
+
+.DESCRIPTION
+    In order, each failing step exits 1 naming itself, and nothing after it runs:
+      the Contract     npm ci (the Electron app links it and builds its generated code from it)
+      the Electron app npm ci, typecheck, lint; with -Package `npm run release` (the kit's flat Release folder,
+                       <Repo>\artifacts\Release\MindAttic.Orchestrator.Electron, versioned by version.ps1)
+      ChatHost         npm ci, typecheck, lint; with -Package `npm run package` (dist\MindAttic.Orchestrator.ChatHost.exe)
+    Every npm ci is --offline: packages come from the npm cache and the kit's tgz files, never the network.
+    No test suite runs (vitest, node --test, Playwright): the owner rules out tests until the frontends' Epic milestones.
+    run.ps1 calls it with -Package before a Release build installs anything.
+
+    The Contract's lock names the kit's sources by a path relative to the checkout (..\..\..\MindAttic.Components). A checkout
+    that doesn't sit in the workspace (run.ps1's deploy worktree) has nothing there, so its package.json and lock are pointed at
+    -Workspace's MindAttic.Components for the npm ci and put back after it.
+
+.PARAMETER Repo
+    The checkout to check; defaults to the one this script sits in.
+
+.PARAMETER Workspace
+    The folder holding MindAttic.Components; defaults to the checkout's parent.
+
+.PARAMETER Package
+    Also package the Electron app and ChatHost.
+#>
+param(
+    [string]$Repo = (Split-Path -Parent $PSScriptRoot),
+    [string]$Workspace = (Split-Path -Parent $Repo),
+    [switch]$Package
+)
+
+$src = Join-Path $Repo 'src'
+$contract = Join-Path $src 'MindAttic.Orchestrator.Contract'
+$kitRelative = '../../../MindAttic.Components/'
+
+function Invoke-Npm([string]$Dir, [string]$What, [string[]]$NpmArgs) {
+    Write-Host "  $What : npm $($NpmArgs -join ' ')" -ForegroundColor DarkGray
+    Push-Location -LiteralPath $Dir
+    # npm's warnings go to stderr; cmd joins them to stdout, so a caller's ErrorActionPreference of Stop doesn't make one fatal.
+    try { & cmd.exe /d /c "npm $($NpmArgs -join ' ') 2>&1" | Out-Host; $code = $LASTEXITCODE } finally { Pop-Location }
+    if ($code -ne 0) {
+        Write-Host "The Electron stack check failed: $What, npm $($NpmArgs -join ' ') exited $code." -ForegroundColor Red
+        exit 1
+    }
+}
+
+function Install-Contract {
+    if (Test-Path -LiteralPath (Join-Path $contract ($kitRelative + 'electron'))) {
+        Invoke-Npm $contract 'Contract' @('ci', '--offline', '--no-audit', '--no-fund')
+        return
+    }
+    $kit = Join-Path $Workspace 'MindAttic.Components'
+    if (-not (Test-Path -LiteralPath (Join-Path $kit 'electron'))) {
+        Write-Host "The Electron stack check failed: the Contract needs MindAttic.Components, and neither $contract\..\..\..\MindAttic.Components nor $kit holds its electron folder." -ForegroundColor Red
+        exit 1
+    }
+    $from = New-Object Uri ((Get-Item -LiteralPath $contract).FullName.TrimEnd('\') + '\')
+    $to = [Uri]::UnescapeDataString($from.MakeRelativeUri((New-Object Uri ((Get-Item -LiteralPath $kit).FullName.TrimEnd('\') + '\'))).ToString())
+    $files = 'package.json', 'package-lock.json' | ForEach-Object { Join-Path $contract $_ }
+    $saved = @{}
+    try {
+        foreach ($f in $files) {
+            $saved[$f] = [IO.File]::ReadAllBytes($f)
+            [IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace($kitRelative, $to), (New-Object Text.UTF8Encoding($false)))
+        }
+        Invoke-Npm $contract "Contract (MindAttic.Components from $kit)" @('ci', '--offline', '--no-audit', '--no-fund')
+    } finally {
+        foreach ($f in $saved.Keys) { [IO.File]::WriteAllBytes($f, $saved[$f]) }
+    }
+}
+
+Write-Host "Checking the Electron stack in $src$(if ($Package) { ' and packaging it' })" -ForegroundColor Cyan
+Install-Contract
+
+$parts = @(
+    @{ Name = 'Electron app'; Dir = Join-Path $src 'MindAttic.Orchestrator.Electron'; Package = 'release' },
+    @{ Name = 'ChatHost'; Dir = Join-Path $src 'MindAttic.Orchestrator.ChatHost'; Package = 'package' }
+)
+foreach ($part in $parts) {
+    Invoke-Npm $part.Dir $part.Name @('ci', '--offline', '--no-audit', '--no-fund')
+    Invoke-Npm $part.Dir $part.Name @('run', 'typecheck')
+    Invoke-Npm $part.Dir $part.Name @('run', 'lint')
+    if ($Package) { Invoke-Npm $part.Dir $part.Name @('run', $part.Package) }
+}
+Write-Host "The Electron stack check passed$(if ($Package) { ' and packaged the Electron app and ChatHost' })." -ForegroundColor Green
+exit 0

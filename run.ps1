@@ -25,6 +25,9 @@
         build no longer has, so Cli\ ends up the new build alone (M.ORCH-T2744);
       - publishes TermHost, Gateway and TermViewer side by side, each into its own <part>\<version>\ folder; nothing stops a
         TermHost, so every hosted CLI survives (M.ORCH-T932, M.ORCH-T1944);
+      - publishes UiHost self-contained to <install>\UiHost.staging and swaps it into UiHost\ as the CLI is (M.ORCH-T3712), the
+        one backend the frontends (Electron, the WPF shell, Tauri, MAUI) find beside their own folder; a running UiHost keeps
+        its files (renamed aside) until it exits;
       - runs `MindAttic.Orchestrator.Wpf.exe --install` from the Release folder: it stops the running dashboard and daemon
         by their exact paths and the daemon restarts from the new build;
       - writes the MindAttic Vault settings manifest (--write-settings-manifest, M.ORCH-T1308);
@@ -39,6 +42,10 @@
         next logon), and checks one daemon and one gateway are left;
       - leaves one desktop shortcut, 'MindAttic.Orchestrator v{N}', opening the installed dashboard, after deleting every older
         'MindAttic.Orchestrator v*' one on this user's and the Public desktop (M.ORCH-T2744).
+
+    Before the Release build, tools\check-electron.ps1 -Package installs (npm ci --offline), typechecks, lints and packages the
+    Electron app and ChatHost with the kit's scripts, and any failure stops the deploy before anything is built or installed
+    (M.ORCH-T3712). No test suite runs. The packaged Electron app is left in the build tree's artifacts\Release folder.
 
     The busy gate (M.ORCH-T873, M.ORCH-T1007): installing restarts the dashboard, and every unhosted CLI its Terminals panels
     run loses its state. So before anything is installed, `orchestrator busy` must say every other Claude CLI on this machine
@@ -60,7 +67,8 @@
     Clean bin/obj before building, republish every side-by-side part, and let the install replace a newer installed exe.
 
 .PARAMETER UiOnly
-    Install only the dashboard: the CLI, the daemon exe, TermHost, Gateway and TermViewer are neither built nor installed, so
+    Install only the dashboard: the CLI, the daemon exe, UiHost, TermHost, Gateway and TermViewer are neither built nor installed
+    (nor the Electron stack checked), so
     their installed copies stay as they are (M.ORCH-T1323). The busy gate still runs, since installing restarts the dashboard.
 
 .PARAMETER LauncherOnly
@@ -83,7 +91,7 @@
 .PARAMETER Staged
     A build the mesh deploy channel delivered (<Gateway data>\mesh-deploy\<app>-<commit>, M.ORCH-T3703) is installed as it is
     instead of building the commit here (M.ORCH-T3799). The folder is laid out as the install is: the dashboard and daemon exes
-    at the top, Cli\, TermHost\, Gateway\ and TermViewer\ each a published folder (one that isn't there is left as installed).
+    at the top, Cli\, UiHost\, TermHost\, Gateway\ and TermViewer\ each a published folder (one that isn't there is left as installed).
     <folder>.manifest.json beside it (app, commit, version, files with path, size and sha256) is checked file by file first;
     a file that doesn't match it, or that it doesn't name, installs nothing. The busy gate and everything after it are the same.
 
@@ -163,6 +171,9 @@ $oldAppDir    = 'C:\Apps\MindAttic.Orchestrator'
 $cliOut       = Join-Path $appDir 'Cli'
 $cliExe       = Join-Path $cliOut 'orchestrator.exe'
 $cliStage     = Join-Path $appDir 'Cli.staging'
+$uiHostOut    = Join-Path $appDir 'UiHost'
+$uiHostExe    = Join-Path $uiHostOut 'MindAttic.Orchestrator.UiHost.exe'
+$uiHostStage  = Join-Path $appDir 'UiHost.staging'
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
     $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
@@ -182,6 +193,7 @@ $daemonDir    = Join-Path $repo 'src\MindAttic.Orchestrator.Daemon'
 $gatewayDir   = Join-Path $repo 'src\MindAttic.Orchestrator.Gateway'
 $termViewerDir = Join-Path $repo 'src\MindAttic.Orchestrator.TermViewer'
 $wpfShellDir  = Join-Path $repo 'src\MindAttic.Orchestrator.WpfShell'
+$uiHostDir    = Join-Path $repo 'src\MindAttic.Orchestrator.UiHost'
 $sourceExts   = @('.cs', '.csproj', '.xaml', '.json', '.props', '.targets', '.resx', '.manifest', '.ico', '.png')
 $failed       = $false
 $treeReady    = $false
@@ -561,6 +573,19 @@ function Install-StagedCli {
     }
 }
 
+# UiHost goes into <install>\UiHost\, where every frontend looks beside its own folder (BackendOptions.InstallFolder, the kit's
+# installFolder). A running UiHost holds its files, so Copy-Published renames them aside; it serves on from them until it exits.
+function Install-StagedUiHost {
+    if (-not $script:uiHostStaged) { return }
+    try {
+        Copy-Published $uiHostStage $uiHostOut
+        Set-FileTouched $uiHostExe
+        Write-Host "Deployed $uiHostExe" -ForegroundColor Green
+    } catch { Write-Host "Installing UiHost FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
+    Remove-Item -Recurse -Force $uiHostStage -ErrorAction SilentlyContinue
+    $script:uiHostStaged = $false
+}
+
 # ── Moving off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669) ─
 # Stops the dashboard, daemon and gateway that run from the old folder, so the daemon (single-instance) and the gateway start
 # again from the new install. Never a TermHost or TermViewer: running CLIs and open viewers keep their old folder. Returns
@@ -740,6 +765,11 @@ function Invoke-PreBuild([string]$Config, [string]$Out) {
         # The WPF shell is a thin frontend (AGENTS.md, M.ORCH-T4534): no reference to Wpf, Term.Wpf, Core, Daemon, Gateway or Term
         & (Join-Path $PSScriptRoot 'tools\check-wpfshell.ps1') -Repo $script:repo
         if ($LASTEXITCODE -ne 0) { throw 'The WPF shell check failed.' }
+        # The Electron app and ChatHost: npm ci --offline, typecheck, lint and package with the kit's scripts (M.ORCH-T3712)
+        if ($Config -eq 'Release' -and -not $UiOnly) {
+            & (Join-Path $PSScriptRoot 'tools\check-electron.ps1') -Repo $script:repo -Workspace (Split-Path -Parent $mainCheckout) -Package
+            if ($LASTEXITCODE -ne 0) { throw 'The Electron stack check failed.' }
+        }
     }
     $target = $Out -replace '\.staging$', ''
     $running = @(Get-Process -ErrorAction SilentlyContinue |
@@ -799,6 +829,29 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         }
     }
 
+    # ── UiHost (M.ORCH-T3712) ───────────────────────────────────────────────
+    # Self-contained (a web project: a folder, not one file), staged like the CLI and swapped in after the busy gate.
+    $script:uiHostStaged = $false
+    if (Test-Path $uiHostStage) { Remove-Item -Recurse -Force $uiHostStage }
+    if ($UiOnly) { Write-Host '-UiOnly: UiHost is left as installed.' -ForegroundColor DarkGray }
+    elseif ($Staged) {
+        if (Test-Path -LiteralPath (Join-Path $Staged 'UiHost\MindAttic.Orchestrator.UiHost.exe')) {
+            Write-Host "Staging the delivered UiHost -> $uiHostStage" -ForegroundColor Cyan
+            Copy-Item -LiteralPath (Join-Path $Staged 'UiHost') -Destination $uiHostStage -Recurse
+            $script:uiHostStaged = $true
+        }
+    }
+    elseif (Test-Stale $uiHostExe @($uiHostDir, $coreDir, $termDir)) {
+        Write-Host "Publishing UiHost (self-contained) -> $uiHostStage" -ForegroundColor Cyan
+        dotnet publish (Join-Path $uiHostDir 'MindAttic.Orchestrator.UiHost.csproj') --configuration Release --runtime win-x64 --self-contained true `
+            --output $uiHostStage "-p:MindAtticRoot=$(Split-Path -Parent $mainCheckout)" | Out-Host
+        if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $uiHostStage 'MindAttic.Orchestrator.UiHost.exe'))) { $script:uiHostStaged = $true }
+        else {
+            Remove-Item -Recurse -Force $uiHostStage -ErrorAction SilentlyContinue
+            Write-Host 'Publishing UiHost FAILED.' -ForegroundColor Red; $script:failed = $true
+        }
+    }
+
     # ── The busy gate, before anything is installed (M.ORCH-T873, M.ORCH-T1007) ─
     # Installing restarts the dashboard: while another CLI is still working nothing at all is installed (not the CLI, the TermHost,
     # the Gateway or the TermViewer either), so a refused deploy leaves the old build whole. The staged CLI answers when there is one.
@@ -815,13 +868,14 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     if ($step -eq 'install') {
         $busyExe = if ($script:cliStaged) { Join-Path $cliStage 'orchestrator.exe' } else { $cliExe }
         if (-not (Test-ClisIdle $busyExe)) {
-            Remove-Item -Recurse -Force $cliStage -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $cliStage, $uiHostStage -ErrorAction SilentlyContinue
             Exit-Refused
         }
     }
     $replacing = $step -eq 'install' -or $script:cliStaged
     if ($replacing) { Save-PreviousBuild }
     Install-StagedCli
+    Install-StagedUiHost
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
     else {
@@ -931,6 +985,11 @@ $Override = @{
     Plan      = $plan
     PreBuild  = { param($Config, $Out) Invoke-PreBuild $Config $Out }
     PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }
+}
+
+if ($DryRun -and $Redeploy -and -not $UiOnly) {
+    if (-not $Staged) { Write-Host "  would check and package the Electron app and ChatHost (tools\check-electron.ps1 -Package) in $repo" -ForegroundColor Yellow }
+    Write-Host "  would publish UiHost self-contained -> $uiHostOut" -ForegroundColor Yellow
 }
 
 Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `
