@@ -7,12 +7,15 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Flow;
 /// The flow.metrics slice (M.ORCH-T3948, docs/electron/flow.md sections 4 and 5): each edge of a process's
 /// <see cref="FlowRegistry"/> with its rates, last activity, errors and round trip. A host calls <see cref="Sample"/> once per
 /// <see cref="FlowOptions.RateWindow"/>; it samples nothing while <paramref name="watched"/> says no client is subscribed, and
-/// the totals go on counting, so the first rate after a subscribe is right. No edge's owner reports a queue yet, so every
-/// queue is null: unknown, not zero.
+/// the totals go on counting, so the first rate after a subscribe is right. Each sample also asks this machine's Gateway for
+/// the edges it counts (<see cref="GatewayFlow"/>, M.ORCH-T4430: <paramref name="gateway"/>, <see cref="GatewayFlow.Process"/>
+/// when null), which has one <see cref="FlowOptions.RateWindow"/> to answer; an edge both count keeps the registry's row. No
+/// edge's owner reports a queue yet, so every queue is null: unknown, not zero.
 /// </summary>
-public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, TimeProvider? clock = null) : IUiSliceSource
+public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, TimeProvider? clock = null, GatewayFlow? gateway = null) : IUiSliceSource
 {
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private readonly GatewayFlow gateway = gateway ?? GatewayFlow.Process;
     private volatile FlowMetricsSlice current = new(null, new Dictionary<string, FlowEdgeMetrics>());
 
     /// <summary>The last sample; no edges before the first.</summary>
@@ -31,7 +34,10 @@ public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, 
         if (!watched()) return false;
 
         registry.Sample();
-        current = new(clock.GetUtcNow().UtcDateTime.ToString("O"), registry.Counters.ToDictionary(c => c.Id.Value, Of, StringComparer.Ordinal));
+        gateway.Read(registry.Options.RateWindow);
+        var edges = registry.Counters.ToDictionary(c => c.Id.Value, Of, StringComparer.Ordinal);
+        foreach (var row in gateway.Rows) edges.TryAdd(row.Id.Value, row.Metrics);
+        current = new(clock.GetUtcNow().UtcDateTime.ToString("O"), edges);
         Changed?.Invoke();
         return true;
     }

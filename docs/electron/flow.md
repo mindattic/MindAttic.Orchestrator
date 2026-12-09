@@ -184,8 +184,17 @@ while its mutex is held, `electron` when an Electron process no other Electron p
 writes no file; a dev run under `electron.exe` is not seen), and for each session `TermSessions` lists its `termhost` node,
 its CLI and the `cli` edge between them, so a CLI just started is there with no terminal page open. That edge has no
 metrics row until someone counts it. The model reads these once per `FlowSampleMs` on its own timer, watched or not, and
-publishes only when a node or an edge came or went. Still to come: the edges other processes count (the Gateway's
-`/mesh/flow`, the daemon's, M.ORCH-T4430).
+publishes only when a node or an edge came or went.
+
+The Gateway's edges are in both slices (M.ORCH-T4430, `Core/Ui/Dashboard/Flow/GatewayFlow.cs`): each sample, so only while
+`flow.metrics` is subscribed, UiHost asks this machine's Gateway `GET /mesh/flow` on loopback with its owner key
+(`GatewayClient.MeshFlowAsync`), which has one `FlowSampleMs` to answer, and takes a `mesh` edge per link
+(`mesh:<nodeId>><peer>`, its `path` the link's path kind, its round trip the link's while it is open) and a `mesh-channel`
+edge per channel kind on it. Byte rates are the Gateway's own, over the time since it was last asked; message rates are
+worked out in UiHost from its totals, so the first sample's are 0. The topology is published again when a link or channel
+came or went or a link changed path; with no subscriber it keeps the Gateway's last answer, and a sample the Gateway does
+not answer drops its edges. Still to come: the daemon's edges (`bus`, `sql`, `cli` and `viewer` from `TermFlow`, `mesh`
+over Tailscale), which the daemon reports nowhere a second process can read yet.
 
 Reused, not repeated: Flow reads these slices as they are and never copies their fields into the `flow.*` slices.
 

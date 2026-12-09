@@ -953,6 +953,33 @@ public sealed class GatewayClient : IDisposable
         catch (HttpRequestException ex) { return (null, "this machine's gateway can't be reached: " + Describe(ex)); }
     }
 
+    /// <summary>
+    /// <c>GET /mesh/flow</c> on this machine's own gateway (M.ORCH-T4430): its mesh links with their Flow counters and each
+    /// channel kind's. Null when it runs no links, refuses its own owner key or doesn't answer within
+    /// <paramref name="timeout"/>. Never throws.
+    /// </summary>
+    public async Task<IReadOnlyList<Flow.MeshFlow.Link>?> MeshFlowAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        if (BaseUrl is null) return null;
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return null;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + Flow.MeshFlow.Route);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            return response.StatusCode == HttpStatusCode.OK
+                ? await response.Content.ReadFromJsonAsync<List<Flow.MeshFlow.Link>>(bounded.Token).ConfigureAwait(false)
+                : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return null;
+        }
+    }
+
     /// <summary>This machine's own gateway as a remote, minting with its owner key (M.ORCH-T3798); null when it isn't running.</summary>
     public static GatewayRemote? LocalRemote()
     {

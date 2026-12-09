@@ -8,29 +8,34 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Flow;
 /// The flow.topology slice (M.ORCH-T3948, docs/electron/flow.md section 5): the edges a process's <see cref="FlowRegistry"/>
 /// counts and the nodes at their ends, with this machine always among them, joined with the processes this machine runs that
 /// it counts no edge to (<see cref="FlowProcesses"/>, M.ORCH-T4428), so a CLI just started is there before any terminal page
-/// attaches. It is worked out again when the registry says an edge came or went (<see cref="FlowRegistry.Changed"/>) and once
-/// per <see cref="FlowOptions.RateWindow"/>, when the processes are read again, and raises <see cref="Changed"/> only when the
-/// nodes or edges differ, so traffic alone never moves it.
+/// attaches, and with the edges the Gateway counts (<see cref="GatewayFlow"/>, M.ORCH-T4430), a mesh link with its path. It
+/// is worked out again when the registry says an edge came or went (<see cref="FlowRegistry.Changed"/>), once per
+/// <see cref="FlowOptions.RateWindow"/>, when the processes are read again, and after each read of the Gateway, and raises
+/// <see cref="Changed"/> only when the nodes, the edges or a path differ, so traffic alone never moves it.
 /// </summary>
 public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
 {
     private readonly FlowRegistry registry;
     private readonly string selfNodeId;
     private readonly Func<FlowProcesses> processes;
+    private readonly GatewayFlow gateway;
     private readonly object gate = new(), reading = new();
     private readonly Timer timer;
     private FlowProcesses running;
     private FlowTopologySlice current;
 
-    /// <summary><paramref name="processes"/> reads what this machine runs; <see cref="FlowProcesses.Local"/> when null.</summary>
-    public FlowTopologyModel(FlowRegistry registry, string selfNodeId, Func<FlowProcesses>? processes = null)
+    /// <summary><paramref name="processes"/> reads what this machine runs; <see cref="FlowProcesses.Local"/> when null.
+    /// <paramref name="gateway"/> is this machine's own (<see cref="GatewayFlow.Process"/>) when null.</summary>
+    public FlowTopologyModel(FlowRegistry registry, string selfNodeId, Func<FlowProcesses>? processes = null, GatewayFlow? gateway = null)
     {
+        this.gateway = gateway ?? GatewayFlow.Process;
         this.registry = registry;
         this.selfNodeId = selfNodeId;
         this.processes = processes ?? (() => FlowProcesses.Local(selfNodeId));
         running = this.processes();
-        current = Build(registry.Counters.Select(c => c.Id), selfNodeId, running);
+        current = Build(registry.Counters.Select(c => c.Id), selfNodeId, running, this.gateway.Rows);
         registry.Changed += Refresh;
+        this.gateway.Changed += Refresh;
         timer = new(_ => ReadProcesses(), null, registry.Options.RateWindow, registry.Options.RateWindow);
     }
 
@@ -50,6 +55,7 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
     public void Dispose()
     {
         registry.Changed -= Refresh;
+        gateway.Changed -= Refresh;
         timer.Dispose();
     }
 
@@ -71,20 +77,24 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
     {
         lock (gate)
         {
-            var next = Build(registry.Counters.Select(c => c.Id), selfNodeId, running);
+            var next = Build(registry.Counters.Select(c => c.Id), selfNodeId, running, gateway.Rows);
             if (current.Nodes.Select(n => n.Id).SequenceEqual(next.Nodes.Select(n => n.Id), StringComparer.Ordinal)
-                && current.Edges.Select(e => e.Id).SequenceEqual(next.Edges.Select(e => e.Id), StringComparer.Ordinal)) return;
+                && current.Edges.Select(e => (e.Id, e.Path)).SequenceEqual(next.Edges.Select(e => (e.Id, e.Path)))) return;
             current = next;
         }
         Changed?.Invoke();
     }
 
-    /// <summary>The graph of <paramref name="edges"/> and <paramref name="running"/>'s: each edge once, between the nodes its
-    /// ends name, those nodes, <paramref name="running"/>'s nodes, the machine each process runs on and
-    /// <paramref name="selfNodeId"/>'s machine, all in id order.</summary>
-    public static FlowTopologySlice Build(IEnumerable<FlowEdgeId> edges, string selfNodeId, FlowProcesses? running = null)
+    /// <summary>The graph of <paramref name="edges"/>, <paramref name="running"/>'s and <paramref name="gateway"/>'s: each
+    /// edge once, between the nodes its ends name, a mesh link with the path the Gateway reports for it, those nodes,
+    /// <paramref name="running"/>'s nodes, the machine each process runs on and <paramref name="selfNodeId"/>'s machine, all in
+    /// id order.</summary>
+    public static FlowTopologySlice Build(IEnumerable<FlowEdgeId> edges, string selfNodeId, FlowProcesses? running = null,
+        IReadOnlyList<GatewayFlow.Row>? gateway = null)
     {
         running ??= FlowProcesses.None;
+        gateway ??= [];
+        var paths = gateway.Where(r => r.Path is not null).ToDictionary(r => r.Id, r => r.Path);
         var nodes = new SortedDictionary<string, FlowNode>(StringComparer.Ordinal);
         void Add(string id)
         {
@@ -96,13 +106,13 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
         Add(Machine + selfNodeId);
         foreach (var node in running.Nodes) Add(node);
         var rows = new List<FlowEdge>();
-        foreach (var edge in edges.Concat(running.Edges).Distinct())
+        foreach (var edge in edges.Concat(running.Edges).Concat(gateway.Select(r => r.Id)).Distinct())
         {
             string from = NodeId(edge.From), to = NodeId(edge.To);
             Add(from);
             Add(to);
             rows.Add(new(edge.Value, edge.Kind, from, to, edge.Sub,
-                edge is { Kind: MeshFlow.LinkKind, Sub: MeshPaths.Tailscale } ? edge.Sub : null));
+                edge is { Kind: MeshFlow.LinkKind, Sub: MeshPaths.Tailscale } ? edge.Sub : paths.GetValueOrDefault(edge)));
         }
         return new([.. nodes.Values], [.. rows.OrderBy(e => e.Id, StringComparer.Ordinal)]);
     }
