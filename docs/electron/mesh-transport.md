@@ -109,14 +109,15 @@ holds handle and ciphertext only; it limits each source address to 10 join attem
 
 ### 4.1 As built: the gateway and the CLI (M.ORCH-T3780, M.ORCH-T3781)
 
-Until the rendezvous mailbox and LAN announcement carry joins, the joiner reaches the issuer's Gateway directly over
-HTTPS, and the code is 8 words from a fixed list rather than base32 plus a handle. The MACs bind the code to the SHA-256
+The joiner reaches the issuer's Gateway directly over HTTPS (`--via <host>`), or the rendezvous's join mailbox
+(`--via rendezvous`, below); LAN announcement doesn't carry joins yet. The code is 8 words from a fixed list rather than
+base32, and the handle is worked out from it rather than shown beside it. Directly, the MACs bind the code to the SHA-256
 of the certificate chain the issuer's gateway presents, as in step 4.
 
 | Command | Runs on | What it does |
 | --- | --- | --- |
 | `orchestrator mesh invite [--found]` | issuer | Makes a one-time code, live `MeshJoinCodeMinutes` and burned after `MeshJoinCodeAttempts` wrong tries, and shows it once. A node holding the mesh root but no issuer certificate makes its issuer first (its key DPAPI-sealed); `--found` founds a mesh here when there is neither. Exit 1 when the node can't issue. |
-| `orchestrator mesh join <code> --via <host>` | joiner | Makes or loads the node key, submits its CSR with the joiner MAC, checks the issuer MAC, then asks every few seconds until a person answers. On approval it validates the certificate against the chain and root it was sent and keeps them with the peers. Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 no answer. `--via rendezvous` is not available yet. |
+| `orchestrator mesh join <code> [--via <host>\|rendezvous]` | joiner | Makes or loads the node key, submits its CSR with the joiner MAC, checks the issuer MAC, then asks every few seconds until a person answers. On approval it validates the certificate against the chain and root it was sent and keeps them with the peers. `--via rendezvous`, or no `--via` when `MeshRendezvous` is set, goes through the rendezvous's join mailbox (M.ORCH-T4498). Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 no answer. |
 | `orchestrator mesh approve [<key>] [--refuse]` | issuer | With no key, lists the joins waiting: machine, Windows user, OS, source address and key (the first 8 characters of its NodeId). With a key, signs its node certificate for `MeshNodeCertDays` (or refuses it). Exit 1 when the node can't issue, 2 when the join isn't waiting. |
 
 The dashboard shows the same waiting joins as an orange notice in the notifications window ("1 machine is waiting to
@@ -136,6 +137,47 @@ enrol step wired:
 The gateway hands each body to the hidden `orchestrator mesh enrol submit|collect` on standard input and never logs
 it; the log keeps only the step, the source address and whether it was answered. Neither the code nor any key material
 is logged or shown anywhere but the one time `mesh invite` prints the code.
+
+#### Through the rendezvous's join mailbox (M.ORCH-T4493, M.ORCH-T4498, M.ORCH-T4501)
+
+For a joiner that can't reach the issuer, the rendezvous holds the same submit and collect bodies as letters under a
+handle and passes them to the issuer, which answers them; it never reads, logs or makes them.
+
+- The handle is `EnrolWire.Handle` of the code's `JoinCodes.Hash`, so the issuer works it out from the hash it keeps and
+  the handle says nothing of the code.
+- Every body is sealed with AES-256-GCM under a key from HKDF over that hash, salted with the handle (`EnrolWire.Seal` and
+  `Open`; the joiner's letters and the issuer's answers are sealed apart). The rendezvous sees neither the code nor the
+  answer and can't make one; an answer that doesn't open under the code stops the join as someone in the middle.
+- No TLS certificate of the issuer's stands between the two, so the MACs bind the code to `EnrolWire.MailboxChainHash`
+  (the handle's) rather than to a chain; the seal keeps the rendezvous out of the middle, and the grant's chain is still
+  checked against its root.
+- The joiner doesn't check the rendezvous's TLS certificate: it has no root yet. That is safe only because of the seal;
+  whoever answers on the rendezvous's address sees the same ciphertext the rendezvous would.
+
+The rendezvous's routes (`JoinMailboxEndpoint`):
+
+- `POST /join/{handle}` and `POST /join/{handle}/collect`, the joiner's, with no client certificate: the sealed
+  `/mesh/enrol` and `/mesh/enrol/collect` bodies, at most 16 KiB. Each waits up to `--signal-wait-seconds` for the
+  issuer's answer and gives back its status and body; 504 when it hasn't answered (the joiner posts the same bytes again
+  for `MeshJoinCodeMinutes`, which is the same letter, not a new attempt), 429 over the attempt limit, 413 empty or
+  oversize, 503 full (256 handles, 8 letters a handle).
+- `GET /join/pending?handle=` and `POST /join/{handle}/answer` with `{ id, status, body }` (body base64), the issuer's,
+  over mutual TLS with its mesh certificate. The first mesh to ask after a handle keeps it, so another mesh's issuer gets
+  404; a letter taken and not answered is handed out again after 30 s.
+
+Every other rendezvous route answers 401 before reading a body when the caller has no valid mesh certificate (Kestrel
+allows rather than requires one so the joiner gets through; one that is presented must still pass the gate).
+
+Limits, both rendezvous options: a source address gets `--join-attempts` (default 10, 1 to 1000) new submits an hour
+across every handle, and a collect is free from an address that submitted on that handle but counts as an attempt
+otherwise; letters lapse after `--join-minutes` (default 10, 1 to 60).
+
+The issuer's side is `JoinMailboxIssuer`, in the Gateway of a node with `MeshRendezvous` set: while a code made there is
+live it asks the rendezvous every 3 s for the letters waiting on that code's handle (`JoinCodes.LiveHashes`), opens each
+under the code, runs it through the step `POST /mesh/enrol` runs (source `rendezvous`) and posts the answer back sealed
+(200, 202 while a person hasn't answered, 403 refused, or a letter that doesn't open). A submit only makes the join wait
+for `orchestrator mesh approve`, as directly. A node that never made a code asks nothing. Logs keep the handle's first
+characters, the step and the status, never a body or code.
 
 ## 5. Roster, revocation and rotation (M.ORCH-T3696)
 
