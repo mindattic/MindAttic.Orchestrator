@@ -1,0 +1,21 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Work.AssignedPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="AssignedPanel">
+    <!-- panel/assigned, as Electron's work\AssignedPanel.tsx: the people who can take work with their room, the login picker
+         when there is more than one login, then the login's work lists as tabs. -->
+    <Grid>
+        <gaps:EmptyState x:Name="Connecting" Title="Assigned work" Description="Connecting to the backend..." />
+        <DockPanel x:Name="View" Margin="12" Visibility="Collapsed">
+            <WrapPanel x:Name="People" DockPanel.Dock="Top" AutomationProperties.Name="Assigned to" />
+            <gaps:KitCombo x:Name="Login" DockPanel.Dock="Top" HorizontalAlignment="Left" MinWidth="240" Margin="0,4,0,8"
+                           AutomationProperties.Name="Login" SelectionChanged="OnLogin" />
+            <Grid>
+                <gaps:EmptyState x:Name="NoWork" Title="No assigned work" Description="No login has work to show yet." Visibility="Collapsed" />
+                <mc:MaTabControl x:Name="Lists" AutomationProperties.Name="Work lists" />
+            </Grid>
+        </DockPanel>
+    </Grid>
+</UserControl>
