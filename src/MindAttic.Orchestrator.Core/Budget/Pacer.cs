@@ -524,16 +524,17 @@ public static class Pacer
     /// <summary>
     /// The week's own pace for a login with no 5-hour window (M.ORCH-T1885: a solo Ultra account ran 90% of its week in two days,
     /// because the 5-hour window is what spreads every other login's spend out and it has none, and its cutoff only bites at the
-    /// end). <paramref name="week"/> is the week against a straight line from 0% to the weekly target at its reset; while the
+    /// end). <paramref name="week"/> is the week against a straight line from 0% to the login's own weekly cutoff at its reset
+    /// (M.ORCH-T4540), so under the line nothing is held and the week is spent up to the cutoff, not short of it; while the
     /// week's use is above that line, new subagents start slower (the ones running less one for every 10 points over, at least
     /// one) and each tool call is held so the burn fits what's left to the target over the hours left. Never stops: nothing
     /// running is cut off, and the weekly cutoff (<see cref="Pace.Stop"/>) is left to do that. Off at or under the line, at the
-    /// stop, unpaced, and with no week running. Run after <see cref="Dormant"/>, whose 5-hour line means nothing here.
+    /// stop, with pacing off (<see cref="OrchestratorSettings.Pacing"/>), and with no week running. Run after <see cref="Dormant"/>, whose 5-hour line means nothing here.
     /// </summary>
     /// <param name="recentDelaySeconds">The per-call hold the measured rate was already slowed by (<see cref="AgentDelay"/>).</param>
     public static Pace WeeklyPace(Pace pace, Utilization week, double recentDelaySeconds, int maxSubagents, OrchestratorSettings s)
     {
-        if (pace is { Stop: true } || week is not { Ended: false } u || u.EndUtc <= u.NowUtc) return pace;
+        if (!s.Pacing || pace is { Stop: true } || week is not { Ended: false } u || u.EndUtc <= u.NowUtc) return pace;
         var line = u.PaceAt(u.NowUtc);
         if (u.NowPercent <= line) return pace;
         var overBy = u.NowPercent - line;

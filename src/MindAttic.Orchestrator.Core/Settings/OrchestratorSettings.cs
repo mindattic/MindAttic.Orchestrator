@@ -80,7 +80,8 @@ public sealed record OrchestratorSettings
 
     /// <summary>The weekly use a login with no 5-hour window (a solo Ultra account) is paced to reach by its weekly reset
     /// (M.ORCH-T1885): a straight line from 0% at the week's start to this at its reset; above it, new subagents start slower
-    /// and tool calls are held. Never past the login's own weekly cutoff. A login with a 5-hour window is left to its cutoffs.</summary>
+    /// and tool calls are held. Never past the login's own weekly cutoff. A login with a 5-hour window is left to its cutoffs.
+    /// Not read since M.ORCH-T4540: the line ends at the login's own weekly cutoff (<see cref="WeeklyStopPercent"/>, org limit).</summary>
     [MeshShared]
     public double WeeklyPaceTargetPercent { get; init; } = DefaultWeeklyPaceTargetPercent;
 

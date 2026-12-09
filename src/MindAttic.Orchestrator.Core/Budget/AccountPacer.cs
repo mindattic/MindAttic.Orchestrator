@@ -292,9 +292,9 @@ public sealed class AccountPacer
         // Under the pace guards' start line on both windows, none of the above holds anything: full speed (M.ORCH-T1592).
         pace = Pacer.Dormant(pace, budget, settings, active);
         // No 5-hour window to spread its spend (a solo Ultra account, M.ORCH-T1885): its week is paced along a straight line to
-        // the weekly pace target instead, never past its own weekly cutoff.
+        // its own weekly cutoff instead (M.ORCH-T4540), as a 5-hour window is paced to its 5-hour cutoff.
         if (HasNoFiveHourWindow(state.Plan))
-            pace = Pacer.WeeklyPace(pace, WeeklyUtilizationSeries.Build(samples, budget, Math.Min(settings.WeeklyPaceTargetPercent, settings.WeeklyStopPercent), now),
+            pace = Pacer.WeeklyPace(pace, WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now),
                 state.Writer.AgentDelay(now), settings.MaxSubagents, settings);
         // A login with no limit learned yet is Unpaced with SubagentAllowance null, which otherwise falls back (Allocate.More)
         // to MaxConcurrentSessions minus every busy ticket across the whole workspace, leaving a fresh account no room of its
