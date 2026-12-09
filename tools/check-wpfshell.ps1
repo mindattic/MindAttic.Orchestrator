@@ -12,13 +12,16 @@
 .PARAMETER Repo
     The checkout to check; defaults to the one this script sits in.
 #>
-param([string]$Repo = (Split-Path -Parent $PSScriptRoot))
+param([string]$Repo = (Split-Path -Parent $PSScriptRoot),
+    # M.ORCH-T4186: another thin frontend's project and name (tools\check-maui.ps1 passes the MAUI app's).
+    [string]$Project = '',
+    [string]$Label = 'The WPF shell')
 
-$shell = Join-Path $Repo 'src\MindAttic.Orchestrator.WpfShell\MindAttic.Orchestrator.WpfShell.csproj'
+$shell = if ($Project) { $Project } else { Join-Path $Repo 'src\MindAttic.Orchestrator.WpfShell\MindAttic.Orchestrator.WpfShell.csproj' }
 $forbidden = 'Wpf', 'Term.Wpf', 'Core', 'Daemon', 'Gateway', 'Term' | ForEach-Object { "MindAttic.Orchestrator.$_" }
 $namespace = 'MindAttic\.Orchestrator\.(Term\.Wpf|Wpf|Core|Daemon|Gateway|Term)\b'
 
-if (-not (Test-Path -LiteralPath $shell)) { throw "The WPF shell project isn't at $shell." }
+if (-not (Test-Path -LiteralPath $shell)) { throw "$Label's project isn't at $shell." }
 
 # The closure, breadth first; each project once.
 $closure = [ordered]@{}
@@ -54,10 +57,10 @@ foreach ($proj in $closure.Keys) {
 }
 
 if ($problems.Count) {
-    Write-Host "The WPF shell is a thin frontend (AGENTS.md, M.ORCH-T4333): $($problems.Count) reach(es) into the Orchestrator's own projects:" -ForegroundColor Red
+    Write-Host "$Label is a thin frontend (AGENTS.md, M.ORCH-T4333): $($problems.Count) reach(es) into the Orchestrator's own projects:" -ForegroundColor Red
     $problems | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
     Write-Host 'Go through UiHost: a contract slice, a cmd.* call or /term.' -ForegroundColor Red
     exit 1
 }
-Write-Host "WPF shell holds: its $($closure.Count) project(s) reference none of Wpf, Term.Wpf, Core, Daemon, Gateway or Term, and no .cs file names their namespaces." -ForegroundColor Green
+Write-Host "$Label holds: its $($closure.Count) project(s) reference none of Wpf, Term.Wpf, Core, Daemon, Gateway or Term, and no .cs file names their namespaces." -ForegroundColor Green
 exit 0

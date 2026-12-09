@@ -665,6 +665,9 @@ function Install-Maui {
         $stale = (Test-Stale $installed @($mauiDir, (Join-Path $script:repo 'src\MindAttic.Orchestrator.Client'), (Join-Path $script:repo 'src\MindAttic.Orchestrator.WebShell'), (Join-Path $script:repo 'src\MindAttic.Orchestrator.WebShell.WinUI'))) -or
             ((Test-Path -LiteralPath $bundle) -and (Get-Item -LiteralPath $bundle).LastWriteTimeUtc -gt (Get-Item -LiteralPath $installed).LastWriteTimeUtc)
         if (-not $stale) { Write-Host 'The MAUI app is unchanged.' -ForegroundColor DarkGray; return }
+        # A thin frontend with its renderer bundle that builds, before it is published (M.ORCH-T4186).
+        & (Join-Path $PSScriptRoot 'tools\check-maui.ps1') -Repo $script:repo
+        if ($LASTEXITCODE -ne 0) { Write-Host 'The MAUI check FAILED; the installed MAUI app is left as it is.' -ForegroundColor Red; $script:failed = $true; return }
         if (Test-Path -LiteralPath $mauiStage) { Remove-Item -LiteralPath $mauiStage -Recurse -Force }
         Write-Host "Publishing the MAUI app (self-contained, unpackaged) -> $mauiStage" -ForegroundColor Cyan
         dotnet publish (Join-Path $mauiDir 'MindAttic.Orchestrator.Maui.csproj') --configuration Release --framework net10.0-windows10.0.19041.0 `
