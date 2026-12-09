@@ -11,7 +11,8 @@
       MindAttic.Orchestrator\   the dashboard (self-contained Desktop exe) with the headless
                                 MindAttic.Orchestrator.Daemon.exe beside it, Cli\, and TermHost\, Gateway\, TermViewer\ each in
                                 its <version>-<yyyyMMddHHmmss>\ folder, published from this checkout as run.ps1 publishes them,
-                                and the WPF shell in WpfShell\ beside the self-contained UiHost\ it attaches to
+                                and the WPF shell in WpfShell\ beside the self-contained UiHost\ it attaches to, and the
+                                packaged Electron app in Electron\ with ChatHost's exe in ChatHost\ (M.ORCH-T3713)
       Tickets\                  the installed tickets tool (dotnet tool store), run through a tickets.cmd shim
       install.ps1, Install.cmd  put each where the apps look for it and open the dashboard, whose Welcome window does the rest
 
@@ -81,6 +82,18 @@ $shell = Join-Path $app 'WpfShell'
 Invoke-Publish 'MindAttic.Orchestrator.WpfShell' $shell @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
     '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
 Get-ChildItem $shell -File | Where-Object Name -ne 'MindAttic.Orchestrator.WpfShell.exe' | Remove-Item -Force
+# The Electron app in Electron\, where it finds UiHost in ..\UiHost, and ChatHost's exe in ChatHost\ (M.ORCH-T3713), packaged from the
+# export by check-electron.ps1 as run.ps1 packages them. The export has no .git, so the kit writes the app into this checkout's
+# artifacts\Release and versions it with this checkout's version.ps1, counted to the shipped commit.
+$env:ORCHESTRATOR_VERSION_REF = $commit
+try { & (Join-Path $PSScriptRoot 'tools\check-electron.ps1') -Repo $source -Workspace $workspace -Package }
+finally { Remove-Item Env:ORCHESTRATOR_VERSION_REF -ErrorAction SilentlyContinue }
+if ($LASTEXITCODE -ne 0) { throw 'Packaging the Electron app and ChatHost failed.' }
+$electron = Join-Path $PSScriptRoot 'artifacts\Release\MindAttic.Orchestrator.Electron'
+if (-not (Test-Path (Join-Path $electron 'MindAttic.Orchestrator.Electron.exe'))) { throw "Packaging produced no $electron\MindAttic.Orchestrator.Electron.exe." }
+Copy-Item -LiteralPath $electron -Destination (Join-Path $app 'Electron') -Recurse
+New-Item -ItemType Directory -Force (Join-Path $app 'ChatHost') | Out-Null
+Copy-Item -LiteralPath (Join-Path $src 'MindAttic.Orchestrator.ChatHost\dist\MindAttic.Orchestrator.ChatHost.exe') -Destination (Join-Path $app 'ChatHost')
 foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     $project = "MindAttic.Orchestrator.$part"
     $version = ([xml](Get-Content (Join-Path $src "$project\$project.csproj"))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -122,7 +135,8 @@ try { New-Item -ItemType Directory -Force $Release | Out-Null; $probe = Join-Pat
 catch { $Release = Join-Path $env:LOCALAPPDATA 'Programs'; Write-Host "The Release folder isn't writable: installing under $Release." -ForegroundColor Yellow }
 $Release = $Release.TrimEnd('\')
 $orchestrator = Join-Path $Release 'MindAttic.Orchestrator'
-Get-Process 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.WpfShell', 'MindAttic.Orchestrator.UiHost' -ErrorAction SilentlyContinue |
+Get-Process 'MindAttic.Orchestrator.Wpf', 'MindAttic.Orchestrator.Desktop', 'MindAttic.Orchestrator', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.WpfShell', 'MindAttic.Orchestrator.UiHost',
+    'MindAttic.Orchestrator.Electron', 'MindAttic.Orchestrator.ChatHost' -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$orchestrator\*" } | Stop-Process -Force
 Write-Host "Installing MindAttic.Orchestrator into $orchestrator" -ForegroundColor Cyan
 robocopy (Join-Path $here 'MindAttic.Orchestrator') $orchestrator /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null

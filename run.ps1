@@ -30,6 +30,9 @@
         its files (renamed aside) until it exits;
       - copies the WPF shell, MindAttic.Orchestrator.WpfShell.exe (self-contained, one file, version vN), into <install>\WpfShell\
         beside UiHost\ (M.ORCH-T4535); a running shell keeps its exe (renamed aside), and the old dashboard's install is untouched;
+      - copies the packaged Electron app (check-electron.ps1's artifacts\Release\MindAttic.Orchestrator.Electron) into
+        <install>\Electron\, where it finds the installed UiHost in ..\UiHost, and ChatHost's one exe into <install>\ChatHost\
+        (M.ORCH-T3713); each only when it differs from the installed copy, and a running one keeps its files (renamed aside);
       - runs `MindAttic.Orchestrator.Wpf.exe --install` from the Release folder: it stops the running dashboard and daemon
         by their exact paths and the daemon restarts from the new build;
       - writes the MindAttic Vault settings manifest (--write-settings-manifest, M.ORCH-T1308);
@@ -47,7 +50,7 @@
 
     Before the Release build, tools\check-electron.ps1 -Package installs (npm ci --offline), typechecks, lints and packages the
     Electron app and ChatHost with the kit's scripts, and any failure stops the deploy before anything is built or installed
-    (M.ORCH-T3712). No test suite runs. The packaged Electron app is left in the build tree's artifacts\Release folder.
+    (M.ORCH-T3712). No test suite runs. The packaged Electron app and ChatHost are installed after the busy gate (M.ORCH-T3713).
 
     The busy gate (M.ORCH-T873, M.ORCH-T1007): installing restarts the dashboard, and every unhosted CLI its Terminals panels
     run loses its state. So before anything is installed, `orchestrator busy` must say every other Claude CLI on this machine
@@ -69,7 +72,8 @@
     Clean bin/obj before building, republish every side-by-side part, and let the install replace a newer installed exe.
 
 .PARAMETER UiOnly
-    Install only the dashboard: the CLI, the daemon exe, UiHost, TermHost, Gateway and TermViewer are neither built nor installed
+    Install only the dashboard: the CLI, the daemon exe, UiHost, the WPF shell, the Electron app, ChatHost, TermHost, Gateway and
+    TermViewer are neither built nor installed
     (nor the Electron stack checked), so
     their installed copies stay as they are (M.ORCH-T1323). The busy gate still runs, since installing restarts the dashboard.
 
@@ -93,7 +97,8 @@
 .PARAMETER Staged
     A build the mesh deploy channel delivered (<Gateway data>\mesh-deploy\<app>-<commit>, M.ORCH-T3703) is installed as it is
     instead of building the commit here (M.ORCH-T3799). The folder is laid out as the install is: the dashboard and daemon exes
-    at the top, Cli\, UiHost\, TermHost\, Gateway\ and TermViewer\ each a published folder (one that isn't there is left as installed).
+    at the top, Cli\, UiHost\, TermHost\, Gateway\ and TermViewer\ each a published folder, Electron\ the packaged Electron app and
+    ChatHost\ ChatHost's exe (one that isn't there is left as installed).
     <folder>.manifest.json beside it (app, commit, version, files with path, size and sha256) is checked file by file first;
     a file that doesn't match it, or that it doesn't name, installs nothing. The busy gate and everything after it are the same.
 
@@ -178,6 +183,10 @@ $uiHostExe    = Join-Path $uiHostOut 'MindAttic.Orchestrator.UiHost.exe'
 $uiHostStage  = Join-Path $appDir 'UiHost.staging'
 $wpfShellOut  = Join-Path $appDir 'WpfShell'
 $wpfShellExe  = 'MindAttic.Orchestrator.WpfShell.exe'
+$electronOut  = Join-Path $appDir 'Electron'
+$electronExe  = 'MindAttic.Orchestrator.Electron.exe'
+$chatHostOut  = Join-Path $appDir 'ChatHost'
+$chatHostExe  = 'MindAttic.Orchestrator.ChatHost.exe'
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
     $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
@@ -611,6 +620,36 @@ function Install-WpfShell([string]$Out) {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# The Electron app and ChatHost (M.ORCH-T3713): the kit's flat Release folder into <install>\Electron\, so it finds the installed
+# UiHost in ..\UiHost (the kit's installFolder), and ChatHost's one exe (its dist folder also holds the bundle) into <install>\ChatHost\.
+# One identical to the installed copy is left as it is; a running one's files are renamed aside (Copy-Published) and it runs on.
+function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Exe, [switch]$ExeOnly) {
+    if (-not (Test-Path -LiteralPath (Join-Path $From $Exe))) {
+        Write-Host "$Name isn't packaged ($From has no $Exe); the installed one is left as it is." -ForegroundColor DarkGray
+        return
+    }
+    $stage = "$To.staging"
+    try {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        if ($ExeOnly) {
+            New-Item -ItemType Directory -Force $stage | Out-Null
+            Copy-Item -LiteralPath (Join-Path $From $Exe) -Destination $stage -ErrorAction Stop
+            $From = $stage
+        }
+        Remove-AsideFiles $To
+        $installed = Join-Path $To $Exe
+        if ((Test-Path -LiteralPath $installed) -and (Get-TreeHash $From) -eq (Get-TreeHash $To)) {
+            Write-Host "$Name is unchanged." -ForegroundColor DarkGray
+        } else {
+            Copy-Published $From $To
+            # ChatHost's exe is a copy of node.exe and carries its version, not vN.
+            $version = if ($ExeOnly) { '' } else { " (v$((Get-Item -LiteralPath $installed).VersionInfo.FileMajorPart))" }
+            Write-Host "Deployed $installed$version" -ForegroundColor Green
+        }
+    } catch { Write-Host "Installing $Name FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # ── Moving off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669) ─
 # Stops the dashboard, daemon and gateway that run from the old folder, so the daemon (single-instance) and the gateway start
 # again from the new install. Never a TermHost or TermViewer: running CLIs and open viewers keep their old folder. Returns
@@ -901,7 +940,14 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     if ($replacing) { Save-PreviousBuild }
     Install-StagedCli
     Install-StagedUiHost
-    if (-not $UiOnly) { Install-WpfShell $Out }
+    if (-not $UiOnly) {
+        Install-WpfShell $Out
+        # check-electron.ps1 -Package's output in the build tree (M.ORCH-T3712), or a staged build's Electron\ and ChatHost\
+        $electronBuilt = if ($Staged) { Join-Path $Staged 'Electron' } else { Join-Path $script:repo 'artifacts\Release\MindAttic.Orchestrator.Electron' }
+        $chatHostBuilt = if ($Staged) { Join-Path $Staged 'ChatHost' } else { Join-Path $script:repo 'src\MindAttic.Orchestrator.ChatHost\dist' }
+        Install-Packaged 'The Electron app' $electronBuilt $electronOut $electronExe
+        Install-Packaged 'ChatHost' $chatHostBuilt $chatHostOut $chatHostExe -ExeOnly
+    }
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
     else {
@@ -1017,6 +1063,8 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
     if (-not $Staged) { Write-Host "  would check and package the Electron app and ChatHost (tools\check-electron.ps1 -Package) in $repo" -ForegroundColor Yellow }
     Write-Host "  would publish UiHost self-contained -> $uiHostOut" -ForegroundColor Yellow
     Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe)" -ForegroundColor Yellow
+    Write-Host "  would install the Electron app -> $(Join-Path $electronOut $electronExe) (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
+    Write-Host "  would install ChatHost -> $(Join-Path $chatHostOut $chatHostExe)" -ForegroundColor Yellow
 }
 
 Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `
