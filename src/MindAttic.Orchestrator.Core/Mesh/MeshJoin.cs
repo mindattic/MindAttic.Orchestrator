@@ -87,6 +87,31 @@ public static class MeshJoin
         return results;
     }
 
+    /// <summary>
+    /// Under <c>mesh.transport mindattic</c> (M.ORCH-T4560): keeps every node of <paramref name="roster"/> other than
+    /// <paramref name="self"/> that the roster doesn't refuse at <paramref name="now"/> as a peer remote named by its machine with its
+    /// link address (<see cref="GatewayRemotes.LinkAddress"/>) and no URL, pin or peer key, in place of any remote of its name. The
+    /// roster's signed membership stands for the pairing: no nonce or key is traded. A machine kept with that address already is
+    /// left alone unless <paramref name="again"/>; a key rotated away from is skipped, its replacement kept.
+    /// </summary>
+    public static IReadOnlyList<Paired> KeepRoster(Transport.RosterBody roster, string self, IReadOnlyList<GatewayRemote> remotes, bool again,
+        Action<GatewayRemote> keep, DateTimeOffset now)
+    {
+        var results = new List<Paired>();
+        foreach (var m in roster.Members)
+        {
+            if (!m.Has(Transport.RosterMember.Node) || m.RotatedTo is not null || roster.Refuses(m.NodeId, now)) continue;
+            var name = m.Machine.Trim();
+            if (string.Equals(name, self.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            if (!GatewayRemotes.IsValidName(name)) { results.Add(new(name, false, "its roster name isn't a machine name (1 to 40 letters, digits, dots, dashes or underscores)")); continue; }
+            var link = GatewayRemotes.LinkAddress(roster.MeshId, m.NodeId);
+            if (!again && remotes.Any(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase) && r.Link == link)) continue;
+            keep(new GatewayRemote { Name = name, Link = link });
+            results.Add(new(name, true, null));
+        }
+        return results;
+    }
+
     /// <summary>The real <see cref="JoinCall"/>: <c>POST /mesh/join</c> on the peer's gateway, its certificate checked against the pin
     /// the peer wrote on its own row (Windows' checks when it wrote none), within <paramref name="timeout"/>.</summary>
     public static JoinCall Http(TimeSpan timeout) => async (peer, machine, nonce, keyForPeer, ct) =>

@@ -348,15 +348,26 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
                 : "[red]The gateway isn't serving on this machine's overlay address: run orchestrator mesh serve first.[/]");
             return 1;
         }
+        // Under mesh.transport mindattic the signed roster names the peers (M.ORCH-T4560): no nonce, key or URL is traded.
+        var roster = linkOnly ? new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile).Roster : null;
+        if (linkOnly && roster is null)
+        {
+            AnsiConsole.MarkupLine("[red]This machine holds no mesh roster: enrol it with a join code first (orchestrator mesh join <CODE>).[/]");
+            return 1;
+        }
         ShareWithMesh();
         var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
         IReadOnlyList<MeshJoin.Paired> results;
         try
         {
-            if (!linkOnly) members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
-            results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again,
-                MeshJoin.Over(s.Gateway.MeshTransport, MeshJoin.Link(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds))), Keep,
-                null, CancellationToken.None).GetAwaiter().GetResult();
+            if (roster is not null) results = MeshJoin.KeepRoster(roster, config.Machine, s.Gateway.Remotes, settings.Again, Keep, DateTimeOffset.UtcNow);
+            else
+            {
+                members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
+                results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again,
+                    MeshJoin.Over(s.Gateway.MeshTransport, MeshJoin.Link(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds))), Keep,
+                    null, CancellationToken.None).GetAwaiter().GetResult();
+            }
         }
         catch (SqlException ex)
         {
@@ -366,7 +377,9 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         if (results.Count == 0)
         {
-            AnsiConsole.MarkupLine("[grey]Nothing to pair: every member with a gateway is a peer here already (--again pairs them anew).[/]");
+            AnsiConsole.MarkupLine(roster is not null
+                ? "[grey]Nothing to keep: every node in the roster is a peer here already (--again keeps them anew).[/]"
+                : "[grey]Nothing to pair: every member with a gateway is a peer here already (--again pairs them anew).[/]");
             return 0;
         }
         var paths = MeshPaths.Reader(s);
