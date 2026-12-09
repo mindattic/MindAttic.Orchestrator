@@ -91,6 +91,7 @@ public sealed class MeshTraversal(
 {
     private readonly PathSelector selector = new(options.Paths, log);
     private readonly ConcurrentDictionary<string, LanPeerHint> hints = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> refusedTold = new(StringComparer.Ordinal);
     private string? lastProblem;
 
     public MeshTraversalOptions Options => options;
@@ -162,7 +163,10 @@ public sealed class MeshTraversal(
         IReadOnlyList<IPEndPoint> overlayAt = [];
         try { overlayAt = await overlay(member.Machine, cancel).ConfigureAwait(false); }
         catch (Exception e) when (!cancel.IsCancellationRequested && e is SocketException or ArgumentException) { }
-        return Candidates.Order(HintFor(member.NodeId), signal, overlayAt, options.Paths.MaxCandidates);
+        var hint = HintFor(member.NodeId);
+        if (Candidates.RefusesAny(hint, signal, overlayAt) && refusedTold.TryAdd(member.NodeId, 0))
+            log($"mesh links: Tailscale is forbidden; {Short(member.NodeId)}'s Tailscale addresses and the overlay aren't dialled");
+        return Candidates.Order(hint, signal, overlayAt, options.Paths.MaxCandidates);
     }
 
     /// <summary>Runs the registration and signal loops until <paramref name="stop"/>; nothing without a rendezvous.</summary>
@@ -267,7 +271,8 @@ public sealed class MeshTraversal(
         log(message);
     }
 
-    /// <summary>This machine's unicast addresses on interfaces that are up, loopback and IPv6 link-local left out.</summary>
+    /// <summary>This machine's unicast addresses on interfaces that are up, loopback and IPv6 link-local left out, and Tailscale's
+    /// while Tailscale is forbidden (M.ORCH-T4440), so they are neither registered nor announced.</summary>
     public static IReadOnlyList<IPAddress> LocalAddresses()
     {
         try
@@ -275,7 +280,7 @@ public sealed class MeshTraversal(
             return NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses.Select(u => u.Address))
-                .Where(a => !IPAddress.IsLoopback(a) && !a.IsIPv6LinkLocal)
+                .Where(a => !IPAddress.IsLoopback(a) && !a.IsIPv6LinkLocal && !Candidates.Refused(a))
                 .Distinct()
                 .ToList();
         }
@@ -290,7 +295,7 @@ public sealed class MeshTraversal(
     {
         if (client.ServerCertificate is not { } certificate) return null;
         var addresses = await Dns.GetHostAddressesAsync(rendezvous.DnsSafeHost, cancel).ConfigureAwait(false);
-        if (addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) is not { } address) return null;
+        if (addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !Candidates.Refused(a)) is not { } address) return null;
         using var key = certificate.GetECDsaPublicKey();
         return key is null ? null : await punch.ObserveAsync(new IPEndPoint(address, rendezvous.Port), key, timeout, cancel).ConfigureAwait(false);
     }

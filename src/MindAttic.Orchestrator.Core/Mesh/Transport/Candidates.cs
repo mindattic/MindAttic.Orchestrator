@@ -30,23 +30,36 @@ public static class Candidates
     /// <summary>Whether the path reaches the peer without the relay.</summary>
     public static bool IsDirect(string path) => Rank(path) < Rank(PeerPaths.Relay);
 
+    /// <summary>Whether <paramref name="address"/> may not be used: it is a Tailscale address while this node forbids Tailscale
+    /// (M.ORCH-T4440).</summary>
+    public static bool Refused(IPAddress address) => Term.MeshOverlayChoice.ForbidTailscale && Term.MeshOverlayChoice.IsTailscale(address);
+
+    /// <summary>Whether ordering would drop anything of the peer's for <see cref="Refused"/>: a Tailscale address in its LAN hint, its
+    /// registered candidates or its overlay addresses, or the overlay at all while Tailscale is forbidden.</summary>
+    public static bool RefusesAny(LanPeerHint? lan, PunchSignal? signal, IEnumerable<IPEndPoint>? overlay) =>
+        Term.MeshOverlayChoice.ForbidTailscale
+        && ((lan?.Addresses ?? []).Any(Refused)
+            || (signal?.Candidates ?? []).Any(c => Parse(c.Addr) is { } at && Refused(at.Address))
+            || (overlay ?? []).Any());
+
     /// <summary>The candidates to dial a peer by, in path order, duplicates dropped and at most <paramref name="max"/> direct ones.
-    /// The relay (over WebSocket, the one the rendezvous splices) is offered only with a <paramref name="signal"/>.</summary>
+    /// The relay (over WebSocket, the one the rendezvous splices) is offered only with a <paramref name="signal"/>. While Tailscale is
+    /// forbidden, no candidate is at a Tailscale address and the overlay is left out.</summary>
     public static IReadOnlyList<PeerCandidate> Order(LanPeerHint? lan, PunchSignal? signal, IEnumerable<IPEndPoint>? overlay, int max)
     {
         var found = new List<PeerCandidate>();
         if (lan is not null)
-            found.AddRange(lan.Addresses.Select(a => new PeerCandidate(PeerPaths.Lan, new IPEndPoint(a, lan.Port))));
+            found.AddRange(lan.Addresses.Where(a => !Refused(a)).Select(a => new PeerCandidate(PeerPaths.Lan, new IPEndPoint(a, lan.Port))));
         var registered = signal?.Candidates ?? [];
         foreach (var c in registered)
-            if (Parse(c.Addr) is { } at)
+            if (Parse(c.Addr) is { } at && !Refused(at.Address))
                 switch (c.Kind)
                 {
                     case "lan": found.Add(new PeerCandidate(PeerPaths.Lan, at)); break;
                     case "public": found.Add(new PeerCandidate(PeerPaths.Direct, at)); break;
                 }
         if (signal is not null && PunchTargets(signal).Count > 0) found.Add(new PeerCandidate(PeerPaths.Punched, null, signal));
-        found.AddRange((overlay ?? []).Select(a => new PeerCandidate(PeerPaths.Overlay, a)));
+        if (!Term.MeshOverlayChoice.ForbidTailscale) found.AddRange((overlay ?? []).Select(a => new PeerCandidate(PeerPaths.Overlay, a)));
         var ordered = found
             .DistinctBy(c => (c.Path, c.EndPoint?.ToString()))
             .Select((c, i) => (c, i))
@@ -60,15 +73,15 @@ public static class Candidates
 
     /// <summary>The addresses a punch aims at: the peer's registered public and LAN addresses.</summary>
     public static IReadOnlyList<IPEndPoint> PunchTargets(PunchSignal signal) =>
-        signal.Candidates.Where(c => c.Kind is "public" or "lan").Select(c => Parse(c.Addr)).OfType<IPEndPoint>().Distinct().ToList();
+        signal.Candidates.Where(c => c.Kind is "public" or "lan").Select(c => Parse(c.Addr)).OfType<IPEndPoint>().Where(a => !Refused(a.Address)).Distinct().ToList();
 
     /// <summary>What this node registers: its LAN addresses at its QUIC port, its public address at its QUIC port (reachable when
     /// the machine is on the internet or its router forwards the port) and the public address the rendezvous's echo saw its punch
     /// port at (the punch target). The public addresses are tried both ways; the wrong one simply gets no answer.</summary>
     public static IReadOnlyList<RendezvousCandidate> Registration(IEnumerable<IPAddress> lanAddresses, int quicPort, IPEndPoint? reflexive)
     {
-        var list = lanAddresses.Where(a => !IPAddress.IsLoopback(a)).Select(a => new RendezvousCandidate("lan", new IPEndPoint(a, quicPort).ToString())).ToList();
-        if (reflexive is not null)
+        var list = lanAddresses.Where(a => !IPAddress.IsLoopback(a) && !Refused(a)).Select(a => new RendezvousCandidate("lan", new IPEndPoint(a, quicPort).ToString())).ToList();
+        if (reflexive is not null && !Refused(reflexive.Address))
         {
             list.Add(new RendezvousCandidate("public", new IPEndPoint(reflexive.Address, quicPort).ToString()));
             list.Add(new RendezvousCandidate("public", reflexive.ToString()));

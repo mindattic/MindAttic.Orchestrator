@@ -28,6 +28,8 @@ public sealed class QuicPeerLink : PeerLink
     /// <summary>Whether this machine can run QUIC (MsQuic present); when not, links use <see cref="WssPeerLink"/>.</summary>
     public static bool IsSupported => QuicConnection.IsSupported && QuicListener.IsSupported;
 
+    public override IPEndPoint Remote => connection.RemoteEndPoint;
+
     /// <summary>Dials <paramref name="peerNodeId"/> at <paramref name="endPoint"/> over <paramref name="path"/>; the peer must prove
     /// it is that node. <paramref name="local"/> is the local port to dial from (a punched one, <see cref="HolePunch"/>).</summary>
     public static async Task<QuicPeerLink> DialAsync(IPEndPoint endPoint, string peerNodeId, string path, PeerLinkSecurity self, PeerLinkOptions options, CancellationToken cancel = default,

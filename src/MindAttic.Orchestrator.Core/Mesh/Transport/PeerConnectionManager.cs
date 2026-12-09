@@ -15,6 +15,7 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
     private readonly Lock gate = new();
     private readonly Dictionary<string, IPeerLink> links = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> kept = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> refusedTold = new(StringComparer.Ordinal);
 
     public PeerLinkSecurity Self => self;
     public PeerLinkOptions Options => options;
@@ -53,6 +54,12 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
         {
             _ = link.CloseAsync("the node is revoked");
             throw new System.Security.Authentication.AuthenticationException("the node is revoked");
+        }
+        if (link.Remote is { } remote && Candidates.Refused(remote.Address))
+        {
+            _ = link.CloseAsync("Tailscale is forbidden");
+            if (refusedTold.TryAdd(peer, 0)) log?.Invoke($"mesh links: Tailscale is forbidden; closed {Short(peer)}'s link from a Tailscale address");
+            throw new IOException("the link is over a Tailscale address and Tailscale is forbidden");
         }
         IPeerLink held;
         IPeerLink? loser = null;

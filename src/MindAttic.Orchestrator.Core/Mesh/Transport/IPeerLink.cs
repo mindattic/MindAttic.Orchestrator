@@ -35,6 +35,9 @@ public interface IPeerLink : IAsyncDisposable
 
     PeerLinkMetrics Metrics { get; }
 
+    /// <summary>The peer's address at the other end of the carrier, when the carrier knows it (QUIC does).</summary>
+    System.Net.IPEndPoint? Remote => null;
+
     /// <summary>Opens a new bidirectional stream to the peer.</summary>
     ValueTask<Stream> OpenStreamAsync(CancellationToken cancel = default);
 
@@ -90,6 +93,8 @@ public abstract class PeerLink(string peerNodeId, string dialledBy, string carri
     public PeerLinkMetrics Metrics => new(TimeSpan.FromTicks(Interlocked.Read(ref rttTicks)), Interlocked.Read(ref sent), Interlocked.Read(ref received), carrier, path);
 
     public void ReportRtt(TimeSpan rtt) => Interlocked.Exchange(ref rttTicks, rtt.Ticks);
+
+    public virtual System.Net.IPEndPoint? Remote => null;
 
     /// <summary>The link's Flow counter (M.ORCH-T3931), set by the manager that adopts it; none until then.</summary>
     internal Flow.FlowCounter? Flow { get; set; }

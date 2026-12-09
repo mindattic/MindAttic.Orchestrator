@@ -144,12 +144,14 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
         return null;
     }
 
-    /// <summary>The hint a received <paramref name="packet"/> from <paramref name="source"/> gives, or null when it is dropped.</summary>
+    /// <summary>The hint a received <paramref name="packet"/> from <paramref name="source"/> gives, or null when it is dropped. While
+    /// Tailscale is forbidden the hint holds no Tailscale address (M.ORCH-T4440).</summary>
     public LanPeerHint? Receive(ReadOnlySpan<byte> packet, IPAddress source, DateTimeOffset now)
     {
         if (Parse(packet) is not { } announcement || Verify(announcement, now) is not null) return null;
         var addresses = new List<IPAddress> { source };
         addresses.AddRange(announcement.Addresses.Where(a => !a.Equals(source)));
+        addresses.RemoveAll(Candidates.Refused);
         return new LanPeerHint(announcement.NodeId, addresses, announcement.Port, announcement.CertFingerprint, now);
     }
 

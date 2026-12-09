@@ -21,6 +21,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim applying = new(1, 1);
     private readonly HashSet<string> kept = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> refusedTold = new(StringComparer.Ordinal);
     private QuicPeerListener? listener;
     private MeshTraversal? paths;
     private Enrolled? enrolled;
@@ -64,6 +65,11 @@ public sealed class MeshLinkHost : IAsyncDisposable
         Term.MeshOverlayChoice.Register(TransportOverlay.For(manager, store));
         MeshLinkHost? started = null;
         MeshTraversal? paths = null;
+        if (dial is null && traversal is not null && Term.MeshOverlayChoice.ForbidTailscale && Term.MeshOverlayChoice.IsTailscale(traversal.Rendezvous))
+        {
+            log("mesh links: the rendezvous address is a Tailscale one and Tailscale is forbidden; it isn't used");
+            traversal = traversal with { Rendezvous = "" };
+        }
         if (dial is null && traversal is not null && !string.IsNullOrWhiteSpace(traversal.Rendezvous))
         {
             if (traversal.RendezvousUri is { } rendezvous)
@@ -145,6 +151,11 @@ public sealed class MeshLinkHost : IAsyncDisposable
     {
         var addresses = await Dns.GetHostAddressesAsync(member.Machine, cancel).ConfigureAwait(false);
         if (addresses.Length == 0) throw new IOException($"{member.Machine} has no address");
+        if (Candidates.Refused(addresses[0]))
+        {
+            if (refusedTold.TryAdd(member.NodeId, 0)) log($"mesh links: Tailscale is forbidden; {member.Machine} resolves to a Tailscale address and isn't dialled");
+            throw new IOException($"{member.Machine} resolves to a Tailscale address and Tailscale is forbidden");
+        }
         return await QuicPeerLink.DialAsync(new IPEndPoint(addresses[0], manager.Options.QuicPort), member.NodeId, PeerPaths.Overlay,
             manager.Self, manager.Options, cancel).ConfigureAwait(false);
     }
