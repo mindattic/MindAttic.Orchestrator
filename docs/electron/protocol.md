@@ -168,14 +168,24 @@ Capabilities let an older Electron talk to a newer host and the reverse: a featu
 
 ## 4. State slices
 
-- `state.subscribe { slices: ["tabs", "logins"], from?: { "tabs": 41 } }` returns `{}` then, per slice, either a
-  `state.snapshot` or (when `from` is still in the host's patch window) the missed `state.patch` notifications.
-- `state.snapshot { slice, rev, value }`: the whole slice.
-- `state.patch { slice, fromRev, rev, ops }`: RFC 6902 ops turning the value at `fromRev` into the value at `rev`. A
-  client whose rev is not `fromRev` drops the patch and re-subscribes that slice with `from`.
-- `state.unsubscribe { slices }`.
-- Patches are batched for `UiHostSliceCoalesceMs` (per slice, in UiHost's `SliceAdapter`); revs are per slice, start at 1 on each host start, and the snapshot carries a
-  host `epoch` so a restarted host forces fresh snapshots.
+These are the kit's own methods (`@mindattic/electron-bridge`'s `StateMirror` and `MindAttic.Components.Electron.Host`'s
+`StateStore` and `PatchPublisher`); a slice is named by its state path (M.ORCH-T4370):
+
+- `state.subscribe { paths: ["tabs", "logins"] }` (the `state` capability) returns `{ paths }`, then one `state.snapshot`
+  per path. An unknown path is refused, and so is `paths` that isn't an array of strings.
+- `state.snapshot { path, epoch, seq, value }`: the whole slice, the host's `epoch` (a string, new at each host start)
+  and the path's `seq`.
+- `state.patch { path, seq, ops }` (sent only to a session with the `state.patch` capability; one without it gets a
+  `state.snapshot` at each change): RFC 6902 ops turning the value at `seq - 1` into the value at `seq`. A client drops a
+  patch at or below the seq it has; one that skips a seq, or doesn't apply, makes it call `state.subscribe` for that path
+  again and wait for the snapshot.
+- `state.resume { epoch, paths: { "tabs": 41 } }` (the `state.resume` capability), after a reconnect, with the epoch and
+  each path's last seq the client has: returns `{ replayed, snapshots }` (the paths in each), then the missed
+  `state.patch` notifications for a path whose seq is still in the host's kept patches under the same epoch, else a
+  `state.snapshot`.
+- `state.unsubscribe { paths }` returns `{}`.
+- Patches are batched for `UiHostSliceCoalesceMs` (per slice, in UiHost's `SliceAdapter`); seqs are per path and start
+  again with each host start, when the new `epoch` makes every resume a snapshot.
 
 Slices (filled in by M.ORCH-T3646 and the Core extraction tasks T3679 to T3690): `host`, `tabs`, `logins`, `usage`,
 `presence`, `sidebar`, `notices`, `inbox`, `queue`, `plans`, `work`, `agents`, `activity`, `hostStats`, `people`,
@@ -344,6 +354,14 @@ its wire are unchanged.
   frame. Other text is ignored.
 - **Sizes:** one message carries at most 64 KB either way; larger output goes as several messages, and a larger message
   from the page closes the socket with 1009.
+- **A peer machine's tab** (a tabs slice entry with a `node`, M.ORCH-T4248): the stream is that machine's session, opened
+  through its gateway (`PeerTabStream`); each try, the first and every one after a drop, may take
+  `PeerTermConnectTimeoutSeconds` (default 5, 1 to 120). When the stream drops the socket stays open and the page gets
+  `Reconnecting to <peer>…` (the gateway's name here), then it is tried again at the next mesh read, or after
+  `PeerTermReattachSeconds` (default 5, 0 to 3600; 0 waits for a mesh read) when none came sooner. Keys typed meanwhile
+  are held up to `MirrorPendingInputMaxBytes` and sent once it is back; past that the page gets
+  `Keys typed while reconnecting passed <N> bytes: none of them will be sent.` and none are. Both notices are binary
+  output bytes (a yellow line of their own), not a message type. A session that is gone ends the attach.
 - **Electron:** main owns the socket and relays it to the renderer over a MessagePort as the same binary and text
   messages (no base64 JSON).
 
