@@ -721,27 +721,34 @@ function Move-OldInstallPointers {
 # One desktop shortcut 'MindAttic.Orchestrator v{N}' opening the installed dashboard (M.ORCH-T2744), N the installed exe's version,
 # the same vN version.ps1 prints and the window title shows. Every older 'MindAttic.Orchestrator v*' shortcut, on this user's
 # desktop or the Public one, goes first, so the desktop tells at a glance which version is installed.
-function Write-VersionShortcut([string]$exe) {
+# The Electron app and the WPF shell get theirs the same way (M.ORCH-T4564): -Label ' (Electron)' makes
+# 'MindAttic.Orchestrator (Electron) v{N}', replacing only older shortcuts with that label, plus a Start menu shortcut
+# 'MindAttic Orchestrator (Electron)' in Programs\MindAttic beside the dashboard's (Installer.ShortcutPaths).
+function Write-VersionShortcut([string]$exe, [string]$Label = '') {
     if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return }
     $n = (Get-Item -LiteralPath $exe).VersionInfo.FileMajorPart
     if ($n -le 0) { return }
     $desktop = [Environment]::GetFolderPath('DesktopDirectory')
     foreach ($dir in @($desktop, [Environment]::GetFolderPath('CommonDesktopDirectory')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) {
-        foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter 'MindAttic.Orchestrator v*.lnk' -File -ErrorAction SilentlyContinue)) {
+        foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter "MindAttic.Orchestrator$Label v*.lnk" -File -ErrorAction SilentlyContinue)) {
             try { Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop }
             catch { Write-Host "Couldn't remove $($old.FullName): $($_.Exception.Message)" -ForegroundColor Yellow }
         }
     }
-    $path = Join-Path $desktop "MindAttic.Orchestrator v$n.lnk"
-    try {
-        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-        $link.TargetPath = $exe
-        $link.WorkingDirectory = Split-Path -Parent $exe
-        $link.IconLocation = "$exe,0"
-        $link.Description = "MindAttic.Orchestrator v$n"
-        $link.Save()
-        Write-Host "Desktop shortcut: MindAttic.Orchestrator v$n" -ForegroundColor Green
-    } catch { Write-Host "Couldn't write the desktop shortcut $path : $($_.Exception.Message)" -ForegroundColor Yellow }
+    $paths = @(Join-Path $desktop "MindAttic.Orchestrator$Label v$n.lnk")
+    if ($Label) { $paths += Join-Path ([Environment]::GetFolderPath('Programs')) "MindAttic\MindAttic Orchestrator$Label.lnk" }
+    foreach ($path in $paths) {
+        try {
+            New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
+            $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+            $link.TargetPath = $exe
+            $link.WorkingDirectory = Split-Path -Parent $exe
+            $link.IconLocation = "$exe,0"
+            $link.Description = "MindAttic.Orchestrator$Label v$n"
+            $link.Save()
+            Write-Host "Shortcut: $path" -ForegroundColor Green
+        } catch { Write-Host "Couldn't write the shortcut $path : $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
 }
 
 # ── Previous builds, a silent safety net (M.ORCH-T2757) ─────────────────────
@@ -1026,6 +1033,10 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 
     if (-not $script:failed) {
         Write-VersionShortcut (Find-Installed)
+        if (-not $UiOnly) {
+            Write-VersionShortcut (Join-Path $electronOut $electronExe) ' (Electron)'
+            Write-VersionShortcut (Join-Path $wpfShellOut $wpfShellExe) ' (WPF)'
+        }
         # The install folder names the build it now holds, so the next deploy's kept copy is labelled with its commit and the daemon
         # reports it to mesh_builds. Also when nothing was replaced but the installed exe is this build (M.ORCH-T2909): the same
         # binaries from another commit would otherwise leave the folder naming the commit it was first installed from.
@@ -1065,6 +1076,7 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
     Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe)" -ForegroundColor Yellow
     Write-Host "  would install the Electron app -> $(Join-Path $electronOut $electronExe) (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
     Write-Host "  would install ChatHost -> $(Join-Path $chatHostOut $chatHostExe)" -ForegroundColor Yellow
+    Write-Host "  would write the shortcuts 'MindAttic.Orchestrator (Electron) v{N}' and '(WPF) v{N}' on the desktop and 'MindAttic Orchestrator (Electron)' and '(WPF)' in the Start menu's MindAttic folder" -ForegroundColor Yellow
 }
 
 Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `
