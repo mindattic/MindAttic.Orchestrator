@@ -7,7 +7,8 @@
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- M.ORCH-T4588: the Windows 10 target, as MindAttic.Orchestrator.WebShell's, so the page's notifications are toasts. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>MindAttic.Orchestrator.WpfShell</RootNamespace>
     <AssemblyName>MindAttic.Orchestrator.WpfShell</AssemblyName>
@@ -19,8 +20,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The WPF kit (MindAttic.Components), from C:\LocalNuGet. -->
-    <PackageReference Include="MindAttic.Components.Wpf" Version="50.0.0" />
+    <!-- The WPF kit (MindAttic.Components), from C:\LocalNuGet; 51.0.0 brings WebShellWindow (M.COMP-T645). -->
+    <PackageReference Include="MindAttic.Components.Wpf" Version="51.0.0" />
     <!-- M.ORCH-T4374: the Windows Terminal renderer behind Terminal\TerminalView.cs, at the version Term.Wpf has it. -->
     <PackageReference Include="CI.Microsoft.Terminal.Wpf" Version="1.25.260303002" />
   </ItemGroup>
@@ -31,9 +32,23 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The UiHost protocol client every .NET frontend shares; the shell's only project reference. -->
+    <!-- The UiHost protocol client every .NET frontend shares. -->
     <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
+    <!-- M.ORCH-T4588: the relays and native calls the shared renderer reaches (M.ORCH-T4587). -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.WebShell\MindAttic.Orchestrator.WebShell.csproj" />
   </ItemGroup>
+
+  <!-- M.ORCH-T4588: the window shows the shared renderer, built by src\MindAttic.Orchestrator.WebView (npm ci and npm run build, offline)
+       into its dist, copied here to renderer\ beside the exe. Build the bundle first; without it the build warns. -->
+  <PropertyGroup>
+    <RendererBundle>$(MSBuildThisFileDirectory)..\MindAttic.Orchestrator.WebView\dist\</RendererBundle>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(RendererBundle)**\*" Exclude="$(RendererBundle)**\*.map" Link="renderer\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <Target Name="WarnWithoutRendererBundle" BeforeTargets="Build" Condition="!Exists('$(RendererBundle)index.html')">
+    <Warning Text="No renderer bundle at $(RendererBundle): run npm ci --offline and npm run build in src\MindAttic.Orchestrator.WebView, or the window has no page." />
+  </Target>
 
   <!-- M.ORCH-T1888: N.0.0, N = 1 + the commits since OrchestratorVersionBase that touch src\. release.ps1, building from a
        git archive, passes OrchestratorVersion itself (counted on the commit it ships); version.ps1 prints the same number. -->

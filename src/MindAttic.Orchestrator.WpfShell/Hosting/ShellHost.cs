@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using MindAttic.Orchestrator.Client;
 using MindAttic.Orchestrator.Client.Hosting;
+using MindAttic.Orchestrator.Client.WebRelay;
 
 namespace MindAttic.Orchestrator.WpfShell.Hosting;
 
@@ -29,6 +30,7 @@ public sealed class ShellHost : IAsyncDisposable
         Connection = new HostConnection(Options, new Logger<HostConnection>(loggers));
         _slices = new SliceStore(clientOptions);
         Client = new OrchestratorClient(Connection, _slices, clientOptions, new Logger<OrchestratorClient>(loggers));
+        Relay = new RelayHost(Options, new Logger<RelayHost>(loggers));
         Connection.StateChanged += _ => Changed?.Invoke();
     }
 
@@ -37,6 +39,9 @@ public sealed class ShellHost : IAsyncDisposable
     public HostConnection Connection { get; }
 
     public OrchestratorClient Client { get; }
+
+    /// <summary>The UiHost the shared renderer's relays reach (M.ORCH-T4588); it follows the discovery files and starts no host.</summary>
+    public RelayHost Relay { get; }
 
     /// <summary>The connection's state changed; raised on the thread that changed it, never the UI thread.</summary>
     public event Action? Changed;
