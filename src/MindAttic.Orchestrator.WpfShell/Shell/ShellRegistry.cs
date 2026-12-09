@@ -1,6 +1,7 @@
 using System.Windows;
 using MindAttic.Orchestrator.Client.Routing;
 using MindAttic.Orchestrator.WpfShell.Hosting;
+using MindAttic.Orchestrator.WpfShell.Shell.Commands;
 
 namespace MindAttic.Orchestrator.WpfShell.Shell;
 
@@ -21,12 +22,14 @@ public sealed class ShellRegistry
     private readonly Dictionary<Type, Func<OrchestratorRoute, FrameworkElement>> _pages = [];
     private readonly Dictionary<string, Func<FrameworkElement>> _panels = new(StringComparer.Ordinal);
     private readonly List<(StatusSide Side, int Order, Func<FrameworkElement> Create)> _statusItems = [];
-    private readonly Dictionary<string, Action> _commands = new(StringComparer.Ordinal);
 
     private ShellRegistry(ShellHost host) => Host = host;
 
     /// <summary>The shell's services, for a module's slices and <c>cmd.*</c> calls.</summary>
     public ShellHost Host { get; }
+
+    /// <summary>The commands the menus and keys run (M.ORCH-T4377).</summary>
+    public CommandRegistry Commands { get; } = new();
 
     /// <summary>Every <see cref="IShellModule"/> in this assembly, registered in name order.</summary>
     public static ShellRegistry Load(ShellHost host)
@@ -51,7 +54,10 @@ public sealed class ShellRegistry
         _statusItems.Add((side, order, create));
 
     /// <summary>A command the menus and keys run by <paramref name="name"/>.</summary>
-    public void Command(string name, Action run) => _commands.Add(name, run);
+    public void Command(string name, Action run) => Commands.Add(new ShellCommand(name, name, run));
+
+    /// <summary>A command with its title, key and whether it can run.</summary>
+    public void Command(ShellCommand command) => Commands.Add(command);
 
     /// <summary>A new page for the route, or null when no module has one for its kind.</summary>
     public FrameworkElement? CreatePage(OrchestratorRoute route) =>
@@ -64,11 +70,6 @@ public sealed class ShellRegistry
     public IReadOnlyList<FrameworkElement> CreateStatusItems(StatusSide side) =>
         [.. _statusItems.Where(item => item.Side == side).OrderBy(item => item.Order).Select(item => item.Create())];
 
-    /// <summary>Runs the command; false when no module has it.</summary>
-    public bool Run(string name)
-    {
-        if (!_commands.TryGetValue(name, out var run)) return false;
-        run();
-        return true;
-    }
+    /// <summary>Runs the command; false when no module has it or it can't run now.</summary>
+    public bool Run(string name) => Commands.Run(name);
 }

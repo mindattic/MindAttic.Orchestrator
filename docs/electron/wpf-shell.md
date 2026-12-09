@@ -42,3 +42,4 @@ Where the kit lacks a control the shell uses the stock WPF control with the kit'
 | Live region (a line announced to screen readers) | `Shell\StatusBar.xaml` (`LiveRegion`) | An unseen stock `TextBlock` with `AutomationProperties.LiveSetting` |
 | Connection banner, Electron's `ConnectionBanner` | `Shell\ConnectionBanner.xaml` | A stock `Border` in `MaSurface` with a `MaWarn` or `MaBad` edge, the kit's `MaSpinner` beside a stock `TextBlock` |
 | Empty state (a title over a muted description, centred), Electron's `EmptyState` | `KitGaps\EmptyState.cs` | Two stock `TextBlock`s in the `MaHeading` and `MaMutedText` styles |
+| Menu bar (the kit has dropdown rows, `MaDropdownMenuItem`, and no bar) | `Shell\MenuBar.xaml` | A stock `Menu`; its top-level items take a template in the `MaText`, `MaHover`, `MaChrome` and `MaChromeBorder` brushes, its rows `MaDropdownMenuItem` and `MaSeparator` |

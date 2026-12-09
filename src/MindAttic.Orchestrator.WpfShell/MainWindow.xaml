@@ -15,7 +15,9 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Grid x:Name="MenuBarHost" Grid.Row="0" />
+        <Grid x:Name="MenuBarHost" Grid.Row="0">
+            <shell:MenuBar />
+        </Grid>
         <Grid x:Name="AreaTabsHost" Grid.Row="1">
             <shell:AreaTabs />
         </Grid>
