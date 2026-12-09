@@ -13,6 +13,7 @@
   <Project Path="src/MindAttic.Orchestrator.Client/MindAttic.Orchestrator.Client.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Blazor/MindAttic.Orchestrator.Blazor.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Maui/MindAttic.Orchestrator.Maui.csproj" />
+  <Project Path="src/MindAttic.Orchestrator.WpfShell/MindAttic.Orchestrator.WpfShell.csproj" />
   <Project Path="tools/frontend-stress/MindAttic.Orchestrator.FrontendStress.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Tests/MindAttic.Orchestrator.Tests.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Blazor.Tests/MindAttic.Orchestrator.Blazor.Tests.csproj" />
