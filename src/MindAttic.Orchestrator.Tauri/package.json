@@ -8,7 +8,9 @@
   "scripts": {
     "tauri": "tauri",
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run csp:check && vite build",
+    "csp": "mindattic-tauri-config src-tauri/tauri.conf.json",
+    "csp:check": "mindattic-tauri-config src-tauri/tauri.conf.json --check",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test test/*.test.ts",
     "app:dev": "tauri dev",
