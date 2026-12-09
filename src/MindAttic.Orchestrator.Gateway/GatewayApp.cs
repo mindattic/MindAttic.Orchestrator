@@ -103,6 +103,15 @@ internal sealed class GatewayServices
     /// params, to whether the roster names the machine and its answer. None by default, and then it answers 404.</summary>
     public Func<string, System.Text.Json.Nodes.JsonNode, CancellationToken, Task<(bool Known, System.Text.Json.Nodes.JsonNode? Result)>>? PeerJoin { get; init; }
 
+    /// <summary>Calls a peer's gateway route over its mesh link for <c>/mesh/peers/{machine}/gw/{**path}</c> (M.ORCH-T4462,
+    /// <see cref="GatewayPeerHttp.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager)"/>): the machine and the request,
+    /// to the peer's answer, or null when the roster names no such machine. None by default, and then it answers 404.</summary>
+    public Func<string, MindAttic.Orchestrator.Mesh.Transport.PeerHttpRequest, CancellationToken, Task<MindAttic.Orchestrator.Mesh.Transport.PeerHttpResponse?>>? PeerHttp { get; init; }
+
+    /// <summary>The peer tokens minted for calls arriving over a mesh link while each is replayed (M.ORCH-T4462): checked against the
+    /// roster instead of <c>peers.json</c>.</summary>
+    public LinkPeerTokens LinkTokens { get; } = new();
+
     /// <summary>Hands a mesh peer's poke at <c>POST /mesh/poke</c> to this machine's dashboards (M.ORCH-T2693); none by default.</summary>
     public Action<MeshPokeEvent> MeshPoked { get; init; } = _ => { };
 
@@ -547,6 +556,28 @@ internal static class GatewayApp
                     return Results.StatusCode(StatusCodes.Status500InternalServerError);
                 }
             });
+
+        // This machine's dashboard and CLIs call a peer's gateway routes over its mesh link (M.ORCH-T4462), under the same checks.
+        app.Map(GatewayPeerHttp.Route, async (HttpContext http, string machine, string? path) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) { http.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+                if (Authenticate(http, g) is not { } who)
+                {
+                    AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http));
+                    http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return;
+                }
+                if (!CanProbe(g, who) || who.Peer is not null) { http.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
+                await GatewayPeerHttp.ServeAsync(http, g, machine, path).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"calling {TermProtocol.Sanitize(machine)}'s gateway over its link failed; contained");
+                if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            }
+        });
 
         // orchestrator mesh join on this machine asks a peer to admit it over its mesh link (M.ORCH-T4243), under the same checks.
         // The keys in the body and the answer are never logged.
@@ -1703,11 +1734,15 @@ internal static class GatewayApp
     /// <summary>The bearer token's holder, or null. Only the Authorization header is read: a token in a URL would land in logs. A
     /// member whose key was revoked (hub phase 1, M.ORCH-T1640) is refused, whatever token they hold.</summary>
     internal static GatewayPrincipal? Authenticate(HttpContext http, GatewayServices g) =>
-        BearerToken(http) is { } token && g.Tokens.Validate(token) is { } p && !IsRevokedMember(g, p.Subject) && !IsRevokedPeer(g, p) ? p : null;
+        BearerToken(http) is { } token && g.Tokens.Validate(token) is { } p && !IsRevokedMember(g, p.Subject)
+            && !IsRevokedPeer(g, p, http.Connection.RemoteIpAddress is { } from && IPAddress.IsLoopback(from) ? g.LinkTokens.OnRoster(token) : null) ? p : null;
 
     /// <summary>Whether <paramref name="principal"/> is a mesh peer's token whose key was revoked (<c>orchestrator mesh remove</c>,
-    /// M.ORCH-T2591): cut off at once, not when its 60-minute token runs out.</summary>
-    private static bool IsRevokedPeer(GatewayServices g, GatewayPrincipal principal) => principal.Peer is { } peer && !g.PeerKeys.IsLive(peer);
+    /// M.ORCH-T2591): cut off at once, not when its 60-minute token runs out. A token minted for a call over a mesh link and still
+    /// held (<see cref="LinkPeerTokens"/>, only on loopback) is decided by <paramref name="onRoster"/>, the roster, instead of
+    /// <c>peers.json</c> (M.ORCH-T4462).</summary>
+    private static bool IsRevokedPeer(GatewayServices g, GatewayPrincipal principal, bool? onRoster = null) =>
+        principal.Peer is { } peer && !(onRoster ?? g.PeerKeys.IsLive(peer));
 
     /// <summary>Whether <paramref name="subject"/> is a member <c>orchestrator machine revoke</c> cut off; never the owner.</summary>
     private static bool IsRevokedMember(GatewayServices g, string subject) =>
