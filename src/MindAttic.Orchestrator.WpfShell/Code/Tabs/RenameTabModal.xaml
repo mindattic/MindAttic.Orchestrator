@@ -1,0 +1,22 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Tabs.RenameTabModal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="RenameTab">
+    <!-- Rename tab, as WPF's RenameTabModal and Electron's prompt in app\keymap.tsx: the CLI's name, Reset to the name built from
+         its repo, Cancel and Save; Enter saves and Esc cancels. -->
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="Reset" Content="Reset" Style="{StaticResource MaButton}" Margin="0,0,8,0" Click="OnReset"
+                    ToolTip="Go back to the name built from its repo" AutomationProperties.AutomationId="RenameTabReset" />
+            <Button Content="Cancel" Style="{StaticResource MaButton}" Margin="0,0,8,0" Click="OnCancel"
+                    AutomationProperties.AutomationId="RenameTabCancel" />
+            <Button Content="Save" Style="{StaticResource MaPrimaryButton}" Click="OnSave"
+                    AutomationProperties.AutomationId="RenameTabSave" />
+        </StackPanel>
+        <StackPanel>
+            <TextBlock Text="Name" Margin="0,0,0,4" />
+            <TextBox x:Name="NameBox" Style="{StaticResource MaTextBox}" AutomationProperties.Name="Tab name" PreviewKeyDown="OnKey"
+                     AutomationProperties.AutomationId="RenameTabName" />
+        </StackPanel>
+    </DockPanel>
+</UserControl>

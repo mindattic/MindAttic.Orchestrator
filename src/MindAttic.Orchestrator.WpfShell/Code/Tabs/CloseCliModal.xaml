@@ -1,0 +1,16 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Tabs.CloseCliModal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="CloseCli">
+    <!-- Close CLI?, as WPF's CloseCliModal and Electron's confirm in tabs\LoginTabs.tsx: the question, then Cancel (focused) and
+         Close; Esc, the close button and the backdrop keep the CLI. -->
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="Cancel" Content="Cancel" Style="{StaticResource MaButton}" Margin="0,0,8,0" Click="OnCancel"
+                    AutomationProperties.AutomationId="CloseCliCancel" />
+            <Button x:Name="Confirm" Content="_Close" Style="{StaticResource MaPrimaryButton}" Click="OnClose"
+                    AutomationProperties.Name="Close" AutomationProperties.AutomationId="CloseCliConfirm" />
+        </StackPanel>
+        <TextBlock x:Name="Question" TextWrapping="Wrap" AutomationProperties.AutomationId="CloseCliQuestion" />
+    </DockPanel>
+</UserControl>

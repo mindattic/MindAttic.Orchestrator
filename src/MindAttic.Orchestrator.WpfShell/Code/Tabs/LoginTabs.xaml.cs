@@ -17,7 +17,8 @@ namespace MindAttic.Orchestrator.WpfShell.Code.Tabs;
 /// its name (blinking while the CLI waits on you, muted while it is disabled), its queued prompts and its own colour. A pick
 /// or a right click opens that CLI, the shown tab is scrolled into view, a drag reorders through cmd.tabs.reorder, and the
 /// waiting button opens the next CLI waiting on you. The strip is the routed CLI's login on cli/{tabId}, login {email} on
-/// login/{email}, and absent when there is none.
+/// login/{email}, and absent when there is none. Each tab's close button, menu and double-clicked name are
+/// <see cref="TabActions"/>' (M.ORCH-T4473).
 /// </summary>
 public partial class LoginTabs : UserControl, IDisposable
 {
@@ -104,8 +105,7 @@ public partial class LoginTabs : UserControl, IDisposable
             var tab = tabs[index];
             if (!_items.TryGetValue(tab.Id, out var item))
             {
-                item = new MaTabItem { DataContext = tab.Id };
-                item.PreviewMouseRightButtonDown += OnRightButtonDown;
+                item = NewItem(tab.Id);
                 _items.Add(tab.Id, item);
             }
             Fill(item, tab);
@@ -115,8 +115,40 @@ public partial class LoginTabs : UserControl, IDisposable
         }
     }
 
+    /// <summary>A tab with its close button (M.ORCH-T4473), its menu and a double click on its name to rename it.</summary>
+    private MaTabItem NewItem(string tabId)
+    {
+        var item = new MaTabItem { DataContext = tabId };
+        item.PreviewMouseRightButtonDown += OnRightButtonDown;
+        var close = new Button { Content = "✕", Style = (Style)FindResource("MaToolButton"), Padding = new Thickness(4, 0, 4, 0), Focusable = false };
+        close.Click += (_, e) =>
+        {
+            e.Handled = true;
+            if (item.Tag is TabEntry tab) TabActions.AskClose(this, tab);
+        };
+        item.TrailingContent = close;
+        item.ContextMenu = new ContextMenu { Style = (Style)FindResource("MaDropdownMenu") };
+        item.ContextMenuOpening += (_, e) =>
+        {
+            if (item.Tag is not TabEntry tab)
+            {
+                e.Handled = true;
+                return;
+            }
+            item.ContextMenu.Items.Clear();
+            foreach (var entry in TabActions.MenuItems(this, tab)) item.ContextMenu.Items.Add(entry);
+        };
+        return item;
+    }
+
     private void Fill(MaTabItem item, TabEntry tab)
     {
+        item.Tag = tab;
+        if (item.TrailingContent is Button close)
+        {
+            close.ToolTip = $"Close {tab.Title}";
+            close.SetValue(AutomationProperties.NameProperty, $"Close {tab.Title}");
+        }
         var badge = TabStrip.Badge(tab.Status);
         item.Status = badge?.Light;
         item.StatusLabel = badge?.Word;
@@ -129,6 +161,12 @@ public partial class LoginTabs : UserControl, IDisposable
         if (item.Header is not TextBlock label)
         {
             label = new TextBlock();
+            label.MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ClickCount != 2 || item.Tag is not TabEntry named) return;
+                e.Handled = true;
+                TabActions.Rename(this, named);
+            };
             item.Header = label;
         }
         label.Text = tab.Title;
