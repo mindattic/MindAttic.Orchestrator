@@ -3,6 +3,7 @@ import { Terminal, TerminalSession, type TerminalHandle, type TerminalSize } fro
 import { useCallback, useEffect, useRef, useState } from "react";
 import { routePath } from "../../shared/deeplink";
 import { host } from "../host";
+import { orchestratorNative } from "../native";
 import { registerShownTerminal } from "../shell/shownTerminal";
 import { TermCloseCode, type TermHostText } from "../../shared/termWire";
 import { dialogOpen, focusedKind, popupOpen, shouldPinFocus, yieldToPopup } from "./focus";
@@ -261,15 +262,24 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
     const onDragOver = (event: DragEvent) => {
       if (!event.dataTransfer?.types.includes("Files")) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = shell.pathForFile ? "copy" : "none";
+      event.dataTransfer.dropEffect = shell.pathForFile || orchestratorNative()?.droppedPaths ? "copy" : "none";
     };
     const onDrop = (event: DragEvent) => {
       const files = event.dataTransfer?.files;
       if (!files?.length) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!shell.pathForFile) return;
-      void paste(droppedPathsText(Array.from(files, (file) => shell.pathForFile?.(file))));
+      if (shell.pathForFile) {
+        void paste(droppedPathsText(Array.from(files, (file) => shell.pathForFile?.(file))));
+        return;
+      }
+      // M.ORCH-T4607: a WebView2 host gives a dropped file's path only through a round trip to it.
+      const droppedPaths = orchestratorNative()?.droppedPaths;
+      if (!droppedPaths) return;
+      void droppedPaths(Array.from(files)).then(
+        (paths) => paste(droppedPathsText(paths)),
+        () => undefined,
+      );
     };
     element.addEventListener("keydown", onKeyDown, true);
     element.addEventListener("paste", onPaste, true);

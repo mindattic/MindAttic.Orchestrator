@@ -40,6 +40,8 @@ public sealed class OrchestratorWebShellOptions
 /// <item><c>native_capabilities</c>, <c>carry_out { instruction }</c>, <c>window_handle</c>, <c>capture_window</c> (a PNG in
 /// base64), <c>open_admin_shell { exe, root }</c>, <c>app_build</c>, <c>platform</c> and, with a tray, <c>tray_daemon
 /// { daemonRunning }</c>. carry_out and open_admin_shell answer why they couldn't, or null, as native.rs does.</item>
+/// <item><c>dropped_paths { nonce }</c>: the local paths of the files the page posted with <c>{ orchestratorDrop: nonce }</c>
+/// (<see cref="Native.DroppedPaths"/>).</item>
 /// </list>
 /// Cancelling a stream, which the kit does when the page navigates, closes its connection.
 /// </summary>
@@ -78,6 +80,7 @@ public static class OrchestratorWebShell
             adminShell = true,
             trayDaemon = tray is not null,
             appBuild = true,
+            droppedPaths = true,
         });
         host.Register("platform", _ => platform);
         host.Register("carry_out", args => HostInstructions.CarryOut(Args.Member(args, "instruction"), platform));
@@ -102,7 +105,16 @@ public static class OrchestratorWebShell
         }
         core.PermissionRequested += GrantClipboardRead;
 
-        return new Registration(bridge, term, () => core.PermissionRequested -= GrantClipboardRead);
+        // A file dropped on a terminal types its path, as in Electron (M.ORCH-T4607): only the host sees a dropped file's path.
+        var drops = new DroppedPaths(origin);
+        core.WebMessageReceived += drops.OnWebMessage;
+        host.Register("dropped_paths", drops.TakeAsync);
+
+        return new Registration(bridge, term, () =>
+        {
+            core.PermissionRequested -= GrantClipboardRead;
+            core.WebMessageReceived -= drops.OnWebMessage;
+        });
     }
 
     private static void RegisterBridge(WebShellHost host, BridgeRelay bridge)

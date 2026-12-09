@@ -21,6 +21,11 @@ export interface OrchestratorNative {
   readonly trayDaemon?: (daemonRunning: boolean | null) => Promise<void>;
   /** The shell's own vN and build for About (M.ORCH-T4566). */
   readonly appBuild?: () => Promise<AppBuild>;
+  /**
+   * The local paths of dropped files where the shell gives them only through a round trip (M.ORCH-T4607: WebView2 hands a
+   * dropped File's path to its host alone); undefined for a file without one. Electron answers through ShellApi.pathForFile.
+   */
+  readonly droppedPaths?: (files: readonly File[]) => Promise<readonly (string | undefined)[]>;
 }
 
 export interface NativeCapabilities {

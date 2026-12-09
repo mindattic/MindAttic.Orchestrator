@@ -8,6 +8,23 @@ import type {
 interface HostCapabilities extends NativeCapabilities {
   readonly trayDaemon: boolean;
   readonly appBuild: boolean;
+  readonly droppedPaths?: boolean;
+}
+
+interface WebViewPost {
+  readonly postMessageWithAdditionalObjects?: (message: unknown, objects: readonly File[]) => void;
+}
+
+/**
+ * The paths of dropped files (M.ORCH-T4607): WebView2 gives a File's path only to the host, so the files go to it with a
+ * nonce through postMessageWithAdditionalObjects, and dropped_paths takes back what it read for that nonce.
+ */
+async function droppedPaths(files: readonly File[]): Promise<readonly (string | undefined)[]> {
+  const webview = (globalThis as { readonly chrome?: { readonly webview?: WebViewPost } }).chrome?.webview;
+  if (!webview?.postMessageWithAdditionalObjects || files.length === 0) return files.map(() => undefined);
+  const nonce = crypto.randomUUID();
+  webview.postMessageWithAdditionalObjects({ orchestratorDrop: nonce }, files);
+  return invokeApp<string[]>("dropped_paths", { nonce });
 }
 
 /**
@@ -29,6 +46,7 @@ export async function webviewNative(captureLost: (remaining: OrchestratorNative)
       trayDaemon: async (daemonRunning) => void (await invokeApp("tray_daemon", { daemonRunning })),
     }),
     ...(can.appBuild && { appBuild: () => invokeApp<AppBuild>("app_build") }),
+    ...(can.droppedPaths && { droppedPaths }),
   };
   if (!can.timelapse) return calls;
   return {
