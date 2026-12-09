@@ -1,0 +1,12 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.LoginPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             xmlns:tabs="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Tabs"
+             AutomationProperties.AutomationId="LoginPage">
+    <!-- login/{email}, as Electron's pages\LoginPage.tsx under its login's strip: the login and how many CLIs it has. -->
+    <DockPanel>
+        <tabs:LoginTabs x:Name="Strip" DockPanel.Dock="Top" />
+        <gaps:EmptyState x:Name="Empty" />
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,14 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Tabs.LoginTabs"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             Visibility="Collapsed" AutomationProperties.AutomationId="LoginTabs">
+    <!-- One login's CLI tabs, as Electron's tabs\LoginTabs.tsx: a bare strip whose pick opens that CLI, and the button to
+         the next CLI waiting on you. -->
+    <DockPanel>
+        <mc:MaButton x:Name="NextWaiting" DockPanel.Dock="Right" Margin="8,2" Padding="10,2" VerticalAlignment="Center"
+                     Visibility="Collapsed" Click="OnNextWaiting" AutomationProperties.AutomationId="LoginTabsNextWaiting" />
+        <mc:MaTabControl x:Name="Strip" ShowContent="False" AllowReorder="True" AutomationProperties.AutomationId="LoginTabsStrip"
+                         SelectionChanged="OnSelectionChanged" Reordered="OnReordered" />
+    </DockPanel>
+</UserControl>

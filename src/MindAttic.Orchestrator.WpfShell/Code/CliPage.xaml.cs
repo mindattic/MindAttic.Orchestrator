@@ -12,7 +12,8 @@ namespace MindAttic.Orchestrator.WpfShell.Code;
 /// cli/{tabId} (M.ORCH-T4375), as Electron's CliPage.tsx: a terminal tab of the tabs slice shows its
 /// <see cref="TerminalView"/> attached to the session of that id, a chat tab its title over its login, repo and status, and an
 /// id no open CLI has says so. One page serves every CLI route: each CLI opened here keeps its view, attached and hidden,
-/// while another is shown, and a view is dropped once its tab leaves the slice or the window closes.
+/// while another is shown, and a view is dropped once its tab leaves the slice or the window closes. Its login's
+/// <see cref="Tabs.LoginTabs"/> strip runs along the top (M.ORCH-T4471).
 /// </summary>
 public partial class CliPage : UserControl
 {
@@ -38,6 +39,7 @@ public partial class CliPage : UserControl
     public void Show(string tabId)
     {
         _tabId = tabId;
+        Strip.ShowCli(tabId);
         Update();
     }
 
@@ -95,6 +97,7 @@ public partial class CliPage : UserControl
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         _tabs.Dispose();
+        Strip.Dispose();
         foreach (var id in _views.Keys.ToList()) Release(id);
     }
 }
