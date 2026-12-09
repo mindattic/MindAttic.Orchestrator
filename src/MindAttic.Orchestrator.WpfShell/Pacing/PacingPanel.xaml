@@ -1,0 +1,37 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Pacing.PacingPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="PacingPanel">
+    <!-- panel/pacing, as Electron's PacingPanel.tsx: the master /allocate switch, pacing, then each login with its CLIs and
+         the CLIs no login holds. -->
+    <Grid>
+        <gaps:EmptyState x:Name="Waiting" Title="Pacing and allocation" Description="Waiting for UiHost's unattended state." />
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel Margin="16">
+                <DockPanel Margin="0,0,0,8">
+                    <mc:MaButton x:Name="Master" DockPanel.Dock="Right" MinWidth="96" Click="OnMaster"
+                                 AutomationProperties.AutomationId="MasterAllocate" />
+                    <StackPanel>
+                        <TextBlock Text="/allocate" FontWeight="SemiBold" />
+                        <mc:MaBadge x:Name="MasterState" Style="{DynamicResource MaTag}" HorizontalAlignment="Left"
+                                    AutomationProperties.AutomationId="MasterAllocateState" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Margin="0,0,0,12">
+                    <ToggleButton x:Name="PacingSwitch" DockPanel.Dock="Right" Style="{DynamicResource MaPillToggle}"
+                                  VerticalAlignment="Center" Click="OnPacing"
+                                  AutomationProperties.Name="Pacing" AutomationProperties.AutomationId="PacingSwitch" />
+                    <StackPanel>
+                        <TextBlock Text="Pace to the reset" FontWeight="SemiBold" />
+                        <mc:MaBadge x:Name="PacingState" Style="{DynamicResource MaTag}" HorizontalAlignment="Left"
+                                    AutomationProperties.AutomationId="PacingState" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel x:Name="Logins" AutomationProperties.AutomationId="PacingLogins" />
+                <StackPanel x:Name="Unplaced" AutomationProperties.AutomationId="PacingUnplaced" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
