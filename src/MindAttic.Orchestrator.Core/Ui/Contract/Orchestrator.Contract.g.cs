@@ -529,6 +529,55 @@ public sealed record HostInfo(
     [property: JsonPropertyName("build")] BuildKind Build,
     [property: JsonPropertyName("uptimeSeconds")] long UptimeSeconds);
 
+/// <param name="Id">m:&lt;nodeId&gt; a machine, p:&lt;nodeId&gt;:&lt;process&gt;[:&lt;sub&gt;] a process on one, x:&lt;name&gt; a service outside the mesh.</param>
+/// <param name="Kind">machine, renderer, uihost, chathost, gateway, daemon, termhost, cli, viewers, claude, rendezvous, sql.</param>
+/// <param name="Machine">The id of the machine node it runs on; null for a machine and for a service outside the mesh.</param>
+public sealed record FlowNode(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("machine")] string? Machine,
+    [property: JsonPropertyName("label")] string Label);
+
+/// <param name="Id">&lt;kind&gt;:&lt;from&gt;&gt;&lt;to&gt;[:&lt;sub&gt;], the key of its row in flow.metrics.</param>
+/// <param name="Kind">ui, term, term-pipe, viewer, cli, bus, mesh, mesh-channel, sql, rendezvous, chat, log.</param>
+/// <param name="From">A node id.</param>
+/// <param name="To">A node id.</param>
+/// <param name="Sub">What tells apart several edges of one pair: a session, a mesh channel, a path.</param>
+/// <param name="Path">A mesh link's path (lan, direct, punched, overlay, relay, relay-ws, tailscale); null for any other edge and while unknown.</param>
+public sealed record FlowEdge(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("from")] string From,
+    [property: JsonPropertyName("to")] string To,
+    [property: JsonPropertyName("sub")] string? Sub,
+    [property: JsonPropertyName("path")] string? Path);
+
+/// <summary>The Flow graph: machines, processes and the edges between them. Changes only when a node or an edge comes or goes (Core's FlowTopologyModel).</summary>
+public sealed record FlowTopologySlice(
+    [property: JsonPropertyName("nodes")] IReadOnlyList<FlowNode> Nodes,
+    [property: JsonPropertyName("edges")] IReadOnlyList<FlowEdge> Edges);
+
+/// <param name="Queue">What waits to be sent; null when the edge's owner reports none.</param>
+/// <param name="LastActivity">ISO 8601 UTC time of the last send or receive; null when there was none.</param>
+/// <param name="Errors">Since the edge was first counted.</param>
+/// <param name="RoundTripMs">The last round trip measured; null when none was.</param>
+public sealed record FlowEdgeMetrics(
+    [property: JsonPropertyName("bytesSentPerSecond")] double BytesSentPerSecond,
+    [property: JsonPropertyName("bytesReceivedPerSecond")] double BytesReceivedPerSecond,
+    [property: JsonPropertyName("messagesSentPerSecond")] double MessagesSentPerSecond,
+    [property: JsonPropertyName("messagesReceivedPerSecond")] double MessagesReceivedPerSecond,
+    [property: JsonPropertyName("queue")] long? Queue,
+    [property: JsonPropertyName("lastActivity")] string? LastActivity,
+    [property: JsonPropertyName("errors")] long Errors,
+    [property: JsonPropertyName("roundTripMs")] double? RoundTripMs);
+
+/// <summary>Each Flow edge's rates, queue, last activity, errors and round trip, sampled once per FlowSampleMs and only while a client is subscribed (Core's FlowMetricsModel).</summary>
+/// <param name="At">ISO 8601 UTC time of the sample; null before the first one.</param>
+/// <param name="Edges">By edge id.</param>
+public sealed record FlowMetricsSlice(
+    [property: JsonPropertyName("at")] string? At,
+    [property: JsonPropertyName("edges")] IReadOnlyDictionary<string, FlowEdgeMetrics> Edges);
+
 /// <summary>The dashboard model's own state (Core's DashboardModel).</summary>
 /// <param name="MeshUiOffline">True while the shared UI state's store can't be reached.</param>
 public sealed record DashboardSlice(
@@ -1582,6 +1631,8 @@ public static class OrchestratorMethodNames
 public static class OrchestratorStatePaths
 {
     public const string HostInfo = "host.info";
+    public const string FlowTopology = "flow.topology";
+    public const string FlowMetrics = "flow.metrics";
     public const string Dashboard = "dashboard";
     public const string Tabs = "tabs";
     public const string HostStats = "hostStats";

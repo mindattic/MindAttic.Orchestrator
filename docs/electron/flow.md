@@ -169,6 +169,16 @@ that publishes each:
 | `flow.metrics` | by edge id: B/s and msg/s each way, queue depth, last activity, errors per minute, round trip; by node id: per-process RAM and CPU | every sample, only while subscribed |
 | `flow.health` | by node id and edge id: grade (`healthy`, `degraded`, `unhealthy`, as `HealthGrades.ToWire`) and the reason text | a grade changes |
 
+Built so far (M.ORCH-T3948): `flow.topology` and `flow.metrics` are in the contract and UiHost publishes both
+(`Core/Ui/Dashboard/Flow/FlowTopologyModel.cs`, `FlowMetricsModel.cs`, `UiHost/FlowMetricsSampler.cs`) from its own
+`FlowRegistry`: its `ui`, `term`, `term-pipe` and `bus` edges and the nodes at their ends, an edge's end that is a bare node
+id (a `mesh` edge's) standing for that machine, `m:<nodeId>`. The topology is published again only when the registry gains
+or drops an edge. The sampler's timer ticks every `FlowSampleMs` but samples only while a `/ui` session is subscribed to
+`flow.metrics`; with none the slice keeps its last value. A metrics row has no per-minute error rate (it carries the
+errors since the edge was first counted) and its `queue` is null, since no edge's owner reports one. Nodes carry no RAM or
+CPU. `flow.health` is not built. Still to come: the processes that have no edge in UiHost (from the discovery files,
+`TermSessions` and the process tree, M.ORCH-T4428) and the edges other processes count (the Gateway's `/mesh/flow`, the daemon's, M.ORCH-T4430).
+
 Reused, not repeated: Flow reads these slices as they are and never copies their fields into the `flow.*` slices.
 
 | Slice | Flow uses |

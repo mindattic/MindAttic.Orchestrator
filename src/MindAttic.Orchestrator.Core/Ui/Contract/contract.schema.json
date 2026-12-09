@@ -2569,6 +2569,200 @@
       ],
       "additionalProperties": false
     },
+    "flow.topology": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "m:<nodeId> a machine, p:<nodeId>:<process>[:<sub>] a process on one, x:<name> a service outside the mesh."
+              },
+              "kind": {
+                "type": "string",
+                "description": "machine, renderer, uihost, chathost, gateway, daemon, termhost, cli, viewers, claude, rendezvous, sql."
+              },
+              "machine": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The id of the machine node it runs on; null for a machine and for a service outside the mesh."
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "machine",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "<kind>:<from>><to>[:<sub>], the key of its row in flow.metrics."
+              },
+              "kind": {
+                "type": "string",
+                "description": "ui, term, term-pipe, viewer, cli, bus, mesh, mesh-channel, sql, rendezvous, chat, log."
+              },
+              "from": {
+                "type": "string",
+                "description": "A node id."
+              },
+              "to": {
+                "type": "string",
+                "description": "A node id."
+              },
+              "sub": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What tells apart several edges of one pair: a session, a mesh channel, a path."
+              },
+              "path": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "A mesh link's path (lan, direct, punched, overlay, relay, relay-ws, tailscale); null for any other edge and while unknown."
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "from",
+              "to",
+              "sub",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": false,
+      "description": "The Flow graph: machines, processes and the edges between them. Changes only when a node or an edge comes or goes (Core's FlowTopologyModel)."
+    },
+    "flow.metrics": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ISO 8601 UTC time of the sample; null before the first one."
+        },
+        "edges": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "bytesSentPerSecond": {
+                "type": "number"
+              },
+              "bytesReceivedPerSecond": {
+                "type": "number"
+              },
+              "messagesSentPerSecond": {
+                "type": "number"
+              },
+              "messagesReceivedPerSecond": {
+                "type": "number"
+              },
+              "queue": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What waits to be sent; null when the edge's owner reports none."
+              },
+              "lastActivity": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "ISO 8601 UTC time of the last send or receive; null when there was none."
+              },
+              "errors": {
+                "type": "integer",
+                "description": "Since the edge was first counted."
+              },
+              "roundTripMs": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The last round trip measured; null when none was."
+              }
+            },
+            "required": [
+              "bytesSentPerSecond",
+              "bytesReceivedPerSecond",
+              "messagesSentPerSecond",
+              "messagesReceivedPerSecond",
+              "queue",
+              "lastActivity",
+              "errors",
+              "roundTripMs"
+            ],
+            "additionalProperties": false
+          },
+          "description": "By edge id."
+        }
+      },
+      "required": [
+        "at",
+        "edges"
+      ],
+      "additionalProperties": false,
+      "description": "Each Flow edge's rates, queue, last activity, errors and round trip, sampled once per FlowSampleMs and only while a client is subscribed (Core's FlowMetricsModel)."
+    },
     "dashboard": {
       "type": "object",
       "properties": {

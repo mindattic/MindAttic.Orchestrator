@@ -551,6 +551,49 @@ export default defineContract({
       build: t.enum(['Debug', 'Release']).named('BuildKind'),
       uptimeSeconds: t.integer(),
     }).named('HostInfo'),
+    'flow.topology': t
+      .object({
+        nodes: t.array(
+          t.object({
+            id: t.string().describe('m:<nodeId> a machine, p:<nodeId>:<process>[:<sub>] a process on one, x:<name> a service outside the mesh.'),
+            kind: t.string().describe('machine, renderer, uihost, chathost, gateway, daemon, termhost, cli, viewers, claude, rendezvous, sql.'),
+            machine: t.nullable(t.string()).describe("The id of the machine node it runs on; null for a machine and for a service outside the mesh."),
+            label: t.string(),
+          }).named('FlowNode'),
+        ),
+        edges: t.array(
+          t.object({
+            id: t.string().describe('<kind>:<from>><to>[:<sub>], the key of its row in flow.metrics.'),
+            kind: t.string().describe('ui, term, term-pipe, viewer, cli, bus, mesh, mesh-channel, sql, rendezvous, chat, log.'),
+            from: t.string().describe('A node id.'),
+            to: t.string().describe('A node id.'),
+            sub: t.nullable(t.string()).describe('What tells apart several edges of one pair: a session, a mesh channel, a path.'),
+            path: t.nullable(t.string()).describe("A mesh link's path (lan, direct, punched, overlay, relay, relay-ws, tailscale); null for any other edge and while unknown."),
+          }).named('FlowEdge'),
+        ),
+      })
+      .describe("The Flow graph: machines, processes and the edges between them. Changes only when a node or an edge comes or goes (Core's FlowTopologyModel).")
+      .named('FlowTopologySlice'),
+    'flow.metrics': t
+      .object({
+        at: t.nullable(t.string()).describe('ISO 8601 UTC time of the sample; null before the first one.'),
+        edges: t
+          .record(
+            t.object({
+              bytesSentPerSecond: t.number(),
+              bytesReceivedPerSecond: t.number(),
+              messagesSentPerSecond: t.number(),
+              messagesReceivedPerSecond: t.number(),
+              queue: t.nullable(t.integer()).describe("What waits to be sent; null when the edge's owner reports none."),
+              lastActivity: t.nullable(t.string()).describe('ISO 8601 UTC time of the last send or receive; null when there was none.'),
+              errors: t.integer().describe('Since the edge was first counted.'),
+              roundTripMs: t.nullable(t.number()).describe('The last round trip measured; null when none was.'),
+            }).named('FlowEdgeMetrics'),
+          )
+          .describe('By edge id.'),
+      })
+      .describe("Each Flow edge's rates, queue, last activity, errors and round trip, sampled once per FlowSampleMs and only while a client is subscribed (Core's FlowMetricsModel).")
+      .named('FlowMetricsSlice'),
     dashboard: t
       .object({
         meshUiOffline: t.boolean().describe("True while the shared UI state's store can't be reached."),

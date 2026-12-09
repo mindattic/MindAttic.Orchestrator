@@ -21,11 +21,26 @@ public sealed class FlowRegistry(FlowOptions options, TimeProvider? clock = null
 
     public FlowOptions Options { get; } = options;
 
+    /// <summary>Raised after an edge came or went (M.ORCH-T3948), on the thread that took or dropped its counter.</summary>
+    public event Action? Changed;
+
     /// <summary>The counter of <paramref name="id"/>, made the first time it is asked for.</summary>
-    public FlowCounter Counter(FlowEdgeId id) => counters.GetOrAdd(id, static (key, self) => new FlowCounter(key, self.Options, self.clock), this);
+    public FlowCounter Counter(FlowEdgeId id)
+    {
+        if (counters.TryGetValue(id, out var counter)) return counter;
+        var made = new FlowCounter(id, Options, clock);
+        counter = counters.GetOrAdd(id, made);
+        if (ReferenceEquals(counter, made)) Changed?.Invoke();
+        return counter;
+    }
 
     /// <summary>Drops the counter of an edge that has gone; true if there was one.</summary>
-    public bool Remove(FlowEdgeId id) => counters.TryRemove(id, out _);
+    public bool Remove(FlowEdgeId id)
+    {
+        if (!counters.TryRemove(id, out _)) return false;
+        Changed?.Invoke();
+        return true;
+    }
 
     public IReadOnlyList<FlowCounter> Counters => [.. counters.Values];
 

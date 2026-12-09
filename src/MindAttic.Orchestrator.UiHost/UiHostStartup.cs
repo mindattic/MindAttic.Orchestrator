@@ -1,8 +1,10 @@
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui;
 using MindAttic.Orchestrator.Ui.Contract;
 using MindAttic.Orchestrator.Ui.Dashboard;
+using MindAttic.Orchestrator.Ui.Dashboard.Flow;
 using Serilog;
 
 namespace MindAttic.Orchestrator.UiHost;
@@ -80,8 +82,20 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => AuditRunModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => PreferencesModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => WelcomeCommands.For(services.GetRequiredService<DashboardModel>()).Source);
+        builder.Services.AddSingleton(services => new FlowTopologyModel(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
+        builder.Services.AddSingleton(services =>
+        {
+            var sessions = services.GetRequiredService<HostSessions>();
+            return new FlowMetricsModel(Registry(services), () => FlowMetricsSampler.Watched(sessions));
+        });
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowTopologyModel>());
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowMetricsModel>());
+        builder.Services.AddHostedService(services => new FlowMetricsSampler(services.GetRequiredService<FlowMetricsModel>(), Registry(services)));
         builder.Services.AddHostedService<SliceAdapter>();
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;
     }
+
+    /// <summary>The registry the Flow slices read: a registered one, else this process's, as <see cref="UiSessionFlow"/> takes it.</summary>
+    private static FlowRegistry Registry(IServiceProvider services) => services.GetService<FlowRegistry>() ?? FlowRegistry.Process;
 }
