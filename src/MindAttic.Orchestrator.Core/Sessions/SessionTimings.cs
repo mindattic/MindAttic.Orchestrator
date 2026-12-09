@@ -13,6 +13,9 @@ public static class SessionTimings
     /// <summary>Takes the timings from <paramref name="s"/>.</summary>
     public static void Apply(OrchestratorSettings s) => settings = s;
 
+    /// <summary>The <c>mesh.transport</c> setting as last loaded: how a mesh peer's gateway calls go (M.ORCH-T4465).</summary>
+    public static string? MeshTransport => settings.Gateway.MeshTransport;
+
     /// <summary><see cref="OrchestratorSettings.FallbackViewerCheckSeconds"/>.</summary>
     public static TimeSpan FallbackViewersEvery => TimeSpan.FromSeconds(settings.FallbackViewerCheckSeconds);
 

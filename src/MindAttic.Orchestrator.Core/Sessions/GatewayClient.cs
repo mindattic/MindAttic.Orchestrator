@@ -143,11 +143,27 @@ public sealed class GatewayClient : IDisposable
     private readonly Action? peerKeyRefused;
     private readonly Flow.FlowCounter? flow;
 
+    /// <summary>Whether this is a mesh peer's remote, whose calls go over its link when <c>mesh.transport</c> says so (M.ORCH-T4465).</summary>
+    private readonly bool linkPeer;
+
+    /// <summary>Whether <see cref="token"/> is this machine's own gateway's, so calls go over the peer's link.</summary>
+    private volatile bool tokenIsLocal;
+
+    /// <summary>This machine's own gateway (<see cref="LocalRemote"/>), and the client calling the peer's own URL when a call over the
+    /// link fails under <c>both</c>; each made when first needed.</summary>
+    private volatile GatewayClient? local, direct;
+    private readonly object clients = new();
+
     /// <param name="latest">This remote as the settings hold it now (read again each time), so an open stream can send the
     /// gateway the fresh token the member was given since (M.ORCH-T1041); null: streams last only as long as this token.</param>
     /// <param name="peerKeyRefused">Called when the gateway answers 401 to this machine's peer key, once per refusal in a row, so the
     /// daemon can pair with that peer again (M.ORCH-T2602).</param>
     public GatewayClient(GatewayRemote remote, Func<GatewayRemote?>? latest = null, Action? peerKeyRefused = null)
+        : this(remote, latest, peerKeyRefused, overLink: true) { }
+
+    /// <param name="overLink">Whether a mesh peer's calls may go over its link (M.ORCH-T4465); false for the client that calls the
+    /// peer's own URL when the link fails.</param>
+    private GatewayClient(GatewayRemote remote, Func<GatewayRemote?>? latest, Action? peerKeyRefused, bool overLink)
     {
         Remote = remote;
         this.latest = latest;
@@ -160,6 +176,7 @@ public sealed class GatewayClient : IDisposable
         peerKey = ownerKey is null && memberKey is null ? GatewayRemotes.PeerKey(remote) : null;
         pin = GatewayRemotes.NormalizePin(remote.CertSha256);
         BaseUrl = GatewayRemotes.NormalizeUrl(remote.Url);
+        linkPeer = overLink && peerKey is not null && BaseUrl is not null;
         // A Tailscale address or ts.net name is never dialled while this node forbids Tailscale (M.ORCH-T4441): no token is held or
         // minted, so every call answers with this reason instead of connecting.
         if (Term.MeshOverlayChoice.ForbidTailscale && Term.MeshOverlayChoice.IsTailscale(remote.Url))
@@ -176,7 +193,7 @@ public sealed class GatewayClient : IDisposable
         // A mesh peer's calls counted on its Flow edge (M.ORCH-T4119), when this process counts them: the counter is taken here, once.
         flow = peerKey is null ? null : Flow.MeshHttpFlow.To(remote.Name);
         if (flow is not null) handler.ConnectCallback = Flow.MeshHttpFlow.Connect(flow);
-        http = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        http = new HttpClient(linkPeer ? new LinkRoute(this, handler) : handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         // Names this process on every call, so the gateway's stale-key notice says who presented a refused key (M.ORCH-T2857).
         http.DefaultRequestHeaders.UserAgent.TryParseAdd(ProcessAgent());
     }
@@ -200,10 +217,13 @@ public sealed class GatewayClient : IDisposable
     public string? BaseUrl { get; }
 
     /// <summary>Whether a token was found and could be unsealed for this Windows user.</summary>
-    public bool HasToken => token is not null || ownerKey is not null || memberKey is not null || peerKey is not null;
+    public bool HasToken => token is not null || ownerKey is not null || memberKey is not null || peerKey is not null || OverLink;
 
     /// <summary>Whether this client mints its own tokens (an owner, member or peer key), so the link renews itself.</summary>
-    public bool SelfRenewing => ownerKey is not null || memberKey is not null || peerKey is not null;
+    public bool SelfRenewing => ownerKey is not null || memberKey is not null || peerKey is not null || OverLink;
+
+    /// <summary>Whether a mesh peer's calls go over its link now, with this machine's own gateway's token (M.ORCH-T4465).</summary>
+    private bool OverLink => linkPeer && Route().Link;
 
     /// <summary>A token minted with the owner key lasts this long (the gateway's most).</summary>
     public static int MintMinutes => SessionTimings.GatewayMintMinutes;
@@ -215,6 +235,23 @@ public sealed class GatewayClient : IDisposable
     /// </summary>
     internal async Task MintIfDueAsync(CancellationToken ct)
     {
+        // A mesh peer reached over its link (M.ORCH-T4465) is called with this machine's own gateway's owner token, and none is
+        // minted at the peer; under both, with no token here, the peer's own is minted as before.
+        var (overLink, directToo) = Route();
+        if (overLink)
+        {
+            var here = Local();
+            if (here is not null) await here.MintIfDueAsync(ct).ConfigureAwait(false);
+            if (here?.token is { } owner) { token = owner; tokenIsLocal = true; mintProblem = null; return; }
+            if (!directToo)
+            {
+                token = null;
+                tokenIsLocal = true;
+                mintProblem = "couldn't get a token from this machine's gateway to call it over its mesh link: " + (here is null ? "it isn't running" : here.mintProblem ?? "no owner key here");
+                return;
+            }
+        }
+        if (tokenIsLocal) { token = null; tokenIsLocal = false; }
         if (!SelfRenewing || BaseUrl is null) return;
         if (token is { } t && GatewayRemotes.ExpiresUtc(t) is { } exp && exp - DateTime.UtcNow > TimeSpan.FromMinutes(10)) return;
         // Inside the never-throws contract too: a cancelled wait (another call minting) or a disposed client threw out of it.
@@ -990,6 +1027,74 @@ public sealed class GatewayClient : IDisposable
         }
     }
 
+    /// <summary>How this remote's calls go now (M.ORCH-T4465): a mesh peer's as <see cref="PeerRpc.HttpRoute"/> chooses from
+    /// <c>mesh.transport</c>, anything else's to its own URL.</summary>
+    private (bool Link, bool Direct) Route() => linkPeer ? Mesh.Transport.PeerRpc.HttpRoute(SessionTimings.MeshTransport) : (false, true);
+
+    /// <summary>A client of this machine's own gateway, made when first needed; null while it isn't running.</summary>
+    private GatewayClient? Local()
+    {
+        if (local is { } made) return made;
+        if (LocalRemote() is not { } remote) return null;
+        lock (clients) return local ??= new GatewayClient(remote);
+    }
+
+    /// <summary>Forgets <see cref="Local"/>'s client after it couldn't be reached, so the next call reads where the gateway runs again.</summary>
+    private void DropLocal(GatewayClient gone)
+    {
+        lock (clients) if (ReferenceEquals(local, gone)) local = null;
+    }
+
+    private GatewayClient Direct()
+    {
+        if (direct is { } made) return made;
+        lock (clients) return direct ??= new GatewayClient(Remote, latest, peerKeyRefused, overLink: false);
+    }
+
+    /// <summary>
+    /// Sends a mesh peer's calls over its link while <see cref="token"/> is this machine's gateway's (M.ORCH-T4465): each request
+    /// goes to that gateway at <c>/mesh/peers/{machine}/gw/...</c> with its owner token, which carries it over the peer's link. Under
+    /// <c>both</c>, a call the link can't carry (this gateway unreachable, or a 502, or a 404 from a gateway without the route or a
+    /// roster without the machine) is made again at the peer's own URL with a token minted there; under <c>mindattic</c> it never is.
+    /// </summary>
+    private sealed class LinkRoute(GatewayClient owner, HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (!owner.tokenIsLocal || request.RequestUri is not { } uri) return await base.SendAsync(request, ct).ConfigureAwait(false);
+            if (owner.Local() is { BaseUrl: { } here, token: { } local } client)
+            {
+                try
+                {
+                    var response = await client.http.SendAsync(Copy(request, $"{here}/mesh/peers/{Uri.EscapeDataString(owner.Remote.Name)}/gw{uri.PathAndQuery}", local), ct).ConfigureAwait(false);
+                    if (response.StatusCode is not (HttpStatusCode.BadGateway or HttpStatusCode.NotFound) || !owner.Route().Direct) return response;
+                    response.Dispose();
+                }
+                catch (HttpRequestException)
+                {
+                    owner.DropLocal(client);
+                    if (!owner.Route().Direct) throw;
+                }
+            }
+            else if (!owner.Route().Direct) throw new HttpRequestException("this machine's gateway isn't running, so there's no mesh link to call it over");
+            var direct = owner.Direct();
+            await direct.MintIfDueAsync(ct).ConfigureAwait(false);
+            if (direct.token is not { } token) throw new HttpRequestException(direct.mintProblem ?? "no token from its own URL");
+            return await direct.http.SendAsync(Copy(request, uri.ToString(), token), ct).ConfigureAwait(false);
+        }
+
+        /// <summary><paramref name="request"/> sent to <paramref name="url"/> with <paramref name="token"/>. The content is shared, not
+        /// copied, so the copy is never disposed: the caller's request owns it.</summary>
+        private static HttpRequestMessage Copy(HttpRequestMessage request, string url, string token)
+        {
+            var copy = new HttpRequestMessage(request.Method, url) { Content = request.Content, Version = request.Version };
+            foreach (var (name, values) in request.Headers)
+                if (!string.Equals(name, "Authorization", StringComparison.OrdinalIgnoreCase)) copy.Headers.TryAddWithoutValidation(name, values);
+            copy.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return copy;
+        }
+    }
+
     /// <summary>This machine's own gateway as a remote, minting with its owner key (M.ORCH-T3798); null when it isn't running.</summary>
     public static GatewayRemote? LocalRemote()
     {
@@ -1092,6 +1197,8 @@ public sealed class GatewayClient : IDisposable
 
     private async Task<Stream> OpenStreamAsync(string route, bool watch, bool refreshes, CancellationToken ct)
     {
+        // A stream isn't an HTTP call the link route carries (M.ORCH-T4465): a peer's opens at its own URL, as before.
+        if (linkPeer) return await Direct().OpenStreamAsync(route, watch, refreshes, ct).ConfigureAwait(false);
         if (BaseUrl is null) throw new InvalidOperationException($"Gateway {Remote.Name}'s URL isn't an https address.");
         await MintIfDueAsync(ct).ConfigureAwait(false);
         if (token is null) throw new InvalidOperationException($"Gateway {Remote.Name} has no token this Windows user can open.");
@@ -1130,6 +1237,7 @@ public sealed class GatewayClient : IDisposable
     /// </summary>
     public async Task<ClientWebSocket> OpenUiStreamAsync(TimeSpan keepAlive, CancellationToken ct)
     {
+        if (linkPeer) return await Direct().OpenUiStreamAsync(keepAlive, ct).ConfigureAwait(false);
         if (BaseUrl is null) throw new InvalidOperationException($"Gateway {Remote.Name}'s URL isn't an https address.");
         await MintIfDueAsync(ct).ConfigureAwait(false);
         if (token is null) throw new InvalidOperationException(mintProblem ?? $"Gateway {Remote.Name} has no token this Windows user can open.");
@@ -1190,5 +1298,7 @@ public sealed class GatewayClient : IDisposable
     {
         http.Dispose();
         minting.Dispose();
+        local?.Dispose();
+        direct?.Dispose();
     }
 }

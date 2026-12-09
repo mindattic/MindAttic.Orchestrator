@@ -55,6 +55,15 @@ public static class PeerRpc
         return (null, failed, MeshDoctor.ViaLink);
     }
 
+    /// <summary>How a peer's gateway calls go under <paramref name="transport"/> (M.ORCH-T4465): <c>Link</c>, through this machine's
+    /// own gateway and the peer's mesh link, when the setting includes the MindAttic transport; <c>Direct</c>, to the peer's own URL,
+    /// when it includes Tailscale, and then a call that fails over the link is made there.</summary>
+    public static (bool Link, bool Direct) HttpRoute(string? transport)
+    {
+        var kinds = Term.MeshTransportChoice.Kinds(transport);
+        return (kinds.Contains(Term.MeshOverlayKind.MindAtticTransport), kinds.Contains(Term.MeshOverlayKind.Tailscale));
+    }
+
     public const int InvalidRequest = -32600, MethodNotFound = -32601, InternalError = -32603;
 
     /// <summary>Serves the rpc channel on <paramref name="registry"/>: each of <paramref name="methods"/> takes the calling peer's
