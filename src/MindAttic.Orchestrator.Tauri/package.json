@@ -23,6 +23,7 @@
     "@mindattic/electron-shell": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-shell-1.0.0.tgz",
     "@mindattic/electron-tokens": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-electron-tokens-1.0.0.tgz",
     "@mindattic/orchestrator-contract": "file:../MindAttic.Orchestrator.Contract",
+    "@mindattic/tauri-shell": "file:../MindAttic.Orchestrator.Electron/kit/mindattic-tauri-shell-1.0.0.tgz",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/cli": "2.13.0",
     "@types/react": "19.3.3",

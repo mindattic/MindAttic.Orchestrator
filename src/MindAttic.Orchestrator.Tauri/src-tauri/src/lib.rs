@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use mindattic_tauri_main::{builder, Options};
 use tauri::Manager;
 
 mod backend;
@@ -8,7 +9,7 @@ mod relay;
 mod term;
 
 pub fn run() {
-    tauri::Builder::default()
+    builder(Options::default())
         .manage(relay::Relays::default())
         .manage(Arc::new(term::Terms::default()))
         .on_window_event(|window, event| {
