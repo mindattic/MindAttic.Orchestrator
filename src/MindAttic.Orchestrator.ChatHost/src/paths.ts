@@ -8,6 +8,11 @@ export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(local, "MindAttic", "Orchestrator");
 }
 
+/** %LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\prompt-images, Core's PromptImages.CacheDirectory. */
+export function promptImagesDir(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(path.dirname(dataDir(env)), "MindAttic.Orchestrator", "prompt-images");
+}
+
 export const lockFile = (dir: string): string => path.join(dir, "chathost.lock");
 /** The discovery file in `dir`; `chathost.token` beside it holds the per-launch token. */
 export const discoveryFileName = "chathost.json";

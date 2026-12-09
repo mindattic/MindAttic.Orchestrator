@@ -6,6 +6,7 @@ import type { Logger } from "../log.js";
 import type { ChatEvent } from "../protocol/chat-events.js";
 import type { ChatInfo, ChatLaunch, ChatPermissionMode, ChatState } from "../protocol/chat-rpc.js";
 import { redact } from "../redact.js";
+import type { UserContent } from "./Attachments.js";
 import { InputQueue } from "./InputQueue.js";
 
 /** What a chat needs of the SDK's Query: its messages, and ending its claude.exe. */
@@ -88,14 +89,14 @@ export class ChatSession {
   }
 
   /** Queues a user message on the chat's query, starting the query when none is running. Returns the message's id. */
-  async send(text: string): Promise<string> {
+  async send(content: UserContent): Promise<string> {
     if (this.#closed) throw new Error("The chat is closed.");
     this.#run ??= this.#start();
     const run = await this.#run;
     const messageId = randomUUID();
     run.input.push({
       type: "user",
-      message: { role: "user", content: text },
+      message: { role: "user", content },
       parent_tool_use_id: null,
       uuid: messageId,
     });

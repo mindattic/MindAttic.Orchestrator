@@ -4,9 +4,9 @@ import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindatti
 import type { z } from "zod";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
-import { dataDir, discoveryFileName, lockFile } from "./paths.js";
+import { dataDir, discoveryFileName, lockFile, promptImagesDir } from "./paths.js";
 import { chatEventName } from "./protocol/chat-events.js";
-import { chatCloseParams, chatCreateParams, chatSendParams, chatSubscribeParams, chatUnsubscribeParams } from "./protocol/chat-rpc.js";
+import { chatCloseParams, chatCreateParams, chatSearchFilesParams, chatSendParams, chatSubscribeParams, chatUnsubscribeParams } from "./protocol/chat-rpc.js";
 import { SessionManager } from "./sessions/SessionManager.js";
 import { UiHostClient } from "./uihost/UiHostClient.js";
 
@@ -49,6 +49,7 @@ const chats = new SessionManager({
   queryFn: query,
   launchEnv: (login, cwd) => uiHost.launchEnv(login, cwd),
   log,
+  imagesDir: promptImagesDir(),
   emit: (event) => {
     host.emit(chatEventName, event);
   },
@@ -68,6 +69,7 @@ host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
   chats.unsubscribe(parse(chatUnsubscribeParams, params), sessionId);
   return {};
 });
+host.mapMethod("chat.searchFiles", (params) => chats.searchFiles(parse(chatSearchFilesParams, params)));
 host.mapMethod("chat.close", (params) => {
   chats.close(parse(chatCloseParams, params));
   return {};

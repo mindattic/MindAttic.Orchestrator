@@ -9,37 +9,49 @@ import type {
   ChatCreated,
   ChatCreateParams,
   ChatInfo,
+  ChatSearchFilesParams,
   ChatSendParams,
   ChatSent,
   ChatSubscribeParams,
   ChatUnsubscribeParams,
 } from "../protocol/chat-rpc.js";
+import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
+import { FileSearch, type FileMatch } from "./FileSearch.js";
 
 export interface SessionManagerOptions {
   readonly queryFn: QueryFn;
   readonly launchEnv: LaunchEnvFn;
   readonly log: Logger;
+  /** Where image attachments are kept. */
+  readonly imagesDir: string;
+  /** The largest image attachment taken, in bytes. */
+  readonly imageMaxBytes?: number;
+  readonly files?: FileSearch;
   /** Sends a `chat.event` notification to the connected clients. */
   readonly emit: (event: ChatEvent) => void;
   /** Answers a tool's permission request; without one every request is denied. */
   readonly canUseTool?: CanUseTool;
 }
 
+const defaultSearchLimit = 20;
+
 const denyAll: CanUseTool = () =>
   Promise.resolve({ behavior: "deny", message: "This chat cannot ask for permission yet, so the tool was not run." });
 
 /**
- * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.list`, `chat.subscribe`, `chat.unsubscribe` and
- * `chat.close`. A chat's events are sent while a client session is subscribed to it.
+ * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.list`, `chat.subscribe`, `chat.unsubscribe`,
+ * `chat.searchFiles` and `chat.close`. A chat's events are sent while a client session is subscribed to it.
  */
 export class SessionManager {
   readonly #options: SessionManagerOptions;
   readonly #chats = new Map<string, ChatSession>();
   readonly #subscribers = new Map<string, Set<string>>();
+  readonly #files: FileSearch;
 
   constructor(options: SessionManagerOptions) {
     this.#options = options;
+    this.#files = options.files ?? new FileSearch();
   }
 
   async create(params: ChatCreateParams): Promise<ChatCreated> {
@@ -71,10 +83,15 @@ export class SessionManager {
   }
 
   async send(params: ChatSendParams): Promise<ChatSent> {
-    if (params.attachments !== undefined && params.attachments.length > 0) {
-      throw new BridgeError("refused", "A chat doesn't take attachments yet (M.ORCH-T3658).");
-    }
-    return { messageId: await this.#chat(params.chatId).send(params.text) };
+    const chat = this.#chat(params.chatId);
+    const { imagesDir, imageMaxBytes = defaultImageMaxBytes } = this.#options;
+    const content = await userContent(params.text, params.attachments ?? [], { cwd: chat.info.cwd, imagesDir, imageMaxBytes });
+    return { messageId: await chat.send(content) };
+  }
+
+  /** The files under the chat's cwd that match `query`, best first. */
+  searchFiles(params: ChatSearchFilesParams): Promise<FileMatch[]> {
+    return this.#files.search(this.#chat(params.chatId).info.cwd, params.query, params.limit ?? defaultSearchLimit);
   }
 
   list(): ChatInfo[] {

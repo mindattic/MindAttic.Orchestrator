@@ -21,11 +21,21 @@ export interface ChatCreated {
   readonly chatId: string;
 }
 
-export const chatSendParams = z.object({
-  chatId: z.string().min(1),
-  text: z.string().min(1),
-  attachments: z.array(z.unknown()).optional(),
-});
+export const chatAttachment = z.discriminatedUnion("kind", [
+  /** PNG, JPEG, GIF or WebP, sent as an image block. */
+  z.object({ kind: z.literal("image"), mediaType: z.string(), dataBase64: z.string() }),
+  /** A file or folder inside the chat's cwd, absolute or relative to it, sent as an @path mention. */
+  z.object({ kind: z.literal("file"), path: z.string().min(1) }),
+]);
+export type ChatAttachment = z.infer<typeof chatAttachment>;
+
+export const chatSendParams = z
+  .object({
+    chatId: z.string().min(1),
+    text: z.string(),
+    attachments: z.array(chatAttachment).optional(),
+  })
+  .refine((p) => p.text.trim() !== "" || (p.attachments?.length ?? 0) > 0, { path: ["text"], error: "A message needs text or an attachment" });
 export type ChatSendParams = z.infer<typeof chatSendParams>;
 export interface ChatSent {
   readonly messageId: string;
@@ -42,6 +52,13 @@ export const chatUnsubscribeParams = z.object({
   chatId: z.string().min(1),
 });
 export type ChatUnsubscribeParams = z.infer<typeof chatUnsubscribeParams>;
+
+export const chatSearchFilesParams = z.object({
+  chatId: z.string().min(1),
+  query: z.string(),
+  limit: z.number().int().min(1).max(200).optional(),
+});
+export type ChatSearchFilesParams = z.infer<typeof chatSearchFilesParams>;
 
 export const chatCloseParams = z.object({
   chatId: z.string().min(1),
