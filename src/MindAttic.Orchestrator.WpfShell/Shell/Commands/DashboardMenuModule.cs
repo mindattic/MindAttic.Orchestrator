@@ -48,18 +48,33 @@ public sealed class DashboardMenuModule : IShellModule
             MaMessageBox.Show(Application.Current.MainWindow, AboutText(info.Value), "About MindAttic Orchestrator")));
     }
 
+    /// <summary>This build of the shell: "Debug" or "Release".</summary>
+#if DEBUG
+    private const string ShellBuild = "Debug";
+#else
+    private const string ShellBuild = "Release";
+#endif
+
     /// <summary>
-    /// About's text: the version as Electron's aboutVersion ("v884 (Release)", left out before host.info arrives), that
-    /// this is the WPF shell, and the description and copyright of mainMenu.tsx's aboutInfo.
+    /// About's text: the shell's own vN and build as Electron's aboutVersion ("v884 (Release)"), then UiHost's from host.info
+    /// when it differs (the installed shell and UiHost are each replaced only when changed, M.ORCH-T4566), that this is the
+    /// WPF shell, and the description and copyright of mainMenu.tsx's aboutInfo.
     /// </summary>
-    public static string AboutText(HostInfo? info) => string.Join(Environment.NewLine,
-    [
-        info is { AppVersion.Length: > 0 } ? $"{info.AppVersion} ({info.Build}) · WPF" : "WPF",
-        "",
-        "Runs the work: every login's CLIs, their pacing and the queue.",
-        "",
-        "© 2026 MindAttic",
-    ]);
+    public static string AboutText(HostInfo? info) => AboutText(typeof(DashboardMenuModule).Assembly.GetName().Version, ShellBuild, info);
+
+    internal static string AboutText(Version? version, string build, HostInfo? info)
+    {
+        var own = version is { Major: > 0 } v ? $"v{v.Major}" : null;
+        var host = info is { AppVersion.Length: > 0 } ? $"{info.AppVersion} ({info.Build})" : null;
+        var line = (own, host) switch
+        {
+            (null, null) => "WPF",
+            (null, _) => $"{host} · WPF",
+            _ when host is null || host == $"{own} ({build})" => $"{own} ({build}) · WPF",
+            _ => $"{own} ({build}) · WPF · UiHost {host}",
+        };
+        return string.Join(Environment.NewLine, [line, "", "Runs the work: every login's CLIs, their pacing and the queue.", "", "© 2026 MindAttic"]);
+    }
 
     private static Navigator Navigator => ((App)Application.Current).Navigator;
 

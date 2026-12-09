@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createApp, discoveryFolder, isTrustedSender } from "@mindattic/electron-main";
-import { ipcMain, shell } from "electron";
+import { app as electronApp, ipcMain, shell } from "electron";
 import { ADMIN_SHELL_CHANNEL, adminShellCommand } from "../shared/adminShell";
+import { APP_BUILD_CHANNEL, appBuildOf } from "../shared/appBuild";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
 import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from "../shared/hostInstruction";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
@@ -82,5 +83,10 @@ void createApp({
       windowsHide: true,
     }).unref();
     return null;
+  });
+  // M.ORCH-T4566: About's own vN and build, which differ from UiHost's when only one of them was reinstalled.
+  ipcMain.handle(APP_BUILD_CHANNEL, (event) => {
+    if (!isTrustedSender(event, app.origin)) throw new Error("This IPC call is not allowed from this frame.");
+    return appBuildOf(electronApp.getVersion(), electronApp.isPackaged);
   });
 });

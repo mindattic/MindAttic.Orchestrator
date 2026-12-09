@@ -1,5 +1,6 @@
 import type { ResultOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
+import type { AppBuild } from "../../shared/appBuild";
 
 export type HostInstruction = ResultOf<typeof contract, "cmd.plans.open">;
 
@@ -18,6 +19,8 @@ export interface OrchestratorNative {
   readonly openAdminShell?: (exe: string, root: string) => Promise<string | null>;
   /** Shows hostStats.daemonRunning on the tray (M.ORCH-T4288): true running, false down, null not read yet. */
   readonly trayDaemon?: (daemonRunning: boolean | null) => Promise<void>;
+  /** The shell's own vN and build for About (M.ORCH-T4566). */
+  readonly appBuild?: () => Promise<AppBuild>;
 }
 
 export interface NativeCapabilities {

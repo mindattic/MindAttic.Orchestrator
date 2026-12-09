@@ -2,6 +2,7 @@ import { toast } from "@mindattic/electron-react";
 import type { AboutInfo } from "@mindattic/electron-shell";
 import { useCallback, useEffect } from "react";
 import { workspaceRootOf, type AdminShell } from "../../shared/adminShell";
+import type { AppBuild } from "../../shared/appBuild";
 import { host } from "../host";
 import type { HostInfo } from "../hostInfo";
 import { orchestratorNative } from "../native";
@@ -17,17 +18,30 @@ export const pendingReasons = {
   teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
 } as const;
 
-/** Dashboard > About's version line, as WPF's AboutText: "v884 (Release)", or undefined before host.info arrives. */
-export function aboutVersion(info: Pick<HostInfo, "appVersion" | "build"> | undefined): string | undefined {
-  return info?.appVersion ? `${info.appVersion} (${info.build})` : undefined;
+/**
+ * Dashboard > About's version line, as WPF's AboutText: this app's own vN and build ("v884 (Release)"), then UiHost's when
+ * it differs (M.ORCH-T4566: each is reinstalled only when changed). Unpackaged, the app has no vN of its own, so UiHost's
+ * stands in; undefined while neither is known.
+ */
+export function aboutVersion(
+  info: Pick<HostInfo, "appVersion" | "build"> | undefined,
+  own?: AppBuild,
+): string | undefined {
+  const host = info?.appVersion ? `${info.appVersion} (${info.build})` : undefined;
+  if (!own) return host;
+  const version = own.version ?? info?.appVersion;
+  if (!version) return undefined;
+  const mine = `${version} (${own.build})`;
+  return own.version && host && host !== mine ? `${mine} · UiHost ${host}` : mine;
 }
 
 let info: HostInfo | undefined;
+let own: AppBuild | undefined;
 
-/** The kit About page's facts: its version is read when the page shows, so it follows UiHost's host.info. */
+/** The kit About page's facts: its version is read when the page shows, so it follows host.info and Main's appBuild. */
 export const aboutInfo: AboutInfo = {
   get version() {
-    return aboutVersion(info);
+    return aboutVersion(info, own);
   },
   description: "Runs the work: every login's CLIs, their pacing and the queue.",
   copyright: "© 2026 MindAttic",
@@ -161,6 +175,13 @@ export function MainMenuHost() {
   useEffect(() => {
     info = hostInfo;
   }, [hostInfo]);
+  useEffect(() => {
+    void orchestratorNative()
+      ?.appBuild?.()
+      .then((build) => {
+        own = build;
+      });
+  }, []);
   useEffect(() => {
     const own: MenuCalls = {
       roadmap: () => roadmap.call({}).then(carryOut),

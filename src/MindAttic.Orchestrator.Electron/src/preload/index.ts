@@ -1,6 +1,7 @@
 import "@mindattic/electron-bridge/preload";
 import { contextBridge, ipcRenderer } from "electron";
 import { ADMIN_SHELL_CHANNEL } from "../shared/adminShell";
+import { APP_BUILD_CHANNEL, type AppBuild } from "../shared/appBuild";
 import { HOST_INSTRUCTION_CHANNEL } from "../shared/hostInstruction";
 import { CAPTURE_WINDOW_CHANNEL } from "../shared/timelapse";
 import { TRAY_DAEMON_CHANNEL } from "../shared/tray";
@@ -18,4 +19,6 @@ contextBridge.exposeInMainWorld("orchestrator", {
     ipcRenderer.invoke(ADMIN_SHELL_CHANNEL, exe, root),
   // M.ORCH-T4288: hostStats.daemonRunning for the tray's dot, tooltip and Daemon line.
   trayDaemon: (daemonRunning: boolean | null): Promise<void> => ipcRenderer.invoke(TRAY_DAEMON_CHANNEL, daemonRunning),
+  // M.ORCH-T4566: this app's own vN and build for About.
+  appBuild: (): Promise<AppBuild> => ipcRenderer.invoke(APP_BUILD_CHANNEL),
 });
