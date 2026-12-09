@@ -9,6 +9,8 @@ import { listen } from "@tauri-apps/api/event";
 
 const SCHEME = "orchestrator:";
 const SECOND_INSTANCE_EVENT = "mindattic:second-instance";
+/** The tray's New CLI and Restart Daemon, each an orchestrator://command/<id> link (src-tauri/src/tray.rs, M.ORCH-T4173). */
+const TRAY_COMMAND_EVENT = "orchestrator:tray-command";
 const MAX_LINK_LENGTH = 2048;
 
 /** Parses `raw` as an orchestrator:// link, normalised as Electron Main's parseDeepLink does; anything else is undefined. */
@@ -61,20 +63,30 @@ export function withDeepLinks(shell: ShellApi): ShellApi {
     },
     onDeepLink: (listener: (link: DeepLink) => void): (() => void) => {
       let live = true;
-      let off: (() => void) | undefined;
-      void listen<{ argv?: unknown[] }>(SECOND_INSTANCE_EVENT, (event) => {
-        const link = findLink(event.payload?.argv ?? []);
-        if (link) listener(link);
-      }).then(
-        (unlisten) => {
-          if (live) off = unlisten;
-          else unlisten();
-        },
-        (error: unknown) => console.warn(error),
+      const offs: (() => void)[] = [];
+      const hold = (pending: Promise<() => void>) =>
+        void pending.then(
+          (unlisten) => {
+            if (live) offs.push(unlisten);
+            else unlisten();
+          },
+          (error: unknown) => console.warn(error),
+        );
+      hold(
+        listen<{ argv?: unknown[] }>(SECOND_INSTANCE_EVENT, (event) => {
+          const link = findLink(event.payload?.argv ?? []);
+          if (link) listener(link);
+        }),
+      );
+      hold(
+        listen<string>(TRAY_COMMAND_EVENT, (event) => {
+          const link = parseOrchestratorLink(event.payload);
+          if (link) listener(link);
+        }),
       );
       return () => {
         live = false;
-        off?.();
+        for (const off of offs.splice(0)) off();
       };
     },
   };

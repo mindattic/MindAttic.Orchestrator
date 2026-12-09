@@ -9,6 +9,7 @@
     "mindattic:default",
     "allow-native-capabilities",
     "allow-launch-link",
+    "allow-tray-daemon",
     "allow-carry-out",
     "allow-open-admin-shell",
     "allow-window-handle",

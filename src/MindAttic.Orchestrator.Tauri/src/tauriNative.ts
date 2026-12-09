@@ -24,6 +24,8 @@ export async function tauriNative(captureLost: (remaining: OrchestratorNative) =
     ...(can.adminShell && {
       openAdminShell: (exe, root) => invoke<string | null>("open_admin_shell", { exe, root }),
     }),
+    // M.ORCH-T4173: the tray's daemon line and tooltip follow hostStats.daemonRunning (src-tauri/src/tray.rs).
+    trayDaemon: (daemonRunning) => invoke<void>("tray_daemon", { daemonRunning }),
   };
   if (!can.timelapse) return calls;
   return {

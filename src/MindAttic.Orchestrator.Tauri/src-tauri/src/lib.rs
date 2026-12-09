@@ -7,6 +7,7 @@ mod default_ui;
 mod native;
 mod relay;
 mod term;
+mod tray;
 
 /// UiHost, found from its discovery files in `%LOCALAPPDATA%\MindAttic\Orchestrator` or started detached, as the
 /// Electron app's backend options name it.
@@ -23,10 +24,24 @@ pub fn run() {
     builder(Options::default().backend(uihost()))
         .manage(relay::Relays::default())
         .manage(Arc::new(term::Terms::default()))
+        .manage(tray::Tray::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 window.state::<relay::Relays>().drop_for(window.label());
                 window.state::<Arc<term::Terms>>().drop_for(window.label());
+            }
+            // M.ORCH-T4173: closing or minimizing the main window hides it in the tray; only the tray's Exit quits.
+            if window.label() == "main" {
+                match event {
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    tauri::WindowEvent::Resized(_) if window.is_minimized().unwrap_or(false) => {
+                        let _ = window.hide();
+                    }
+                    _ => {}
+                }
             }
         })
         .on_page_load(|webview, payload| {
@@ -34,10 +49,14 @@ pub fn run() {
                 webview.state::<relay::Relays>().drop_for(webview.label());
                 webview.state::<Arc<term::Terms>>().drop_for(webview.label());
             }
+            if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() == "main" {
+                tray::install(webview.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             native::native_capabilities,
             native::launch_link,
+            tray::tray_daemon,
             native::carry_out,
             native::open_admin_shell,
             native::window_handle,
