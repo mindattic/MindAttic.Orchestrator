@@ -715,6 +715,15 @@ function Install-Tauri {
     $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $cargoBin 'cargo.exe'))) { $env:PATH = "$cargoBin;$env:PATH" }
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Write-Host "The Tauri app isn't built: this machine has no Rust toolchain (cargo); the installed one is left as it is." -ForegroundColor DarkYellow; return }
+    # Cargo.toml takes the Rust kit as a path four folders up, the workspace's MindAttic.Components beside the checkout. The
+    # deploy tree sits under MindAttic.worktrees, where that path is empty, so a junction there points at the workspace's
+    # (cargo has no MindAtticRoot as dotnet does; M.ORCH-T4192).
+    $kitHere = [IO.Path]::GetFullPath((Join-Path $project '..\..\..\MindAttic.Components'))
+    $kitReal = Join-Path (Split-Path -Parent $mainCheckout) 'MindAttic.Components'
+    if (-not (Test-Path -LiteralPath $kitHere) -and (Test-Path -LiteralPath $kitReal)) {
+        New-Item -ItemType Junction -Path $kitHere -Target $kitReal | Out-Null
+        Write-Host "Linked $kitHere to $kitReal for the Tauri app's Rust kit." -ForegroundColor DarkGray
+    }
     # Its typecheck, CSP and bundle, and cargo check, before it is built (M.ORCH-T4187).
     & (Join-Path $PSScriptRoot 'tools\check-tauri.ps1') -Repo $script:repo
     if ($LASTEXITCODE -ne 0) { Write-Host 'The Tauri check FAILED; the installed Tauri app is left as it is.' -ForegroundColor Red; $script:failed = $true; return }
@@ -725,8 +734,8 @@ function Install-Tauri {
     $ok = $false
     try {
         $code = 0
-        if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli'))) { cmd /c 'npm ci --offline --no-audit --no-fund 2>&1' | Out-Host; $code = $LASTEXITCODE }
-        if ($code -eq 0) { cmd /c 'npm run app:release 2>&1' | Out-Host; $code = $LASTEXITCODE }
+        if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli'))) { cmd /c 'npm ci --offline --no-audit --no-fund 2>&1' | ForEach-Object { Write-Host $_ }; $code = $LASTEXITCODE }
+        if ($code -eq 0) { cmd /c 'npm run app:release 2>&1' | ForEach-Object { Write-Host $_ }; $code = $LASTEXITCODE }
         $ok = $code -eq 0 -and (Test-Path -LiteralPath (Join-Path $flat $tauriExe))
     } catch { Write-Host "Building the Tauri app threw: $($_.Exception.Message)" -ForegroundColor Red }
     finally { Pop-Location }
