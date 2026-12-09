@@ -712,6 +712,9 @@ function Install-Tauri {
     $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $cargoBin 'cargo.exe'))) { $env:PATH = "$cargoBin;$env:PATH" }
     if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Write-Host "The Tauri app isn't built: this machine has no Rust toolchain (cargo); the installed one is left as it is." -ForegroundColor DarkYellow; return }
+    # Its typecheck, CSP and bundle, and cargo check, before it is built (M.ORCH-T4187).
+    & (Join-Path $PSScriptRoot 'tools\check-tauri.ps1') -Repo $script:repo
+    if ($LASTEXITCODE -ne 0) { Write-Host 'The Tauri check FAILED; the installed Tauri app is left as it is.' -ForegroundColor Red; $script:failed = $true; return }
     Write-Host "Building the Tauri app (npm run app:release) in $project" -ForegroundColor Cyan
     # Through cmd with stderr merged: the Tauri CLI writes its progress to stderr, which this script's Stop preference would
     # otherwise take for a failure.
