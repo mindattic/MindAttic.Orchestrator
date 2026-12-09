@@ -31,6 +31,18 @@ export interface ChatSent {
   readonly messageId: string;
 }
 
+export const chatSubscribeParams = z.object({
+  chatId: z.string().min(1),
+  /** The first seq wanted of the events the chat already has; without it only what follows is sent. */
+  fromSeq: z.number().int().min(1).optional(),
+});
+export type ChatSubscribeParams = z.infer<typeof chatSubscribeParams>;
+
+export const chatUnsubscribeParams = z.object({
+  chatId: z.string().min(1),
+});
+export type ChatUnsubscribeParams = z.infer<typeof chatUnsubscribeParams>;
+
 export const chatCloseParams = z.object({
   chatId: z.string().min(1),
 });

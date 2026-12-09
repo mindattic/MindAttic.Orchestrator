@@ -5,7 +5,8 @@ import type { z } from "zod";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
 import { dataDir, discoveryFileName, lockFile } from "./paths.js";
-import { chatCloseParams, chatCreateParams, chatSendParams } from "./protocol/chat-rpc.js";
+import { chatEventName } from "./protocol/chat-events.js";
+import { chatCloseParams, chatCreateParams, chatSendParams, chatSubscribeParams, chatUnsubscribeParams } from "./protocol/chat-rpc.js";
 import { SessionManager } from "./sessions/SessionManager.js";
 import { UiHostClient } from "./uihost/UiHostClient.js";
 
@@ -48,6 +49,9 @@ const chats = new SessionManager({
   queryFn: query,
   launchEnv: (login, cwd) => uiHost.launchEnv(login, cwd),
   log,
+  emit: (event) => {
+    host.emit(chatEventName, event);
+  },
 });
 
 function parse<S extends z.ZodType>(schema: S, params: unknown): z.infer<S> {
@@ -59,6 +63,11 @@ function parse<S extends z.ZodType>(schema: S, params: unknown): z.infer<S> {
 host.mapMethod("chat.create", (params) => chats.create(parse(chatCreateParams, params)));
 host.mapMethod("chat.send", (params) => chats.send(parse(chatSendParams, params)));
 host.mapMethod("chat.list", () => chats.list());
+host.mapMethod("chat.subscribe", (params, { sessionId }) => chats.subscribe(parse(chatSubscribeParams, params), sessionId));
+host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
+  chats.unsubscribe(parse(chatUnsubscribeParams, params), sessionId);
+  return {};
+});
 host.mapMethod("chat.close", (params) => {
   chats.close(parse(chatCloseParams, params));
   return {};

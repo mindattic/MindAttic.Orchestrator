@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { CanUseTool, Options, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
+import { ChatEventLog } from "../events/ChatEvent.js";
+import { Normalizer } from "../events/normalize.js";
 import type { Logger } from "../log.js";
+import type { ChatEvent } from "../protocol/chat-events.js";
 import type { ChatInfo, ChatLaunch, ChatPermissionMode, ChatState } from "../protocol/chat-rpc.js";
+import { redact } from "../redact.js";
 import { InputQueue } from "./InputQueue.js";
 
 /** What a chat needs of the SDK's Query: its messages, and ending its claude.exe. */
@@ -23,6 +27,8 @@ export interface ChatSessionOptions {
   readonly queryFn: QueryFn;
   readonly launchEnv: LaunchEnvFn;
   readonly canUseTool: CanUseTool;
+  /** Handed each of the chat's events as it is appended. */
+  readonly onEvent: (event: ChatEvent) => void;
   readonly log: Logger;
 }
 
@@ -42,10 +48,13 @@ function launchEnvironment(launch: ChatLaunch): Record<string, string | undefine
 
 /**
  * One chat: a long-lived SDK query fed by an input queue, started by the first message. A query that ends or throws
- * while the chat is open is replaced on the next message by one that resumes the Claude session.
+ * while the chat is open is replaced on the next message by one that resumes the Claude session. What the queries say
+ * is kept as the chat's events.
  */
 export class ChatSession {
   readonly #options: ChatSessionOptions;
+  readonly #normalizer = new Normalizer();
+  readonly events: ChatEventLog;
   #launch: ChatLaunch | undefined;
   #run: Promise<Run> | undefined;
   #sdkSessionId: string | null = null;
@@ -55,6 +64,7 @@ export class ChatSession {
 
   constructor(options: ChatSessionOptions) {
     this.#options = options;
+    this.events = new ChatEventLog(options.chatId, options.onEvent);
     this.#launch = options.launch;
   }
 
@@ -89,6 +99,7 @@ export class ChatSession {
       parent_tool_use_id: null,
       uuid: messageId,
     });
+    this.#normalizer.sent(messageId);
     this.#turns++;
     return messageId;
   }
@@ -157,6 +168,10 @@ export class ChatSession {
     }
   };
 
+  #ended(message: string): void {
+    for (const body of this.#normalizer.ended(message)) this.events.append(body);
+  }
+
   async #pump(starting: Promise<Run>, run: Run): Promise<void> {
     const { chatId, log } = this.#options;
     try {
@@ -164,11 +179,14 @@ export class ChatSession {
         if ("session_id" in message && typeof message.session_id === "string" && message.session_id !== "") {
           this.#sdkSessionId = message.session_id;
         }
+        for (const body of this.#normalizer.normalize(message)) this.events.append(body);
         if (message.type === "result" && this.#turns > 0) this.#turns--;
       }
       if (!this.#closed) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
+      this.#ended("The chat's Claude session ended before it answered.");
     } catch (err) {
       if (!this.#closed) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
+      this.#ended(redact(err instanceof Error ? err.message : String(err)));
     } finally {
       this.#end(run);
       if (this.#run === starting) {
