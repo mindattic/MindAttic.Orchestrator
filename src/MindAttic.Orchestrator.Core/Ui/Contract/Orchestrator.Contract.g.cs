@@ -258,7 +258,9 @@ public sealed record CmdCliNewParams(
     [property: JsonPropertyName("provider"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null,
     [property: JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null,
     [property: JsonPropertyName("kind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliPageKind? Kind = null,
-    [property: JsonPropertyName("elevated"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Elevated = null);
+    [property: JsonPropertyName("elevated"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Elevated = null,
+    [property: JsonPropertyName("commandLine"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandLine = null,
+    [property: JsonPropertyName("title"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null);
 
 public sealed record CmdCliProvidersParams();
 

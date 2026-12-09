@@ -248,6 +248,10 @@ export default defineContract({
         model: t.optional(t.string()),
         kind: t.optional(t.enum(['terminal', 'chat']).named('CliPageKind').describe('chat only for Claude; none is terminal.')),
         elevated: t.optional(t.boolean()),
+        commandLine: t.optional(
+          t.string().describe('A raw Windows command line run in repo in place of a provider CLI, on no login: login is not read.'),
+        ),
+        title: t.optional(t.string().describe("A commandLine's tab title; none is the folder's name.")),
       }),
       done,
       'Dashboard menu > New CLI: started headless; its tab docks once its host registers.',

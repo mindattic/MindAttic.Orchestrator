@@ -270,7 +270,7 @@ public sealed class DashboardCommands
             p => BillingModes.Parse(p.Mode) is null ? [$"Not a billing mode: \"{p.Mode}\" (team or api, chosen by a person)."] : []);
 
         commands.Declare<NewCliCommand, bool>(NewCliCommand.Name, "Dashboard menu > New CLI…, Ctrl+Shift+N (NewCliWindow's Start)",
-            p => [.. Email(p.Login), .. Blank(p.Repo, "repo"), .. p.Machine is null ? [] : Blank(p.Machine, "machine"), .. NewCli.Problems(p)]);
+            p => [.. p.CommandLine is null ? Email(p.Login) : [], .. Blank(p.Repo, "repo"), .. p.Machine is null ? [] : Blank(p.Machine, "machine"), .. NewCli.Problems(p)]);
         commands.Declare<CliProvidersCommand, IReadOnlyList<CliProviderChoice>>(CliProvidersCommand.Name, "the New CLI dialog's provider and model lists (LauncherProviders)");
         NewCli.Add(commands, model);
         commands.Declare<CloseTabCommand, bool>(CloseTabCommand.Name, "a CLI tab's close button (TerminalsViewModel.CloseCommand)", p => Blank(p.TabId, "tab"));

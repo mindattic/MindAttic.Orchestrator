@@ -23,6 +23,13 @@ public sealed record NewCliCommand(string Login, string Repo, string? Machine = 
 
     /// <summary>Its host runs elevated.</summary>
     public bool Elevated { get; init; }
+
+    /// <summary>A raw Windows command line run in <see cref="Repo"/> in place of a provider's CLI (M.ORCH-T4304), on no login:
+    /// <see cref="Login"/> isn't read. Never with <see cref="Machine"/>, a chat or <see cref="Elevated"/>.</summary>
+    public string? CommandLine { get; init; }
+
+    /// <summary><see cref="CommandLine"/>'s tab title; null is the folder's name.</summary>
+    public string? Title { get; init; }
 }
 
 /// <summary>The New CLI dialog's providers and models (<see cref="NewCli.Providers"/>).</summary>

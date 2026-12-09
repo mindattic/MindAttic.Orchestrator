@@ -35,6 +35,16 @@ public static class NewCli
             yield return "Only Claude opens as a chat.";
         if (p.Model is { } model && model.Any(char.IsWhiteSpace))
             yield return $"Not a model id: \"{model}\".";
+        if (p.CommandLine is null)
+        {
+            if (p.Title is not null) yield return "A title goes with a command line.";
+            yield break;
+        }
+        if (string.IsNullOrWhiteSpace(p.CommandLine)) yield return "The command line is blank.";
+        if (p.Title is not null && string.IsNullOrWhiteSpace(p.Title)) yield return "The title is blank.";
+        if (p.Machine is not null) yield return "A command line starts on this machine only.";
+        if (p.Kind == Chat) yield return "A command line opens as a terminal.";
+        if (p.Elevated) yield return "A command line doesn't run elevated.";
     }
 
     /// <summary>Handles <see cref="NewCliCommand"/> and <see cref="CliProvidersCommand"/> on <paramref name="commands"/>.</summary>
@@ -57,10 +67,13 @@ public static class NewCli
         if (p.Machine is not null) return No($"{p.Machine} is another machine, whose gateway starts it");
         if (p.Kind == Chat) return No("a chat page opens through ChatHost, which doesn't open chats yet");
         if (Directory(p.Repo) is not { } target) return No($"{p.Repo} is neither a roster repo nor a folder");
-        if (!ApiKeyPerson.Is(p.Login) && AccountDirs.Normalize(p.Login) is { } email && LoginLocks.IsLocked(LoginLocks.Load(model.Store), email))
+        var raw = p.CommandLine is not null;
+        if (!raw && !ApiKeyPerson.Is(p.Login) && AccountDirs.Normalize(p.Login) is { } email && LoginLocks.IsLocked(LoginLocks.Load(model.Store), email))
             return No($"{p.Login} is locked");
         var settings = model.Store.LoadSettings();
         if ((NodeAdmission.StartHeld(settings) ?? DiskGuard.StartHeld(settings)) is { } held) return No(held);
+        if (raw && p.Elevated) return No("a command line doesn't run elevated");
+        if (raw) return StartRaw(target.Path, p.Title?.Trim() ?? target.Title, p.CommandLine!, No);
         if (Dispatcher.LoginOf(p.Login) is not { } login) return No($"{p.Login} isn't signed in on this machine");
 
         var provider = p.Provider ?? Orchestrator.Providers.Claude;
@@ -80,6 +93,24 @@ public static class NewCli
             return No(ex.Message);
         }
         log.Information("New CLI: started {Provider:l} in {Repo:l} on {Login:l}", provider, target.Title, p.Login);
+        return true;
+    }
+
+    /// <summary>Starts <paramref name="commandLine"/> as it is in <paramref name="folder"/> under a TermHost on no login
+    /// (M.ORCH-T4304): no provider, agent id, config folder or key. The log names the tab and the folder, never the command line.</summary>
+    private static bool StartRaw(string folder, string title, string commandLine, Func<string, bool> no)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine)) return no("the command line is blank");
+        var request = new PaneRequest(title, folder) { CommandLine = commandLine, Repo = title };
+        var id = Term.TermProtocol.NewSessionId();
+        TermPaneFile.Write(id, request);
+        try { TermLauncher.Start(TermLaunchSpec.From(request) with { Id = id }); }
+        catch (InvalidOperationException ex)
+        {
+            TermPaneFile.Delete(id);
+            return no(ex.Message);
+        }
+        OrchestratorLog.For("Dashboard").Warning("New CLI: started a raw command line (cmd.cli.new's commandLine) as tab {Title:l} in {Folder:l} on no login", title, folder);
         return true;
     }
 

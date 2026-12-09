@@ -1285,6 +1285,14 @@
           },
           "elevated": {
             "type": "boolean"
+          },
+          "commandLine": {
+            "type": "string",
+            "description": "A raw Windows command line run in repo in place of a provider CLI, on no login: login is not read."
+          },
+          "title": {
+            "type": "string",
+            "description": "A commandLine's tab title; none is the folder's name."
           }
         },
         "required": [
