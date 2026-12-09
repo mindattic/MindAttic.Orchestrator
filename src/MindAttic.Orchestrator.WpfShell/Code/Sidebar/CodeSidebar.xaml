@@ -1,0 +1,22 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.Code.Sidebar.CodeSidebar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             xmlns:sidebar="clr-namespace:MindAttic.Orchestrator.WpfShell.Code.Sidebar"
+             xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+             AutomationProperties.AutomationId="CodeSidebar">
+    <!-- The Code area's sidebar, as Electron's sidebar\CodeSidebar.tsx: its panels in the kit's group, the layout slice's width. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="Column" Width="260" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <mc:MaPanelGroup x:Name="Panels">
+            <mc:MaPanel Title="Machines" IsCollapsible="True" ContentInset="0"
+                        mc:MaPanelGroup.PanelKey="tree" mc:MaPanelGroup.IsDraggable="True" mc:MaPanelGroup.FillsRemainingSpace="True">
+                <sidebar:SidebarTree />
+            </mc:MaPanel>
+        </mc:MaPanelGroup>
+        <gaps:EdgeSplitter x:Name="Edge" Grid.Column="1" AutomationProperties.AutomationId="SidebarSplitter" />
+    </Grid>
+</UserControl>

@@ -14,8 +14,8 @@ namespace MindAttic.Orchestrator.WpfShell.Code.Sidebar;
 /// <summary>
 /// The left tree (M.ORCH-T4373), as Electron's SidebarTree.tsx: machines > logins > CLIs from the sidebar slice in the kit's
 /// MaTree, each row its name and a status light, the last child of a login on the "L" elbow. The rows are worked out on a
-/// pool thread (<see cref="SidebarNodes.Of"/>) and only laid over the nodes here. A node opens as the slice says when it
-/// first shows; after that its expansion is this window's own (cmd.sidebar.setExpanded is not sent yet). Picking a CLI goes
+/// pool thread (<see cref="SidebarNodes.Of"/>) and only laid over the nodes here. A machine's or a login's expansion is the
+/// mesh's (M.ORCH-T4466): it follows the slice, and opening or closing one sends cmd.sidebar.setExpanded. Picking a CLI goes
 /// to its route, another machine's after cmd.mesh.openPeerTab opened it here; a login's row goes to the login's route and
 /// its arrow opens and closes it. The selection follows the routed CLI. It shows in the Code area only.
 /// </summary>
@@ -24,6 +24,8 @@ public partial class SidebarTree : UserControl
     private readonly App _app = (App)Application.Current;
     private readonly ObservableCollection<MaTreeNode> _roots = [];
     private readonly SliceViewModel<SidebarSlice> _slice;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<MaTreeNode, MaTreeNode> _watched = new();
+    private bool _following;
 
     public SidebarTree()
     {
@@ -49,6 +51,7 @@ public partial class SidebarTree : UserControl
             {
                 if (!ReferenceEquals(slice, _slice.Value)) return;
                 Lay(_roots, items);
+                Follow(_roots);
                 Empty.Text = slice is null ? "Connecting to the backend..." : "No machines";
                 Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 SelectRouted();
@@ -82,6 +85,48 @@ public partial class SidebarTree : UserControl
             Lay(node.Children, item.Children);
         }
         while (nodes.Count > items.Count) nodes.RemoveAt(nodes.Count - 1);
+    }
+
+    /// <summary>Opens or closes each machine and login as the slice says, and watches each for the person's own toggle.</summary>
+    private void Follow(IEnumerable<MaTreeNode> nodes)
+    {
+        _following = true;
+        try
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Tag is not SidebarRow { Item.Kind: SidebarRowKind.Machine or SidebarRowKind.Login } row) continue;
+                if (!_watched.TryGetValue(node, out _))
+                {
+                    _watched.Add(node, node);
+                    node.PropertyChanged += OnNodeChanged;
+                }
+                node.IsExpanded = row.Item.Expanded;
+                Follow(node.Children);
+            }
+        }
+        finally
+        {
+            _following = false;
+        }
+    }
+
+    /// <summary>A toggle the slice did not make goes to every node as cmd.sidebar.setExpanded; a failed call closes or opens it back.</summary>
+    private void OnNodeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_following || e.PropertyName != nameof(MaTreeNode.IsExpanded) || sender is not MaTreeNode { Tag: SidebarRow row } node) return;
+        if (SidebarState.ChangeOf(row.Item, node.IsExpanded) is not { } change) return;
+        Task.Run(async () =>
+        {
+            try
+            {
+                await _app.Host.Client.CallAsync<bool>(OrchestratorMethodNames.CmdSidebarSetExpanded, change).ConfigureAwait(false);
+            }
+            catch (HostCallException)
+            {
+                _ = Dispatcher.BeginInvoke(() => Follow([node]));
+            }
+        });
     }
 
     private void OnRouteChanged()
