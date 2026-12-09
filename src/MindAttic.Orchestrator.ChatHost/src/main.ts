@@ -1,9 +1,9 @@
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
-import { dataDir, lockFile, logDir } from "./paths.js";
+import { dataDir, lockFile } from "./paths.js";
 
 const dir = dataDir();
-const log = createLogger(logDir(dir));
+const log = createLogger();
 
 const taken = acquire(lockFile(dir));
 if ("heldBy" in taken) {

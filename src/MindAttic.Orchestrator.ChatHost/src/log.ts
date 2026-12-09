@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import { MindAtticLogger, type LogLevel } from "@mindattic/electron-main/log";
 import { redact, redactValue } from "./redact.js";
 
 export type Level = "Debug" | "Information" | "Warning" | "Error" | "Critical";
@@ -11,25 +10,29 @@ export interface Logger {
   error(message: string, fields?: Record<string, unknown>): void;
 }
 
+const kitLevel: Record<Level, LogLevel> = {
+  Debug: "debug",
+  Information: "info",
+  Warning: "warn",
+  Error: "error",
+  Critical: "fatal",
+};
+
 /**
- * JSON lines, one file per day (chathost-YYYYMMDD.jsonl) under `dir`, every string redacted before it is written.
- * The MindAttic.Log sink comes from the Electron kit's main-process logger once it ships (M.COMP-T357).
+ * Rows in the Orchestrator's MindAttic.Log database (`%APPDATA%\MindAttic\Logging\<appId>\MindAttic.Log.db`, the one
+ * the .NET apps and Electron main write), through the kit's sink. Every string is redacted here before the sink
+ * redacts it again; the lines still queued are written when the process exits.
  */
-export function createLogger(dir: string, category = "ChatHost", now: () => Date = () => new Date()): Logger {
-  fs.mkdirSync(dir, { recursive: true });
+export function createLogger(appId = "MindAttic.Orchestrator", category = "ChatHost"): Logger {
+  const sink = MindAtticLogger.openSync(appId);
+  process.on("exit", () => {
+    sink.close();
+  });
   const write = (level: Level, message: string, fields?: Record<string, unknown>): void => {
-    const at = now();
-    const entry = {
-      Timestamp: at.toISOString(),
-      Level: level,
-      Category: category,
-      Message: redact(message),
-      ProcessId: process.pid,
-      ...(fields ? { Properties: redactValue(fields) } : {}),
-    };
-    const day = at.toISOString().slice(0, 10).replaceAll("-", "");
     try {
-      fs.appendFileSync(path.join(dir, `chathost-${day}.jsonl`), JSON.stringify(entry) + "\n");
+      sink.write(kitLevel[level], category, redact(message), {
+        properties: { ProcessId: process.pid, ...(redactValue(fields ?? {}) as Record<string, unknown>) },
+      });
     } catch {
       // A log write never takes ChatHost down.
     }
