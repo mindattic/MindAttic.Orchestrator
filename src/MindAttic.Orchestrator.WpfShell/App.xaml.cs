@@ -17,7 +17,6 @@ public partial class App : Application
     private const string RendererFolder = "renderer";
 
     private WebShellSingleInstance? _instance;
-    private IDisposable? _webShell;
 
     /// <summary>The shell's services, built before the window opens (M.ORCH-T4368).</summary>
     public ShellHost Host { get; private set; } = null!;
@@ -56,16 +55,28 @@ public partial class App : Application
             AppName = "MindAttic Orchestrator",
             Title = Host.WindowTitle(),
             DeepLinkScheme = OrchestratorRoute.DeepLinkScheme,
+            SecondaryWindows = true,
 #if DEBUG
             DevTools = true,
 #endif
         });
-        window.HostAttached += (_, host) => _webShell = OrchestratorWebShell.Register(host, window.WebView.CoreWebView2, window,
-            new OrchestratorWebShellOptions { RelayHost = Host.Relay, Platform = "WPF" });
-        window.HostFailed += (_, ex) => MessageBox.Show(window, ex.Message, "WebView2 did not start");
-        window.Closed += (_, _) => _webShell?.Dispose();
+        Attach(window);
+        window.WindowOpened += (_, opened) => Attach(opened);
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// Registers the Orchestrator's relays and native calls on a window's host once its WebView2 is ready, and drops them
+    /// when it closes: the main window and each one the page opens on a route (Open in own window, M.ORCH-T4600).
+    /// </summary>
+    private void Attach(WebShellWindow window)
+    {
+        IDisposable? webShell = null;
+        window.HostAttached += (_, host) => webShell = OrchestratorWebShell.Register(host, window.WebView.CoreWebView2, window,
+            new OrchestratorWebShellOptions { RelayHost = Host.Relay, Platform = "WPF" });
+        window.HostFailed += (_, ex) => MessageBox.Show(window, ex.Message, "WebView2 did not start");
+        window.Closed += (_, _) => webShell?.Dispose();
     }
 
     /// <summary>
