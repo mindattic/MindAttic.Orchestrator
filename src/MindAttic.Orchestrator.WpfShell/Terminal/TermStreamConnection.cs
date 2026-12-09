@@ -82,7 +82,7 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
     private TermStream? _stream;
     private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _cols, _rows, _started;
-    private bool _escEnded;
+    private bool _escEnded, _fresh;
     private volatile bool _closed;
 
     private readonly record struct Outgoing(TermStream Stream, byte[]? Input, int Cols, int Rows);
@@ -137,7 +137,11 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
     /// <summary>Attaches again now: ends the wait after a drop, or the stop after the CLI's exit.</summary>
     public void Reconnect()
     {
-        lock (_gate) _wake.TrySetResult();
+        lock (_gate)
+        {
+            _fresh = true;
+            _wake.TrySetResult();
+        }
     }
 
     /// <summary>Drops the socket; the session and its CLI go on.</summary>
@@ -191,6 +195,8 @@ public sealed class TermStreamConnection(HostConnection host, string sessionId) 
             lock (_gate)
             {
                 if (_wake.Task.IsCompleted && !_closed) _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                // Reconnect starts the backoff over, as termConnection.ts's reconnect().
+                if (_fresh) (_fresh, attempt) = (false, 0);
             }
         }
     }

@@ -80,10 +80,16 @@ public partial class CliPage : UserControl
     private TerminalView ViewFor(string sessionId)
     {
         if (_views.TryGetValue(sessionId, out var view)) return view;
-        view = new TerminalView(_app.Host.Connection, sessionId);
+        view = new TerminalView(_app.Host.Connection, sessionId, () => RestartSession(sessionId));
         _views.Add(sessionId, view);
         Views.Children.Add(view);
         return view;
+    }
+
+    /// <summary>Restart session over a CLI's terminal: cmd.tab.restart behind Restart session?, as Electron's TerminalPage.tsx.</summary>
+    private void RestartSession(string sessionId)
+    {
+        if (_tabs.Value?.Logins.SelectMany(login => login.Tabs).FirstOrDefault(tab => tab.Id == sessionId) is { } tab) Tabs.TabActions.Restart(this, tab);
     }
 
     /// <summary>Drops the view of every CLI no longer in the slice; its session is already gone.</summary>

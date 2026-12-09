@@ -35,19 +35,20 @@ public sealed class TerminalView : UserControl, IDisposable
     };
 
     private readonly TerminalControl _terminal = new() { Focusable = true, AutoResize = true };
-    private readonly MaBadge _status = new() { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 4, 8, 4) };
+    private readonly TermReattach _status;
     private readonly TermSizing _sizing;
     private bool _loaded, _disposed;
 
-    public TerminalView(HostConnection host, string sessionId)
+    /// <param name="restart">Restart session, for the bar over the terminal; none without it.</param>
+    public TerminalView(HostConnection host, string sessionId, Action? restart = null)
     {
         Connection = new TermStreamConnection(host, sessionId);
+        _status = new TermReattach(host, Connection, restart);
         _sizing = new TermSizing(this, _terminal, Connection);
         Connection.StateChanged += Show;
         Connection.SizeChanged += (cols, rows, owned) => { if (!_disposed) _ = _sizing.FollowAsync(cols, rows, owned); };
         _terminal.SizeChanged += (_, _) => { if (!_disposed) _ = _sizing.PaneResizedAsync(); };
 
-        AutomationProperties.SetAutomationId(_status, "TerminalStatus");
         Show(Connection.State);
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -105,10 +106,6 @@ public sealed class TerminalView : UserControl, IDisposable
 
     private void Show(TermState state)
     {
-        var text = state.Describe();
-        _status.Content = text;
-        AutomationProperties.SetName(_status, text ?? "");
-        _status.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         if (state.Kind == TermStateKind.Open) TermFocus.PinSoon(this);
     }
 
@@ -132,6 +129,7 @@ public sealed class TerminalView : UserControl, IDisposable
         if (_disposed) return;
         _disposed = true;
         Connection.Close();
+        _status.Dispose();
         try
         {
             if (_loaded) _terminal.Connection = null!;
