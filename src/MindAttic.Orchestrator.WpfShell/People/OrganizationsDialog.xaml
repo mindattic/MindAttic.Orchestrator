@@ -1,0 +1,21 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.People.OrganizationsDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:people="clr-namespace:MindAttic.Orchestrator.WpfShell.People"
+             AutomationProperties.AutomationId="OrganizationsDialog" MinWidth="560">
+    <!-- panel/orgs, as Electron's people\OrganizationsDialog.tsx: every org with who's in it and Show or Shown, then the billing
+         destination picker; Close at the foot. -->
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Close" Style="{StaticResource MaButton}" IsCancel="True" Click="OnClose" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520">
+            <StackPanel>
+                <TextBlock Text="ORGANIZATIONS" Style="{StaticResource MaSectionLabel}" Margin="0,0,0,4" />
+                <StackPanel x:Name="Orgs" AutomationProperties.AutomationId="Organizations" />
+                <TextBlock Text="BILLING" Style="{StaticResource MaSectionLabel}" Margin="0,16,0,4" />
+                <people:BillingPicker x:Name="Billing" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

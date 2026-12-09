@@ -1,0 +1,16 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.People.BillingPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="BillingPicker">
+    <!-- The billing destination picker, as Electron's people\BillingPicker.tsx: who every CLI bills now, the two destinations
+         (the kit's MaButton in one group, so at most one is checked) and Apply, then each CLI's own line. -->
+    <StackPanel>
+        <TextBlock x:Name="Headline" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="Collapsed" />
+        <TextBlock x:Name="Detail" Style="{DynamicResource MaMutedText}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
+        <StackPanel x:Name="Modes" AutomationProperties.Name="Billing destination" />
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+            <Button x:Name="Apply" Content="Apply" Style="{StaticResource MaPrimaryButton}" IsEnabled="False" Click="OnApply" />
+        </StackPanel>
+        <StackPanel x:Name="Clis" />
+    </StackPanel>
+</UserControl>
