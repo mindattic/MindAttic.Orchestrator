@@ -10,15 +10,23 @@ using Spectre.Console.Cli;
 /// <c>orchestrator mesh serve</c> (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2588): serves this machine's gateway to the mesh. Adds its
 /// MagicDNS name and Tailscale address to the dev certificate, turns the gateway on bound to the Tailscale address (the gateway adds
 /// loopback itself), waits for the daemon to start it, then writes its <c>https://100.x:port</c> URL and certificate pin on this
-/// machine's own <c>mesh_members</c> row, where peers read the pin they trust it by.
+/// machine's own <c>mesh_members</c> row, where peers read the pin they trust it by. Under <c>mesh.transport mindattic</c>
+/// (M.ORCH-T4559) peers reach it only over its mesh link: the gateway is turned on bound to loopback and no URL is written.
 /// </summary>
 internal sealed class MeshServeCommand : Command
 {
+    /// <summary>The address a gateway reached only over the mesh link binds on.</summary>
+    internal const string Loopback = "127.0.0.1";
+
+    /// <summary>Whether <paramref name="transport"/> reaches peers only over the MindAttic transport's link, never an overlay URL.</summary>
+    internal static bool LinkOnly(string? transport) => MindAttic.Orchestrator.Mesh.Transport.PeerRpc.HttpRoute(transport) is (true, false);
+
     public override int Execute(CommandContext context)
     {
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
+        if (LinkOnly(s.Gateway.MeshTransport)) return ServeOverLink(store, s, config);
         // M.ORCH-T3388: the gateway binds on the address of each overlay this node's MeshOverlay setting selects; the URL peers
         // read is the first (Tailscale's while it is selected).
         var choice = s.Gateway.MeshOverlay;
@@ -64,6 +72,28 @@ internal sealed class MeshServeCommand : Command
         }
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         AnsiConsole.MarkupLine($"[green]Serving[/] {Markup.Escape(config.Machine)} to the mesh at {Markup.Escape(url)}, pin {Markup.Escape(running.CertSha256)}.");
+        return 0;
+    }
+
+    /// <summary>Under <c>mesh.transport mindattic</c>: turns the gateway on bound to loopback unless one already runs with a
+    /// certificate (a gateway always serves loopback), and waits for it. Its <c>mesh_members</c> row gets no URL: peers reach it
+    /// over the link.</summary>
+    private static int ServeOverLink(JsonStore store, OrchestratorSettings s, MeshConfig config)
+    {
+        var changedUtc = DateTime.UtcNow;
+        var changed = TermGateway.Running() is not { CertSha256.Length: > 0 } && (!s.Gateway.Enabled || s.Gateway.Bind != Loopback);
+        if (changed)
+        {
+            store.UpdateSettings(cur => cur with { Gateway = cur.Gateway with { Enabled = true, Bind = Loopback } });
+            GatewayAcl.Publish();
+            AnsiConsole.MarkupLine($"[green]Gateway on[/] at {Loopback} port {s.Gateway.Port}; waiting for the daemon to start it.");
+        }
+        if (WaitForGateway([], changed ? changedUtc : null, TimeSpan.FromSeconds(s.MeshServeWaitSeconds)) is not { } running)
+        {
+            AnsiConsole.MarkupLine($"[yellow]The gateway isn't serving after {s.MeshServeWaitSeconds}s; is the dashboard (or orchestrator daemon) running? Run this again once it is.[/]");
+            return 2;
+        }
+        AnsiConsole.MarkupLine($"[green]Serving[/] {Markup.Escape(config.Machine)} to the mesh over its link (mesh.transport mindattic): gateway on loopback port {running.Port}, no URL written.");
         return 0;
     }
 
@@ -307,19 +337,23 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
                 TimeSpan.FromMinutes(Ctx.Settings.MeshJoinCodeMinutes));
         }
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
-        var ip = MeshOverlays.Current.SelfIpv4();
-        if (ip is null || TermGateway.Running() is not { } running || !MeshServeCommand.Serves(running.Bind, ip))
+        var s = Ctx.Settings;
+        // Under mesh.transport mindattic (M.ORCH-T4559) peers come over the link, so a running gateway on loopback is enough.
+        var linkOnly = MeshServeCommand.LinkOnly(s.Gateway.MeshTransport);
+        var ip = linkOnly ? null : MeshOverlays.Current.SelfIpv4();
+        if (TermGateway.Running() is not { } running || !linkOnly && (ip is null || !MeshServeCommand.Serves(running.Bind, ip)))
         {
-            AnsiConsole.MarkupLine("[red]The gateway isn't serving on this machine's overlay address: run orchestrator mesh serve first.[/]");
+            AnsiConsole.MarkupLine(linkOnly
+                ? "[red]This machine's gateway isn't running: run orchestrator mesh serve first.[/]"
+                : "[red]The gateway isn't serving on this machine's overlay address: run orchestrator mesh serve first.[/]");
             return 1;
         }
         ShareWithMesh();
-        var s = Ctx.Settings;
         var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
         IReadOnlyList<MeshJoin.Paired> results;
         try
         {
-            members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
+            if (!linkOnly) members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
             results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again,
                 MeshJoin.Over(s.Gateway.MeshTransport, MeshJoin.Link(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds))), Keep,
                 null, CancellationToken.None).GetAwaiter().GetResult();
