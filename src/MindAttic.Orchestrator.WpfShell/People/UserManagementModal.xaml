@@ -1,0 +1,38 @@
+<UserControl x:Class="MindAttic.Orchestrator.WpfShell.People.UserManagementModal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+             AutomationProperties.AutomationId="UserManagement" MinWidth="560">
+    <!-- panel/users, as Electron's people\UserManagementModal.tsx: add a login, sign in all, the usage report, then each roster
+         member's credential state; Users... and Close at the foot. -->
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Users…" Style="{StaticResource MaButton}" Margin="0,0,8,0" Click="OnUsers" />
+            <Button Content="Close" Style="{StaticResource MaPrimaryButton}" IsCancel="True" Click="OnClose" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520">
+            <StackPanel>
+                <TextBlock Text="ORGANIZATION LOGINS" Style="{StaticResource MaSectionLabel}" Margin="0,0,0,4" />
+                <TextBlock Style="{DynamicResource MaMutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Sign in a per-CLI login for an email, sign in every roster account that has none yet, or write the usage report." />
+                <TextBlock Text="Email of the login to add" Margin="0,0,0,4" />
+                <TextBox x:Name="Email" Style="{StaticResource MaTextBox}" mc:MaTextBox.Placeholder="name@company.com"
+                         AutomationProperties.Name="Email of the login to add" TextChanged="OnEmailChanged" />
+                <TextBlock x:Name="EmailError" Foreground="{DynamicResource MaBad}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="AddLogin" Content="Add login" Style="{StaticResource MaButton}" Margin="0,0,8,0" IsEnabled="False"
+                            ToolTip="Opens the login's own sign-in in a private browser window" Click="OnAddLogin" />
+                    <Button x:Name="SignInAll" Content="Sign in all" Style="{StaticResource MaButton}" Margin="0,0,8,0"
+                            ToolTip="Signs every roster account in to its own login, one browser sign-in at a time" Click="OnSignInAll" />
+                    <Button x:Name="Report" Content="Report" Style="{StaticResource MaButton}"
+                            ToolTip="Writes the usage report and opens it" Click="OnReport" />
+                </StackPanel>
+                <TextBlock Text="USER CREDENTIALS" Style="{StaticResource MaSectionLabel}" Margin="0,16,0,4" />
+                <TextBlock Style="{DynamicResource MaMutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Whether each roster member's email account password is kept in MindAttic Vault." />
+                <StackPanel x:Name="Credentials" AutomationProperties.AutomationId="UserCredentials" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
