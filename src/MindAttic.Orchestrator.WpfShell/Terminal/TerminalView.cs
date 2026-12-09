@@ -63,7 +63,18 @@ public sealed class TerminalView : UserControl, IDisposable
         KeyboardNavigation.SetDirectionalNavigation(this, KeyboardNavigationMode.Contained);
         GotFocus += (_, e) => { if (ReferenceEquals(e.OriginalSource, this)) _terminal.Focus(); };
         _terminal.Loaded += OnTerminalLoaded;
+        TermKeys.Attach(this);
+        TermFocus.ScrollUnderCursor(this);
     }
+
+    /// <summary>Gives the renderer the keyboard.</summary>
+    public void FocusTerminal()
+    {
+        if (!_disposed && IsLive()) _terminal.Focus();
+    }
+
+    /// <summary>The renderer's native windows.</summary>
+    internal IEnumerable<HwndHost> RendererHosts() => _disposed ? [] : Hosts(_terminal);
 
     /// <summary>The renderer's font.</summary>
     public string FontFamilyName { get; init; } = "Cascadia Code";
@@ -98,6 +109,7 @@ public sealed class TerminalView : UserControl, IDisposable
         _status.Content = text;
         AutomationProperties.SetName(_status, text ?? "");
         _status.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        if (state.Kind == TermStateKind.Open) TermFocus.PinSoon(this);
     }
 
     /// <summary>Whether the renderer's native window exists: calling into one that is gone is an access violation no catch contains.</summary>

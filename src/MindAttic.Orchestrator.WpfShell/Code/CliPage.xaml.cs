@@ -21,6 +21,8 @@ public partial class CliPage : UserControl
     private readonly SliceViewModel<TabsSlice> _tabs;
     private readonly Dictionary<string, TerminalView> _views = new(StringComparer.Ordinal);
     private string _tabId = "";
+    private TerminalView? _shown;
+    private bool _following;
 
     public CliPage()
     {
@@ -32,6 +34,9 @@ public partial class CliPage : UserControl
             if (Window.GetWindow(this) is not { } window) return;
             window.Closed -= OnWindowClosed;
             window.Closed += OnWindowClosed;
+            if (_following) return;
+            _following = true;
+            TermFocus.Follow(window, () => _shown);
         };
     }
 
@@ -41,6 +46,7 @@ public partial class CliPage : UserControl
         _tabId = tabId;
         Strip.ShowCli(tabId);
         Update();
+        TermFocus.PinSoon(_shown);
     }
 
     private void Update()
@@ -51,6 +57,7 @@ public partial class CliPage : UserControl
         var tab = login?.Tabs.First(entry => entry.Id == _tabId);
         var shown = tab is { Kind: TabKind.Terminal } ? ViewFor(tab.Id) : null;
         foreach (var view in _views.Values) view.Visibility = ReferenceEquals(view, shown) ? Visibility.Visible : Visibility.Hidden;
+        _shown = shown;
         Empty.Visibility = shown is null ? Visibility.Visible : Visibility.Collapsed;
         if (shown is not null) return;
         if (tabs is null)
