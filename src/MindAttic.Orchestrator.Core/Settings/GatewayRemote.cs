@@ -46,6 +46,11 @@ public sealed record GatewayRemote
     /// <summary>The member <see cref="SealedMemberKey"/> is for (their email), as the host invited them.</summary>
     public string? Member { get; init; }
 
+    /// <summary>A mesh peer reached only over its link (M.ORCH-T4558): <c>mindattic-mesh://&lt;meshId&gt;/node/&lt;NodeId&gt;</c>
+    /// (<see cref="GatewayRemotes.LinkAddress"/>). Such a remote has no URL, pin or peer key: its calls go through this machine's
+    /// own gateway at <c>/mesh/peers/{name}/gw</c>.</summary>
+    public string? Link { get; init; }
+
     /// <summary>Who the wall says these CLIs belong to.</summary>
     public string Who => string.IsNullOrWhiteSpace(Person) ? Name : Person.Trim();
 }
@@ -78,6 +83,19 @@ public static class GatewayRemotes
         var close = authority.LastIndexOf(']');
         return authority.LastIndexOf(':') > close;
     }
+
+    /// <summary>The link address naming node <paramref name="nodeId"/> in mesh <paramref name="meshId"/> (M.ORCH-T4558), as its
+    /// node certificate's SAN does.</summary>
+    public static string LinkAddress(string meshId, string nodeId) => Mesh.Transport.NodeCertificate.SanUri(meshId, nodeId).ToString();
+
+    /// <summary>The mesh id and NodeId a link address names; null when <paramref name="text"/> isn't one.</summary>
+    public static (string MeshId, string NodeId)? ReadLinkAddress(string? text) =>
+        Uri.TryCreate(text?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Mesh.Transport.NodeCertificate.Scheme && uri.Host.Length > 0
+            && uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["node", var nodeId]
+            ? (uri.Host, nodeId) : null;
+
+    /// <summary>Whether <paramref name="remote"/> is a mesh peer reached only over its link (<see cref="GatewayRemote.Link"/>).</summary>
+    public static bool IsLinkOnly(GatewayRemote remote) => ReadLinkAddress(remote.Link) is not null;
 
     /// <summary>A certificate pin as 64 upper-case hex characters (colons and spaces dropped); null when it isn't one.</summary>
     public static string? NormalizePin(string? text)
