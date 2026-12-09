@@ -5944,6 +5944,17 @@
                     },
                     "idle": {
                       "type": "boolean"
+                    },
+                    "node": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "The mesh machine it runs on; null on this one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5953,7 +5964,8 @@
                     "login",
                     "allocate",
                     "allocateRepos",
-                    "idle"
+                    "idle",
+                    "node"
                   ],
                   "additionalProperties": false
                 }
@@ -6012,6 +6024,17 @@
               },
               "idle": {
                 "type": "boolean"
+              },
+              "node": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "The mesh machine it runs on; null on this one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -6021,7 +6044,8 @@
               "login",
               "allocate",
               "allocateRepos",
-              "idle"
+              "idle",
+              "node"
             ],
             "additionalProperties": false
           }
@@ -6035,7 +6059,7 @@
         "unplaced"
       ],
       "additionalProperties": false,
-      "description": "Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel)."
+      "description": "Each login's unattended state with its cutoffs, work, queue and CLIs, the other mesh machines' among them; the API key is never listed (Core's UnattendedModel)."
     },
     "guard": {
       "type": "object",

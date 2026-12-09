@@ -27,8 +27,10 @@ public enum UnattendedState
     Idle,
 }
 
-/// <summary>One open CLI: its session, process, repo, login when known, and whether /allocate is on in it (for which repos).</summary>
-public sealed record UnattendedCli(string SessionId, int Pid, string Repo, string? Login, bool Allocate, IReadOnlyList<string> AllocateRepos, bool Idle);
+/// <summary>One open CLI: its session, process, repo, login when known, whether /allocate is on in it (for which repos), and
+/// the mesh machine it runs on (<see cref="Node"/>, null on this one; M.ORCH-T4306).</summary>
+public sealed record UnattendedCli(string SessionId, int Pid, string Repo, string? Login, bool Allocate, IReadOnlyList<string> AllocateRepos, bool Idle,
+    string? Node = null);
 
 /// <summary>One login in the unattended slice: its state, the line saying it, when that lifts (<see cref="Until"/>, null when
 /// nothing times it), its usage against its own cutoffs (reported, never changed here), the tickets worked on it and queued for
@@ -51,7 +53,11 @@ public sealed record UnattendedLoginDir(string Email, string Name, bool SignedIn
 /// past its weekly cutoff and locks, the memory guard's state, the open CLIs with each session's login, and the ticket rows.</summary>
 public sealed record UnattendedRead(IReadOnlyList<UnattendedLoginDir> Logins, IReadOnlyList<AccountRow> Rows, OrchestratorSettings Settings,
     IReadOnlyList<UsageCutoff> Cutoffs, IReadOnlyList<WeeklyAllowance> Allowances, IReadOnlyList<LoginLock> Locks, MemoryState? Memory,
-    IReadOnlyList<CliRow> Clis, Func<string, string?> LoginOfSession, IReadOnlyList<TicketRow> Tickets);
+    IReadOnlyList<CliRow> Clis, Func<string, string?> LoginOfSession, IReadOnlyList<TicketRow> Tickets)
+{
+    /// <summary>The other mesh machines' open CLIs, each naming its machine (<see cref="UnattendedPeers"/>); none outside a mesh.</summary>
+    public IReadOnlyList<UnattendedCli> Peers { get; init; } = [];
+}
 
 /// <summary>
 /// Each login's unattended state (M.ORCH-T3876), published at unattended: working, waiting for its 5-hour reset (with the time),
@@ -63,9 +69,15 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, UnattendedModel> Owned = [];
 
-    /// <summary><paramref name="model"/>'s one unattended model, read from its stores and its tabs' logins; made on first use.</summary>
+    /// <summary><paramref name="model"/>'s one unattended model, read from its stores, its tabs' logins and the other mesh
+    /// machines' CLIs (<see cref="UnattendedPeers"/>, which has it read again when theirs change); made on first use.</summary>
     public static UnattendedModel For(DashboardModel model) =>
-        Owned.GetValue(model, m => new(now => Read(m.Store, m.Aggregator.Options.WorkspaceRoot, m.Tabs.LoginOf, now)));
+        Owned.GetValue(model, m =>
+        {
+            UnattendedModel? made = null;
+            var peers = new UnattendedPeers(m.Store, () => m.MeshFeed.Last, () => made?.Tick());
+            return made = new(now => Read(m.Store, m.Aggregator.Options.WorkspaceRoot, m.Tabs.LoginOf, now) with { Peers = peers.Current(now) });
+        });
 
     private readonly Lock gate = new();
     private UnattendedSlice current = UnattendedSlice.Empty;
@@ -136,7 +148,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
             p.First.Working.SequenceEqual(p.Second.Working) && p.First.Queued.SequenceEqual(p.Second.Queued) && p.First.Clis.SequenceEqual(p.Second.Clis, CliSame)) &&
         a.Unplaced.SequenceEqual(b.Unplaced, CliSame);
 
-    private static readonly IEqualityComparer<UnattendedCli> CliSame = EqualityComparer<UnattendedCli>.Create(
+    internal static readonly IEqualityComparer<UnattendedCli> CliSame = EqualityComparer<UnattendedCli>.Create(
         (x, y) => x is not null && y is not null && x with { AllocateRepos = [] } == y with { AllocateRepos = [] } && x.AllocateRepos.SequenceEqual(y.AllocateRepos),
         x => HashCode.Combine(x.SessionId, x.Pid));
 
@@ -145,7 +157,8 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
     public static UnattendedSlice Of(UnattendedRead r, DateTime nowUtc)
     {
         var clis = r.Clis.Select(c => new UnattendedCli(c.SessionId, c.Pid, c.Repo, AccountDirs.Normalize(r.LoginOfSession(c.SessionId)), c.Allocate, c.AllocateRepos, c.Idle))
-            .OrderBy(c => c.Repo, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Pid).ToList();
+            .Concat(r.Peers.Select(c => c with { Login = AccountDirs.Normalize(r.LoginOfSession(c.SessionId)) }))
+            .OrderBy(c => c.Repo, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Node, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Pid).ToList();
         var open = r.Tickets.Where(t => string.Equals(t.Status, TicketRules.Open, StringComparison.OrdinalIgnoreCase)).ToList();
         var logins = new List<UnattendedLogin>();
         foreach (var dir in r.Logins.Where(l => !ApiKeyPerson.Is(l.Email)).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase))
@@ -176,7 +189,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
 
     /// <summary>The slice as <c>orchestrator unattended</c> prints it: the master switch and the memory guard, then a line per login
     /// (its state's line, its usage against its cutoffs, what it works and what is queued) and one per CLI under it, then the CLIs
-    /// no login is known for.</summary>
+    /// no login is known for. A CLI on another mesh machine names it.</summary>
     public static IReadOnlyList<string> Lines(UnattendedSlice slice)
     {
         var lines = new List<string>
@@ -200,7 +213,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
     }
 
     private static string CliLine(UnattendedCli c) =>
-        $"{c.Repo} (pid {c.Pid}): /allocate {(c.Allocate ? "on" + (c.AllocateRepos.Count > 0 ? $" for {string.Join(", ", c.AllocateRepos)}" : "") : "off")}, {(c.Idle ? "idle" : "busy")}";
+        $"{c.Repo} (pid {c.Pid}{(c.Node is null ? "" : $" on {c.Node}")}): /allocate {(c.Allocate ? "on" + (c.AllocateRepos.Count > 0 ? $" for {string.Join(", ", c.AllocateRepos)}" : "") : "off")}, {(c.Idle ? "idle" : "busy")}";
 
     private static string Percent(double? p) => p is { } v ? $"{Math.Floor(v):0}%" : "unread";
 

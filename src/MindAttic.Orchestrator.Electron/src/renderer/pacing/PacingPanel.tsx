@@ -24,7 +24,8 @@ function CliRow({ cli }: { readonly cli: UnattendedCli }) {
       <div className="orch-people__who">
         <span className="orch-people__name">{cli.repo}</span>
         <span className="orch-people__facts">
-          PID {cli.pid} · {allocateText(cli)}
+          PID {cli.pid}
+          {cli.node ? ` on ${cli.node}` : ""} · {allocateText(cli)}
           {cli.idle ? " · idle" : ""}
         </span>
       </div>
@@ -36,7 +37,9 @@ function CliRow({ cli }: { readonly cli: UnattendedCli }) {
               toast({
                 kind: "warning",
                 title: "/allocate not changed",
-                message: `${cli.repo}'s CLI wasn't changed: it runs on another machine, or its repo isn't known.`,
+                message: !cli.node
+                  ? `${cli.repo}'s CLI wasn't changed: its repo isn't known, or it has closed.`
+                  : `${cli.repo}'s CLI wasn't changed: ${cli.node} didn't answer, its repo isn't known, or it has closed.`,
               });
           })
         }
@@ -104,7 +107,7 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
 /**
  * Pacing and allocation (M.ORCH-T3773), over Core's unattended slice: pacing on or off (one switch, cmd.settings.set Pacing), the
  * master /allocate switch (cmd.unattended.pauseAll and resumeAll), and per login its cutoffs (User Settings, cmd.orgs.limit),
- * lock (cmd.users.lock), its allowance past the weekly target (cmd.orgs.allow and disallow) and each CLI's /allocate (cmd.allocate.set, this machine's CLIs). Nothing here changes on its own:
+ * lock (cmd.users.lock), its allowance past the weekly target (cmd.orgs.allow and disallow) and each CLI's /allocate (cmd.allocate.set; the other mesh machines' CLIs are listed too, each naming its machine, M.ORCH-T4306). Nothing here changes on its own:
  * each control sends only what the person sets, and the API key is never listed or chosen.
  */
 export function PacingPanel() {

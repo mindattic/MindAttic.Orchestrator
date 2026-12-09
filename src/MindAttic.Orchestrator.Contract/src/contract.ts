@@ -1122,6 +1122,7 @@ export default defineContract({
               allocate: t.boolean(),
               allocateRepos: t.array(t.string()),
               idle: t.boolean(),
+              node: t.nullable(t.string().describe('The mesh machine it runs on; null on this one.')),
             }).named('UnattendedCli'),
             ),
           }).named('UnattendedLogin'),
@@ -1135,10 +1136,11 @@ export default defineContract({
             allocate: t.boolean(),
             allocateRepos: t.array(t.string()),
             idle: t.boolean(),
+            node: t.nullable(t.string().describe('The mesh machine it runs on; null on this one.')),
           }).named('UnattendedCli'),
         ),
       })
-      .describe("Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel).")
+      .describe("Each login's unattended state with its cutoffs, work, queue and CLIs, the other mesh machines' among them; the API key is never listed (Core's UnattendedModel).")
       .named('UnattendedSlice'),
     guard: t
       .object({

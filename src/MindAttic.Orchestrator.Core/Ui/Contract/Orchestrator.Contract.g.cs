@@ -1211,7 +1211,8 @@ public sealed record UnattendedCli(
     [property: JsonPropertyName("login")] string? Login,
     [property: JsonPropertyName("allocate")] bool Allocate,
     [property: JsonPropertyName("allocateRepos")] IReadOnlyList<string> AllocateRepos,
-    [property: JsonPropertyName("idle")] bool Idle);
+    [property: JsonPropertyName("idle")] bool Idle,
+    [property: JsonPropertyName("node")] string? Node);
 
 public sealed record UnattendedLogin(
     [property: JsonPropertyName("email")] string Email,
@@ -1235,9 +1236,10 @@ public sealed record UnattendedCli2(
     [property: JsonPropertyName("login")] string? Login,
     [property: JsonPropertyName("allocate")] bool Allocate,
     [property: JsonPropertyName("allocateRepos")] IReadOnlyList<string> AllocateRepos,
-    [property: JsonPropertyName("idle")] bool Idle);
+    [property: JsonPropertyName("idle")] bool Idle,
+    [property: JsonPropertyName("node")] string? Node);
 
-/// <summary>Each login's unattended state with its cutoffs, work, queue and CLIs; the API key is never listed (Core's UnattendedModel).</summary>
+/// <summary>Each login's unattended state with its cutoffs, work, queue and CLIs, the other mesh machines' among them; the API key is never listed (Core's UnattendedModel).</summary>
 /// <param name="AllocateOn">The master /allocate switch.</param>
 /// <param name="Pacing">Whether pacing is on (the Pacing setting).</param>
 public sealed record UnattendedSlice(

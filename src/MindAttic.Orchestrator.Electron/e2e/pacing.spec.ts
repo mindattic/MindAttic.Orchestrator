@@ -30,6 +30,7 @@ const unattended = {
           allocate: true,
           allocateRepos: [],
           idle: false,
+          node: null,
         },
       ],
     },

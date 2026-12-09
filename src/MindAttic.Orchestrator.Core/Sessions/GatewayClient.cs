@@ -492,7 +492,7 @@ public sealed class GatewayClient : IDisposable
         };
     }
 
-    /// <summary>Where a mesh peer's gateway takes <see cref="SetAllocateOnPeerAsync"/>.</summary>
+    /// <summary>Where a mesh peer's gateway takes <see cref="SetAllocateOnPeerAsync"/> (POST) and answers <see cref="ClisOnPeerAsync"/> (GET).</summary>
     public const string AllocateRoute = "/mesh/allocate";
 
     /// <summary>Turns /allocate <paramref name="on"/> or off in this mesh peer's CLIs (M.ORCH-T4293), through its peer key: those of
@@ -514,6 +514,32 @@ public sealed class GatewayClient : IDisposable
             using var doc = JsonDocument.Parse(body);
             return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("changed", out var n) &&
                 n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out var changed) ? (changed, "") : (null, "its answer names no count");
+        }
+        catch (JsonException ex) { return (null, "its answer isn't JSON: " + ex.Message); }
+    }
+
+    /// <summary>One open CLI of a mesh peer as its gateway lists it at <see cref="AllocateRoute"/>.</summary>
+    public sealed record PeerCli(string SessionId, int Pid, string Repo, bool Allocate, IReadOnlyList<string>? AllocateRepos, bool Idle);
+
+    private sealed record PeerClis(List<PeerCli>? Clis);
+
+    /// <summary>This mesh peer's open CLIs with /allocate on or off in each (M.ORCH-T4306), through its peer key; null and why
+    /// when it didn't answer them. Never throws but on cancellation.</summary>
+    public async Task<(IReadOnlyList<PeerCli>? Clis, string Why)> ClisOnPeerAsync(CancellationToken ct)
+    {
+        var (code, body) = await SendRawAsync(HttpMethod.Get, AllocateRoute, null, ct).ConfigureAwait(false);
+        if (code != 200)
+            return (null, code switch
+            {
+                404 or 405 => "its Orchestrator is older than this one (no GET " + AllocateRoute + ")",
+                403 => "it answers that to a mesh peer only",
+                < 0 => body,
+                _ => $"it answered {code}",
+            });
+        try
+        {
+            return JsonSerializer.Deserialize<PeerClis>(body, Json)?.Clis is { } clis
+                ? ([.. clis.Where(c => !string.IsNullOrWhiteSpace(c.SessionId))], "") : (null, "its answer lists no CLIs");
         }
         catch (JsonException ex) { return (null, "its answer isn't JSON: " + ex.Message); }
     }

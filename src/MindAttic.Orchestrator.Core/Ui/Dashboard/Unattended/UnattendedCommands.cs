@@ -62,11 +62,12 @@ public static class UnattendedCommands
 
     /// <summary>What of <paramref name="p"/> the other mesh machines are asked (M.ORCH-T4293): others and all as they are, since
     /// each covers every node's CLIs; sessions named, those not among <paramref name="slice"/>'s CLIs, which run on another
-    /// machine if anywhere. Null when every named session is one of this machine's.</summary>
+    /// machine if anywhere (the slice's CLIs of another machine among them). Null when every named session is one of this
+    /// machine's.</summary>
     public static SetAllocateCommand? ForPeers(UnattendedSlice slice, SetAllocateCommand p)
     {
         if (p.Target is not null) return p;
-        var here = slice.Logins.SelectMany(l => l.Clis).Concat(slice.Unplaced).Select(c => c.SessionId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var here = slice.Logins.SelectMany(l => l.Clis).Concat(slice.Unplaced).Where(c => c.Node is null).Select(c => c.SessionId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var elsewhere = (p.SessionIds ?? []).Where(id => !here.Contains(id)).ToList();
         return elsewhere.Count == 0 ? null : p with { SessionIds = elsewhere };
     }
@@ -81,8 +82,7 @@ public static class UnattendedCommands
     {
         if (p is null || mesh is null) return 0;
         var settings = store.TryLoadSettings(out var s) ? s : new OrchestratorSettings();
-        var remotes = mesh.Members.Where(m => !string.Equals(m, mesh.Machine, StringComparison.OrdinalIgnoreCase))
-            .Select(m => GatewayRemotes.Find(settings.Gateway, m)).OfType<GatewayRemote>().ToList();
+        var remotes = PeerRemotes(settings, mesh);
         if (remotes.Count == 0) return 0;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, settings.MeshConnectTimeoutSeconds)));
@@ -103,6 +103,11 @@ public static class UnattendedCommands
         return changed.Sum();
     }
 
+    /// <summary>The gateways paired here of <paramref name="mesh"/>'s other members.</summary>
+    internal static List<GatewayRemote> PeerRemotes(OrchestratorSettings settings, Sidebar.MeshDashboardRead mesh) =>
+        [.. mesh.Members.Where(m => !string.Equals(m, mesh.Machine, StringComparison.OrdinalIgnoreCase))
+            .Select(m => GatewayRemotes.Find(settings.Gateway, m)).OfType<GatewayRemote>()];
+
     /// <summary>Applies <paramref name="p"/> to the CLIs this machine's roster lists
     /// (<see cref="MindAttic.Orchestrator.Sessions.CliRoster"/>), as the command does to its slice's: what this machine's gateway
     /// answers a mesh peer's <see cref="MindAttic.Orchestrator.Sessions.GatewayClient.AllocateRoute"/> with. How many changed.</summary>
@@ -113,6 +118,12 @@ public static class UnattendedCommands
         var slice = UnattendedSlice.Empty with { Unplaced = [.. clis.Select(c => new UnattendedCli(c.SessionId, c.Pid, c.Repo, null, c.Allocate, c.AllocateRepos, c.Idle))] };
         return SetAllocate(Pick(slice, p), p.On, (pid, repos) => MindAttic.Orchestrator.Sessions.CliMarks.SetAllocate(marks, pid, repos));
     }
+
+    /// <summary>This machine's roster's CLIs as its gateway lists them to a mesh peer (GET
+    /// <see cref="MindAttic.Orchestrator.Sessions.GatewayClient.AllocateRoute"/>, M.ORCH-T4306): the ones <see cref="SetAllocateHere"/> changes.</summary>
+    public static IReadOnlyList<MindAttic.Orchestrator.Sessions.GatewayClient.PeerCli> ClisHere() =>
+        [.. (MindAttic.Orchestrator.Sessions.CliRoster.Read(MindAttic.Orchestrator.Sessions.CliMarks.Db())?.Clis ?? [])
+            .Select(c => new MindAttic.Orchestrator.Sessions.GatewayClient.PeerCli(c.SessionId, c.Pid, c.Repo, c.Allocate, c.AllocateRepos, c.Idle))];
 
     private sealed class PeerGateway(GatewayRemote remote) : IAllocateGateway
     {
@@ -151,11 +162,12 @@ public static class UnattendedCommands
         else if (p.Target is null && p.SessionIds is not { Count: > 0 }) yield return "Name the CLIs by session, or target others or all.";
     }
 
-    /// <summary>The open CLIs of <paramref name="slice"/> that <paramref name="p"/> names, one per process.</summary>
+    /// <summary>The open CLIs of <paramref name="slice"/> on this machine that <paramref name="p"/> names, one per process;
+    /// another machine's are its own gateway's to change (<see cref="OnPeersAsync"/>).</summary>
     public static IReadOnlyList<UnattendedCli> Pick(UnattendedSlice slice, SetAllocateCommand p)
     {
         var named = new HashSet<string>(p.SessionIds ?? [], StringComparer.OrdinalIgnoreCase);
-        return [.. slice.Logins.SelectMany(l => l.Clis).Concat(slice.Unplaced).DistinctBy(c => c.Pid).Where(c => p.Target switch
+        return [.. slice.Logins.SelectMany(l => l.Clis).Concat(slice.Unplaced).Where(c => c.Node is null).DistinctBy(c => c.Pid).Where(c => p.Target switch
         {
             SetAllocateCommand.All => true,
             SetAllocateCommand.Others => !named.Contains(c.SessionId),

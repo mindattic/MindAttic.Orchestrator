@@ -606,6 +606,22 @@ internal static class GatewayApp
             }
         });
 
+        app.MapGet(MindAttic.Orchestrator.Sessions.GatewayClient.AllocateRoute, (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                // This machine's open CLIs for another of the owner's mesh machines' pacing panel (M.ORCH-T4306): only a peer's token.
+                if (PeerOf(who) is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                return Results.Json(new { clis = MindAttic.Orchestrator.Ui.Dashboard.Unattended.UnattendedCommands.ClisHere() });
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "listing the CLIs for a peer failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
         app.MapPost(MindAttic.Orchestrator.Sessions.GatewayClient.AllocateRoute, (MeshAllocateRequest? request, HttpContext http) =>
         {
             try
