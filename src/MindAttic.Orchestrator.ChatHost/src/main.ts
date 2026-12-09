@@ -1,7 +1,13 @@
+import { query } from "@anthropic-ai/claude-agent-sdk";
+import { BridgeError } from "@mindattic/electron-bridge";
 import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindattic/electron-bridge/node";
+import type { z } from "zod";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
 import { dataDir, discoveryFileName, lockFile } from "./paths.js";
+import { chatCloseParams, chatCreateParams, chatSendParams } from "./protocol/chat-rpc.js";
+import { SessionManager } from "./sessions/SessionManager.js";
+import { UiHostClient } from "./uihost/UiHostClient.js";
 
 const dir = dataDir();
 const log = createLogger();
@@ -21,6 +27,8 @@ function stop(reason: string, code = 0): void {
   if (stopping) return;
   stopping = true;
   log.info("ChatHost stopping", { reason });
+  chats.closeAll();
+  uiHost.close();
   host.shutdown(reason);
   void (listener?.stop() ?? Promise.resolve()).finally(() => {
     lock.release();
@@ -33,6 +41,27 @@ const host = createNodeHost({
   onShutdown: (reason) => {
     stop(reason);
   },
+});
+
+const uiHost = new UiHostClient(dir);
+const chats = new SessionManager({
+  queryFn: query,
+  launchEnv: (login, cwd) => uiHost.launchEnv(login, cwd),
+  log,
+});
+
+function parse<S extends z.ZodType>(schema: S, params: unknown): z.infer<S> {
+  const parsed = schema.safeParse(params);
+  if (!parsed.success) throw new BridgeError("invalidParams", parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  return parsed.data;
+}
+
+host.mapMethod("chat.create", (params) => chats.create(parse(chatCreateParams, params)));
+host.mapMethod("chat.send", (params) => chats.send(parse(chatSendParams, params)));
+host.mapMethod("chat.list", () => chats.list());
+host.mapMethod("chat.close", (params) => {
+  chats.close(parse(chatCloseParams, params));
+  return {};
 });
 
 process.on("SIGINT", () => {
