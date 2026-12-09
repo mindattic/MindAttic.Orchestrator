@@ -32,6 +32,8 @@
         its window loads (built from src\MindAttic.Orchestrator.WebView by check-electron.ps1, M.ORCH-T4602), into
         <install>\WpfShell\ beside UiHost\ (M.ORCH-T4535); only when it differs from the installed copy, a running shell keeps its
         files (renamed aside), and the old dashboard's install is untouched;
+      - publishes the MAUI app, MindAttic.Orchestrator.Maui.exe, self-contained and unpackaged with its renderer\ bundle, into
+        <install>\Maui\ beside UiHost\ (M.ORCH-T4191), only when its sources or the bundle changed;
       - copies the packaged Electron app (check-electron.ps1's artifacts\Release\MindAttic.Orchestrator.Electron) into
         <install>\Electron\, where it finds the installed UiHost in ..\UiHost, and ChatHost's one exe into <install>\ChatHost\
         (M.ORCH-T3713); each only when it differs from the installed copy, and a running one keeps its files (renamed aside);
@@ -189,6 +191,9 @@ $electronOut  = Join-Path $appDir 'Electron'
 $electronExe  = 'MindAttic.Orchestrator.Electron.exe'
 $chatHostOut  = Join-Path $appDir 'ChatHost'
 $chatHostExe  = 'MindAttic.Orchestrator.ChatHost.exe'
+$mauiOut      = Join-Path $appDir 'Maui'
+$mauiExe      = 'MindAttic.Orchestrator.Maui.exe'
+$mauiStage    = Join-Path $stageRoot 'Maui.publish'
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
     $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
@@ -209,6 +214,7 @@ $gatewayDir   = Join-Path $repo 'src\MindAttic.Orchestrator.Gateway'
 $termViewerDir = Join-Path $repo 'src\MindAttic.Orchestrator.TermViewer'
 $wpfShellDir  = Join-Path $repo 'src\MindAttic.Orchestrator.WpfShell'
 $uiHostDir    = Join-Path $repo 'src\MindAttic.Orchestrator.UiHost'
+$mauiDir      = Join-Path $repo 'src\MindAttic.Orchestrator.Maui'
 $sourceExts   = @('.cs', '.csproj', '.xaml', '.json', '.props', '.targets', '.resx', '.manifest', '.ico', '.png')
 $failed       = $false
 $treeReady    = $false
@@ -640,6 +646,44 @@ function Install-WpfShell([string]$Out, [switch]$RequireRenderer) {
     Remove-Item -LiteralPath $gather -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# The MAUI app (M.ORCH-T4191) into <install>\Maui\, so it finds the installed UiHost in ..\UiHost (HostDiscovery) and stands alone:
+# published self-contained and unpackaged (the .NET runtime and the Windows App SDK in its folder), with the renderer\ bundle its
+# window loads (the csproj copies src\MindAttic.Orchestrator.WebView\dist). Republished when its sources, the client libraries or the
+# bundle are newer than the installed exe; a mesh-delivered Maui\ is installed as it came. One without renderer\index.html isn't installed.
+function Install-Maui {
+    $from = $null
+    if ($Staged) {
+        $delivered = Join-Path $Staged 'Maui'
+        if (Test-Path -LiteralPath (Join-Path $delivered $mauiExe)) { $from = $delivered }
+    } else {
+        $installed = Join-Path $mauiOut $mauiExe
+        $bundle = Join-Path $repo 'src\MindAttic.Orchestrator.WebView\dist\index.html'
+        $stale = (Test-Stale $installed @($mauiDir, (Join-Path $repo 'src\MindAttic.Orchestrator.Client'), (Join-Path $repo 'src\MindAttic.Orchestrator.WebShell'), (Join-Path $repo 'src\MindAttic.Orchestrator.WebShell.WinUI'))) -or
+            ((Test-Path -LiteralPath $bundle) -and (Get-Item -LiteralPath $bundle).LastWriteTimeUtc -gt (Get-Item -LiteralPath $installed).LastWriteTimeUtc)
+        if (-not $stale) { Write-Host 'The MAUI app is unchanged.' -ForegroundColor DarkGray; return }
+        if (Test-Path -LiteralPath $mauiStage) { Remove-Item -LiteralPath $mauiStage -Recurse -Force }
+        Write-Host "Publishing the MAUI app (self-contained, unpackaged) -> $mauiStage" -ForegroundColor Cyan
+        dotnet publish (Join-Path $mauiDir 'MindAttic.Orchestrator.Maui.csproj') --configuration Release --framework net10.0-windows10.0.19041.0 `
+            --runtime win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -p:WindowsPackageType=None `
+            --output $mauiStage "-p:MindAtticRoot=$(Split-Path -Parent $mainCheckout)" | Out-Host
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $mauiStage $mauiExe))) {
+            Write-Host 'Publishing the MAUI app FAILED; the installed one is left as it is.' -ForegroundColor Red; $script:failed = $true
+            Remove-Item -LiteralPath $mauiStage -Recurse -Force -ErrorAction SilentlyContinue
+            return
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $mauiStage 'renderer\index.html'))) {
+            Write-Host "Installing the MAUI app FAILED: the publish has no renderer\index.html (the bundle from src\MindAttic.Orchestrator.WebView); the installed one is left as it is." -ForegroundColor Red
+            $script:failed = $true
+            Remove-Item -LiteralPath $mauiStage -Recurse -Force -ErrorAction SilentlyContinue
+            return
+        }
+        Get-ChildItem -LiteralPath $mauiStage -Recurse -File -Filter '*.pdb' | Remove-Item -Force
+        $from = $mauiStage
+    }
+    if ($from) { Install-Packaged 'The MAUI app' $from $mauiOut $mauiExe }
+    Remove-Item -LiteralPath $mauiStage -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # The Electron app and ChatHost (M.ORCH-T3713): the kit's flat Release folder into <install>\Electron\, so it finds the installed
 # UiHost in ..\UiHost (the kit's installFolder), and ChatHost's one exe (its dist folder also holds the bundle) into <install>\ChatHost\.
 # One identical to the installed copy is left as it is; a running one's files are renamed aside (Copy-Published) and it runs on.
@@ -977,6 +1021,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         $chatHostBuilt = if ($Staged) { Join-Path $Staged 'ChatHost' } else { Join-Path $script:repo 'src\MindAttic.Orchestrator.ChatHost\dist' }
         Install-Packaged 'The Electron app' $electronBuilt $electronOut $electronExe
         Install-Packaged 'ChatHost' $chatHostBuilt $chatHostOut $chatHostExe -ExeOnly
+        Install-Maui
     }
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
@@ -1059,6 +1104,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         if (-not $UiOnly) {
             Write-VersionShortcut (Join-Path $electronOut $electronExe) ' (Electron)'
             Write-VersionShortcut (Join-Path $wpfShellOut $wpfShellExe) ' (WPF)'
+            if (Test-Path -LiteralPath (Join-Path $mauiOut $mauiExe)) { Write-VersionShortcut (Join-Path $mauiOut $mauiExe) ' (MAUI)' }
         }
         # The install folder names the build it now holds, so the next deploy's kept copy is labelled with its commit and the daemon
         # reports it to mesh_builds. Also when nothing was replaced but the installed exe is this build (M.ORCH-T2909): the same
@@ -1100,6 +1146,7 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
     Write-Host "  would install the WPF shell -> $(Join-Path $wpfShellOut $wpfShellExe) with its renderer\ (and WebView2Loader.dll when it is beside the exe)" -ForegroundColor Yellow
     Write-Host "  would install the Electron app -> $(Join-Path $electronOut $electronExe) (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
     Write-Host "  would install ChatHost -> $(Join-Path $chatHostOut $chatHostExe)" -ForegroundColor Yellow
+    Write-Host "  would publish the MAUI app self-contained and install it -> $(Join-Path $mauiOut $mauiExe) with its renderer\ (it finds UiHost in ..\UiHost)" -ForegroundColor Yellow
     Write-Host "  would write the shortcuts 'MindAttic.Orchestrator (Electron) v{N}' and '(WPF) v{N}' on the desktop and 'MindAttic Orchestrator (Electron)' and '(WPF)' in the Start menu's MindAttic folder" -ForegroundColor Yellow
 }
 
