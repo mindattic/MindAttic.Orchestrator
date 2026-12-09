@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <!-- The kit's WebView2 host for WinUI, from C:\LocalNuGet; the MAUI kit 13.0.0 takes the same package. -->
-    <PackageReference Include="MindAttic.Components.WebView2.Host.WinUI" Version="1.0.0" />
+    <PackageReference Include="MindAttic.Components.WebView2.Host.WinUI" Version="1.1.0" />
   </ItemGroup>
 
   <ItemGroup>

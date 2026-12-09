@@ -26,7 +26,7 @@ public partial class App : Application
         InitializeComponent();
         _host = host;
         _relay = relay;
-        _instance = WebShellSingleInstance.Acquire(InstanceName, () => _window);
+        _instance = WebShellSingleInstance.Acquire(InstanceName, () => _window, (args, _) => RouteSecondLaunch(args));
         if (_instance is null) Environment.Exit(0);
     }
 
@@ -34,7 +34,7 @@ public partial class App : Application
     /// The window is the MAUI kit's WebShellWindow on the shared renderer (M.ORCH-T4589), as the WPF shell's is (M.ORCH-T4588),
     /// with the Orchestrator's relays and native calls registered once its WebView2 is ready. UiHost is found or started as
     /// before; the page reaches it through the relays, which hold the token. A route or orchestrator:// link given as the
-    /// first argument is the page's start route.
+    /// first argument is the page's start route; one a later launch hands over is opened in the page.
     /// </summary>
     protected override Window CreateWindow(IActivationState? activationState)
     {
@@ -45,6 +45,7 @@ public partial class App : Application
             StartPath = route is null ? "index.html" : $"index.html#{route.Path()}",
             AppName = "MindAttic Orchestrator",
             Title = WindowTitle(),
+            DeepLinkScheme = OrchestratorRoute.DeepLinkScheme,
 #if DEBUG
             DevTools = true,
 #endif
@@ -59,6 +60,17 @@ public partial class App : Application
         };
         _window = window;
         return window;
+    }
+
+    /// <summary>
+    /// A later launch's orchestrator:// link reaches the page through the kit (M.ORCH-T4604), as in Electron; a bare route
+    /// (#/tickets, /code/cli/abc) is handed over as the link it names.
+    /// </summary>
+    private void RouteSecondLaunch(IReadOnlyList<string> args)
+    {
+        var first = args.FirstOrDefault();
+        if (_window is null || first is null || first.StartsWith(OrchestratorRoute.DeepLinkScheme + ":", StringComparison.OrdinalIgnoreCase)) return;
+        if (OrchestratorRoute.Parse(first) is { } route) _window.RouteDeepLink(route.DeepLink());
     }
 
     /// <summary>"MindAttic Orchestrator v1052 (MAUI)": N is the connected UiHost's version, kept once seen and left out before (M.ORCH-T4299).</summary>
