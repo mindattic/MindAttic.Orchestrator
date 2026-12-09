@@ -10,6 +10,11 @@ public static class CliLoad
 
     public static string TabName(int index) => TabPrefix + index.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>True for a tab the harness named: the prefix and then a number only.</summary>
+    public static bool IsTab(string title) =>
+        title.StartsWith(TabPrefix, StringComparison.Ordinal) && title.Length > TabPrefix.Length
+        && title.AsSpan(TabPrefix.Length).IndexOfAnyExceptInRange('0', '9') < 0;
+
     /// <summary>The command line of fake CLI <paramref name="index"/>: this program in fake-cli mode at the rate given, with
     /// the settings file this run read.</summary>
     public static string CommandLine(StressOptions options, int index, long bytesPerSecond)

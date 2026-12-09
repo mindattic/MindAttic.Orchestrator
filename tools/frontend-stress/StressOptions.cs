@@ -71,6 +71,12 @@ public sealed class StressOptions
     /// <summary>The fake CLIs one load starts; null takes the largest of <see cref="CliCounts"/>.</summary>
     public int? Clis { get; private set; }
 
+    /// <summary>Load closes the harness's tabs in place of starting any.</summary>
+    public bool Stop { get; private set; }
+
+    /// <summary>The discovery file of the UiHost load starts its fake CLIs on. %VAR% is expanded.</summary>
+    public string UiHostFile { get; set; } = @"%LOCALAPPDATA%\MindAttic\Orchestrator\uihost.json";
+
     public List<ScenarioOptions> Scenarios { get; set; } =
     [
         new() { Name = "idle", CliCounts = [0], BytesPerSecondPerCli = 0 },
@@ -115,6 +121,8 @@ public sealed class StressOptions
         ("--cli-counts <n,n>", "CLIs streaming at once, one run per count"),
         ("--bytes-per-second <n>", "bytes a second each CLI writes"),
         ("--clis <n>", "fake CLIs load starts (the largest CLI count)"),
+        ("--stop", "load closes every stress-N tab in place of starting any"),
+        ("--uihost-file <file>", "the discovery file of the UiHost load uses"),
         ("--fake-cli-writes-per-second <n>", "times a second a fake CLI writes"),
         ("--fake-cli-line-bytes <n>", "bytes in a fake CLI's line"),
         ("--settle-seconds <n>", "seconds under load before measuring"),
@@ -169,6 +177,7 @@ public sealed class StressOptions
         {
             var name = args[i];
             if (name is "--help" or "-h" or "-?") { Help = true; continue; }
+            if (name == "--stop") { Stop = true; continue; }
             if (!name.StartsWith("--", StringComparison.Ordinal)) { Arguments.Add(name); continue; }
             if (i + 1 >= args.Count) { error = $"{name} needs a value"; return false; }
             var value = args[++i];
@@ -215,6 +224,7 @@ public sealed class StressOptions
                 case "--stall-ms": ok = Number(value, out var stall); if (ok) Thresholds.StallMs = stall; break;
                 case "--drive-timeout-seconds": ok = Number(value, out var drive); if (ok) DriveTimeoutSeconds = drive; break;
                 case "--results-root": ResultsRoot = value; break;
+                case "--uihost-file": UiHostFile = value; break;
                 default:
                     var frontend = name.EndsWith("-exe", StringComparison.Ordinal)
                         ? Frontends.FirstOrDefault(f => string.Equals(f.Name, name[2..^4], StringComparison.OrdinalIgnoreCase))
@@ -234,6 +244,7 @@ public sealed class StressOptions
         if (Frontends.Count == 0) error = "no frontends";
         else if (Frontends.Any(f => f.Name.Length == 0 || f.Exe.Length == 0)) error = "every frontend needs a name and an exe";
         else if (Frontends.Any(f => !Drive.Frontends.IsEngine(f.Engine))) error = $"a frontend's engine is {Drive.Frontends.Electron} or {Drive.Frontends.WebView2}";
+        else if (UiHostFile.Length == 0) error = "uiHostFile is empty";
         else if (DriveTimeoutSeconds <= 0) error = "driveTimeoutSeconds must be above 0";
         else if (Hosts.Any(h => h.Name.Length == 0 || h.Image.Length == 0)) error = "every host needs a name and an image";
         else if (Scenarios.Count == 0) error = "no scenarios";
@@ -256,6 +267,8 @@ public sealed class StressOptions
     public IReadOnlyList<int> CountsOf(ScenarioOptions scenario) => scenario.CliCounts ?? CliCounts;
 
     public long BytesOf(ScenarioOptions scenario) => scenario.BytesPerSecondPerCli ?? BytesPerSecondPerCli;
+
+    public string UiHostFilePath() => Path.GetFullPath(Environment.ExpandEnvironmentVariables(UiHostFile));
 
     public static string ExePath(FrontendOptions frontend) => Environment.ExpandEnvironmentVariables(frontend.Exe);
 

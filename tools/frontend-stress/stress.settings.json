@@ -13,6 +13,9 @@
   // A started frontend has this long to open its debugging port, and each DevTools command this long to answer.
   "driveTimeoutSeconds": 30,
 
+  // The discovery file of the UiHost load starts its fake CLIs on and closes them on; each call waits driveTimeoutSeconds.
+  "uiHostFile": "%LOCALAPPDATA%\\MindAttic\\Orchestrator\\uihost.json",
+
   // The hosts every frontend shares, by process image; they are sampled apart from the frontends. A host that runs under
   // another program's exe also names a part of its command line: { "name": "chathost", "image": "node.exe", "commandLine": "ChatHost" }.
   // A frontend may name its WebView2 "userDataFolder", so its WebView2 processes are found by it too.
