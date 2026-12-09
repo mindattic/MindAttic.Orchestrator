@@ -1,0 +1,92 @@
+<Window x:Class="MindAttic.Orchestrator.WpfShell.Dialogs.NewCliDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf"
+        xmlns:gaps="clr-namespace:MindAttic.Orchestrator.WpfShell.KitGaps"
+        Title="New CLI" AutomationProperties.AutomationId="NewCliDialog"
+        mc:MaWindow.ThemedTitleBar="True"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource MaChrome}" Foreground="{DynamicResource MaText}">
+    <!-- Electron's NewCliDialog.tsx: machine (when a peer is online), login, provider, model, repo or folder, page, elevation,
+         and the opening prompt; the footer says why Start can't run. -->
+    <Window.Resources>
+        <Style TargetType="{x:Type TextBlock}" x:Key="RowLabel">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="MachineLabel" Grid.Row="0" Text="Machine" Style="{StaticResource RowLabel}" Visibility="Collapsed" />
+        <StackPanel x:Name="MachineRow" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8" Visibility="Collapsed">
+            <gaps:KitCombo x:Name="MachineBox" AutomationProperties.Name="Machine" AutomationProperties.AutomationId="NewCliMachine"
+                           SelectionChanged="OnMachineChanged" />
+            <TextBlock x:Name="MachineHint" Style="{DynamicResource MaMutedText}" Text="Its gateway starts the CLI there."
+                       Margin="0,2,0,0" Visibility="Collapsed" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="Login" Style="{StaticResource RowLabel}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
+            <gaps:KitCombo x:Name="LoginBox" AutomationProperties.Name="Login" AutomationProperties.AutomationId="NewCliLogin"
+                           SelectionChanged="OnLoginChanged" />
+            <TextBlock x:Name="LoginHint" Style="{DynamicResource MaMutedText}" Text="Bills the API key's credits."
+                       Margin="0,2,0,0" Visibility="Collapsed" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="2" Text="Provider" Style="{StaticResource RowLabel}" />
+        <gaps:KitCombo x:Name="ProviderBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,8" AutomationProperties.Name="Provider"
+                       AutomationProperties.AutomationId="NewCliProvider" SelectionChanged="OnProviderChanged" />
+
+        <TextBlock Grid.Row="3" Text="Model" Style="{StaticResource RowLabel}" />
+        <gaps:KitCombo x:Name="ModelBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,8" AutomationProperties.Name="Model"
+                       AutomationProperties.AutomationId="NewCliModel" SelectionChanged="OnModelChanged" />
+
+        <TextBlock Grid.Row="4" Text="Repo or folder" Style="{StaticResource RowLabel}" />
+        <StackPanel Grid.Row="4" Grid.Column="1" Margin="0,0,0,8">
+            <gaps:KitCombo x:Name="RepoBox" IsEditable="True" AutomationProperties.Name="Repo or folder"
+                           AutomationProperties.AutomationId="NewCliRepo" ToolTip="Repo name or C:\path\to\folder" />
+            <TextBlock Style="{DynamicResource MaMutedText}" Text="A repo from the list, or a folder's full path." Margin="0,2,0,0" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="5" Text="Page" Style="{StaticResource RowLabel}" />
+        <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+            <RadioButton x:Name="TerminalPick" Content="Terminal" GroupName="Page" Foreground="{DynamicResource MaText}"
+                         Margin="0,0,16,0" AutomationProperties.AutomationId="NewCliTerminal" Checked="OnPageChanged" />
+            <RadioButton x:Name="ChatPick" Content="Chat" GroupName="Page" Foreground="{DynamicResource MaText}"
+                         AutomationProperties.AutomationId="NewCliChat" Checked="OnPageChanged" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="6" Text="Elevation" Style="{StaticResource RowLabel}" />
+        <CheckBox x:Name="ElevatedBox" Grid.Row="6" Grid.Column="1" Margin="0,0,0,8" Content="Run as administrator"
+                  Style="{DynamicResource MaCheck}" AutomationProperties.AutomationId="NewCliElevated" Click="OnElevatedClick" />
+
+        <TextBlock Grid.Row="7" Text="Opening prompt" Style="{StaticResource RowLabel}" VerticalAlignment="Top" Margin="0,4,12,0" />
+        <TextBox x:Name="PromptBox" Grid.Row="7" Grid.Column="1" Margin="0,0,0,8" Height="72" Style="{DynamicResource MaTextArea}"
+                 mc:MaTextBox.Placeholder="Optional: what the CLI is asked first" AutomationProperties.Name="Opening prompt"
+                 AutomationProperties.AutomationId="NewCliPrompt" TextChanged="OnPromptChanged" />
+
+        <DockPanel Grid.Row="8" Grid.ColumnSpan="2" Margin="0,8,0,0" LastChildFill="True">
+            <Button x:Name="StartButton" DockPanel.Dock="Right" Content="Start" IsDefault="True" Style="{DynamicResource MaPrimaryButton}"
+                    Margin="8,0,0,0" MinWidth="80" AutomationProperties.AutomationId="NewCliStart" Click="OnStart" />
+            <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Style="{DynamicResource MaButton}" MinWidth="80"
+                    AutomationProperties.AutomationId="NewCliCancel" Click="OnCancel" />
+            <TextBlock x:Name="Problem" Style="{DynamicResource MaMutedText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="NewCliProblem" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</Window>
