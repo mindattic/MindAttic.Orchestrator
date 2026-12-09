@@ -50,8 +50,9 @@ public sealed class MeshLinkHost : IAsyncDisposable
 
     /// <summary>Starts this node's links from its enrolment files; null, saying nothing, when the node isn't enrolled. Which paths a
     /// peer is dialled on is <paramref name="dial"/>'s; without one, NAT traversal's (<see cref="MeshTraversal"/>, M.ORCH-T3793)
-    /// when <paramref name="traversal"/> names a rendezvous, which also runs LAN discovery when it is on; otherwise the QUIC port at
-    /// the member's machine name on the overlay. The manager's channel registry runs with <paramref name="channels"/> when given
+    /// when <paramref name="traversal"/> names a rendezvous, which also runs LAN discovery when it is on; with no rendezvous and LAN
+    /// discovery on, the member's LAN hint and then its overlay address (M.ORCH-T4475); otherwise the QUIC port at the member's
+    /// machine name on the overlay. The manager's channel registry runs with <paramref name="channels"/> when given
     /// (M.ORCH-T3796). With <paramref name="flow"/> its links and channels count into it (M.ORCH-T3931).</summary>
     public static async Task<MeshLinkHost?> StartAsync(PeerLinkOptions options, Action<string> log,
         Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null, MeshTraversalOptions? traversal = null,
@@ -70,6 +71,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
                     () => started?.ApplyRosterAsync() ?? Task.CompletedTask, log);
             else log("mesh links: the rendezvous address isn't a host or host:port; peers are dialled on the overlay");
         }
+        else if (dial is null && traversal is { LanDiscovery: true }) paths = MeshTraversal.LanOnly(traversal, manager, log);
         var host = started = new MeshLinkHost(manager, store, dial ?? (paths is null ? null : new Func<RosterMember, CancellationToken, Task<IPeerLink>>(paths.DialAsync)), log) { paths = paths, enrolled = enrolled };
         if (QuicPeerLink.IsSupported)
         {
@@ -86,7 +88,9 @@ public sealed class MeshLinkHost : IAsyncDisposable
             paths.Start(host.stop.Token);
             var lan = new LanDiscovery(enrolled.Root, enrolled.Key, enrolled.Certificate, store.Certificate, security.Validator);
             _ = lan.RunAsync(paths.Options.LanDiscovery, paths.Options.LanAnnounce, options.QuicPort, MeshTraversal.LocalAddresses, paths.Hint, host.stop.Token);
-            log($"mesh links: NAT traversal through the rendezvous at {paths.Options.RendezvousUri!.Authority}, LAN discovery {(paths.Options.LanDiscovery ? "on" : "off")}");
+            log(paths.HasRendezvous
+                ? $"mesh links: NAT traversal through the rendezvous at {paths.Options.RendezvousUri!.Authority}, LAN discovery {(paths.Options.LanDiscovery ? "on" : "off")}"
+                : "mesh links: no rendezvous set, LAN discovery on; peers are dialled on their LAN hints, then the overlay");
         }
         log($"mesh links up as node {security.NodeId[..8]}");
         await host.ApplyRosterAsync().ConfigureAwait(false);

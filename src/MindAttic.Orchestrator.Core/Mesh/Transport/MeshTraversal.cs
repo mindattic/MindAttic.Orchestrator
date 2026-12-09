@@ -77,7 +77,7 @@ public interface IRendezvousClient : IDisposable
 public sealed class MeshTraversal(
     MeshTraversalOptions options,
     int quicPort,
-    IRendezvousClient rendezvous,
+    IRendezvousClient? rendezvous,
     Func<string, Func<PeerCandidate, CancellationToken, Task<IPeerLink>>> dialVia,
     Func<string, IPeerLink?> current,
     Action<IPeerLink> adopt,
@@ -118,6 +118,28 @@ public sealed class MeshTraversal(
             log);
     }
 
+    /// <summary>The traversal of a node with no rendezvous set (M.ORCH-T4475): each member is dialled on its LAN hint from
+    /// <see cref="LanDiscovery"/>, then on its overlay address; nothing registers, punches or relays.</summary>
+    public static MeshTraversal LanOnly(MeshTraversalOptions options, PeerConnectionManager manager, Action<string> log)
+    {
+        var link = manager.Options;
+        var selector = new PathSelector(options.Paths, log);
+        return new MeshTraversal(options, link.QuicPort, null,
+            peer => selector.Dial(peer, manager.Self, link, null, null),
+            manager.Link,
+            l => manager.Adopt(l),
+            _ => Task.FromResult<IPEndPoint?>(null),
+            LocalAddresses,
+            (machine, cancel) => OverlayAsync(machine, link.QuicPort, cancel),
+            () => null,
+            _ => "no rendezvous is set",
+            () => Task.CompletedTask,
+            log);
+    }
+
+    /// <summary>Whether a rendezvous is set; without one only the LAN hint and the overlay address are dialled.</summary>
+    public bool HasRendezvous => rendezvous is not null;
+
     /// <summary>A LAN announcement heard from a member: its addresses are tried first the next time it is dialled.</summary>
     public void Hint(LanPeerHint hint) => hints[hint.NodeId] = hint;
 
@@ -134,17 +156,19 @@ public sealed class MeshTraversal(
     public async Task<IReadOnlyList<PeerCandidate>> CandidatesAsync(RosterMember member, CancellationToken cancel)
     {
         PunchSignal? signal = null;
-        try { signal = await rendezvous.PunchAsync(member.NodeId, cancel).ConfigureAwait(false); }
-        catch (Exception e) when (!cancel.IsCancellationRequested) { log($"mesh rendezvous: no punch toward {Short(member.NodeId)} ({e.Message})"); }
+        if (rendezvous is not null)
+            try { signal = await rendezvous.PunchAsync(member.NodeId, cancel).ConfigureAwait(false); }
+            catch (Exception e) when (!cancel.IsCancellationRequested) { log($"mesh rendezvous: no punch toward {Short(member.NodeId)} ({e.Message})"); }
         IReadOnlyList<IPEndPoint> overlayAt = [];
         try { overlayAt = await overlay(member.Machine, cancel).ConfigureAwait(false); }
         catch (Exception e) when (!cancel.IsCancellationRequested && e is SocketException or ArgumentException) { }
         return Candidates.Order(HintFor(member.NodeId), signal, overlayAt, options.Paths.MaxCandidates);
     }
 
-    /// <summary>Runs the registration and signal loops until <paramref name="stop"/>.</summary>
+    /// <summary>Runs the registration and signal loops until <paramref name="stop"/>; nothing without a rendezvous.</summary>
     public void Start(CancellationToken stop)
     {
+        if (rendezvous is null) return;
         _ = RegisterLoopAsync(stop);
         _ = SignalLoopAsync(stop);
     }
@@ -153,6 +177,7 @@ public sealed class MeshTraversal(
     /// changed), then the roster brought in step. Returns the reflexive address registered.</summary>
     public async Task<IPEndPoint?> RegisterOnceAsync(IPEndPoint? reflexive, CancellationToken cancel)
     {
+        if (rendezvous is null) return reflexive;
         await rendezvous.RegisterAsync(Candidates.Registration(lanAddresses(), quicPort, reflexive), null, cancel).ConfigureAwait(false);
         await SyncRosterAsync(cancel).ConfigureAwait(false);
         if (await observe(cancel).ConfigureAwait(false) is { } seen && !seen.Equals(reflexive))
@@ -166,6 +191,7 @@ public sealed class MeshTraversal(
     /// <summary>Keeps the rendezvous's roster here when it is newer, or offers this node's there when this one is.</summary>
     public async Task SyncRosterAsync(CancellationToken cancel)
     {
+        if (rendezvous is null) return;
         var held = heldRoster();
         var heldVersion = held?.Read()?.Version ?? 0;
         if (rendezvous.Roster is { } theirs)
@@ -219,6 +245,7 @@ public sealed class MeshTraversal(
 
     private async Task SignalLoopAsync(CancellationToken stop)
     {
+        if (rendezvous is null) return;
         while (!stop.IsCancellationRequested)
         {
             var asked = Stopwatch.StartNew();
@@ -270,5 +297,5 @@ public sealed class MeshTraversal(
 
     private static string Short(string nodeId) => nodeId.Length > 8 ? nodeId[..8] : nodeId;
 
-    public void Dispose() => rendezvous.Dispose();
+    public void Dispose() => rendezvous?.Dispose();
 }
