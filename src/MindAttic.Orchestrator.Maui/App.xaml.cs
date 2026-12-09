@@ -14,6 +14,10 @@ public partial class App : Application
     /// <summary>The folder beside the exe the shared renderer's bundle (src\MindAttic.Orchestrator.WebView\dist) is copied to.</summary>
     private const string RendererFolder = "renderer";
 
+    /// <summary>The WebView2 user data folder, the app's own so the WPF shell (same AppName) can run beside it (M.ORCH-T4606).</summary>
+    private static readonly string UserDataFolder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Orchestrator", "WebView2", "Maui");
+
     private readonly HostConnection _host;
     private readonly RelayHost _relay;
     private readonly WebShellSingleInstance? _instance;
@@ -43,6 +47,7 @@ public partial class App : Application
             BundleFolder = Path.Combine(AppContext.BaseDirectory, RendererFolder),
             StartPath = route is null ? "index.html" : $"index.html#{route.Path()}",
             AppName = "MindAttic Orchestrator",
+            UserDataFolder = UserDataFolder,
             Title = WindowTitle(),
             DeepLinkScheme = OrchestratorRoute.DeepLinkScheme,
             SecondaryWindows = true,
