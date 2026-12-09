@@ -194,11 +194,14 @@ internal sealed record GatewayOptions
     };
 
     /// <summary>The addresses Kestrel listens on: <see cref="BindAddresses"/>, plus loopback when none of them already covers it,
-    /// so the local dashboard and CLIs still reach a gateway bound to overlay addresses (M.ORCH-T2559).</summary>
+    /// so the local dashboard and CLIs still reach a gateway bound to overlay addresses (M.ORCH-T2559). While
+    /// <see cref="MeshForbidTailscale"/> is on a Tailscale address is dropped (M.ORCH-T4441), so a gateway bound to its Tailscale
+    /// address and loopback listens on loopback only.</summary>
     public IReadOnlyList<IPAddress> ListenAddresses()
     {
-        var list = BindAddresses.ToList();
-        if (list.Count > 0 && !list.Any(a => IPAddress.IsLoopback(a) || a.Equals(IPAddress.Any) || a.Equals(IPAddress.IPv6Any)))
+        var bound = BindAddresses;
+        var list = bound.Where(a => !MeshForbidTailscale || !MeshOverlayChoice.IsTailscale(a)).ToList();
+        if (bound.Count > 0 && !list.Any(a => IPAddress.IsLoopback(a) || a.Equals(IPAddress.Any) || a.Equals(IPAddress.IPv6Any)))
             list.Add(IPAddress.Loopback);
         return list;
     }
@@ -272,7 +275,7 @@ internal sealed record GatewayOptions
                 default: error = $"Bad option or value: {name} {value}"; return null;
             }
         }
-        o = o with { DevCertNames = names };
+        o = o with { DevCertNames = o.MeshForbidTailscale ? [.. names.Where(n => !MeshOverlayChoice.IsTailscale(n))] : names };
         if (o.BindAddress is null) { error = $"--bind {o.Bind} isn't an IP address."; return null; }
         return o;
     }

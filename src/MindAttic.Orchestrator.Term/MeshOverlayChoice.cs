@@ -30,13 +30,18 @@ public static class MeshOverlayChoice
         _ => null,
     };
 
-    /// <summary>The overlays <paramref name="choice"/> selects, Tailscale first; an unknown value is the default.</summary>
-    public static IReadOnlyList<MeshOverlayKind> Kinds(string? choice) => (Normalize(choice) ?? Default) switch
+    /// <summary>The overlays <paramref name="choice"/> selects, Tailscale first; an unknown value is the default. Tailscale is left out
+    /// while <see cref="ForbidTailscale"/> is on (M.ORCH-T4441).</summary>
+    public static IReadOnlyList<MeshOverlayKind> Kinds(string? choice) => WithoutForbidden((Normalize(choice) ?? Default) switch
     {
         MindAtticMesh => [MeshOverlayKind.MindAtticMesh],
         Both => [MeshOverlayKind.Tailscale, MeshOverlayKind.MindAtticMesh],
         _ => [MeshOverlayKind.Tailscale],
-    };
+    });
+
+    /// <summary><paramref name="kinds"/> without Tailscale while <see cref="ForbidTailscale"/> is on.</summary>
+    internal static IReadOnlyList<MeshOverlayKind> WithoutForbidden(IReadOnlyList<MeshOverlayKind> kinds) =>
+        ForbidTailscale ? [.. kinds.Where(k => k != MeshOverlayKind.Tailscale)] : kinds;
 
     /// <summary><paramref name="kind"/>'s IPv4 range as a network and prefix length; null while it has none. Tailscale's is
     /// 100.64.0.0/10 (CGNAT space); MindAttic.Mesh's is chosen by the build-vs-adopt decision (M.ORCH-T3364), so it has none yet.</summary>
@@ -150,13 +155,14 @@ public static class MeshTransportChoice
         _ => null,
     };
 
-    /// <summary>The ways <paramref name="choice"/> reaches a peer, in the order to try them; an unknown value is the default.</summary>
-    public static IReadOnlyList<MeshOverlayKind> Kinds(string? choice) => (Normalize(choice) ?? Default) switch
+    /// <summary>The ways <paramref name="choice"/> reaches a peer, in the order to try them; an unknown value is the default. Tailscale
+    /// is left out while <see cref="MeshOverlayChoice.ForbidTailscale"/> is on (M.ORCH-T4441).</summary>
+    public static IReadOnlyList<MeshOverlayKind> Kinds(string? choice) => MeshOverlayChoice.WithoutForbidden((Normalize(choice) ?? Default) switch
     {
         MindAttic => [MeshOverlayKind.MindAtticTransport],
         Both => [MeshOverlayKind.MindAtticTransport, MeshOverlayKind.Tailscale],
         _ => [MeshOverlayKind.Tailscale],
-    };
+    });
 
     /// <summary>The overlays <paramref name="choice"/> selects that this build has an implementation of, in the order to try them.</summary>
     public static IReadOnlyList<IMeshOverlay> Selected(string? choice) =>

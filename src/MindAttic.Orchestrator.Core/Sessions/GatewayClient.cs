@@ -136,6 +136,9 @@ public sealed class GatewayClient : IDisposable
     private readonly SemaphoreSlim minting = new(1, 1);
     private volatile string? mintProblem;
 
+    /// <summary>Why a remote at a Tailscale address is not dialled (M.ORCH-T4441).</summary>
+    private const string TailscaleRefused = "its URL is a Tailscale address, and this node forbids Tailscale (MeshForbidTailscale)";
+
     private readonly Func<GatewayRemote?>? latest;
     private readonly Action? peerKeyRefused;
     private readonly Flow.FlowCounter? flow;
@@ -157,6 +160,13 @@ public sealed class GatewayClient : IDisposable
         peerKey = ownerKey is null && memberKey is null ? GatewayRemotes.PeerKey(remote) : null;
         pin = GatewayRemotes.NormalizePin(remote.CertSha256);
         BaseUrl = GatewayRemotes.NormalizeUrl(remote.Url);
+        // A Tailscale address or ts.net name is never dialled while this node forbids Tailscale (M.ORCH-T4441): no token is held or
+        // minted, so every call answers with this reason instead of connecting.
+        if (Term.MeshOverlayChoice.ForbidTailscale && Term.MeshOverlayChoice.IsTailscale(remote.Url))
+        {
+            token = ownerKey = memberKey = peerKey = null;
+            mintProblem = TailscaleRefused;
+        }
         var handler = new SocketsHttpHandler
         {
             ConnectTimeout = TimeSpan.FromSeconds(5),

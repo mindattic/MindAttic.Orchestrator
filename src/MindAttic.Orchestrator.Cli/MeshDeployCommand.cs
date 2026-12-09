@@ -45,7 +45,7 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
 
         var setup = SetupConfig.Current;
         var options = Ctx.Store().LoadSettings();
-        var linkOnly = MeshDeployPlan.LinkOnly(options.Gateway.MeshTransport);
+        var linkOnly = MeshDeployPlan.LinkOnly(options.Gateway.MeshTransport) || options.Gateway.MeshForbidTailscale;
         var transport = linkOnly && settings.Transport == MeshDeployPlan.Auto ? MeshDeployPlan.Mesh : settings.Transport;
         var overLink = transport != MeshDeployPlan.Ssh;
         var builds = new List<(string App, string Commit, string? Folder)>();

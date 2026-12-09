@@ -91,6 +91,8 @@ public static class MeshJoin
     /// the peer wrote on its own row (Windows' checks when it wrote none), within <paramref name="timeout"/>.</summary>
     public static JoinCall Http(TimeSpan timeout) => async (peer, machine, nonce, keyForPeer, ct) =>
     {
+        if (Term.MeshOverlayChoice.ForbidTailscale && Term.MeshOverlayChoice.IsTailscale(peer.GatewayUrl))
+            return (null, "its gateway URL is a Tailscale address, and this node forbids Tailscale (MeshForbidTailscale)");
         var pin = GatewayRemotes.NormalizePin(peer.GatewayPin);
         using var handler = new SocketsHttpHandler
         {

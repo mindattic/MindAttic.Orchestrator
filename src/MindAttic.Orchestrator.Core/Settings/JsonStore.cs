@@ -262,6 +262,9 @@ public sealed class JsonStore
         BudgetTunables.Apply(s);
         ActivityTunables.Apply(s);
         OrchestratorServer.Apply(s);
+        // Forbidding Tailscale (M.ORCH-T4441) holds for the rest of the process once read: a settings read that fell back to the
+        // defaults never turns it off again.
+        if (s.Gateway.MeshForbidTailscale) Term.MeshOverlayChoice.ForbidTailscale = true;
         return s;
     }
 

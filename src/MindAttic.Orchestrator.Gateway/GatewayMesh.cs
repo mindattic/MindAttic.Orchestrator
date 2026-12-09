@@ -131,9 +131,11 @@ internal static class GatewayMesh
     }
 
     /// <summary>Why the caller at <paramref name="from"/> may not join, by Tailscale whois: it must be a node of the same Tailscale
-    /// user as this machine. Null when it may.</summary>
+    /// user as this machine. Null when it may. While this node forbids Tailscale (M.ORCH-T4441) every caller is refused and whois is
+    /// never asked: joining goes over the mesh link.</summary>
     public static string? WhoisRefusal(IMeshJoin mesh, IPAddress from)
     {
+        if (MeshOverlayChoice.ForbidTailscale) return "Tailscale is forbidden on this node (MeshForbidTailscale); join over the mesh link";
         var address = from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from;
         if (mesh.SelfUser() is not { } self) return "Tailscale isn't up on this machine";
         if (mesh.UserOf(address.ToString()) is not { } caller) return $"{address} isn't a node of this tailnet";

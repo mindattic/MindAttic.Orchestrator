@@ -181,12 +181,13 @@ public sealed class TermTailscale : IMeshOverlay
     /// relay, not direct); null when the CLI isn't there or doesn't finish in time.</summary>
     public static string? Ping(string target) => Exec(["ping", "-c", "1", target]) is { } r ? r.Output : null;
 
-    /// <summary>Runs the tailscale CLI with <paramref name="args"/>: its output when it exits 0 in time, else null.</summary>
+    /// <summary>Runs the tailscale CLI with <paramref name="args"/>: its output when it exits 0 in time, else null. Null without
+    /// starting it while this node forbids Tailscale (<see cref="MeshOverlayChoice.ForbidTailscale"/>, M.ORCH-T4441).</summary>
     public static string? Run(params string[] args) => Exec(args) is { ExitCode: 0 } r ? r.Output : null;
 
     private static (int ExitCode, string Output)? Exec(string[] args)
     {
-        if (Exe() is not { } exe) return null;
+        if (MeshOverlayChoice.ForbidTailscale || Exe() is not { } exe) return null;
         try
         {
             var psi = new ProcessStartInfo(exe)
