@@ -250,6 +250,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 try { WatchHealth(allocate); } catch (Exception ex) { Say(LogEventLevel.Warning, $"machine health: couldn't read it (retrying next tick): {ex.Message}"); }
                 if (hub is not null)
                     try { LearnHealthLines(hub, s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"health lines: couldn't learn them (retrying next tick): {ex.Message}"); }
+                if (hub is not null)
+                    try { ProbeLinks(hub, s, () => options.WorkspaceRoot, cancel); } catch (Exception ex) { Say(LogEventLevel.Warning, $"links probe: couldn't run it (retrying next tick): {ex.Message}"); }
                 try { if (probeLease.TryAcquire()) RunHealthProbes(s, DateTime.UtcNow); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"health probes: couldn't run them (retrying next tick): {ex.Message}"); }
                 try { WatchMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"memory guard: couldn't read it (retrying next tick): {ex.Message}"); }
@@ -1521,6 +1523,27 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         store.Save(Health.HealthLearning.StoreName, book);
         foreach (var m in moves)
             Say(LogEventLevel.Information, $"health line {m.Check}: {m.FromDegraded:0.##}/{m.FromUnhealthy:0.##} -> {m.ToDegraded:0.##}/{m.ToUnhealthy:0.##} ({m.Reason})");
+    }
+
+    private DateTime linksProbedUtc;
+    private Task linksProbe = Task.CompletedTask;
+
+    /// <summary>
+    /// Every health sample period, runs the daemon's own links probe (<see cref="Health.LinkProbe.ForHub"/>) for Flow
+    /// (M.ORCH-T4308): its round trip to its status stream lands on its bus edge and one timed read of the ticket database of
+    /// <paramref name="workspaceRoot"/> on its <c>sql</c> edge, in <see cref="Flow.FlowRegistry.Process"/>. Off the tick's
+    /// thread, one run at a time; its report isn't published, as <c>orchestrator probe links</c> reports the links.
+    /// </summary>
+    private void ProbeLinks(Status.AppBusHub hub, OrchestratorSettings s, Func<string?> workspaceRoot, CancellationToken cancel)
+    {
+        if (!linksProbe.IsCompleted || DateTime.UtcNow - linksProbedUtc < OrchestratorSettings.SecondsSpan(s.HealthSampleSeconds)) return;
+        linksProbedUtc = DateTime.UtcNow;
+        var probe = Health.LinkProbe.ForHub(hub, flow: Flow.FlowRegistry.Process, workspaceRoot: workspaceRoot);
+        linksProbe = Task.Run(async () =>
+        {
+            try { await probe.RunAsync(cancel).ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+        }, CancellationToken.None);
     }
 
     private DateTime agentCostLearnedUtc;

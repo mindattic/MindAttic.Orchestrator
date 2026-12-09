@@ -103,9 +103,11 @@ public sealed class LinkProbe
 
     /// <summary>The probe wired to the daemon's own <paramref name="hub"/>: its presences, hosted sessions and CLI pids, and the
     /// stream on <paramref name="pipeName"/> (the default pipe when null). With <paramref name="flow"/> its latency readings are
-    /// the round trips of the daemon's bus edge and its <see cref="TicketDbEdge"/> there.</summary>
-    public static LinkProbe ForHub(AppBusHub hub, string? pipeName = null, FlowRegistry? flow = null) => new()
+    /// the round trips of the daemon's bus edge and its <see cref="TicketDbEdge"/> there. The ticket database is read (the one
+    /// of <paramref name="workspaceRoot"/>, asked each run) only when that is given (M.ORCH-T4308).</summary>
+    public static LinkProbe ForHub(AppBusHub hub, string? pipeName = null, FlowRegistry? flow = null, Func<string?>? workspaceRoot = null) => new()
     {
+        ReadTicketDb = workspaceRoot is null ? null : ct => TicketDbPing.TimeAsync(workspaceRoot(), TimeSpan.FromSeconds(15), ct),
         Flow = flow is null ? null : new Dictionary<string, FlowCounter>
         {
             [DaemonLink] = flow.Counter(AppBusFlow.EdgeOf(AppBusFlow.LocalNode(), AppBusFlow.Daemon)),

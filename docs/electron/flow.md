@@ -97,7 +97,7 @@ The ticket's channel list (term-stream, chat-session, ui-sync, rpc, file-transfe
 | queue depth | messages or bytes | sender side | none (the kit Host caps each connection's send queue, architecture.md section 8, but does not report it) | every edge |
 | last activity | UTC time | either way | none | every edge |
 | errors | count since start and per minute | n/a | `RelayHub` drops; `ChannelRefusedException`; socket close codes | every edge |
-| round trip | ms | n/a | mesh: `PeerLink.Metrics.Rtt`; a peer reached by HTTP: its connection's open; `LinkProbe` (`probe->daemon`, `probe->tickets-db`), whose readings go to `FlowCounter.RoundTrip` of the daemon's `bus` edge and its `sql` edge (`LinkProbe.TicketDbEdge`) when the probe is given a registry (`LinkProbe.ForHub`) | `/ui` and `/chat` ping, term pipes |
+| round trip | ms | n/a | mesh: `PeerLink.Metrics.Rtt`; a peer reached by HTTP: its connection's open; `LinkProbe` (`probe->daemon`, `probe->tickets-db`), whose readings go to `FlowCounter.RoundTrip` of the daemon's `bus` edge and its `sql` edge (`LinkProbe.TicketDbEdge`) when the probe is given a registry (`LinkProbe.ForHub`, which the daemon runs every `HealthSampleSeconds`, `daemon->tickets-db` there) | `/ui` and `/chat` ping, term pipes |
 | path | text | n/a | mesh: `PeerLinkMetrics.Path`, `Carrier` | none |
 
 Rates are computed by the sampler (section 4) from monotonically rising totals, never kept as rates in the counters.
