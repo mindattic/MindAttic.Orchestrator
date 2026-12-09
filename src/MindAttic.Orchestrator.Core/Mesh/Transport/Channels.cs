@@ -20,7 +20,8 @@ public sealed record ChannelKind(string Name, ChannelPriority Priority, bool One
 /// The channel kinds a peer link carries (M.ORCH-T3702, docs/electron/mesh-transport.md section 9). rpc and ui-sync go before
 /// the streams, and the streams before bulk file-transfer and deploy, so a big file never stalls a keystroke. roster is the
 /// signed roster's exchange (<see cref="RosterGossip"/>, M.ORCH-T3795), one channel per exchange; capacity is a node's published
-/// capacity (<see cref="CapacityExchange"/>, M.ORCH-T3800), likewise.
+/// capacity (<see cref="CapacityExchange"/>, M.ORCH-T3800), likewise. gateway carries one call to the peer's gateway and its answer
+/// (<see cref="PeerHttp"/>, M.ORCH-T4458), many at once on a link where rpc carries one.
 /// </summary>
 public static class ChannelKinds
 {
@@ -28,13 +29,14 @@ public static class ChannelKinds
     public static readonly ChannelKind UiSync = new("ui-sync", ChannelPriority.High, true);
     public static readonly ChannelKind Roster = new("roster", ChannelPriority.High, false);
     public static readonly ChannelKind Capacity = new("capacity", ChannelPriority.High, false);
+    public static readonly ChannelKind Gateway = new("gateway", ChannelPriority.Normal, false);
     public static readonly ChannelKind TermStream = new("term-stream", ChannelPriority.Normal, false);
     public static readonly ChannelKind ChatSession = new("chat-session", ChannelPriority.Normal, false);
     public static readonly ChannelKind DbTunnel = new("db-tunnel", ChannelPriority.Normal, false);
     public static readonly ChannelKind FileTransfer = new("file-transfer", ChannelPriority.Low, false);
     public static readonly ChannelKind Deploy = new("deploy", ChannelPriority.Low, false);
 
-    public static IReadOnlyList<ChannelKind> All { get; } = [Rpc, UiSync, Roster, Capacity, TermStream, ChatSession, DbTunnel, FileTransfer, Deploy];
+    public static IReadOnlyList<ChannelKind> All { get; } = [Rpc, UiSync, Roster, Capacity, Gateway, TermStream, ChatSession, DbTunnel, FileTransfer, Deploy];
 
     /// <summary>The kind named <paramref name="name"/>, or null for a name this build doesn't know.</summary>
     public static ChannelKind? Find(string? name) => All.FirstOrDefault(k => k.Name == name);
