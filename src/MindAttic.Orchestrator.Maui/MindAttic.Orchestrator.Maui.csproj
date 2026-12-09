@@ -33,8 +33,8 @@
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
     <!-- The MAUI kit (MindAttic.Components), from C:\LocalNuGet; 13.0.0 brings WebShellWindow (M.COMP-T646),
-         13.0.1 its zoom as Electron's (M.COMP-T650), 13.2.0 its secondary windows (M.COMP-T653). -->
-    <PackageReference Include="MindAttic.Components.Maui" Version="13.2.0" />
+         13.0.1 its zoom as Electron's (M.COMP-T650), 13.2.0 its secondary windows (M.COMP-T653), 13.2.1 their deep links (M.COMP-T654). -->
+    <PackageReference Include="MindAttic.Components.Maui" Version="13.2.1" />
     <!-- M.ORCH-T4589: the relays and native calls the shared renderer reaches, built for WinUI's WebView2. -->
     <ProjectReference Include="..\MindAttic.Orchestrator.WebShell.WinUI\MindAttic.Orchestrator.WebShell.WinUI.csproj" />
   </ItemGroup>

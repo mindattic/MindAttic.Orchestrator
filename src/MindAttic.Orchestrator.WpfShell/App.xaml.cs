@@ -22,6 +22,12 @@ public partial class App : Application
 
     private WebShellSingleInstance? _instance;
 
+    /// <summary>
+    /// The open windows, the main one first while it is open: closing it leaves the others open, as in Electron, and a
+    /// later launch's link or route goes to the first that is left (M.ORCH-T4609).
+    /// </summary>
+    private readonly List<WebShellWindow> _windows = [];
+
     /// <summary>The shell's services, built before the window opens (M.ORCH-T4368).</summary>
     public ShellHost Host { get; private set; } = null!;
 
@@ -40,8 +46,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        WebShellWindow? window = null;
-        _instance = WebShellSingleInstance.Acquire(InstanceName, () => window, (args, _) => RouteSecondLaunch(window, args));
+        _instance = WebShellSingleInstance.Acquire(InstanceName, () => _windows.FirstOrDefault(), (args, _) => RouteSecondLaunch(args));
         if (_instance is null)
         {
             Shutdown();
@@ -52,7 +57,7 @@ public partial class App : Application
         Host.Start();
 
         var route = OrchestratorRoute.Parse(e.Args.FirstOrDefault());
-        window = new WebShellWindow(new WebShellWindowOptions
+        var window = new WebShellWindow(new WebShellWindowOptions
         {
             BundleFolder = Path.Combine(AppContext.BaseDirectory, RendererFolder),
             StartPath = route is null ? "index.html" : $"index.html#{route.Path()}",
@@ -81,15 +86,21 @@ public partial class App : Application
         window.HostAttached += (_, host) => webShell = OrchestratorWebShell.Register(host, window.WebView.CoreWebView2, window,
             new OrchestratorWebShellOptions { RelayHost = Host.Relay, Platform = "WPF" });
         window.HostFailed += (_, ex) => MessageBox.Show(window, ex.Message, "WebView2 did not start");
-        window.Closed += (_, _) => webShell?.Dispose();
+        window.Closed += (_, _) =>
+        {
+            webShell?.Dispose();
+            _windows.Remove(window);
+        };
+        _windows.Add(window);
     }
 
     /// <summary>
     /// A later launch's orchestrator:// link reaches the page through the kit (M.ORCH-T4601), as in Electron; a bare route
     /// (#/tickets, /code/cli/abc) is handed over as the link it names.
     /// </summary>
-    private static void RouteSecondLaunch(WebShellWindow? window, IReadOnlyList<string> args)
+    private void RouteSecondLaunch(IReadOnlyList<string> args)
     {
+        var window = _windows.FirstOrDefault();
         var first = args.FirstOrDefault();
         if (window is null || first is null || first.StartsWith(OrchestratorRoute.DeepLinkScheme + ":", StringComparison.OrdinalIgnoreCase)) return;
         if (OrchestratorRoute.Parse(first) is { } route) window.RouteDeepLink(route.DeepLink());

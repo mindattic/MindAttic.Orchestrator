@@ -21,15 +21,20 @@ public partial class App : Application
     private readonly HostConnection _host;
     private readonly RelayHost _relay;
     private readonly WebShellSingleInstance? _instance;
-    private WebShellWindow? _window;
     private string? _version;
+
+    /// <summary>
+    /// The open windows, the main one first while it is open: closing it leaves the others open, as in Electron, and a
+    /// later launch's link or route goes to the first that is left (M.ORCH-T4609).
+    /// </summary>
+    private readonly List<WebShellWindow> _windows = [];
 
     public App(HostConnection host, RelayHost relay)
     {
         InitializeComponent();
         _host = host;
         _relay = relay;
-        _instance = WebShellSingleInstance.Acquire(InstanceName, () => _window, (args, _) => RouteSecondLaunch(args));
+        _instance = WebShellSingleInstance.Acquire(InstanceName, () => _windows.FirstOrDefault(), (args, _) => RouteSecondLaunch(args));
         if (_instance is null) Environment.Exit(0);
     }
 
@@ -57,13 +62,6 @@ public partial class App : Application
         });
         Attach(window);
         window.WindowOpened += (_, opened) => Attach(opened);
-        // The app ends with its main window, its own windows too, as the WPF shell's does.
-        window.Destroying += (_, _) =>
-        {
-            foreach (var other in Windows.Where(other => !ReferenceEquals(other, window)).ToList()) CloseWindow(other);
-            _instance?.Dispose();
-        };
-        _window = window;
         return window;
     }
 
@@ -77,7 +75,14 @@ public partial class App : Application
         window.HostAttached += (_, host) => webShell = OrchestratorWebShell.Register(host, window.WebView!.CoreWebView2, window,
             new OrchestratorWebShellOptions { RelayHost = _relay, Platform = "MAUI" });
         window.HostFailed += (_, ex) => window.Page?.DisplayAlertAsync("WebView2 did not start", ex.Message, "OK");
-        window.Destroying += (_, _) => webShell?.Dispose();
+        window.Destroying += (_, _) =>
+        {
+            webShell?.Dispose();
+            _windows.Remove(window);
+            // The app ends with its last window, as Electron's does; free the lock for the next launch.
+            if (_windows.Count == 0) _instance?.Dispose();
+        };
+        _windows.Add(window);
     }
 
     /// <summary>
@@ -86,9 +91,10 @@ public partial class App : Application
     /// </summary>
     private void RouteSecondLaunch(IReadOnlyList<string> args)
     {
+        var window = _windows.FirstOrDefault();
         var first = args.FirstOrDefault();
-        if (_window is null || first is null || first.StartsWith(OrchestratorRoute.DeepLinkScheme + ":", StringComparison.OrdinalIgnoreCase)) return;
-        if (OrchestratorRoute.Parse(first) is { } route) _window.RouteDeepLink(route.DeepLink());
+        if (window is null || first is null || first.StartsWith(OrchestratorRoute.DeepLinkScheme + ":", StringComparison.OrdinalIgnoreCase)) return;
+        if (OrchestratorRoute.Parse(first) is { } route) window.RouteDeepLink(route.DeepLink());
     }
 
     /// <summary>"MindAttic Orchestrator v1052 (MAUI)": N is the connected UiHost's version, kept once seen and left out before (M.ORCH-T4299).</summary>
