@@ -87,7 +87,22 @@ public static class OrchestratorWebShell
         host.Register("app_build", _ => build);
         if (tray is not null) host.Register("tray_daemon", tray.Set);
 
-        return new Registration(bridge, term);
+        // As in Electron: the page reads the clipboard without a prompt (Shift+Insert in a terminal, an image pasted into a
+        // prompt), and the zoom moves only by the page's own Ctrl+=, Ctrl+- and Ctrl+0, not by Ctrl+wheel or a pinch.
+        core.Settings.IsZoomControlEnabled = false;
+        core.Settings.IsPinchZoomEnabled = false;
+        var origin = host.AppOrigin;
+        void GrantClipboardRead(object? sender, CoreWebView2PermissionRequestedEventArgs e)
+        {
+            if (e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead
+                && Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)
+                && uri.Scheme == origin.Scheme
+                && string.Equals(uri.Authority, origin.Authority, StringComparison.OrdinalIgnoreCase))
+                e.State = CoreWebView2PermissionState.Allow;
+        }
+        core.PermissionRequested += GrantClipboardRead;
+
+        return new Registration(bridge, term, () => core.PermissionRequested -= GrantClipboardRead);
     }
 
     private static void RegisterBridge(WebShellHost host, BridgeRelay bridge)
@@ -170,12 +185,15 @@ public static class OrchestratorWebShell
 
     private static int IdOf(JsonElement? args) => Args.Int(args, "id") ?? throw new WebShellRefusal(NoSuchConnection);
 
-    private sealed class Registration(BridgeRelay bridge, TermRelay term) : IDisposable
+    private sealed class Registration(BridgeRelay bridge, TermRelay term, Action detach) : IDisposable
     {
         public void Dispose()
         {
             bridge.Dispose();
             term.Dispose();
+            try { detach(); }
+            catch (InvalidOperationException) { /* The CoreWebView2 is gone with its window. */ }
+            catch (System.Runtime.InteropServices.COMException) { /* Same, reported by the runtime. */ }
         }
     }
 }
