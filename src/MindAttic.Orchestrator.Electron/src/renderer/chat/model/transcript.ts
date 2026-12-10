@@ -21,10 +21,23 @@ export interface ToolBlock {
   readonly children: readonly ToolBlock[];
 }
 
+/**
+ * Claude's reasoning (M.ORCH-T3667). `startedAt` is the `at` (ms) of the event before the block's first, the same live
+ * and from a compacted `thinking.block`; `endedAt` is its `block.end`'s, or the turn's end when that never came.
+ */
+export interface ThinkingBlock {
+  readonly type: "thinking";
+  readonly id: string;
+  readonly text: string;
+  readonly done: boolean;
+  readonly startedAt: number;
+  readonly endedAt: number | null;
+}
+
 /** One piece of an assistant turn, in the order Claude wrote it. `id` is the block's, tool call's or request's id. */
 export type TurnBlock =
   | { readonly type: "text"; readonly id: string; readonly text: string; readonly done: boolean }
-  | { readonly type: "thinking"; readonly id: string; readonly text: string; readonly done: boolean }
+  | ThinkingBlock
   | ToolBlock
   | {
       readonly type: "permission";
@@ -65,6 +78,8 @@ export interface Transcript {
   readonly items: readonly TranscriptItem[];
   /** The last event's seq; 0 before any. */
   readonly lastSeq: number;
+  /** The last event's `at`; null before any. */
+  readonly lastAt: string | null;
   /** A turn has started and not ended. */
   readonly streaming: boolean;
   readonly title: string | null;
@@ -79,6 +94,7 @@ export interface Transcript {
 export const emptyTranscript: Transcript = {
   items: [],
   lastSeq: 0,
+  lastAt: null,
   streaming: false,
   title: null,
   model: null,
@@ -101,7 +117,8 @@ export function noteSent(transcript: Transcript, messageId: string, text: string
 /** Folds one ChatHost event into the transcript. An event at or below `lastSeq` changes nothing. */
 export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEvent): Transcript {
   if (event.seq <= transcript.lastSeq) return transcript;
-  const t: Transcript = { ...transcript, lastSeq: event.seq };
+  const t: Transcript = { ...transcript, lastSeq: event.seq, lastAt: event.at };
+  const startedAt = () => Date.parse(transcript.lastAt ?? event.at);
   switch (event.kind) {
     case "session.init":
       return { ...t, model: event.model, permissionMode: event.permissionMode };
@@ -140,7 +157,13 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
       const type = event.kind === "text.delta" ? "text" : "thinking";
       return updateTurn(t, (blocks) => {
         const at = blocks.findIndex((b) => b.id === event.blockId && b.type === type);
-        if (at < 0) return [...blocks, { type, id: event.blockId, text: event.text, done: false }];
+        if (at < 0)
+          return [
+            ...blocks,
+            type === "text"
+              ? { type, id: event.blockId, text: event.text, done: false }
+              : { type, id: event.blockId, text: event.text, done: false, startedAt: startedAt(), endedAt: null },
+          ];
         const block = blocks[at] as Extract<TurnBlock, { type: "text" | "thinking" }>;
         return replaceAt(blocks, at, { ...block, text: block.text + event.text });
       });
@@ -148,13 +171,20 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
     case "text.block":
     case "thinking.block": {
       if (event.parentToolUseId !== null) return t;
-      const type = event.kind === "text.block" ? "text" : "thinking";
-      return updateTurn(t, (blocks) => upsert(blocks, { type, id: event.blockId, text: event.text, done: true }));
+      return updateTurn(t, (blocks) =>
+        upsert(
+          blocks,
+          event.kind === "text.block"
+            ? { type: "text", id: event.blockId, text: event.text, done: true }
+            : { type: "thinking", id: event.blockId, text: event.text, done: true, startedAt: startedAt(), endedAt: Date.parse(event.at) },
+        ),
+      );
     }
     case "block.end":
       return updateTurn(t, (blocks) => {
         const at = blocks.findIndex((b) => b.id === event.blockId && (b.type === "text" || b.type === "thinking"));
-        return at < 0 ? blocks : replaceAt(blocks, at, { ...blocks[at], done: true } as TurnBlock);
+        const block = blocks[at];
+        return block === undefined ? blocks : replaceAt(blocks, at, endBlock(block, Date.parse(event.at)));
       });
     case "tool.input.delta":
       return updateTurn(t, (blocks) => {
@@ -215,7 +245,7 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
     case "turn.end": {
       const ended = updateTurn(t, (blocks) =>
         blocks.some((b) => (b.type === "text" || b.type === "thinking") && !b.done)
-          ? blocks.map((b) => (b.type === "text" || b.type === "thinking" ? { ...b, done: true } : b))
+          ? blocks.map((b) => (b.type === "text" || b.type === "thinking" ? endBlock(b, Date.parse(event.at)) : b))
           : blocks,
       );
       return {
@@ -282,6 +312,12 @@ function replaceAt<T>(list: readonly T[], at: number, value: T): T[] {
   const copy = list.slice();
   copy[at] = value;
   return copy;
+}
+
+/** A text or thinking block marked done; a thinking block keeps the end it had, else ends at `at`. */
+function endBlock(block: TurnBlock, at: number): TurnBlock {
+  if (block.type === "thinking") return block.done ? block : { ...block, done: true, endedAt: block.endedAt ?? at };
+  return block.type === "text" && !block.done ? { ...block, done: true } : block;
 }
 
 function upsert(blocks: readonly TurnBlock[], block: TurnBlock): readonly TurnBlock[] {

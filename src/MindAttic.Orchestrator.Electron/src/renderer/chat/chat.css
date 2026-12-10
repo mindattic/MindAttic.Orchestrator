@@ -82,15 +82,58 @@
   color: var(--ma-muted);
 }
 
-.orch-chat__thinking > summary {
-  cursor: pointer;
+.orch-chat__thinking-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ma-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-size: var(--ma-text-sm);
+  cursor: pointer;
+}
+
+.orch-chat__thinking-row:hover {
+  color: var(--ma-text);
+}
+
+.orch-chat__thinking-chevron {
+  width: 1em;
+  text-align: center;
+}
+
+.orch-chat__thinking-live {
+  background: linear-gradient(90deg, var(--ma-muted) 0%, var(--ma-text) 50%, var(--ma-muted) 100%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: orch-chat-shimmer 1.6s linear infinite;
+}
+
+@keyframes orch-chat-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orch-chat__thinking-live {
+    animation: none;
+    color: var(--ma-muted);
+    background: none;
+  }
 }
 
 .orch-chat__thinking-text {
+  margin-top: var(--ma-space-1);
   padding-left: var(--ma-space-3);
   border-left: 2px solid var(--ma-border);
-  white-space: pre-wrap;
+  font-size: var(--ma-text-sm);
   overflow-wrap: anywhere;
 }
 

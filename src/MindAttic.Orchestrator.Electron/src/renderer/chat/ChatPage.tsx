@@ -1,6 +1,7 @@
 import { Button, EmptyState } from "@mindattic/electron-react";
 import { memo, useEffect, useState } from "react";
 import type { ChatPermissionDecision } from "../../shared/chat-contract";
+import { ThinkingBlock } from "./blocks/ThinkingBlock";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
 import { MessageList } from "./MessageList";
@@ -84,12 +85,7 @@ const TurnBlockView = memo(function TurnBlockView({ chatId, block }: { readonly 
     case "text":
       return <StreamingMarkdown text={block.text} />;
     case "thinking":
-      return (
-        <details className="orch-chat__thinking">
-          <summary>{block.done ? "Thought" : "Thinking..."}</summary>
-          <div className="orch-chat__thinking-text">{block.text}</div>
-        </details>
-      );
+      return <ThinkingBlock chatId={chatId} block={block} />;
     case "tool":
       return <ToolCard tool={block} />;
     case "permission":

@@ -61,7 +61,7 @@ void test("every other scheme is inert", () => {
 void test("Copy takes the turn's text blocks as markdown", () => {
   const blocks: TurnBlock[] = [
     { type: "text", id: "1", text: "Intro\n", done: true },
-    { type: "thinking", id: "2", text: "hmm", done: true },
+    { type: "thinking", id: "2", text: "hmm", done: true, startedAt: 0, endedAt: 1000 },
     { type: "text", id: "3", text: "  ", done: true },
     { type: "text", id: "4", text: "```ts\nx\n```", done: false },
   ];
