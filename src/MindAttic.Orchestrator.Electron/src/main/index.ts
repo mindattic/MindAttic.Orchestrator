@@ -36,6 +36,9 @@ void createApp({
     installFolder: "UiHost",
     devPath: "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe",
     outlivesUi: true,
+    // M.ORCH-T4635: the first start after an install took 19 s, and the kit's 20 s default then gave up for good (it does
+    // not retry a failed first start), so Electron started alone never connected.
+    discoveryTimeoutMs: 90_000,
   },
   // M.ORCH-T4042: each terminal page's /term socket, opened by Main with the launch token (the kit's stream relay).
   streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },

@@ -62,8 +62,9 @@ public sealed record BackendOptions
     /// <summary>How long <c>session.hello</c> may take before the host counts as stale.</summary>
     public int HelloTimeoutMs { get; init; } = 5_000;
 
-    /// <summary>How long a started UiHost has to write its discovery file.</summary>
-    public int DiscoveryTimeoutMs { get; init; } = 20_000;
+    /// <summary>How long a started UiHost has to write its discovery file. 90 s (M.ORCH-T4635): the first start after an install
+    /// took 19 s on SnowCrash, past the old 20 s with no margin, and a frontend started alone then never connected.</summary>
+    public int DiscoveryTimeoutMs { get; init; } = 90_000;
 
     /// <summary>How often the discovery file is read while a started UiHost comes up.</summary>
     public int DiscoveryPollMs { get; init; } = 200;
