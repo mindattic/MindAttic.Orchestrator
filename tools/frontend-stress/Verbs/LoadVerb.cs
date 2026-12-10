@@ -9,7 +9,7 @@ namespace MindAttic.Orchestrator.FrontendStress.Verbs;
 /// (M.ORCH-T4305).</summary>
 public sealed class LoadVerb : IVerb
 {
-    const string TabsPath = "tabs";
+    internal const string TabsPath = "tabs";
 
     public string Name => "load";
     public string Summary => "start the fake CLIs on UiHost, or with --stop close them";
@@ -79,7 +79,7 @@ public sealed class LoadVerb : IVerb
     }
 
     /// <summary>The harness's own tabs in the tabs slice, whichever login they sit under.</summary>
-    static List<(string Id, string Title)> StressTabs(JsonNode? slice)
+    internal static List<(string Id, string Title)> StressTabs(JsonNode? slice)
     {
         var found = new List<(string, string)>();
         foreach (var login in slice?["logins"] as JsonArray ?? [])

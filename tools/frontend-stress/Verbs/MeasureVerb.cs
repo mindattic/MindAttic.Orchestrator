@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using MindAttic.Orchestrator.FrontendStress.Drive;
+using MindAttic.Orchestrator.FrontendStress.Load;
 using MindAttic.Orchestrator.FrontendStress.Probes;
 using MindAttic.Orchestrator.FrontendStress.Sampling;
 
@@ -11,10 +12,13 @@ namespace MindAttic.Orchestrator.FrontendStress.Verbs;
 /// <summary>Times each frontend's start, repeats times, and sizes its install (M.ORCH-T4268). A start is cold with no host
 /// running and warm with the hosts up. With hosts running it measures warm only and ends none of them; with none it
 /// measures cold, ending after each start the hosts that start left, then warm on the last one's, and ends those too. Each
-/// frontend's starts go to results\&lt;utc&gt;\&lt;frontend&gt;\startup.json and the sizes to results\&lt;utc&gt;\install.json.</summary>
+/// frontend's starts go to results\&lt;utc&gt;\&lt;frontend&gt;\startup.json and the sizes to results\&lt;utc&gt;\install.json.
+/// With the hosts up and the load verb's stress-N tabs open, each frontend is then started once more and watched for
+/// measureSeconds while those terminals stream (M.ORCH-T4771): frame gaps and long tasks (<see cref="StallProbe"/>) and the
+/// time to switch tabs once every tabSwitchSeconds (<see cref="TabSwitchProbe"/>), to stall.json and tabswitch.json.</summary>
 public sealed class MeasureVerb : IVerb
 {
-    public const string StartupFileName = "startup.json", InstallFileName = "install.json";
+    public const string StartupFileName = "startup.json", InstallFileName = "install.json", StallFileName = "stall.json", TabSwitchFileName = "tabswitch.json";
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
 
@@ -113,12 +117,69 @@ public sealed class MeasureVerb : IVerb
         output.WriteLine("  A frontend's size leaves out the folders inside it that hold a host's image; frontends in one folder share a row.");
         output.WriteLine();
 
+        await MeasureResponsivenessAsync(options, output, folder, written);
+
         Directory.CreateDirectory(folder);
         var install = Path.Combine(folder, InstallFileName);
         File.WriteAllText(install, JsonSerializer.Serialize(sizes, Json));
         written.Add(install);
         foreach (var file in written) output.WriteLine($"  {file}");
         return 0;
+    }
+
+    /// <summary>Stalls and tab switches while the stress-N tabs stream (M.ORCH-T4771): only with UiHost up and those tabs open,
+    /// since the harness opens no terminal itself here (the load verb does). Each installed frontend is started, its page watched
+    /// for measureSeconds and switched between tabs, then ended; the hosts are left as they were.</summary>
+    static async Task MeasureResponsivenessAsync(StressOptions options, TextWriter output, string folder, List<string> written)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        output.WriteLine(string.Create(inv, $"stalls and tab switches: {options.MeasureSeconds:0}s per frontend, a switch every {options.TabSwitchSeconds:0.#}s, frames over {options.Thresholds.FrameMs:0} ms count"));
+        int open;
+        try
+        {
+            await using var host = await UiHostClient.ConnectAsync(options.UiHostFilePath(), TimeSpan.FromSeconds(options.DriveTimeoutSeconds));
+            open = LoadVerb.StressTabs(await host.SubscribeAsync(LoadVerb.TabsPath)).Count;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or System.Net.WebSockets.WebSocketException or UnauthorizedAccessException)
+        {
+            output.WriteLine($"  not measured: UiHost isn't reachable ({ex.Message}); start the hosts and run load first");
+            output.WriteLine();
+            return;
+        }
+        if (open == 0)
+        {
+            output.WriteLine($"  not measured: no {CliLoad.TabPrefix} tab is open, so no terminal streams; run load first");
+            output.WriteLine();
+            return;
+        }
+
+        output.WriteLine($"  {"frontend",-10} {"frames",7} {"over",5} {"worst ms",9} {"p95 ms",7} {"long tasks",11} {"observer %",11}  {"switches",9} {"median ms",10} {"p95 ms",7} {"worst ms",9}");
+        foreach (var frontend in options.Frontends)
+        {
+            using var launched = FrontendLauncher.Start(frontend, options, output);
+            if (launched is null) continue;
+            await using var page = await FrontendLauncher.AttachAsync(launched, options, output);
+            if (page is null) continue;
+            await StallProbe.InstallAsync(page);
+            var switches = await TabSwitchProbe.MeasureAsync(page, options, TimeSpan.FromSeconds(options.MeasureSeconds));
+            var stall = await StallProbe.ReadAsync(page, frontend.Name, options);
+            var summary = TabSwitchProbe.Summarize(frontend.Name, switches);
+            output.WriteLine(stall is null
+                ? $"  {frontend.Name,-10} the page's observer answered nothing"
+                : string.Create(inv, $"  {frontend.Name,-10} {stall.Frames,7} {stall.FramesOverThreshold,5} {stall.WorstFrameMs,9:0} {stall.P95FrameMs,7:0} {stall.LongTasksOverThreshold + "/" + stall.LongTasks,11} {stall.ObserverOverheadPercent,11:0.00}  {summary.Painted + "/" + summary.Sent,9} {summary.MedianMs,10:0} {summary.P95Ms,7:0} {summary.WorstMs,9:0}"));
+            if (stall is { Note.Length: > 0 }) output.WriteLine($"  {frontend.Name}: {stall.Note}");
+
+            Directory.CreateDirectory(Path.Combine(folder, frontend.Name));
+            var stallFile = Path.Combine(folder, frontend.Name, StallFileName);
+            File.WriteAllText(stallFile, JsonSerializer.Serialize(new { frontend = frontend.Name, openTabs = open, sample = stall }, Json));
+            var switchFile = Path.Combine(folder, frontend.Name, TabSwitchFileName);
+            File.WriteAllText(switchFile, JsonSerializer.Serialize(new { frontend = frontend.Name, openTabs = open, summary, switches }, Json));
+            written.Add(stallFile);
+            written.Add(switchFile);
+        }
+        output.WriteLine("  frames: those seen and those over the limit; long tasks: over the limit / all; observer %: the probe's own share of the time;");
+        output.WriteLine("  switches: painted / sent, timed from the key to the next painted frame after the page changed.");
+        output.WriteLine();
     }
 
     static bool Add(List<StartupSample> samples, StartupSample? sample)
