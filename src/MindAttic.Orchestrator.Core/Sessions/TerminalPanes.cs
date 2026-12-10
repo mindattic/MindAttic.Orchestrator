@@ -203,6 +203,7 @@ public sealed record PaneRequest(string Title, string Directory)
     /// </summary>
     public string ProcessCommandLine(string? pipeName = null)
     {
+        if (!OperatingSystem.IsWindows()) return UnixCommandLine(pipeName);
         var setup = $"Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue; $env:COLORTERM = 'truecolor'; " +
                     $"$env:{PaneBroker.InsideVariable} = {AccountDirs.Ps(pipeName ?? PaneBroker.PipeName)}; " + ApiKeySetup() + DirectClaudeSetup() +
                     (Term.AgentIds.Normalize(AgentId) is { } agent ? $"$env:{Term.AgentIds.EnvVar} = {AccountDirs.Ps(agent)}; " : "");
@@ -211,6 +212,22 @@ public sealed record PaneRequest(string Title, string Directory)
             : $"& cmd.exe /d /c {AccountDirs.Ps(CommandLine ?? "")}";
         return JoinCommandLine(["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
             Convert.ToBase64String(Encoding.Unicode.GetBytes(setup + run + "; exit $LASTEXITCODE"))]);
+    }
+
+    /// <summary>
+    /// Off Windows (M.ORCH-T4768): the same settings as <see cref="ProcessCommandLine"/> as an sh script, which the Unix pseudo-terminal
+    /// runs under <c>/bin/sh -c</c>; then <see cref="Command"/>, each argument single-quoted, replaces the shell (<c>exec</c>), or a
+    /// bare <see cref="CommandLine"/> runs as sh reads it. A login's token is never in it: TermHost's environment carries it
+    /// (<see cref="ClaudeLaunchEnv.HostEnvironment"/>, M.ORCH-T4764).
+    /// </summary>
+    internal string UnixCommandLine(string? pipeName = null)
+    {
+        var setup = $"unset NO_COLOR; export COLORTERM=truecolor; " +
+                    $"export {PaneBroker.InsideVariable}={Platform.Scripts.UnixScripts.Sh(pipeName ?? PaneBroker.PipeName)}; " + ApiKeySetup() + DirectClaudeSetup() +
+                    (Term.AgentIds.Normalize(AgentId) is { } agent ? $"export {Term.AgentIds.EnvVar}={Platform.Scripts.UnixScripts.Sh(agent)}; " : "");
+        return setup + (Command is { Count: > 0 } command
+            ? "exec " + string.Join(' ', command.Select(Platform.Scripts.UnixScripts.Sh))
+            : CommandLine ?? "");
     }
 
     /// <summary>What a <see cref="DirectClaude"/> pane sets before claude.exe starts (M.ORCH-T3321): its login's folder as
@@ -233,6 +250,9 @@ public sealed record PaneRequest(string Title, string Directory)
     {
         if (!Billing.ApiKeyPerson.Is(Login)) return "";
         var folder = ConfigDir is { Length: > 0 } dir ? dir : Billing.ApiKeyPerson.Dir(new AccountDirs()).Directory;
+        if (!OperatingSystem.IsWindows())
+            return $"export {AccountDirs.EnvVar}={Platform.Scripts.UnixScripts.Sh(folder)}; unset {LoginTokens.EnvVar} ANTHROPIC_AUTH_TOKEN; " +
+                   $"export {BillingVariable}=api; ";
         return $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(folder)}; " +
                $"Remove-Item Env:{LoginTokens.EnvVar} -ErrorAction SilentlyContinue; Remove-Item Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue; " +
                $"$env:{BillingVariable} = 'api'; ";

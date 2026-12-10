@@ -101,13 +101,24 @@ public sealed class ClaudeLaunchEnv
     /// <summary>The PowerShell a direct claude.exe pane on <paramref name="configDir"/> runs first (M.ORCH-T3321): the rules of
     /// <see cref="For"/>, with the token unsealed only inside that PowerShell (its sealed form is all a command line carries) and the
     /// key already on the host's environment (<see cref="HostEnvironment"/>). Ends in "; ".</summary>
-    internal string PaneSetup(string? configDir, bool usesApiKey) =>
+    internal string PaneSetup(string? configDir, bool usesApiKey) => !OperatingSystem.IsWindows() ? PaneSetupSh(configDir, usesApiKey) :
         (configDir is { Length: > 0 } dir ? $"$env:{AccountDirs.EnvVar} = {AccountDirs.Ps(dir)}; " : "") +
         (usesApiKey
             ? $"Remove-Item Env:{LoginTokens.EnvVar},Env:ANTHROPIC_AUTH_TOKEN -ErrorAction SilentlyContinue; " +
               $"$env:{PaneRequest.BillingVariable} = $(if ($env:ANTHROPIC_API_KEY) {{ '{Api}' }} else {{ '{Login}' }}); "
             : Tokens.TabEnv(configDir, UtcNow()) +
               $"$env:{PaneRequest.BillingVariable} = $(if ($env:{LoginTokens.EnvVar}) {{ '{Token}' }} else {{ '{Login}' }}); ");
+
+    /// <summary>Off Windows (M.ORCH-T4768): <see cref="PaneSetup"/> as sh, for the Unix pane's <c>/bin/sh -c</c>. The token is never
+    /// in it: <see cref="HostEnvironment"/> puts it on TermHost's environment (M.ORCH-T4764), and this only clears what would outrank it
+    /// and says which credential the pane started on. Ends in "; ".</summary>
+    private string PaneSetupSh(string? configDir, bool usesApiKey) =>
+        (configDir is { Length: > 0 } dir ? $"export {AccountDirs.EnvVar}={Platform.Scripts.UnixScripts.Sh(dir)}; " : "") +
+        (usesApiKey
+            ? $"unset {LoginTokens.EnvVar} ANTHROPIC_AUTH_TOKEN; " +
+              $"if [ -n \"$ANTHROPIC_API_KEY\" ]; then export {PaneRequest.BillingVariable}={Api}; else export {PaneRequest.BillingVariable}={Login}; fi; "
+            : Tokens.TabEnv(configDir, UtcNow()) +
+              $"if [ -n \"${LoginTokens.EnvVar}\" ]; then export {PaneRequest.BillingVariable}={Token}; else export {PaneRequest.BillingVariable}={Login}; fi; ");
 
     /// <summary>A pane's TermHost environment (M.ORCH-T3431, M.ORCH-T3550): <paramref name="environment"/> with the Vault key as
     /// <c>ANTHROPIC_API_KEY</c> when the pane bills it (none in the Vault leaves it unset), and with every variable that outranks a
