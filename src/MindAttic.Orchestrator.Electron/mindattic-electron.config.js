@@ -4,8 +4,14 @@ export default {
   main: { bundle: [/^@mindattic\//] },
   builder: {
     appId: "com.mindattic.orchestrator.electron",
-    // M.ORCH-T1888: the Orchestrator's vN, as version.ps1 counts it in the repo root.
-    version: { command: "powershell -NoProfile -ExecutionPolicy Bypass -File version.ps1" },
+    // M.ORCH-T1888: the Orchestrator's vN, as version.ps1 counts it in the repo root. Windows PowerShell exists only on Windows;
+    // macOS and Linux run it under PowerShell 7 (pwsh), which version.ps1 supports since M.ORCH-T3973 (M.ORCH-T4745).
+    version: {
+      command:
+        process.platform === "win32"
+          ? "powershell -NoProfile -ExecutionPolicy Bypass -File version.ps1"
+          : "pwsh -NoProfile -File version.ps1",
+    },
     config: {
       productName: "MindAttic Orchestrator",
       executableName: "MindAttic.Orchestrator.Electron",
