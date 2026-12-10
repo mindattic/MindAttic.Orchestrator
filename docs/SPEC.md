@@ -553,7 +553,86 @@ built yet.
   Given parity verified and the owner's sign-off, when a node starts, then Electron opens by default (or the
   frontend the stress test picks, M.ORCH-T3944), and WPF is archived and removed from the build (M.ORCH-T3829).
 
-### E25. The mesh without Tailscale — M.ORCH-T4343 — planned (1900)
+#### E26. The WPF shell, a fourth frontend — M.ORCH-T4333 — planned (1600)
+Owner request 2026-12-08: rebuild the WPF app the way Electron, Tauri and MAUI are built, a thin shell over the shared
+backend (Core, Daemon, Gateway, UiHost, TermHost, ChatHost) and mesh, so four identical applications in four
+architectures run on one code base. The shell is `src\MindAttic.Orchestrator.WpfShell`, not one of the three frozen WPF
+projects (M.ORCH-T3807); design and rules in [electron/wpf-shell.md](electron/wpf-shell.md). Since M.ORCH-T4578
+(2026-12-09) its window is the WPF kit's `WebShellWindow` showing the same React renderer as Electron, Tauri and MAUI, so
+the native XAML screens the features below first described are retired (removal is M.ORCH-T4594) and a story marked
+"won't do" was ended by that decision, not left out. Acceptance for the epic: the four frontends show the same
+state and call the same `cmd.*`, checked live as one (F26.9).
+- **F26.1 One .NET client of the hosts** — M.ORCH-T4334 — planned. Given a .NET frontend (Blazor, MAUI, the WPF shell),
+  when it reaches UiHost, then it does so through the one UI-framework-neutral library
+  `src\MindAttic.Orchestrator.Client` (protocol client and slice store, finding or starting UiHost, the `/term` stream,
+  the route grammar), with no second copy in any frontend.
+  - S26.1.1 Frontends share one protocol client — M.ORCH-T4348 — done.
+  - S26.1.2 .NET terminal stream over UiHost — M.ORCH-T4350 — done.
+  - S26.1.3 One route grammar in .NET — M.ORCH-T4352 — done.
+  - S26.1.4 The feature works as one — M.ORCH-T4414 — planned.
+- **F26.2 WPF shell foundations** — M.ORCH-T4339 — planned. Given the shell, when it starts, then it builds, finds or
+  starts UiHost, titles its window `MindAttic Orchestrator v{N} (WPF)`, shows the sidebar tree and one live CLI terminal,
+  and holds no Core, Daemon, Gateway, mesh or old WPF code.
+  - S26.2.1 WPF shell exists on paper — M.ORCH-T4353 — this task, M.ORCH-T4365 (E26, RELEASE.md, wpf-shell.md, AGENTS.md).
+  - S26.2.2 Shell builds, opens, connects — M.ORCH-T4354 — done.
+  - S26.2.3 Sidebar shows the login tree — M.ORCH-T4355 — done.
+  - S26.2.4 A CLI opens as a terminal — M.ORCH-T4357 — done.
+- **F26.3 Frame, menus, status bar, keys** — M.ORCH-T4340 — planned. Given the shell, when it runs, then it has
+  Electron's menu bar and commands, status bar and connection banner, panels as pages and modals, and keyboard shortcuts.
+  - S26.3.1 Menu bar and commands — M.ORCH-T4363 — done.
+  - S26.3.2 Status bar and connection state — M.ORCH-T4371 — done.
+  - S26.3.3 Panels as pages and modals — M.ORCH-T4381 — done.
+  - S26.3.4 Keyboard shortcuts — M.ORCH-T4382 — won't do (the renderer has them).
+  - S26.3.5 The feature works as one — M.ORCH-T4628 — planned.
+- **F26.4 Code area sidebar and tabs** — M.ORCH-T4341 — planned. Given the Code area, when it is open, then it shows
+  what Electron's shows around a CLI: login rows with usage and menus, the org strip, CLI rows with badges and presence,
+  other machines' sections, shared tree state, drag and drop, login tabs and the CLI tab strip, and the broadcast and
+  restore banners.
+  - S26.4.1 Login rows, menu, org strip — M.ORCH-T4383 — done.
+  - S26.4.2 CLI rows and tree state — M.ORCH-T4384 — done.
+  - S26.4.3 Other machines in the sidebar — M.ORCH-T4386 — done.
+  - S26.4.4 Login tabs and CLI tab strip — M.ORCH-T4388 — done.
+  - S26.4.5 Broadcast and restore banners — M.ORCH-T4390 — won't do (the renderer has them).
+  - S26.4.6 The feature works as one — M.ORCH-T4629 — planned.
+- **F26.5 Terminals and prompts** — M.ORCH-T4342 — done. Given a CLI in the shell, when it is used, then keys, copy,
+  paste, scroll, size ownership and reconnect work as in Electron.
+  - S26.5.1 Terminal input and size — M.ORCH-T4393 — done.
+  - S26.5.2 Usage under the terminal — M.ORCH-T4395 — won't do (the renderer has it).
+  - S26.5.3 Prompt queue and compose box — M.ORCH-T4397 — won't do (the renderer has it).
+  - S26.5.4 CLI or dashboard in own window — M.ORCH-T4399 — won't do here; the kit's secondary windows did it (M.ORCH-T4600).
+- **F26.6 Dashboard panels** — M.ORCH-T4344 — planned. Given the shell, when a panel opens, then every Electron panel
+  has its counterpart on the same slices and `cmd.*` calls: toasts, notices, inbox, notifications, assigned work, agents,
+  repos, plans, phases, live activity, host stats, pacing and allocation, the dashboard's queue and audit.
+  - S26.6.1 Notices, toasts, inbox, notifications — M.ORCH-T4401 — done.
+  - S26.6.2 Assigned work, agents and repos — M.ORCH-T4404 — done.
+  - S26.6.3 Plans and phases — M.ORCH-T4407 — won't do (the renderer has them).
+  - S26.6.4 Live activity and host stats — M.ORCH-T4413 — done.
+  - S26.6.5 Pacing and allocation — M.ORCH-T4424 — done.
+  - S26.6.6 Dashboard queue and audit — M.ORCH-T4426 — done.
+  - S26.6.7 The feature works as one — M.ORCH-T4630 — planned.
+- **F26.7 Dialogs, people and settings** — M.ORCH-T4345 — planned. Given the shell, when a dialog opens, then it has
+  Electron's: New CLI, Open Project, Discover Projects, Build Workspace, Welcome, the commit dialogs, User Management,
+  User Settings, Users, Organizations and billing, and settings and appearance that follow the shared preferences.
+  - S26.7.1 Starting work from the shell — M.ORCH-T4442 — done.
+  - S26.7.2 Committing projects — M.ORCH-T4443 — won't do (the renderer has it).
+  - S26.7.3 People, organizations, billing — M.ORCH-T4444 — done.
+  - S26.7.4 Settings and appearance — M.ORCH-T4446 — done.
+  - S26.7.5 The feature works as one — M.ORCH-T4631 — planned.
+- **F26.8 Tickets and Flow areas** — M.ORCH-T4346 — done. Given the shell, when the Tickets tab opens, then the nested
+  ticket tree shows with filters and working badges, as Electron's does.
+  - S26.8.1 Ticket tree — M.ORCH-T4448 — done.
+  - S26.8.2 Ticket map — M.ORCH-T4449 — won't do (the renderer has it).
+  - S26.8.3 Flow area — M.ORCH-T4450 — won't do (the renderer has it).
+- **F26.9 Desktop app that ships** — M.ORCH-T4347 — planned. Given the shell, when it is installed, then it behaves as a
+  desktop app (host instructions, presence, single instance, deep links, tray, desktop pin, timelapse, compact layout),
+  is built, versioned, installed and mesh-deployed beside the other three frontends, is measured by the stress harness,
+  documented, and checked live as one.
+  - S26.9.1 Native desktop behaviours — M.ORCH-T4452 — done.
+  - S26.9.2 Builds, versions, installs — M.ORCH-T4454 — done.
+  - S26.9.3 Measured with the others — M.ORCH-T4455 — planned.
+  - S26.9.4 Documented and checked as one — M.ORCH-T4456 — planned.
+
+## E25. The mesh without Tailscale — M.ORCH-T4343 — planned (1900)
 Owner goal 2026-12-08: the mesh between SnowCrash and Omni runs on the Orchestrator's own transport with no reliance on
 Tailscale: discovery, enrolment, NAT traversal (rendezvous and hole punch), relay fallback, encryption and deploy all
 work with Tailscale absent, and all four frontends (Electron, Tauri, MAUI, the WPF shell) deploy over it and act as one
@@ -655,6 +734,9 @@ Also outside it: **E25, the mesh without Tailscale** (M.ORCH-T4343, priority 190
 `MeshForbidTailscale` on and the `no-tailscale` doctor check ok on SnowCrash and Omni, all four frontends acting as one
 app over the mesh's own transport.
 
+Also outside it: **E26, the WPF shell** (M.ORCH-T4333, priority 1600, planned): ends with the shell, the fourth frontend,
+showing the shared renderer and checked live as one with Electron, Tauri and MAUI.
+
 Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
 1100, planned), the owner's top priority since 2026-12-04.
 
@@ -671,3 +753,4 @@ Outside that sequence and ahead of it in the queue: **E22, the mesh as one synch
 | 2026-12-06 | Standardized mesh epic E23 (M.ORCH-T3308) added with its eleven features and acceptance; section 6 lists the four contracts (node identity, repo pushed, CLI launch, overlay seam) | M.ORCH-T3313 |
 | 2026-12-07 | Electron desktop UI epic E24 (M.ORCH-T3575) added with its fifteen features and every story with acceptance, all unbuilt; design in docs/electron | M.ORCH-T3642 |
 | 2026-12-09 | Mesh without Tailscale epic E25 (M.ORCH-T4343) added with its eight features and acceptance; mesh-transport.md section 12 now ends with Tailscale forbidden, not kept as a fallback | M.ORCH-T4447 |
+| 2026-12-10 | WPF shell epic E26 (M.ORCH-T4333; E25 was taken by the mesh without Tailscale) added with its nine features and stories, done ones marked; the window is the shared renderer since M.ORCH-T4578 | M.ORCH-T4365 |
