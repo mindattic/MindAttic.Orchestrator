@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Term;
 
@@ -144,17 +145,10 @@ public static class TermPeerKeys
 
     private static void Update(string? directory, Func<TermPeerKeyFile, TermPeerKeyFile> change)
     {
-        using var mutex = new Mutex(false, @"Local\mindattic-orchestrator-peer-keys");
-        var owned = false;
-        try
-        {
-            try { owned = mutex.WaitOne(TimeSpan.FromSeconds(2)); }
-            catch (AbandonedMutexException) { owned = true; }
-            if (!owned) throw new IOException($"{KeysPath(directory)} is locked by another process; try again.");
-            if (!TryRead(directory, out var file)) throw new IOException($"{KeysPath(directory)} can't be read just now; try again.");
-            if (!TermMemberKeys.WriteAtomic(KeysPath(directory), JsonSerializer.Serialize(change(file ?? new TermPeerKeyFile()), Json)))
-                throw new IOException($"{KeysPath(directory)} couldn't be written.");
-        }
-        finally { if (owned) mutex.ReleaseMutex(); }
+        using var held = UserLock.TryAcquire("mindattic-orchestrator-peer-keys", TimeSpan.FromSeconds(2))
+            ?? throw new IOException($"{KeysPath(directory)} is locked by another process; try again.");
+        if (!TryRead(directory, out var file)) throw new IOException($"{KeysPath(directory)} can't be read just now; try again.");
+        if (!TermMemberKeys.WriteAtomic(KeysPath(directory), JsonSerializer.Serialize(change(file ?? new TermPeerKeyFile()), Json)))
+            throw new IOException($"{KeysPath(directory)} couldn't be written.");
     }
 }

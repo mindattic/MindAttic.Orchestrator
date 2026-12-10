@@ -1,4 +1,5 @@
 using System.Text;
+using MindAttic.Orchestrator.Platform.Ipc;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -168,26 +169,16 @@ public static class TermBroadcast
     /// couldn't be written.</summary>
     public static TermBroadcastSettings? Update(Func<TermBroadcastSettings, TermBroadcastSettings> change, string? directory = null)
     {
-        using var mutex = new Mutex(false, @"Local\mindattic-orchestrator-broadcast");
-        var owned = false;
-        try
-        {
-            try { owned = mutex.WaitOne(TimeSpan.FromSeconds(2)); }
-            catch (AbandonedMutexException) { owned = true; }
-            // Never a read-modify-write without the lock: another writer's change would be lost (bughunt 2026-10-27).
-            if (!owned) return null;
-            // A file that can't be read just now is never replaced by a change to the defaults (M.ORCH-T986).
-            TermBroadcastSettings now = new();
-            var read = false;
-            for (var attempt = 0; attempt < 5 && !(read = TryRead(directory, out now)); attempt++) Thread.Sleep(20 * (attempt + 1));
-            if (!read) return null;
-            var next = change(now);
-            return Write(next, directory) ? next : null;
-        }
-        finally
-        {
-            if (owned) mutex.ReleaseMutex();
-        }
+        // Never a read-modify-write without the lock: another writer's change would be lost (bughunt 2026-10-27).
+        using var held = UserLock.TryAcquire("mindattic-orchestrator-broadcast", TimeSpan.FromSeconds(2));
+        if (held is null) return null;
+        // A file that can't be read just now is never replaced by a change to the defaults (M.ORCH-T986).
+        TermBroadcastSettings now = new();
+        var read = false;
+        for (var attempt = 0; attempt < 5 && !(read = TryRead(directory, out now)); attempt++) Thread.Sleep(20 * (attempt + 1));
+        if (!read) return null;
+        var next = change(now);
+        return Write(next, directory) ? next : null;
     }
 
     private static bool Write(TermBroadcastSettings settings, string? directory)

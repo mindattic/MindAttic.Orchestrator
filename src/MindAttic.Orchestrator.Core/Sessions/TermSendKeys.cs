@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -319,7 +320,7 @@ public static partial class TermSendKeys
     /// with it too, M.ORCH-T3692).</summary>
     public static async Task<Stream> ConnectPipeAsync(string pipeName, CancellationToken ct)
     {
-        var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try
         {
             await pipe.ConnectAsync(ct).ConfigureAwait(false);

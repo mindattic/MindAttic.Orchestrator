@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Gateway;
 
@@ -282,7 +283,7 @@ internal sealed class NamedPipeConnector : IPipeConnector
     public async Task<Stream> ConnectAsync(TermSessionRecord session, CancellationToken ct)
     {
         var name = string.IsNullOrWhiteSpace(session.Pipe) ? TermProtocol.PipeName(session.Id) : session.Pipe;
-        var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var pipe = new NamedPipeClientStream(".", IpcPipes.Name(name), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

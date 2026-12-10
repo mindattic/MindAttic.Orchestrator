@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.TermHost;
 
@@ -27,6 +28,7 @@ internal static class HostPipes
     /// (unelevated) admin token never has. False when it can't be told.</summary>
     public static bool IsProcessElevated()
     {
+        if (!OperatingSystem.IsWindows()) return false;
         try
         {
             using var identity = WindowsIdentity.GetCurrent();
@@ -36,12 +38,13 @@ internal static class HostPipes
     }
 }
 
-/// <summary>Today's pipe, unchanged: .NET's <see cref="PipeOptions.CurrentUserOnly"/>, which gives the process token's owner
-/// SID read/write and makes it the owner.</summary>
+/// <summary>Today's pipe: .NET's <see cref="PipeOptions.CurrentUserOnly"/>, which gives the process token's owner SID read/write
+/// and makes it the owner. On macOS and Linux it is a socket in the owner-only pipes folder (<see cref="IpcPipes"/>), its file
+/// mode the owner's alone, and a client of another account is refused by its credentials (M.ORCH-T3950).</summary>
 internal sealed class CurrentUserPipeFactory : IHostPipeFactory
 {
     public NamedPipeServerStream Create(string pipeName, bool firstInstance) =>
-        new(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+        new(IpcPipes.Name(pipeName), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | (firstInstance ? PipeOptions.FirstPipeInstance : 0));
 }
 

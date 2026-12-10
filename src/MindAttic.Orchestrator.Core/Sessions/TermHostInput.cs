@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -47,7 +48,7 @@ internal static class TermHostInput
 
     private static async Task<Stream> ConnectAsync(string pipeName, CancellationToken ct)
     {
-        var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try
         {
             await pipe.ConnectAsync(ct).ConfigureAwait(false);

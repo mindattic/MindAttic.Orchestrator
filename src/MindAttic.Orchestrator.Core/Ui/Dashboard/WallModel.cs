@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Ui.Contract;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard;
 
@@ -177,7 +178,7 @@ public sealed class WallModel
         if (TermSessions.Get(tabId) is not { } record) return null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TermSendKeys.Timeout);
-        await using var pipe = new NamedPipeClientStream(".", string.IsNullOrWhiteSpace(record.Pipe) ? TermProtocol.PipeName(record.Id) : record.Pipe,
+        await using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(string.IsNullOrWhiteSpace(record.Pipe) ? TermProtocol.PipeName(record.Id) : record.Pipe),
             PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(limit.Token).ConfigureAwait(false);
         return await TermScreenText.RequestAsync(pipe, ViewerId, limit.Token).ConfigureAwait(false);

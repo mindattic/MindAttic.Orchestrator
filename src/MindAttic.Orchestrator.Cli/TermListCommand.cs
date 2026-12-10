@@ -5,6 +5,7 @@ using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 /// <summary><c>orchestrator term list [--json]</c> (M.ORCH-T4625): every headless CLI on this machine, each under its own TermHost,
 /// read from the session registry (<see cref="TermSessions"/>), which needs no frontend, no UiHost and no daemon running. It is how
@@ -68,7 +69,7 @@ internal sealed class TermScreenCommand : AsyncCommand<TermScreenCommand.Setting
         try
         {
             using var limit = new CancellationTokenSource(TermSendKeys.Timeout);
-            await using var pipe = new NamedPipeClientStream(".", string.IsNullOrWhiteSpace(session.Pipe) ? TermProtocol.PipeName(session.Id) : session.Pipe,
+            await using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(string.IsNullOrWhiteSpace(session.Pipe) ? TermProtocol.PipeName(session.Id) : session.Pipe),
                 PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await pipe.ConnectAsync(limit.Token);
             var viewer = TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"term-screen-{Environment.ProcessId}"));

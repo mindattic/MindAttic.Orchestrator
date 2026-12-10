@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Term;
 
@@ -219,19 +220,12 @@ public static class TermMemberKeys
     /// already guards against with a named cross-process mutex (bughunt 2026-10-27).</summary>
     private static void Update(string? directory, Func<TermMemberKeyFile, TermMemberKeyFile> change)
     {
-        using var mutex = new Mutex(false, @"Local\mindattic-orchestrator-member-keys");
-        var owned = false;
-        try
-        {
-            try { owned = mutex.WaitOne(TimeSpan.FromSeconds(2)); }
-            catch (AbandonedMutexException) { owned = true; }
-            if (!owned) throw new IOException($"{KeysPath(directory)} is locked by another process; try again.");
-            if (!TryRead(directory, out var file)) throw new IOException($"{KeysPath(directory)} can't be read just now; try again.");
-            var next = change(file ?? new TermMemberKeyFile());
-            if (!WriteAtomic(KeysPath(directory), JsonSerializer.Serialize(next, Json)))
-                throw new IOException($"{KeysPath(directory)} couldn't be written.");
-        }
-        finally { if (owned) mutex.ReleaseMutex(); }
+        using var held = UserLock.TryAcquire("mindattic-orchestrator-member-keys", TimeSpan.FromSeconds(2))
+            ?? throw new IOException($"{KeysPath(directory)} is locked by another process; try again.");
+        if (!TryRead(directory, out var file)) throw new IOException($"{KeysPath(directory)} can't be read just now; try again.");
+        var next = change(file ?? new TermMemberKeyFile());
+        if (!WriteAtomic(KeysPath(directory), JsonSerializer.Serialize(next, Json)))
+            throw new IOException($"{KeysPath(directory)} couldn't be written.");
     }
 
     internal static bool WriteAtomic(string path, string text)
