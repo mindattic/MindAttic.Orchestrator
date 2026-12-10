@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MindAttic.Orchestrator.Chats;
 using MindAttic.Orchestrator.Client.Hosting;
 
 namespace MindAttic.Orchestrator.Client.WebRelay;
@@ -12,13 +13,9 @@ namespace MindAttic.Orchestrator.Client.WebRelay;
 /// </summary>
 public sealed class ChatHostFinder(RelayHost host)
 {
-    public const string DiscoveryFileName = "chathost.json";
-    public const string TokenFileName = "chathost.token";
-    public const string ExeEnvVar = "MINDATTIC_CHATHOST_EXE";
-    public const string ExeName = "MindAttic.Orchestrator.ChatHost.exe";
-    public const string InstallFolder = "ChatHost";
-    public const string DevProject = "MindAttic.Orchestrator.ChatHost";
-    public const string DevScript = "chathost.cjs";
+    public const string DiscoveryFileName = ChatHostLaunches.DiscoveryFileName;
+    public const string TokenFileName = ChatHostLaunches.TokenFileName;
+    public const string ExeEnvVar = ChatHostLaunches.ExeEnvVar;
 
     public const string NotStarted = "ChatHost could not be started.";
     public const string NotFound = "ChatHost was not found.";
@@ -30,31 +27,9 @@ public sealed class ChatHostFinder(RelayHost host)
     private readonly object _gate = new();
     private Task<RelayHost.Live>? _starting;
 
-    /// <summary>One way to start ChatHost: <paramref name="File"/> must exist; <paramref name="Command"/> runs with <paramref name="Arguments"/>.</summary>
-    public sealed record Launch(string File, string Command, string Arguments);
-
-    /// <summary>
-    /// The ways to start ChatHost, in chatHost.ts's order: <c>MINDATTIC_CHATHOST_EXE</c> alone when set; else the installed
-    /// <c>..\ChatHost</c> beside the app's folder; then the ChatHost project's dev build above it, its exe and then
-    /// <c>node dist\chathost.cjs</c>.
-    /// </summary>
-    public static IReadOnlyList<Launch> Launches(string appFolder, string? fromEnvironment)
-    {
-        static Launch Exe(string file) => new(file, file, "");
-        if (!string.IsNullOrWhiteSpace(fromEnvironment)) return [Exe(Path.GetFullPath(fromEnvironment, appFolder))];
-
-        var launches = new List<Launch> { Exe(Path.GetFullPath(Path.Combine(appFolder, "..", InstallFolder, ExeName))) };
-        for (var folder = Directory.GetParent(appFolder); folder is not null; folder = folder.Parent)
-        {
-            var dist = Path.Combine(folder.FullName, DevProject, "dist");
-            if (!Directory.Exists(dist)) continue;
-            launches.Add(Exe(Path.Combine(dist, ExeName)));
-            var script = Path.Combine(dist, DevScript);
-            launches.Add(new Launch(script, "node", $"\"{script}\""));
-            break;
-        }
-        return launches;
-    }
+    /// <summary>The ways to start ChatHost: <see cref="ChatHostLaunches.Of"/>, the one copy UiHost shares (M.ORCH-T4720).</summary>
+    public static IReadOnlyList<ChatHostLaunches.Launch> Launches(string appFolder, string? fromEnvironment) =>
+        ChatHostLaunches.Of(appFolder, fromEnvironment);
 
     /// <summary>The live ChatHost, else one started and waited for; concurrent calls share one start. Throws <see cref="RelayException"/>.</summary>
     internal async Task<RelayHost.Live> FindOrStartAsync(CancellationToken cancel)
@@ -77,9 +52,8 @@ public sealed class ChatHostFinder(RelayHost host)
 
     private async Task<RelayHost.Live> StartAsync()
     {
-        var launches = Launches(AppContext.BaseDirectory, Environment.GetEnvironmentVariable(ExeEnvVar));
-        var launch = launches.FirstOrDefault(l => File.Exists(l.File))
-            ?? throw new RelayException($"{NotFound} Searched: {string.Join("; ", launches.Select(l => l.File))}");
+        var (found, launches) = ChatHostLaunches.ForThisProcess();
+        var launch = found ?? throw new RelayException($"{NotFound} Searched: {string.Join("; ", launches.Select(l => l.File))}");
         var start = new ProcessStartInfo(launch.Command, launch.Arguments)
         {
             UseShellExecute = false,

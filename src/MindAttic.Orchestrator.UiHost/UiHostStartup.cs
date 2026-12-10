@@ -102,6 +102,7 @@ public static class UiHostStartup
             NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), link.CreateAsync);
             return link;
         });
+        builder.Services.AddHostedService<Chats.ChatHostStarter>();
         builder.Services.AddHostedService(services => services.GetRequiredService<Chats.ChatHostLink>());
         builder.Services.AddSingleton(services =>
         {

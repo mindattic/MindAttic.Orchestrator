@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- M.ORCH-T4185: the generated contract types, linked from where the generator writes them (src/MindAttic.Orchestrator.Contract). One source, never a copy. -->
     <Compile Include="..\MindAttic.Orchestrator.Core\Ui\Contract\Orchestrator.Contract.g.cs" Link="Contract\Orchestrator.Contract.g.cs" />
+    <!-- M.ORCH-T4720: where ChatHost is started from, the one copy UiHost uses too. -->
+    <Compile Include="..\MindAttic.Orchestrator.Core\Chats\ChatHostLaunches.cs" Link="Chats\ChatHostLaunches.cs" />
   </ItemGroup>
 
   <ItemGroup>
