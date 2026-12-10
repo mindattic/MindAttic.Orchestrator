@@ -1,15 +1,19 @@
 import { Button, Checkbox, Combo, FormRow, Modal, Radio, RadioGroup, Select, toast } from "@mindattic/electron-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { openRoute } from "../app/routes";
 import "./dialogs.css";
 import { host } from "../host";
 import { listedShells } from "../hostInfo";
 import {
+  chatIdsOn,
   defaultPeerLogin,
   formProblem,
   isApiKey,
   loginChoices,
   loginProblem,
   modelsFor,
+  newChatOn,
+  newChatWaitMs,
   newCliParams,
   peerFormProblem,
   peerLoginProblem,
@@ -37,10 +41,51 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-/** Mounts the New CLI dialog while it's open; rendered once inside the shell (a status item, so it has the host's context). */
+let chatsStarted = 0;
+
+/** A chat Start opened, waited for: which Start it was, its login and the chats open on that login before Start. */
+interface PendingChat {
+  readonly start: number;
+  readonly login: string;
+  readonly before: ReadonlySet<string>;
+}
+
+/**
+ * Mounts the New CLI dialog while it's open; rendered once inside the shell (a status item, so it has the host's context). It
+ * outlives the dialog, so it also waits for a chat Start opened and shows its page once listed (M.ORCH-T4699).
+ */
 export function NewCliDialogHost() {
   const isOpen = useSyncExternalStore(subscribe, () => open);
-  return isOpen ? <NewCliDialog onClose={() => { setOpen(false); }} /> : null;
+  const [pending, setPending] = useState<PendingChat>();
+  const done = useCallback(() => { setPending(undefined); }, []);
+  return (
+    <>
+      {isOpen && <NewCliDialog onClose={() => { setOpen(false); }} onChatStarted={setPending} />}
+      {pending && <NewChatOpener key={pending.start} pending={pending} onDone={done} />}
+    </>
+  );
+}
+
+/** Opens the chat `pending` waits for once the chats slice lists it, or says it didn't show within newChatWaitMs. */
+function NewChatOpener({ pending, onDone }: { readonly pending: PendingChat; readonly onDone: () => void }) {
+  const chats = host.useHostState("chats")?.chats;
+  const chat = chats ? newChatOn(chats, pending.login, pending.before) : undefined;
+
+  useEffect(() => {
+    if (!chat) return;
+    openRoute({ kind: "cli", tabId: chat.chatId });
+    onDone();
+  }, [chat, onDone]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      toast({ kind: "warning", message: "The chat was started but didn't show up; ChatHost may still be opening it." });
+      onDone();
+    }, newChatWaitMs);
+    return () => { clearTimeout(timer); };
+  }, [onDone]);
+
+  return null;
 }
 
 const noPicks: NewCliPicks = { repo: "", kind: "terminal", elevated: false };
@@ -52,9 +97,16 @@ const noPicks: NewCliPicks = { repo: "", kind: "terminal", elevated: false };
  * the CLI there, on a login signed in there, and it shows in that machine's sidebar section (M.ORCH-T4038). Off Windows a
  * TermHost shell can be picked in place of a provider, on this machine only (M.ORCH-T4663).
  */
-export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
+export function NewCliDialog({
+  onClose,
+  onChatStarted,
+}: {
+  readonly onClose: () => void;
+  readonly onChatStarted?: (pending: PendingChat) => void;
+}) {
   const logins = loginChoices(host.useHostState("logins")?.logins ?? []);
   const repos = host.useHostState("repos")?.repos ?? [];
+  const chats = host.useHostState("chats")?.chats ?? [];
   const peers = peerMachines(host.useHostState("sidebar")?.machines ?? []);
   const shells = listedShells(host.useHostState("host.info"));
   const providersCall = host.useHostCall("cmd.cli.providers");
@@ -90,8 +142,13 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
       }));
   const submit = async () => {
     if (problem || start.loading) return;
+    const chat = form.kind === "chat" && !peer;
+    const before = chatIdsOn(chats, form.login);
     const started = await start.call(newCliParams(form));
-    if (started) {
+    if (started && chat) {
+      onChatStarted?.({ start: ++chatsStarted, login: form.login, before });
+      onClose();
+    } else if (started) {
       toast({
         kind: "success",
         message: peer

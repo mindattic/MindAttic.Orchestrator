@@ -9,6 +9,7 @@ export type NewCliParams = ParamsOf<typeof contract, "cmd.cli.new">;
 export type CliPageKind = NonNullable<NewCliParams["kind"]>;
 export type MeshMachine = StateOf<typeof contract, "sidebar">["machines"][number];
 export type PeerLogin = MeshMachine["logins"][number];
+export type ChatRow = StateOf<typeof contract, "chats">["chats"][number];
 
 /** The API key's person (Core's ApiKeyPerson.Email): offered, never picked for anyone. */
 export const apiKeyEmail = "api-key@mindattic.vault";
@@ -149,3 +150,17 @@ export function newCliParams(form: NewCliForm): NewCliParams {
   if (form.machine) params.machine = form.machine;
   return params;
 }
+
+/** How long a chat New CLI waits for its chat to show in the chats slice before saying it didn't (M.ORCH-T4699). */
+export const newChatWaitMs = 15_000;
+
+/** The login a chat opened for `login` is listed under: ChatHost's "" for the API key, else the email (M.ORCH-T4059). */
+const chatLoginOf = (login: string): string => (isApiKey(login) ? "" : login.toLowerCase());
+
+/** The ids of the chats open on `login` now: taken before Start, so the one Start opens is the id not among them. */
+export const chatIdsOn = (chats: readonly ChatRow[], login: string): ReadonlySet<string> =>
+  new Set(chats.filter((c) => c.login.toLowerCase() === chatLoginOf(login)).map((c) => c.chatId));
+
+/** The chat Start opened on `login`: the first on that login whose id wasn't in `before`, else undefined while none is listed yet. */
+export const newChatOn = (chats: readonly ChatRow[], login: string, before: ReadonlySet<string>): ChatRow | undefined =>
+  chats.find((c) => c.login.toLowerCase() === chatLoginOf(login) && !before.has(c.chatId));
