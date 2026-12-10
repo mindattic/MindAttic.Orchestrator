@@ -2,7 +2,7 @@ namespace MindAttic.Orchestrator.Platform.Services;
 
 /// <summary>
 /// Background services and starts at logon (M.ORCH-T3957; docs/electron/cross-platform.md, section Plan). Windows uses the per-user
-/// Run key and scheduled tasks (<see cref="WindowsScheduledTasks"/>); macOS gets a launchd LaunchAgent (M.ORCH-T3971) and Linux a
+/// Run key and scheduled tasks (<see cref="WindowsScheduledTasks"/>); macOS a launchd agent (<see cref="MacLaunchd"/>, M.ORCH-T3971) and Linux a
 /// <c>systemd --user</c> unit (M.ORCH-T3972). A logon start is named, so installing it again replaces it.
 /// </summary>
 public interface IServiceInstaller
@@ -38,13 +38,14 @@ public static class ServiceInstaller
     /// <summary>The installer for this OS. <see cref="Platform.Supports{T}"/> says whether there is one yet.</summary>
     public static IServiceInstaller Current => Platform.Get<IServiceInstaller>();
 
-    /// <summary>Whether this OS has an installer yet (macOS gets its own in M.ORCH-T3971).</summary>
+    /// <summary>Whether this OS has an installer.</summary>
     public static bool Available => Platform.Supports<IServiceInstaller>();
 
     internal static void RegisterDefaults()
     {
         if (OperatingSystem.IsWindows()) Platform.Register<IServiceInstaller>(OsKind.Windows, CreateWindows);
         Platform.Register<IServiceInstaller>(OsKind.Linux, () => new LinuxSystemd());
+        Platform.Register<IServiceInstaller>(OsKind.MacOs, () => new MacLaunchd());
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
