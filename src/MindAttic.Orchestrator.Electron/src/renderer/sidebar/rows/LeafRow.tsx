@@ -73,6 +73,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
   switch (row.kind) {
     case "cli": {
       const status = tabStatusOf(row.cli.status);
+      const peerChat = !row.machine.isThis && row.cli.kind === "chat";
       const icon = status ? (
         <Badge kind={tabStatusKind(status)} />
       ) : (
@@ -81,7 +82,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
       const trailing = (
         <>
           <CliMarks tabId={row.cli.tabId} />
-          {!row.machine.isThis && <PeerStop machine={row.machine} cli={row.cli} />}
+          {!row.machine.isThis && !peerChat && <PeerStop machine={row.machine} cli={row.cli} />}
         </>
       );
       return (
@@ -89,7 +90,14 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
           elbow={row.elbow}
           icon={icon}
           label={row.cli.title}
-          title={row.machine.isThis ? undefined : `Open ${row.cli.title} on ${row.machine.name} here`}
+          title={
+            row.machine.isThis
+              ? undefined
+              : peerChat
+                ? `${row.cli.title} is a chat on ${row.machine.name}; it opens there`
+                : `Open ${row.cli.title} on ${row.machine.name} here`
+          }
+          className={peerChat ? "orch-sidebar-row--dim" : undefined}
           trailing={trailing}
         />
       );

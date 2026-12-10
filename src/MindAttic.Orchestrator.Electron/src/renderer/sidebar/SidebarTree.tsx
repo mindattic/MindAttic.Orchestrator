@@ -135,7 +135,8 @@ export function SidebarTree() {
     const row = key === undefined ? undefined : rowOfKey(nodes, key);
     if (row?.kind === "cli") {
       if (row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
-      else void openPeer(row.machine, row.cli);
+      // Another machine's chat (M.ORCH-T4731) only shows: opening one here needs its chat relayed over the mesh (M.ORCH-T4732).
+      else if (row.cli.kind !== "chat") void openPeer(row.machine, row.cli);
     }
     if (row?.kind === "chat") openRoute({ kind: "cli", tabId: row.chat.chatId });
     if (row?.kind === "add" && row.login.canAdd) {
