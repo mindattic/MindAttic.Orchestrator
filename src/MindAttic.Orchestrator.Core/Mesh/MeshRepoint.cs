@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
@@ -10,7 +11,8 @@ namespace MindAttic.Orchestrator.Mesh;
 /// timeouts and application name; only the address changes, spelled as setup-node writes it (<c>tcp:&lt;tailnet IP&gt;,&lt;port&gt;</c>).
 /// The password stays sealed in <c>sql-login.json</c>. The old server's pinned certificate can't match the new server, so the pin
 /// is replaced by the new server's certificate when one is given, and otherwise cleared (encrypted, not yet verified) until
-/// setup-node.ps1 or <c>orchestrator mesh tls --apply</c> pins it.
+/// setup-node.ps1 or <c>orchestrator mesh tls --apply</c> pins it. <see cref="Tunnel"/> instead points both at this machine's
+/// db tunnel (M.ORCH-T4516), keeping the pin.
 /// </summary>
 public static class MeshRepoint
 {
@@ -34,28 +36,75 @@ public static class MeshRepoint
         return b.ConnectionString;
     }
 
+    /// <summary>Where the db tunnel listens on every member (M.ORCH-T4510): loopback only.</summary>
+    public const string TunnelAddress = "127.0.0.1";
+
+    /// <summary><paramref name="connection"/> pointed at this machine's db tunnel, <c>tcp:127.0.0.1,&lt;port&gt;</c> (M.ORCH-T4516).
+    /// Encryption, the pinned certificate and the login are kept; the certificate's name is still checked, against
+    /// <c>Host Name In Certificate</c>: the one it names already, else the old address when that is a name, else
+    /// <paramref name="server"/>.</summary>
+    public static string Tunnel(string connection, int port, string? server)
+    {
+        var b = new SqlConnectionStringBuilder(connection);
+        if (string.IsNullOrWhiteSpace(b.HostNameInCertificate))
+        {
+            var host = MeshDoctor.DataSourceHost(connection);
+            var name = host is { Length: > 0 } && !IPAddress.TryParse(host, out _) && !string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+                ? host : server;
+            if (name is { Length: > 0 }) b.HostNameInCertificate = name;
+        }
+        b.DataSource = $"tcp:{TunnelAddress},{port}";
+        return b.ConnectionString;
+    }
+
+    /// <summary>The <c>Server</c> the mesh file at <paramref name="file"/> names (setup-node writes it), or null.</summary>
+    public static string? ServerOf(string file)
+    {
+        try { return File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject root && root["Server"] is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim() is { Length: > 0 } t ? t : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
     /// <summary>The JSON <paramref name="json"/> with its <c>SqlServer</c> connection retargeted; with
     /// <paramref name="server"/>, its <c>Server</c> and <c>ServerAddress</c> (the mesh file's) set too. Null when it holds no
     /// connection or nothing changed.</summary>
-    public static string? Rewrite(string json, string address, string? certFile, string? server = null)
+    public static string? Rewrite(string json, string address, string? certFile, string? server = null) =>
+        Edit(json, connection => Retarget(connection, address, certFile), root =>
+        {
+            if (server is not { Length: > 0 }) return;
+            root["Server"] = server;
+            root["ServerAddress"] = address;
+        });
+
+    /// <summary>The JSON <paramref name="json"/> with its <c>SqlServer</c> connection through the db tunnel (<see cref="Tunnel"/>);
+    /// a <c>ServerAddress</c> (the mesh file's) becomes the tunnel's address. Null when it holds no connection or nothing changed.</summary>
+    public static string? RewriteTunnel(string json, int port, string? server) =>
+        Edit(json, connection => Tunnel(connection, port, server), root =>
+        {
+            if (root.ContainsKey("ServerAddress")) root["ServerAddress"] = TunnelAddress;
+        });
+
+    private static string? Edit(string json, Func<string, string> retarget, Action<JsonObject> more)
     {
         if (JsonNode.Parse(json) is not JsonObject root || root["SqlServer"]?.GetValue<string>() is not { Length: > 0 } connection) return null;
         var before = root.ToJsonString();
-        root["SqlServer"] = Retarget(connection, address, certFile);
-        if (server is { Length: > 0 })
-        {
-            root["Server"] = server;
-            root["ServerAddress"] = address;
-        }
+        root["SqlServer"] = retarget(connection);
+        more(root);
         var after = root.ToJsonString();
         return after == before ? null : root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
     /// <summary>Rewrites the file at <paramref name="file"/> as <see cref="Rewrite"/> says (written whole, then moved into place);
     /// true when it changed. A missing file or one with no connection is left alone.</summary>
-    public static bool RewriteFile(string file, string address, string? certFile, string? server = null)
+    public static bool RewriteFile(string file, string address, string? certFile, string? server = null) =>
+        Replace(file, json => Rewrite(json, address, certFile, server));
+
+    /// <summary>Rewrites the file at <paramref name="file"/> as <see cref="RewriteTunnel"/> says; true when it changed.</summary>
+    public static bool RewriteFileTunnel(string file, int port, string? server) =>
+        Replace(file, json => RewriteTunnel(json, port, server));
+
+    private static bool Replace(string file, Func<string, string?> rewrite)
     {
-        if (!File.Exists(file) || Rewrite(File.ReadAllText(file), address, certFile, server) is not { } text) return false;
+        if (!File.Exists(file) || rewrite(File.ReadAllText(file)) is not { } text) return false;
         var temp = file + ".tmp";
         File.WriteAllText(temp, text);
         File.Move(temp, file, overwrite: true);
