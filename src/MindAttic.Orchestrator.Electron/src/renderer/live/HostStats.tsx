@@ -22,7 +22,7 @@ import {
 const percentText = (value: number) => `${value.toFixed(0)}%`;
 
 /** One bar row of the Resources block: a label, a bar in its band's tone and the text after it. */
-function BarRow({ label, used, text, textTone = "muted", title }: {
+export function BarRow({ label, used, text, textTone = "muted", title }: {
   readonly label: string;
   readonly used: number | null;
   readonly text: string;

@@ -4,6 +4,7 @@ import { host } from "../host";
 import { CliTable } from "./CliTable";
 import { FlowGraph } from "./FlowGraph";
 import { flowLayout, type FlowHealthSlice } from "./flowLayout";
+import { ResourceStrip } from "./ResourceStrip";
 import "./flow.css";
 
 /** The `flow.health` slice; undefined until UiHost publishes it (M.ORCH-T4702), so every line is drawn neutral. */
@@ -25,7 +26,7 @@ function usePageVisible(): boolean {
 }
 
 /**
- * The Flow area's graph (M.ORCH-T3967) and its table of open CLIs (M.ORCH-T3981) over `flow.topology` and
+ * The Flow area's resource strip (M.ORCH-T3979), its graph (M.ORCH-T3967) and its table of open CLIs (M.ORCH-T3981) over `flow.topology` and
  * `flow.metrics`. The area isn't kept alive, so it is subscribed to `flow.metrics` (and UiHost samples) only while the
  * Flow tab shows.
  */
@@ -53,6 +54,7 @@ export function FlowArea() {
 
   return (
     <>
+      <ResourceStrip />
       <div className="orch-flow__frame" ref={frame} data-testid="flow-graph">
         {layout.columns.length === 0 ? (
           <EmptyState
