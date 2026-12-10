@@ -60,6 +60,7 @@ web APIs (`fetch`, `navigator.clipboard`, `localStorage`, DOM drag and drop). Ev
 |---|---|---|---|---|
 | Electron desktop | yes: `src/main/index.ts` (`createApp` from `@mindattic/electron-main`), `src/preload/index.ts` (the kit preload, `window.mindattic`) | a sandboxed `BrowserWindow` | Electron IPC to main, which relays to UiHost's loopback socket (kit `socketRelay`, renderer side `ipcTransport`) | main only (architecture.md section 3) |
 | Tauri desktop | yes: `src/MindAttic.Orchestrator.Tauri` (`src/main.tsx` on the same renderer, `src-tauri/src/lib.rs`); its `ShellApi` is the Tauri kit's `tauriShell` (`@mindattic/tauri-shell`) with deep links added by `src/tauriDeepLinks.ts` (M.ORCH-T4171), on the kit's `builder(Options)` (`mindattic_tauri_main`) | the system webview (WebView2 on Windows) in a Tauri 2 window | Tauri commands and a channel to the Rust shell, which relays to UiHost's loopback socket (`src-tauri/src/relay.rs`, page side `src/tauriTransport.ts`, M.ORCH-T4168); `/term` goes through it too (M.ORCH-T4170); both are the app's own until the Tauri kit ships a bridge and streams (M.ORCH-T4358, M.ORCH-T4364). No `/chat`: ChatHost reaches UiHost itself, as in Electron (M.ORCH-T4178) | the Rust shell only: the Tauri kit's `Backends` (`mindattic_tauri_main`, named in `src-tauri/src/lib.rs`) reads it from the discovery folder, again before each relay connect so a UiHost that took over is followed, or makes it when it starts UiHost (M.ORCH-T4599), and the relay adds it to `session.hello` |
+| WPF shell | yes: `src/MindAttic.Orchestrator.WpfShell` (`App.xaml.cs` opens the WPF kit's `WebShellWindow` on the bundle from `src/MindAttic.Orchestrator.WebView`, M.ORCH-T4588); its `ShellApi` is the WebView2 kit's `webview2Shell` (`@mindattic/webview2-shell`) and its own verbs and streams are `OrchestratorWebShell.Register` (`src/MindAttic.Orchestrator.WebShell`, M.ORCH-T4585) | WebView2 in a frameless WPF window, the bundle served from `renderer\` on a virtual host | the kit's WebView2 channel to the host, whose `bridge`, `term` and `chat` streams relay to UiHost's `/ui` and `/term` and to ChatHost (`BridgeRelay`, `ChatHostFinder`; M.ORCH-T4585, M.ORCH-T4719); page side `webviewTransport.ts`, `webviewStreams.ts`, `webviewBridge.ts` | the host only: `Hosting/ShellHost.cs` over the Client's `HostConnection` reads it when it finds or starts UiHost, and the relays add it; the page never sees it |
 | Browser | parked (M.ORCH-T3826, T3820); **proposal** | a tab, served by the Gateway | a direct WebSocket to the Gateway, which relays to UiHost and ChatHost on that node | the Gateway; the page holds a short-lived session token (section 4) |
 | Mobile | parked (M.ORCH-T3827); design is M.ORCH-T3998; **proposal** | a native app's web view | the same direct WebSocket to the Gateway as the browser | the app's secure storage keeps the paired-device key, never a host token |
 
@@ -80,8 +81,8 @@ the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the syst
 
 **State at v1101 (live sweeps of 2026-12-08; no test suite was run on this work).**
 
-- Window title. All three frontends read `MindAttic Orchestrator v{N} ({Platform})`: N is the version UiHost reports,
-  each shell supplies its name (`Electron`, `Tauri`, `MAUI`). `mountOrchestrator` takes `title { platform, apply }`;
+- Window title. All four frontends read `MindAttic Orchestrator v{N} ({Platform})`: N is the version UiHost reports,
+  each shell supplies its name (`Electron`, `Tauri`, `WPF`, `MAUI`). `mountOrchestrator` takes `title { platform, apply }`;
   Tauri's `apply` is `getCurrentWindow().setTitle` (M.ORCH-T4299, 5418ec0f).
 - Electron. All 32 routes show content or a proper empty state with no console errors (M.ORCH-T4313, M.ORCH-T4321).
   Fixed in those sweeps: the presence report flood (36eb2a40), command table ordering (13ab3568), the page scrollbar,
@@ -103,6 +104,16 @@ the one exe to `src-tauri/target/flat`: no installer, no bundled hosts, the syst
   orchestrator:// links route, the start's and each a second start hands over (M.ORCH-T4171); the app registers itself
   for them and at login only while `MINDATTIC_ORCHESTRATOR_TAURI_DEFAULT_UI` is on (M.ORCH-T4177). Open: M.ORCH-T4328,
   About shows "Electron Unknown" (kit).
+- WPF shell (read from the code and the git log to M.ORCH-T4719; no test suite was run). The window is the WPF kit's
+  WebShellWindow on the shared renderer bundle, registered as Platform `WPF`, so its routes are Electron's (M.ORCH-T4588);
+  the title reads `MindAttic Orchestrator v{N} (WPF)` in the window and the in-page title bar (M.ORCH-T4611). Built in the
+  host: Open in own window, and closing the main window leaves those open (M.ORCH-T4600, M.ORCH-T4609); a later launch's
+  route or orchestrator:// link opens in the page (M.ORCH-T4601); its own WebView2 user data folder (M.ORCH-T4606); the
+  page's clipboard reads granted and zoom left to the page's own keys (M.ORCH-T4590); a dropped file's path through
+  `dropped_paths` (M.ORCH-T4607); WPF's tray menu, hiding to the tray on close or minimize (M.ORCH-T4531); the chat
+  pages' `chat` stream to ChatHost (M.ORCH-T4719); its own exe icon (M.ORCH-T4651). Not built: native application
+  menus and global shortcuts (the kit reports them off), a second launch's other arguments (`--quickload-all`, capture,
+  replica) and the tray's restart error balloon. The retired native screens are still in the folder until M.ORCH-T4594.
 - MAUI. The window is the MAUI kit's WebShellWindow on the shared renderer bundle (`src/MindAttic.Orchestrator.WebView`,
   copied to `renderer\`), with `MindAttic.Orchestrator.WebShell.WinUI` (the WebShell sources built against WinUI's
   WebView2) registered as Platform `MAUI`, as the WPF shell does (M.ORCH-T4589). Not yet like Electron: Open in own
@@ -157,6 +168,13 @@ to hide what the shell lacks; none of them checks which shell it is in.
 | `globalShortcuts` | on | off | off | shortcut rows with `global` scope |
 | `nativeNotifications` | on once kit gap K5 is closed | on after the person allows it | on | the notification sound and "notify me" options fall back to toasts |
 | `fileDrop` | on | on (contents only) | off | drop targets |
+
+**What the WPF shell reports.** The WebView2 kit's `shell_capabilities` (`WebShellHost` in
+`MindAttic.Components.WebView2.Host`): `windowControls`, `fileDialogs`, `deepLinks`, `zoom`, `secondaryWindows` and
+`notifications` (Windows toasts, the shell being built for `net10.0-windows10.0.19041.0`) on; `nativeMenus`,
+`globalShortcuts` and `droppedFilePaths` off. The Orchestrator's own `native_capabilities` (`OrchestratorWebShell`):
+`hostInstructions`, `desktopPin`, `timelapse`, `adminShell`, `appBuild` and `droppedPaths` on, and `trayDaemon` on
+because the shell has a tray. The MAUI app registers the same `OrchestratorWebShell`.
 
 A flag is a fact about the shell, not a setting; the person does not change it. A shell that gains a feature turns its
 flag on, and nothing in the pages changes.
