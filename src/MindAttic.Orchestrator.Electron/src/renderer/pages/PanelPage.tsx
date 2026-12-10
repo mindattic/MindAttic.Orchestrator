@@ -15,6 +15,7 @@ import { PhasesView } from "../plans/PhasesView";
 import { PlansModal } from "../plans/PlansModal";
 import { PromptQueuePanel } from "../prompts/PromptQueuePanel";
 import { GuardPanel } from "../selfmanage/GuardPanel";
+import { UnattendedPage } from "../selfmanage/UnattendedPage";
 import { AgentsPanel } from "../work/AgentsPanel";
 import { AssignedPanel } from "../work/AssignedPanel";
 import { RepoTiles } from "../work/RepoTiles";
@@ -41,6 +42,7 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   dashboard: DashboardWindow,
   pacing: PacingPanel,
   guard: GuardPanel,
+  unattended: UnattendedPage,
   wall: TeamWall,
 };
 

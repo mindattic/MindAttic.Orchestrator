@@ -274,6 +274,7 @@ export const menus: readonly MenuContribution[] = [
     panelItem("orgs", "Organizations and billing…"),
     panelItem("pacing", "Pacing and allocation…"),
     panelItem("guard", "Memory guard…"),
+    panelItem("unattended", "Unattended…"),
     {
       id: "orchestrator.project.settings",
       label: "Project settings",
