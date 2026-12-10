@@ -80,6 +80,12 @@ public sealed class UnixSignal(string folder) : ILocalSignal
         return new Listener(socket, stop, path);
     }
 
+    public IDisposable ListenLatched(string name, Action onSignal)
+    {
+        var fired = 0;
+        return Listen(name, () => { if (Interlocked.Exchange(ref fired, 1) == 0) onSignal(); });
+    }
+
     private static async Task AcceptAsync(Socket socket, Action onSignal, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)

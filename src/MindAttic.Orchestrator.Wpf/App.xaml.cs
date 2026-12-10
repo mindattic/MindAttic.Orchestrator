@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using MindAttic.Components.Wpf.Controls;
+using MindAttic.Orchestrator.Platform.Ipc;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
@@ -23,7 +24,7 @@ public partial class App : Application
     static App() => MaToolTips.KeepOpen();
 
     private DaemonHost? daemonHost;
-    private EventWaitHandle? exitSignal;
+    private IDisposable? exitSignal;
     private SingleInstance? instance;
     private IDisposable? highContrast;
     private Tray? tray;
@@ -277,13 +278,12 @@ public partial class App : Application
         if ((startRepo ?? WelcomeWindow.CreatedRepo) is { } repoToStart) _ = ((MainWindow)MainWindow).StartRepoAsync(repoToStart);
         if (showTarget is not null) _ = ((MainWindow)MainWindow).ShowAsync(showTarget);
         // An upgrade asks this dashboard to exit here (it may be minimized, or behind other windows).
-        exitSignal = new EventWaitHandle(false, EventResetMode.ManualReset, Installer.DashboardExitEvent(Environment.ProcessId));
         // An upgrade restarting it isn't a clean exit: its tabs are offered back when the new build starts (M.ORCH-T862).
-        ThreadPool.RegisterWaitForSingleObject(exitSignal, (_, _) =>
+        exitSignal = LocalSignal.Current.ListenLatched(Installer.DashboardExitEvent(Environment.ProcessId), () =>
         {
             try { Dispatcher.BeginInvoke(() => { SessionRestore.Exit(clean: false, "upgrade"); Shutdown(); }); }
             catch (Exception ex) { log.Error(ex, "Exit signal failed"); }
-        }, null, Timeout.Infinite, executeOnlyOnce: true);
+        });
     }
 
     /// <summary>This process is the dashboard (not the daemon or an install run): it writes the session-restore file.</summary>

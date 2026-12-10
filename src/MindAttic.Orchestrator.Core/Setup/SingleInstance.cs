@@ -25,20 +25,19 @@ public sealed partial class SingleInstance : IDisposable
     private static readonly TimeSpan PipeConnectTimeout = TimeSpan.FromSeconds(3);
 
     private readonly Mutex mutex;
-    private readonly EventWaitHandle show;
+    private readonly IDisposable show;
     private readonly Thread owner;
     private readonly CancellationTokenSource stop = new();
     private readonly object gate = new();
     private readonly Queue<IReadOnlyList<string>> early = new(); // handed over before anyone listened
     private Action<IReadOnlyList<string>>? handler;
-    private RegisteredWaitHandle? registration;
 
     private SingleInstance(Mutex mutex, string name)
     {
         this.mutex = mutex;
         owner = Thread.CurrentThread;
-        // Named events are Windows' own (M.ORCH-T4646): elsewhere a later launch comes through the hand-off pipe alone.
-        show = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent(name)) : new EventWaitHandle(false, EventResetMode.AutoReset);
+        // A plain "come forward" (M.ORCH-T4766: the named event on Windows, a socket elsewhere) is an empty hand-off.
+        show = LocalSignal.Current.Listen(ShowEvent(name), () => Deliver([]));
         // Listening from the start: a hand-off that arrives while the window is still opening waits for OnShowRequested.
         _ = ListenAsync(PipeName(name), stop.Token);
     }
@@ -95,7 +94,6 @@ public sealed partial class SingleInstance : IDisposable
             waiting = [.. early];
             early.Clear();
         }
-        registration = ThreadPool.RegisterWaitForSingleObject(this.show, (_, _) => Guarded(show, []), null, Timeout.Infinite, executeOnlyOnce: false);
         foreach (var args in waiting) ThreadPool.QueueUserWorkItem(_ => Guarded(show, args));
     }
 
@@ -117,9 +115,8 @@ public sealed partial class SingleInstance : IDisposable
     /// running, or it couldn't be reached.</summary>
     public static bool TryHandOff(string name, IReadOnlyList<string> args)
     {
-        if (!OperatingSystem.IsWindows()) return args.Count > 0 && TrySend(name, args);
-        if (args.Count == 0 || !EventWaitHandle.TryOpenExisting(ShowEvent(name), out var show)) return false;
-        using (show) return TrySend(name, args);
+        if (args.Count == 0 || !LocalSignal.Current.Exists(ShowEvent(name))) return false;
+        return TrySend(name, args);
     }
 
     /// <summary><see cref="TryHandOff(string, IReadOnlyList{string})"/> to the instance running in Windows session
@@ -128,20 +125,18 @@ public sealed partial class SingleInstance : IDisposable
     public static bool TryHandOff(string name, IReadOnlyList<string> args, int sessionId)
     {
         if (!OperatingSystem.IsWindows() || sessionId == CurrentSessionId()) return TryHandOff(name, args);
-        if (args.Count == 0 || !EventWaitHandle.TryOpenExisting(InSession(ShowEvent(name), sessionId), out var show)) return false;
-        using (show) return TrySend(PipeName(name, sessionId), args, pipeNamed: true);
+        if (args.Count == 0 || !LocalSignal.Current.Exists(InSession(ShowEvent(name), sessionId))) return false;
+        return TrySend(PipeName(name, sessionId), args, pipeNamed: true);
     }
 
     private static bool SignalShow(string name, IReadOnlyList<string> args)
     {
-        // An empty hand-off is a plain "come forward" (Deliver runs the handler with no arguments).
-        if (!OperatingSystem.IsWindows()) return TrySend(name, args);
-        if (!EventWaitHandle.TryOpenExisting(ShowEvent(name), out var show)) return false;
+        var signal = LocalSignal.Current;
+        if (!signal.Exists(ShowEvent(name))) return false;
         // This launch has the foreground right (the user just started it); hand it on so the running dashboard can take it.
         if (OperatingSystem.IsWindows()) AllowSetForegroundWindow(AsfwAny);
-        using (show)
-            // An owner from before the hand-off has no pipe: it still comes forward, without the arguments.
-            if (args.Count == 0 || !TrySend(name, args)) show.Set();
+        // An owner from before the hand-off has no pipe: it still comes forward, without the arguments.
+        if (args.Count == 0 || !TrySend(name, args)) signal.Signal(ShowEvent(name));
         return true;
     }
 
@@ -220,7 +215,6 @@ public sealed partial class SingleInstance : IDisposable
     public void Dispose()
     {
         stop.Cancel();
-        registration?.Unregister(null);
         show.Dispose();
         if (Thread.CurrentThread == owner)
             try { mutex.ReleaseMutex(); }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using MindAttic.Orchestrator.Platform.Ipc;
 using MindAttic.Orchestrator.Setup;
 
 namespace MindAttic.Orchestrator.Wpf;
@@ -25,8 +26,7 @@ public static class DashboardWindow
             {
                 if (p.Id == Environment.ProcessId || p.MainModule?.FileName is not { } path
                     || !string.Equals(Path.GetFullPath(path), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase)) continue;
-                if (!EventWaitHandle.TryOpenExisting(Installer.DashboardExitEvent(p.Id), out var exit)) continue;
-                using (exit) exit.Set();
+                if (!LocalSignal.Current.Signal(Installer.DashboardExitEvent(p.Id))) continue;
                 asked++;
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { }

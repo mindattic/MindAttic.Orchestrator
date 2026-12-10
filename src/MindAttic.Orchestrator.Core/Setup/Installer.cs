@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Ipc;
 using MindAttic.Orchestrator.Platform.Services;
 
 namespace MindAttic.Orchestrator.Setup;
@@ -357,8 +358,7 @@ public sealed class Installer
             {
                 if (p.Id == Environment.ProcessId || p.MainModule?.FileName is not { } path || !(installed.Any(e => SamePath(path, e)) || IsMovedAside(path))) continue;
                 // Asked to exit first, so it flushes its log (and an older build disposes its tray icon); killed only if it doesn't.
-                if (OperatingSystem.IsWindows() && EventWaitHandle.TryOpenExisting(DashboardExitEvent(p.Id), out var exit))
-                    using (exit) { exit.Set(); p.WaitForExit(5000); }
+                if (LocalSignal.Current.Signal(DashboardExitEvent(p.Id))) p.WaitForExit(5000);
                 if (!p.HasExited && p.MainWindowHandle != IntPtr.Zero) { p.CloseMainWindow(); p.WaitForExit(5000); }
                 if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); }
             }

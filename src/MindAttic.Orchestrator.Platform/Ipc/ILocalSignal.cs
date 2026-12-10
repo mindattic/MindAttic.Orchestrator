@@ -19,6 +19,11 @@ public interface ILocalSignal
     /// <summary>Listens for <paramref name="name"/>: <paramref name="onSignal"/> runs on a pool thread each time it is signalled,
     /// until the returned handle is disposed.</summary>
     IDisposable Listen(string name, Action onSignal);
+
+    /// <summary>Listens once for <paramref name="name"/>, a signal that stays given (an exit request, M.ORCH-T4766):
+    /// <paramref name="onSignal"/> runs once on a pool thread, until the returned handle is disposed. On Windows this is a
+    /// manual-reset event, as the exit events have always been, so a set stays set for every waiter.</summary>
+    IDisposable ListenLatched(string name, Action onSignal);
 }
 
 /// <summary>This OS's <see cref="ILocalSignal"/>.</summary>

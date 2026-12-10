@@ -31,6 +31,13 @@ public sealed class WindowsSignal : ILocalSignal
         return new Listener(handle, registration);
     }
 
+    public IDisposable ListenLatched(string name, Action onSignal)
+    {
+        var handle = new EventWaitHandle(false, EventResetMode.ManualReset, name);
+        var registration = ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => onSignal(), null, Timeout.Infinite, executeOnlyOnce: true);
+        return new Listener(handle, registration);
+    }
+
     private sealed class Listener(EventWaitHandle handle, RegisteredWaitHandle registration) : IDisposable
     {
         public void Dispose()

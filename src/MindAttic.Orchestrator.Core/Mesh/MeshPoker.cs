@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MindAttic.Orchestrator.Platform.Ipc;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Term;
@@ -54,13 +55,9 @@ public static class MeshPoker
 
     private static void HintLocalUi()
     {
-        if (!OperatingSystem.IsWindows()) return;
-        foreach (var name in (string[])[UiWrittenEvent, @"Global\" + UiWrittenEvent[6..]])
-            try
-            {
-                if (!EventWaitHandle.TryOpenExisting(name, out var written)) continue;
-                using (written) written.Set();
-            }
+        string[] names = OperatingSystem.IsWindows() ? [UiWrittenEvent, @"Global\" + UiWrittenEvent[6..]] : [UiWrittenEvent];
+        foreach (var name in names)
+            try { LocalSignal.Current.Signal(name); }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException) { }
     }
 

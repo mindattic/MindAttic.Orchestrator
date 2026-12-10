@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator;
+using MindAttic.Orchestrator.Platform.Ipc;
 using MindAttic.Orchestrator.Setup;
 
 // MindAttic.Orchestrator.Daemon.exe (M.ORCH-T1942): the always-on loop, headless. Takes the daemon mutex and runs Core's Daemon
@@ -21,11 +22,12 @@ try
     if (host is null) return 0;
     // Installer.StopInstalledCopies signals this before it would kill us, so a planned stop logs its marker and a start with no
     // clean stop before it is an unexpected exit (health --week, M.ORCH-T2826).
-    using var exit = new EventWaitHandle(false, EventResetMode.ManualReset, Installer.DashboardExitEvent(Environment.ProcessId));
+    using var exit = new ManualResetEventSlim();
+    using var exitListener = LocalSignal.Current.ListenLatched(Installer.DashboardExitEvent(Environment.ProcessId), exit.Set);
     log.Information(MindAttic.Orchestrator.Activity.HealthRecord.StartTemplate, Environment.ProcessId, Environment.ProcessPath);
     // The loop restarts itself when it fails, so this waits for good unless Daemon.Run ever returns or we are asked to exit.
     while (host.Loop.IsAlive)
-        if (exit.WaitOne(TimeSpan.FromSeconds(5)))
+        if (exit.Wait(TimeSpan.FromSeconds(5)))
         {
             log.Information(MindAttic.Orchestrator.Activity.HealthRecord.CleanStopTemplate, Environment.ProcessId);
             break;

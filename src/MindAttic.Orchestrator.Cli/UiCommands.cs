@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Platform.Ipc;
 using MindAttic.Orchestrator.Term;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -363,8 +364,7 @@ internal sealed class UiFollowCommand : Command<UiFollowCommand.Settings>
             wake.Release();
         }) { IsBackground = true, Name = "ui follow hints" }.Start();
         // M.ORCH-T3482: a row this machine wrote wakes it too, through MeshPoker.PokeUi.
-        using var written = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.AutoReset, MeshPoker.UiWrittenEvent) : null;
-        if (written is not null) _ = ThreadPool.RegisterWaitForSingleObject(written, (_, _) => wake.Release(), null, Timeout.Infinite, executeOnlyOnce: false);
+        using var written = LocalSignal.Current.Listen(MeshPoker.UiWrittenEvent, () => wake.Release());
         var cursor = new UiFollowCursor();
         var failing = false;
         while (!Volatile.Read(ref inputClosed))
