@@ -85,21 +85,24 @@ A single script that runs every suite is M.ORCH-T4276.
 ### 3.1 What the harness can measure today
 
 The harness has eight verbs: `plan`, `load`, `sample`, `measure`, `run`, `soak`, `mesh-latency` and `report`. In the
-code only `plan` is built (M.ORCH-T4180). The other seven (`load`, `sample`, `measure`, `run`, `soak`,
-`mesh-latency`, `report`) print "not built yet" and exit with code 3. So no metric in section 3 can be measured yet:
+code four are built: `plan` (M.ORCH-T4180), `load` (fake CLIs in stress-N tabs, and with `chats` above 0 fake chats on a
+fake ChatHost: M.ORCH-T4777), `sample` (M.ORCH-T4266) and `measure` (start times and install size, M.ORCH-T4268; stalls,
+tab switches and input-to-echo while the stress-N tabs stream, M.ORCH-T4771 and M.ORCH-T4270). The other four (`run`,
+`soak`, `mesh-latency`, `report`) print "not built yet" and exit with code 3. Nothing has been measured yet:
 
-| Metric | Needs verb | Blocked because |
+| Metric | Needs verb | State |
 |---|---|---|
-| M4 to M7 | `load`, `sample`, `measure`, `run` | no fake CLIs are started and no process tree is sampled yet |
-| M8, M9, M10 | `measure`, `run` | the probes are not written; the harness's only named limits are `thresholds.echoMs` and `thresholds.stallMs`, M9 has no limit in it |
+| M1, M2, M3 | `measure` | built, not run |
+| M4 to M7 | `load`, `sample` | built, not run |
+| M8, M9, M10 | `load`, `measure` | built, not run; M10 through a frontend is a best case (the first paint after the keystroke), the floor through UiHost's /term is exact |
 | M12 | `soak` | not built |
 | M11 | `mesh-latency` | not built; it also needs a second node |
 | M13 | `run`, `soak` | not built |
-| M1, M2, M3 | none named | the harness names no verb for size or start time; the rule below needs a verb (or the report generator) to read them |
 | M14 | none | the suites are the frontends' own; the script that runs them is M.ORCH-T4276 |
 
 The report that writes the tables from a results folder is the `report` verb (M.ORCH-T4275), also not built. Which
-frontends can be measured at all is limited further by section 1: MAUI has no pages, so its loaded rows wait for them.
+frontends can be measured is set by section 1: since M.ORCH-T4578 all four show the same renderer, and the harness
+drives each through its Chromium debugging port (`electron`, `tauri`, `maui` and `wpf`).
 
 ## 4. Decision rule (draft)
 
