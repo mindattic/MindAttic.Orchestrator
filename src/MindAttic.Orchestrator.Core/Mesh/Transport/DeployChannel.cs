@@ -9,12 +9,14 @@ namespace MindAttic.Orchestrator.Mesh.Transport;
 public sealed record DeployFile(string Path, long Size, string Sha256);
 
 /// <summary>A build's manifest (docs/electron/mesh-transport.md section 9): the core app, the commit it was built from, its vN and
-/// every file.</summary>
-public sealed record DeployManifest(string App, string Commit, int Version, IReadOnlyList<DeployFile> Files);
+/// every file, and the runtime identifier it was built for (M.ORCH-T3937; absent from older senders, whose builds are
+/// <see cref="DeployChannel.LegacyRid"/>).</summary>
+public sealed record DeployManifest(string App, string Commit, int Version, IReadOnlyList<DeployFile> Files, string? Rid = null);
 
 /// <summary>A deploy channel's control message: the sender's <c>manifest</c>, the receiver's <c>ready</c> or <c>refused</c>, and its
-/// <c>applied</c> with the update path's exit code once the verified build was handed to it.</summary>
-public sealed record DeployMessage(string Type, DeployManifest? Manifest = null, bool Ok = false, int Exit = 0, string? Reason = null);
+/// <c>applied</c> with the update path's exit code once the verified build was handed to it. The receiver's <c>ready</c> and
+/// <c>refused</c> carry its own runtime identifier (M.ORCH-T3937; absent from older nodes).</summary>
+public sealed record DeployMessage(string Type, DeployManifest? Manifest = null, bool Ok = false, int Exit = 0, string? Reason = null, string? Rid = null);
 
 /// <summary>What a deploy came to: whether the node applied it, the update path's exit code, why not, and whether it went over
 /// the mesh link or today's path (<see cref="DeployChannel.ShipOrFallbackAsync"/>).</summary>
@@ -45,6 +47,12 @@ public static class DeployChannel
 {
     private static readonly Regex Sha = new("^[0-9A-Fa-f]{7,40}$");
 
+    /// <summary>The runtime identifier of a build whose manifest names none: senders before M.ORCH-T3937 only ever built for Windows.</summary>
+    public const string LegacyRid = "win-x64";
+
+    /// <summary>The runtime identifier <paramref name="manifest"/>'s build is for.</summary>
+    public static string RidOf(DeployManifest manifest) => string.IsNullOrWhiteSpace(manifest.Rid) ? LegacyRid : manifest.Rid.Trim();
+
     /// <summary>Serves the deploy channel on <paramref name="channels"/> for peers <paramref name="allowed"/> lets in: builds are
     /// staged under <paramref name="staging"/> and handed to <paramref name="apply"/>, which returns the update path's exit code.</summary>
     public static void Register(ChannelRegistry channels, Func<string, bool> allowed, string staging, DeployOptions options,
@@ -61,8 +69,9 @@ public static class DeployChannel
     public static Func<string, bool> FromIssuers(Func<RosterBody?> roster) => nodeId =>
         roster() is { } body && body.Member(nodeId) is { } member && member.Has(RosterMember.Issuer) && !body.Refuses(nodeId, DateTimeOffset.UtcNow);
 
-    /// <summary>The manifest of the build in <paramref name="folder"/>: every file under it that <see cref="Travels"/>, hashed.</summary>
-    public static DeployManifest Manifest(string folder, string app, string commit, int version)
+    /// <summary>The manifest of the build in <paramref name="folder"/>: every file under it that <see cref="Travels"/>, hashed, for
+    /// <paramref name="rid"/> (this machine's runtime identifier when null: the folder is the build deployed here).</summary>
+    public static DeployManifest Manifest(string folder, string app, string commit, int version, string? rid = null)
     {
         var newest = SideBySideRoots.ToDictionary(root => root, root => TermHostInstalls.Sort(
             (Directory.Exists(Path.Combine(folder, root)) ? Directory.EnumerateDirectories(Path.Combine(folder, root)) : [])
@@ -72,7 +81,8 @@ public static class DeployChannel
             [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
                 .Select(file => (file, path: Path.GetRelativePath(folder, file).Replace('\\', '/')))
                 .Where(f => Travels(f.path, newest))
-                .Select(f => new DeployFile(f.path, new FileInfo(f.file).Length, FileTransfer.Hash(f.file)))]);
+                .Select(f => new DeployFile(f.path, new FileInfo(f.file).Length, FileTransfer.Hash(f.file)))],
+            rid ?? Platform.Os.CurrentRuntimeId);
     }
 
     /// <summary>The install folder's parts that keep a version folder per build, <c>&lt;part&gt;\&lt;version&gt;-&lt;stamp&gt;\</c>.</summary>
@@ -132,12 +142,13 @@ public static class DeployChannel
         var message = await ReadAsync(channel, options.Files.Stall, cancel);
         if (message is not { Type: "manifest", Manifest: { } manifest }) return new(false, 0, "no manifest");
         var folder = Path.Combine(staging, $"{manifest.App}-{manifest.Commit}");
-        if (Refusal(manifest, folder, options) is { } refused)
+        var here = Platform.Os.CurrentRuntimeId;
+        if (Refusal(manifest, folder, options, here) is { } refused)
         {
-            await WriteAsync(channel, new DeployMessage("refused", Reason: refused), cancel);
+            await WriteAsync(channel, new DeployMessage("refused", Reason: refused, Rid: here), cancel);
             return new(false, 0, refused);
         }
-        await WriteAsync(channel, new DeployMessage("ready"), cancel);
+        await WriteAsync(channel, new DeployMessage("ready", Rid: here), cancel);
         foreach (var file in manifest.Files)
         {
             var got = await FileTransfer.ReceiveAsync(channel, folder, options.Files, offer =>
@@ -156,9 +167,12 @@ public static class DeployChannel
         return new(exit == 0, exit, reason);
     }
 
-    /// <summary>Why <paramref name="manifest"/> can't be staged in <paramref name="folder"/>, or null.</summary>
-    public static string? Refusal(DeployManifest manifest, string folder, DeployOptions options)
+    /// <summary>Why <paramref name="manifest"/> can't be staged in <paramref name="folder"/>, or null. A build for another runtime
+    /// identifier than <paramref name="here"/> (this node's) is refused before anything else.</summary>
+    public static string? Refusal(DeployManifest manifest, string folder, DeployOptions options, string? here = null)
     {
+        here ??= Platform.Os.CurrentRuntimeId;
+        if (!string.Equals(RidOf(manifest), here, StringComparison.OrdinalIgnoreCase)) return $"the build is for {RidOf(manifest)} and this node runs {here}";
         if (!MeshBuildReport.CoreApps.Contains(manifest.App, StringComparer.Ordinal)) return $"'{manifest.App}' isn't a core app";
         if (!Sha.IsMatch(manifest.Commit)) return $"'{manifest.Commit}' isn't a commit hash";
         if (manifest.Files is not { Count: > 0 }) return "the manifest names no files";
