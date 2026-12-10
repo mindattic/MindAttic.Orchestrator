@@ -1,0 +1,39 @@
+# Builds every non-WPF .NET project on Linux and macOS (M.ORCH-T3999). No secret is used.
+# Left out: Cli (references the sibling MindAttic.Helpers repo, absent from a CI checkout), Wpf, Term.Wpf, TermViewer, WpfShell,
+# WebShell, WebShell.WinUI and Maui (all net10.0-windows targets). Tauri is Rust plus Node, not .NET, and has its own build.
+name: cross-platform
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        shell: bash
+        run: |
+          for p in Core Platform Term TermHost Gateway Daemon Rendezvous UiHost Client Blazor; do
+            dotnet build "src/MindAttic.Orchestrator.$p/MindAttic.Orchestrator.$p.csproj" -c Release
+          done
+
+      # M.ORCH-T3999: the owner has paused test runs until the Electron, Tauri and MAUI Epic milestones, so this step is off.
+      # Enabling it is a separate ticket.
+      - name: Platform tests
+        if: false
+        run: dotnet test tests/MindAttic.Orchestrator.Platform.Tests/MindAttic.Orchestrator.Platform.Tests.csproj -c Release
