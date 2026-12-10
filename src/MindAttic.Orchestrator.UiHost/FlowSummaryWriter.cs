@@ -8,11 +8,11 @@ namespace MindAttic.Orchestrator.UiHost;
 /// Writes this node's Flow summary (<see cref="FlowPeers.Own"/>) to the <see cref="FlowBook"/> the Gateway answers its peers from
 /// (M.ORCH-T4705, docs/electron/flow.md section 5): after each topology change and metrics sample, at most once each, and only
 /// when the summary differs from the last one written; and once every <see cref="FlowExchange.DefaultIntervalSeconds"/> regardless,
-/// so an idle node's summary never ages into stale at its peers. Its metrics are the last sample's while samples are being taken,
-/// none otherwise.
+/// so an idle node's summary never ages into stale at its peers. Its metrics are the last sample's while samples are being taken and
+/// a peer has lately said it watches them (<see cref="FlowPeerWatch"/>, M.ORCH-T4706), none otherwise.
 /// </summary>
 internal sealed class FlowSummaryWriter(FlowTopologyModel topology, FlowMetricsModel metrics, Flow.FlowRegistry registry, string nodeId,
-    FlowBook book) : BackgroundService
+    FlowBook book, FlowPeerWatch watch) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(FlowExchange.DefaultIntervalSeconds);
     private readonly Lock gate = new();
@@ -48,7 +48,7 @@ internal sealed class FlowSummaryWriter(FlowTopologyModel topology, FlowMetricsM
         lock (gate)
         {
             var now = DateTime.UtcNow;
-            var sampling = now - sampledUtc <= registry.Options.RateWindow * 2;
+            var sampling = now - sampledUtc <= registry.Options.RateWindow * 2 && watch.Asked;
             var summary = FlowPeers.Own(nodeId, topology.Local, sampling ? metrics.Local : null, FlowExchange.DefaultIntervalSeconds, now);
             var content = JsonSerializer.Serialize(summary with { MeasuredUtc = default });
             if (content == written && now - writtenUtc < Interval) return;

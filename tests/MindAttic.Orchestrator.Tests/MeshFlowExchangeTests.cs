@@ -55,4 +55,24 @@ public sealed class MeshFlowExchangeTests
         one.Forget(node);
         Assert.That(one.Peers(), Is.Empty);
     }
+
+    [Test]
+    public void AWatchingAsk_IsMarkedAndExpires()
+    {
+        var book = new FlowBook(dir);
+        var now = DateTime.UtcNow;
+
+        FlowExchange.Answer(book, now);
+        Assert.That(book.Asked(now), Is.False);
+
+        FlowExchange.Answer(book, now, FlowExchange.Watches(new JsonObject { ["watch"] = true }));
+        Assert.That(book.Asked(now), Is.True);
+        Assert.That(book.Asked(now + FlowBook.MarkWindow + TimeSpan.FromSeconds(1)), Is.False);
+        Assert.That(FlowExchange.Watches(new JsonObject { ["watch"] = false }), Is.False);
+        Assert.That(FlowExchange.Watches(null), Is.False);
+
+        Assert.That(book.Watching(now), Is.False);
+        book.MarkWatching(now);
+        Assert.That(book.Watching(now), Is.True);
+    }
 }

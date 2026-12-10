@@ -118,13 +118,17 @@ public static class UiHostStartup
         builder.Services.AddSingleton(services =>
         {
             var sessions = services.GetRequiredService<HostSessions>();
-            return new FlowMetricsModel(Registry(services), () => FlowMetricsSampler.Watched(sessions), peers: FlowBook.Default.Peers);
+            var watch = services.GetRequiredService<FlowPeerWatch>();
+            return new FlowMetricsModel(Registry(services), () => FlowMetricsSampler.Watched(sessions) || watch.Asked, peers: FlowBook.Default.Peers);
         });
+        builder.Services.AddSingleton(_ => new FlowPeerWatch(FlowBook.Default));
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowTopologyModel>());
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowMetricsModel>());
-        builder.Services.AddHostedService(services => new FlowMetricsSampler(services.GetRequiredService<FlowMetricsModel>(), Registry(services)));
+        builder.Services.AddHostedService(services => new FlowMetricsSampler(services.GetRequiredService<FlowMetricsModel>(), Registry(services),
+            services.GetRequiredService<HostSessions>(), FlowBook.Default));
         builder.Services.AddHostedService(services => new FlowSummaryWriter(services.GetRequiredService<FlowTopologyModel>(),
-            services.GetRequiredService<FlowMetricsModel>(), Registry(services), FlowNodeId(), FlowBook.Default));
+            services.GetRequiredService<FlowMetricsModel>(), Registry(services), FlowNodeId(), FlowBook.Default,
+            services.GetRequiredService<FlowPeerWatch>()));
         builder.Services.AddHostedService<SliceAdapter>();
         builder.Services.AddSingleton(services => new ChatHostFlow(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();

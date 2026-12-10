@@ -276,6 +276,9 @@ internal sealed record TokenResponse(
 /// <item><c>GET /mesh/ui-live</c> with a peer's token (M.ORCH-T3042): the shared UI replica this machine's running dashboard holds,
 /// rows, epoch, watermark and outbox as <c>orchestrator mesh replica --json</c> prints it, for <c>mesh compare --live</c>; 503 and why
 /// when there's no dashboard or it didn't answer.</item>
+/// <item><c>GET /mesh/flow</c> with a peer's token (M.ORCH-T4706): this node's Flow summary as its rpc channel answers it
+/// (<see cref="Mesh.Transport.FlowExchange.Answer"/>), for a peer reached under Tailscale; <c>?watch=1</c> says the peer watches its
+/// metrics. 204 when UiHost hasn't written one.</item>
 /// <item><c>POST /mesh/mirror-probe</c> and <c>DELETE /mesh/mirror-probe/{id}</c> with the owner's or a peer's interact token
 /// (M.ORCH-T2832): start an unlisted echo-shell probe (<c>{ session }</c> back) or end one. A probe is never in <c>GET /sessions</c>;
 /// its stream is reached by id with such a token alone, past the broadcast and grants.</item>
@@ -779,6 +782,22 @@ internal static class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "reading the dashboard's UI replica failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapGet(Mesh.Transport.FlowExchange.Route, (HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (PeerOf(who) is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                var answer = Mesh.Transport.FlowExchange.Answer(Mesh.Transport.FlowBook.Default, DateTime.UtcNow, http.Request.Query["watch"] == "1");
+                return answer is null ? Results.NoContent() : Results.Text(answer.ToJsonString(), "application/json");
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "answering a peer's Flow summary failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

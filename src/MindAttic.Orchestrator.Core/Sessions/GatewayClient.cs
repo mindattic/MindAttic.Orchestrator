@@ -802,6 +802,45 @@ public sealed class GatewayClient : IDisposable
         catch (HttpRequestException ex) { return (null, "it can't be reached: " + Describe(ex)); }
     }
 
+    /// <summary>This mesh peer's Flow summary under Tailscale (M.ORCH-T4706): <c>GET /mesh/flow</c> through its peer key, the same
+    /// ids and counts its rpc channel answers, or null and why not (null and no error when it has none yet); <paramref name="watch"/>
+    /// says this machine watches its metrics, so it keeps sampling them. Never throws but on cancellation.</summary>
+    public async Task<(Ui.Dashboard.Flow.FlowSummary? Summary, string? Error)> FlowAsync(bool watch, TimeSpan timeout, CancellationToken ct)
+    {
+        var route = Mesh.Transport.FlowExchange.Route + (watch ? "?watch=1" : "");
+        if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) return (null, "couldn't get a token from it: " + (mintProblem ?? "no peer key here (orchestrator mesh join)"));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + route);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(timeout);
+            using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NoContent) return (null, null);
+            var text = (await response.Content.ReadAsStringAsync(bounded.Token).ConfigureAwait(false)).Trim();
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                try
+                {
+                    return JsonSerializer.Deserialize<Ui.Dashboard.Flow.FlowSummary>(text, Mesh.Transport.CapacityBook.Json) is { V: Ui.Dashboard.Flow.FlowSummary.Version } summary
+                        ? (summary, null) : (null, "its Flow summary is of another version");
+                }
+                catch (JsonException) { return (null, "its Flow summary couldn't be read"); }
+            }
+            return (null, (int)response.StatusCode switch
+            {
+                404 => $"its Orchestrator is older than this one (no {Mesh.Transport.FlowExchange.Route}): update that machine",
+                401 => "it didn't accept this machine's peer key (not paired with it, or its key was revoked): pair again with orchestrator mesh join --again",
+                403 => "it only gives its Flow summary to its mesh peers' keys",
+                _ => text.Length > 0 ? text : $"it answered {(int)response.StatusCode}",
+            });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, $"it didn't answer within {timeout.TotalSeconds:0}s"); }
+        catch (HttpRequestException ex) { return (null, "it can't be reached: " + Describe(ex)); }
+    }
+
     /// <summary>Starts an unlisted echo-shell probe session on this gateway's machine for <c>orchestrator mesh mirror-check</c>
     /// (M.ORCH-T3104): <c>POST /mesh/mirror-probe</c>, its <c>{ session }</c>, or null and why not. Never throws but on cancellation.</summary>
     public async Task<(string? Session, string? Error)> StartMirrorProbeAsync(CancellationToken ct)

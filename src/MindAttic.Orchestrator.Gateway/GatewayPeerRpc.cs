@@ -31,7 +31,7 @@ internal static class GatewayPeerRpc
     /// <summary>Serves this node's rpc methods to its peers: <see cref="PeerRpc.Health"/>, and <see cref="PeerRpc.Capture"/>,
     /// <see cref="PeerRpc.UiDump"/> and <see cref="PeerRpc.UiLive"/> as <c>GET /mesh/capture</c>, <c>/mesh/ui-dump</c> and
     /// <c>/mesh/ui-live</c> answer a peer's token (M.ORCH-T4242), and <see cref="PeerRpc.Flow"/>, this node's Flow summary from
-    /// <paramref name="flow"/> (M.ORCH-T4704). <paramref name="log"/> takes each capture, naming the peer as
+    /// <paramref name="flow"/> (M.ORCH-T4704), a caller that says it watches marked there (M.ORCH-T4706). <paramref name="log"/> takes each capture, naming the peer as
     /// <paramref name="roster"/> does. <paramref name="throttle"/> and <paramref name="refused"/> are <see cref="JoinAsync"/>'s.</summary>
     public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null,
         LoginThrottle? throttle = null, Action<string, string>? refused = null, FlowBook? flow = null) =>
@@ -55,7 +55,7 @@ internal static class GatewayPeerRpc
             [PeerRpc.Join] = (nodeId, args, cancel) => JoinAsync(join ?? NoMeshJoin.Instance, roster?.Invoke(), nodeId, args, log, cancel, throttle, refused),
             [PeerRpc.UiDump] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiDumpAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.UiLive] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiReplicaAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
-            [PeerRpc.Flow] = (_, _, _) => Task.FromResult(FlowExchange.Answer(flow ?? FlowBook.Default, DateTime.UtcNow)),
+            [PeerRpc.Flow] = (_, args, _) => Task.FromResult(FlowExchange.Answer(flow ?? FlowBook.Default, DateTime.UtcNow, FlowExchange.Watches(args))),
         });
 
     /// <summary>Room the rpc answer's own JSON takes around what it carries.</summary>
