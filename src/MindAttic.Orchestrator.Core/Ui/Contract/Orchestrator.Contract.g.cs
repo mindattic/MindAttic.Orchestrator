@@ -168,6 +168,11 @@ public sealed record CmdSessionsQuickSaveAllParams();
 
 public sealed record CmdSessionsQuickLoadAllParams();
 
+/// <param name="Path">The route on screen, e.g. "/flow" or "/code/cli/abc".</param>
+public sealed record CmdSessionsPageParams(
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
+
 public sealed record CmdReportUsageParams();
 
 public sealed record CmdUsersAddLoginParams(
@@ -733,14 +738,20 @@ public sealed record HostStatsSlice(
     [property: JsonPropertyName("nodes")] IReadOnlyList<NodeHostStats> Nodes,
     [property: JsonPropertyName("daemonRunning")] bool? DaemonRunning);
 
+public sealed record SessionPage(
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null);
+
 /// <summary>Whether a Quick Save All or a Quick Load All is running, and the tabs kept from the last look: the one on screen and each login's chosen one (Core's SessionsModel).</summary>
 /// <param name="Shown">The CLI tab a window last had on screen, kept over a restart; null when none.</param>
 /// <param name="Chosen">By login email ("" the global login): the tab it last had on screen, when still open.</param>
+/// <param name="Page">The page this machine's main window last showed (cmd.sessions.page), kept over a restart; none until one reports it.</param>
 public sealed record SessionsSlice(
     [property: JsonPropertyName("saving")] bool Saving,
     [property: JsonPropertyName("loading")] bool Loading,
     [property: JsonPropertyName("shown")] string? Shown,
-    [property: JsonPropertyName("chosen")] IReadOnlyDictionary<string, string> Chosen);
+    [property: JsonPropertyName("chosen")] IReadOnlyDictionary<string, string> Chosen,
+    [property: JsonPropertyName("page"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SessionPage? Page = null);
 
 public sealed record PlanRow(
     [property: JsonPropertyName("key")] string Key,
@@ -1566,6 +1577,7 @@ public static class OrchestratorMethodNames
     public const string CmdSessionsQuicksaveShown = "cmd.sessions.quicksaveShown";
     public const string CmdSessionsQuickSaveAll = "cmd.sessions.quickSaveAll";
     public const string CmdSessionsQuickLoadAll = "cmd.sessions.quickLoadAll";
+    public const string CmdSessionsPage = "cmd.sessions.page";
     public const string CmdReportUsage = "cmd.report.usage";
     public const string CmdUsersAddLogin = "cmd.users.addLogin";
     public const string CmdUsersSignIn = "cmd.users.signIn";

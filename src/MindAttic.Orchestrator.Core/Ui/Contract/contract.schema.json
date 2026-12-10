@@ -851,6 +851,29 @@
         "type": "boolean"
       }
     },
+    "cmd.sessions.page": {
+      "description": "The main window's page, sent when it changes once the window has taken its start page: kept as this machine's page so every frontend opens on it.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The route on screen, e.g. \"/flow\" or \"/code/cli/abc\"."
+          },
+          "login": {
+            "type": "string",
+            "description": "The login of the CLI on screen, so a CLI gone since lands on its login's page."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
     "cmd.report.usage": {
       "description": "Dashboard menu > Usage report: openFile.",
       "params": {
@@ -3353,6 +3376,22 @@
             "type": "string"
           },
           "description": "By login email (\"\" the global login): the tab it last had on screen, when still open."
+        },
+        "page": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "login": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false,
+          "description": "The page this machine's main window last showed (cmd.sessions.page), kept over a restart; none until one reports it."
         }
       },
       "required": [

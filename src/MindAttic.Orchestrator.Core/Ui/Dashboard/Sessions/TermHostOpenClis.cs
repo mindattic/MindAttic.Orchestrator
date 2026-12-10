@@ -64,6 +64,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
             previous = value;
             foreach (var id in SessionsModel.RememberedTerms(value)) chosen.TryAdd(id, Interlocked.Increment(ref choices));
             shown ??= SessionsModel.RememberedShown(value);
+            if (model.Sessions.Page is null) model.Sessions.KeepPage(value?.Page);
         }
     }
 
@@ -108,7 +109,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         List<RestoreTab> tabs = [.. state.Tabs.Select(t => t.HostId is { } id && picked.Contains(id) ? t with { Chosen = true } : t)];
         var at = shown is { } on ? tabs.FindIndex(t => string.Equals(t.HostId, on, StringComparison.OrdinalIgnoreCase)) : -1;
-        return state with { Tabs = tabs, SelectedTab = at >= 0 ? at : null };
+        return state with { Tabs = tabs, SelectedTab = at >= 0 ? at : null, Page = model.Sessions.Page };
     }
 
     public void Notify(string title, string text) =>

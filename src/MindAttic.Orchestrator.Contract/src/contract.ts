@@ -176,6 +176,14 @@ export default defineContract({
     'cmd.sessions.quicksaveShown': command(t.object({ sessionId: t.optional(t.string()) }), done, 'Dashboard menu > Quicksave this CLI.'),
     'cmd.sessions.quickSaveAll': command(none(), done, 'Quick Save All.'),
     'cmd.sessions.quickLoadAll': command(none(), done, 'Quick Load All.'),
+    'cmd.sessions.page': command(
+      t.object({
+        path: t.string().describe('The route on screen, e.g. "/flow" or "/code/cli/abc".'),
+        login: t.optional(t.string().describe("The login of the CLI on screen, so a CLI gone since lands on its login's page.")),
+      }),
+      done,
+      "The main window's page, sent when it changes once the window has taken its start page: kept as this machine's page so every frontend opens on it.",
+    ),
     'cmd.report.usage': command(none(), hostInstruction, 'Dashboard menu > Usage report: openFile.'),
     'cmd.users.addLogin': command(t.object({ email: t.string(), displayName: t.optional(t.string()) }), done, 'Users > Add login.'),
     'cmd.users.signIn': command(t.object({ email: t.optional(t.string()) }), done, 'A login card Sign in; no email signs in all.'),
@@ -719,6 +727,14 @@ export default defineContract({
         loading: t.boolean(),
         shown: t.nullable(t.string()).describe('The CLI tab a window last had on screen, kept over a restart; null when none.'),
         chosen: t.record(t.string()).describe('By login email ("" the global login): the tab it last had on screen, when still open.'),
+        page: t.optional(
+          t
+            .object({
+              path: t.string(),
+              login: t.optional(t.string()),
+            })
+            .named('SessionPage'),
+        ).describe("The page this machine's main window last showed (cmd.sessions.page), kept over a restart; none until one reports it."),
       })
       .describe("Whether a Quick Save All or a Quick Load All is running, and the tabs kept from the last look: the one on screen and each login's chosen one (Core's SessionsModel).")
       .named('SessionsSlice'),

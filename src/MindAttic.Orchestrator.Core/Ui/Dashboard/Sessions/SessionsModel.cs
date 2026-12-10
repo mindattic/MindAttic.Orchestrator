@@ -13,6 +13,7 @@ public sealed class SessionsModel : IUiSliceSource
     private readonly Dictionary<object, (IReadOnlyList<string>? Allocate, IReadOnlyList<string>? Crossrepo)> windMarks =
         new(ReferenceEqualityComparer.Instance);
     private int saving, loading;
+    private readonly object keepGate = new();
     private volatile SessionsSlice kept = SessionsSlice.Empty;
 
     /// <summary>Whether a Quick Save All is running.</summary>
@@ -23,6 +24,13 @@ public sealed class SessionsModel : IUiSliceSource
 
     /// <summary>Raised when a Quick Save All or a Quick Load All starts or ends, on the caller's thread.</summary>
     public event Action? Changed;
+
+    /// <summary>Raised when the kept page (<see cref="KeepPage"/>) changes, on the caller's thread, so it is written to the
+    /// restore file.</summary>
+    public event Action? PageChanged;
+
+    /// <summary>The page this machine's main window last showed; null until one reports it.</summary>
+    public SessionPage? Page => kept.Page;
 
     /// <summary>Starts a Quick Save All; false when one is already running.</summary>
     public bool TryBeginSave() => Flip(ref saving, 0, 1);
@@ -82,11 +90,42 @@ public sealed class SessionsModel : IUiSliceSource
     public void Keep(string? shown, IReadOnlyDictionary<string, string> chosen)
     {
         ArgumentNullException.ThrowIfNull(chosen);
-        var was = kept;
-        if (string.Equals(was.Shown, shown, StringComparison.OrdinalIgnoreCase) && was.Chosen.Count == chosen.Count
-            && chosen.All(kv => was.Chosen.TryGetValue(kv.Key, out var id) && string.Equals(id, kv.Value, StringComparison.OrdinalIgnoreCase))) return;
-        kept = was with { Shown = shown, Chosen = chosen };
+        lock (keepGate)
+        {
+            var was = kept;
+            if (string.Equals(was.Shown, shown, StringComparison.OrdinalIgnoreCase) && was.Chosen.Count == chosen.Count
+                && chosen.All(kv => was.Chosen.TryGetValue(kv.Key, out var id) && string.Equals(id, kv.Value, StringComparison.OrdinalIgnoreCase))) return;
+            kept = was with { Shown = shown, Chosen = chosen };
+        }
         Changed?.Invoke();
+    }
+
+    /// <summary>The host keeps <paramref name="page"/> as the page this machine's main window shows (M.ORCH-T4668), which the
+    /// slice carries so every frontend opens on it; raises <see cref="Changed"/> and <see cref="PageChanged"/> when it differs
+    /// from what was kept. A blank path is ignored.</summary>
+    public void KeepPage(SessionPage? page)
+    {
+        if (page is null || string.IsNullOrWhiteSpace(page.Path)) return;
+        var next = page with { Login = string.IsNullOrWhiteSpace(page.Login) ? null : page.Login };
+        lock (keepGate)
+        {
+            if (kept.Page == next) return;
+            kept = kept with { Page = next };
+        }
+        Changed?.Invoke();
+        PageChanged?.Invoke();
+    }
+
+    /// <summary>Handles <see cref="SessionsPageCommand"/>: the main window's page, kept (<see cref="KeepPage"/>).</summary>
+    internal static void Add(DashboardCommands commands, SessionsModel sessions)
+    {
+        commands.Declare<SessionsPageCommand, bool>(SessionsPageCommand.Name, "the main window's page, kept per machine (M.ORCH-T4668)",
+            p => string.IsNullOrWhiteSpace(p.Path) ? ["The page is blank."] : []);
+        commands.Handle<SessionsPageCommand, bool>(SessionsPageCommand.Name, (p, _) =>
+        {
+            sessions.KeepPage(new SessionPage(p.Path, p.Login));
+            return Task.FromResult(true);
+        });
     }
 
     /// <summary>The slice as it is now.</summary>

@@ -67,6 +67,10 @@ public sealed record RestoreState
 
     /// <summary>Where the dashboard's window was (M.ORCH-T1510), put back at the next start; null when unknown.</summary>
     public RestoreWindow? Window { get; init; }
+
+    /// <summary>The page a host with no panes kept as its main window's (M.ORCH-T4668), put back at the next start; null when
+    /// none was.</summary>
+    public Ui.Dashboard.Sessions.SessionPage? Page { get; init; }
 }
 
 /// <summary>The dashboard window's normal (unmaximized) bounds in device-independent pixels, and whether it was maximized

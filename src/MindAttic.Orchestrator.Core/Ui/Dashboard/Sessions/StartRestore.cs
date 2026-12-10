@@ -113,6 +113,7 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
         }
         model.Tabs.Changed += Changed;
         model.Presence.Reported += Reported;
+        model.Sessions.PageChanged += Changed;
         Changed();
     }
 
@@ -172,6 +173,7 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
         if (!tracking) return;
         model.Tabs.Changed -= Changed;
         model.Presence.Reported -= Reported;
+        model.Sessions.PageChanged -= Changed;
     }
 
     private static bool Alive(int pid)

@@ -115,6 +115,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdSessionsQuickLoadAll)]
     Task<bool> CmdSessionsQuickLoadAllAsync(CmdSessionsQuickLoadAllParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The main window's page, sent when it changes once the window has taken its start page: kept as this machine's page so every frontend opens on it.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdSessionsPage)]
+    Task<bool> CmdSessionsPageAsync(CmdSessionsPageParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Dashboard menu &gt; Usage report: openFile.</summary>
     [HostMethod(OrchestratorMethodNames.CmdReportUsage)]
     Task<HostInstruction> CmdReportUsageAsync(CmdReportUsageParams parameters, CancellationToken cancellationToken);
