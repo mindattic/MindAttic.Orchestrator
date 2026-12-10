@@ -6983,6 +6983,117 @@
       ],
       "additionalProperties": false,
       "description": "The last workspace audit: copies of shared agent files that drifted, shared files a repo lacks and the same code in more than one repo (Core's AuditRunModel, run again by cmd.audit.run)."
+    },
+    "chats": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean",
+          "description": "Whether ChatHost answers; while it does not, every chat is the last one seen, marked unavailable."
+        },
+        "chats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "chatId": {
+                "type": "string"
+              },
+              "login": {
+                "type": "string",
+                "description": "The login email; \"\" is the global login."
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "busy",
+                  "asking",
+                  "idle",
+                  "unavailable"
+                ],
+                "description": "busy: a turn runs; asking: a permission or question waits for an answer; unavailable: ChatHost is down."
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "permissionMode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "node": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "The mesh machine it runs on; null on this one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sdkSessionId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastActivityAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO 8601 UTC time of its last event; null when none was seen."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "chatId",
+              "login",
+              "cwd",
+              "title",
+              "status",
+              "model",
+              "permissionMode",
+              "node",
+              "sdkSessionId",
+              "lastActivityAt"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "available",
+        "chats"
+      ],
+      "additionalProperties": false,
+      "description": "Every open chat in ChatHost as an Orchestrator session of kind chat (UiHost's ChatHostLink)."
     }
   },
   "events": {

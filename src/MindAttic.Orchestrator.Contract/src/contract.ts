@@ -1372,6 +1372,29 @@ export default defineContract({
       })
       .describe("The last workspace audit: copies of shared agent files that drifted, shared files a repo lacks and the same code in more than one repo (Core's AuditRunModel, run again by cmd.audit.run).")
       .named('AuditSlice'),
+    chats: t
+      .object({
+        available: t.boolean().describe('Whether ChatHost answers; while it does not, every chat is the last one seen, marked unavailable.'),
+        chats: t.array(
+          t.object({
+            chatId: t.string(),
+            login: t.string().describe('The login email; "" is the global login.'),
+            cwd: t.string(),
+            title: t.string(),
+            status: t
+              .enum(['busy', 'asking', 'idle', 'unavailable'])
+              .describe('busy: a turn runs; asking: a permission or question waits for an answer; unavailable: ChatHost is down.')
+              .named('ChatStatus'),
+            model: t.nullable(t.string()),
+            permissionMode: t.nullable(t.string()),
+            node: t.nullable(t.string().describe('The mesh machine it runs on; null on this one.')),
+            sdkSessionId: t.nullable(t.string()),
+            lastActivityAt: t.nullable(t.string().describe('ISO 8601 UTC time of its last event; null when none was seen.')),
+          }).named('ChatRow'),
+        ),
+      })
+      .describe("Every open chat in ChatHost as an Orchestrator session of kind chat (UiHost's ChatHostLink).")
+      .named('ChatsSlice'),
   },
   events: {
     toast: t.object({

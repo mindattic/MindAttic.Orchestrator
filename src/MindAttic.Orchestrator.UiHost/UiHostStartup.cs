@@ -82,6 +82,8 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => AuditRunModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => PreferencesModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => WelcomeCommands.For(services.GetRequiredService<DashboardModel>()).Source);
+        builder.Services.AddSingleton<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>();
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>().Source);
         builder.Services.AddSingleton(services => new FlowTopologyModel(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
         builder.Services.AddSingleton(services =>
         {

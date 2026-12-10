@@ -1492,6 +1492,36 @@ public sealed record AuditSlice(
     [property: JsonPropertyName("missing")] IReadOnlyList<AuditMissing> Missing,
     [property: JsonPropertyName("duplicates")] IReadOnlyList<AuditDuplicate> Duplicates);
 
+/// <summary>busy: a turn runs; asking: a permission or question waits for an answer; unavailable: ChatHost is down.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ChatStatus>))]
+public enum ChatStatus
+{
+    [JsonStringEnumMemberName("busy")] Busy,
+    [JsonStringEnumMemberName("asking")] Asking,
+    [JsonStringEnumMemberName("idle")] Idle,
+    [JsonStringEnumMemberName("unavailable")] Unavailable,
+}
+
+/// <param name="Login">The login email; "" is the global login.</param>
+/// <param name="Status">busy: a turn runs; asking: a permission or question waits for an answer; unavailable: ChatHost is down.</param>
+public sealed record ChatRow(
+    [property: JsonPropertyName("chatId")] string ChatId,
+    [property: JsonPropertyName("login")] string Login,
+    [property: JsonPropertyName("cwd")] string Cwd,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("status")] ChatStatus Status,
+    [property: JsonPropertyName("model")] string? Model,
+    [property: JsonPropertyName("permissionMode")] string? PermissionMode,
+    [property: JsonPropertyName("node")] string? Node,
+    [property: JsonPropertyName("sdkSessionId")] string? SdkSessionId,
+    [property: JsonPropertyName("lastActivityAt")] string? LastActivityAt);
+
+/// <summary>Every open chat in ChatHost as an Orchestrator session of kind chat (UiHost's ChatHostLink).</summary>
+/// <param name="Available">Whether ChatHost answers; while it does not, every chat is the last one seen, marked unavailable.</param>
+public sealed record ChatsSlice(
+    [property: JsonPropertyName("available")] bool Available,
+    [property: JsonPropertyName("chats")] IReadOnlyList<ChatRow> Chats);
+
 /// <param name="Kind">working, waiting, tickets, quiet, over or other.</param>
 /// <param name="At">ISO 8601 UTC time.</param>
 public sealed record ToastEvent(
@@ -1686,6 +1716,7 @@ public static class OrchestratorStatePaths
     public const string Welcome = "welcome";
     public const string Wall = "wall";
     public const string Audit = "audit";
+    public const string Chats = "chats";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>
