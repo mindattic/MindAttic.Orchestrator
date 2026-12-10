@@ -9,7 +9,7 @@
       wpfshell   a blue disc, "WPF"        (MindAttic.Orchestrator.WpfShell.exe)
       maui       a purple disc, "MAUI"     (MindAttic.Orchestrator.Maui.exe)
       wpf        a gray disc, "OLD"        (MindAttic.Orchestrator.Wpf.exe, the frozen WPF app)
-      electron   the Electron logo         (MindAttic.Orchestrator.Electron.exe)
+      electron   the Electron logo         (MindAttic.Orchestrator.Electron.exe; also assets\icons\electron.icns for macOS)
       tauri      the Tauri logo            (MindAttic.Orchestrator.Tauri.exe; also copied to src-tauri\icons\icon.ico)
     The platform logos are committed in assets\platforms (electron.png from electron.exe, tauri.png from the
     tauri-apps repository; dotnet.png from dotnet.exe is kept for reference). The output is committed: run this again only when the logo or a badge changes.
@@ -105,6 +105,33 @@ function Save-Ico($master, [string]$file) {
     $w.Flush(); $fs.Dispose()
 }
 
+# A macOS .icns (M.ORCH-T4744): PNG entries at 256 (ic08), 128 (ic07), 64 (icp6), 32 (icp5) and 16 (icp4), each a big-endian
+# type and length then the PNG, after the 'icns' magic and the file's length. No 512 or 1024: the master is 256, and a larger
+# entry would only be an upscale.
+function Save-Icns($master, [string]$file) {
+    $types = [ordered]@{ ic08 = 256; ic07 = 128; icp6 = 64; icp5 = 32; icp4 = 16 }
+    $entries = foreach ($type in $types.Keys) {
+        $s = $types[$type]
+        $fb, $fg = New-Canvas $s
+        $fg.DrawImage($master, 0, 0, $s, $s); $fg.Dispose()
+        $ms = New-Object IO.MemoryStream
+        $fb.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $fb.Dispose()
+        , @($type, $ms.ToArray())
+    }
+    function Write-BigEndian([IO.BinaryWriter]$w, [uint32]$n) {
+        $bytes = [BitConverter]::GetBytes($n); [Array]::Reverse($bytes); $w.Write($bytes)
+    }
+    $total = 8
+    foreach ($e in $entries) { $total += 8 + $e[1].Length }
+    $fs = [IO.File]::Create($file)
+    $w = New-Object IO.BinaryWriter $fs
+    $w.Write([Text.Encoding]::ASCII.GetBytes('icns')); Write-BigEndian $w $total
+    foreach ($e in $entries) {
+        $w.Write([Text.Encoding]::ASCII.GetBytes($e[0])); Write-BigEndian $w (8 + $e[1].Length); $w.Write($e[1])
+    }
+    $w.Flush(); $fs.Dispose()
+}
+
 $logo = [Drawing.Bitmap]::new((Join-Path $assets 'logo.png'))
 $platforms = Join-Path $assets 'platforms'
 $icons = [ordered]@{
@@ -118,6 +145,8 @@ foreach ($name in $icons.Keys) {
     $master = New-Master $logo $icons[$name]
     $master.Save((Join-Path $out "$name.png"), [Drawing.Imaging.ImageFormat]::Png)
     Save-Ico $master (Join-Path $out "$name.ico")
+    # The macOS Electron package's icon (mindattic-electron.config.js, M.ORCH-T3940).
+    if ($name -eq 'electron') { Save-Icns $master (Join-Path $out "$name.icns"); "wrote assets\icons\$name.icns" }
     $master.Dispose()
     "wrote assets\icons\$name.ico"
 }
