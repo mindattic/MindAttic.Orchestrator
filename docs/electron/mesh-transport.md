@@ -474,6 +474,14 @@ the Team Wall, the TermViewer pop-out, `clis send-keys` to a peer and `mesh mirr
 local port the Gateway opens, which tunnels to it. SQL keeps its own logins and TLS; the tunnel adds mesh
 authentication in front, and removes the need to expose 1433 on any network.
 
+Under option (a) (M.ORCH-T4506) mindattic-01 runs only the rendezvous, so the rendezvous serves the channel there
+(M.ORCH-T4647): started with `--db-tunnel-target <port>` (off when unset), it answers `GET /mesh/link` on its HTTPS port
+as a Gateway does. The WebSocket needs no client certificate; inside it mutual TLS with the rendezvous's own mesh
+certificate proves the member, who must belong to the rendezvous's own mesh (its root among `--root`) and not be refused
+by that mesh's roster. Each db-tunnel channel on such a link goes, through Core's `DbTunnel.Register`, to
+127.0.0.1:`<port>` and nowhere else. The bytes are never read or logged. Members' Gateways set `MeshDbTunnelHost` to the
+rendezvous and `MeshDbTunnelPort` to the local port their connection string names.
+
 ## 10. Relation to MindAttic.Mesh and IMeshOverlay (M.ORCH-T3706)
 
 - **Different layers.** MindAttic.Mesh (M.ORCH-T3363) is an IP overlay: a VPN that gives each node an address in
@@ -533,7 +541,7 @@ on the Private and Domain profiles only, so a node on a network Windows calls Pu
 | Gateway (`MeshLinkHost`) | UDP `MeshQuicPort` (7445), QUIC | `::` (every interface, IPv4 and IPv6) | mutual TLS 1.3 to the mesh root, NodeId in the roster and not refused (`PeerValidator`); ALPN `mindattic-mesh/1` | while the Gateway runs on a node that is enrolled (has its key, certificate and roster) and MsQuic is present | `MindAttic mesh transport QUIC (UDP 7445)` |
 | Gateway (`LanDiscovery`) | UDP 7447, multicast `239.255.77.77` and `ff02::7747` | `0.0.0.0` and `::`, joined to the groups | nothing at the socket; each announcement is signed with a member's node key and checked against the roster, 120 s window, newer than the last; it is only a hint and the link is still mutual TLS | while the node is enrolled and `MeshLanDiscovery` is on (until M.ORCH-T4475 lands, only when a rendezvous is set too) | `MindAttic mesh transport LAN (UDP 7447)`, remote address LocalSubnet only |
 | Gateway (`HolePunch`, then QUIC on the same port) | UDP `MeshPunchPort` (7448) | `0.0.0.0` | nothing at the socket for the probes (they carry the rendezvous's session id only); the QUIC connection that takes the port over is mutual TLS as on 7445 | only during a punch: from the rendezvous's start time until the peer is heard or `MeshPunchTimeoutSeconds` (8) pass, then for the one punched link | `MindAttic mesh transport punch (UDP 7448)` |
-| Rendezvous (`MindAttic.Orchestrator.Rendezvous`) | TCP `--port` (7446), HTTPS with the relay's WebSockets; UDP `--echo-port` (7446), the reflexive echo | `--bind` (`0.0.0.0` by default) on its public box | HTTPS: mutual TLS 1.3, a mesh certificate under a root it was given, not refused by that mesh's roster (re-read on every request). Echo: answers anyone, signed with the rendezvous key so a node can't be fooled about its own address | always, as a Windows service on the public box only; never on SnowCrash or Omni | the public box's own (see [rendezvous-runbook.md](rendezvous-runbook.md)); not added by setup-node |
+| Rendezvous (`MindAttic.Orchestrator.Rendezvous`) | TCP `--port` (7446), HTTPS with the relay's WebSockets; UDP `--echo-port` (7446), the reflexive echo | `--bind` (`0.0.0.0` by default) on its public box | HTTPS: mutual TLS 1.3, a mesh certificate under a root it was given, not refused by that mesh's roster (re-read on every request). With `--db-tunnel-target`, `GET /mesh/link` takes no outer certificate; the link's inner mutual TLS checks the member as on 7445 (M.ORCH-T4647). Echo: answers anyone, signed with the rendezvous key so a node can't be fooled about its own address | always, as a Windows service on the public box only; never on SnowCrash or Omni | the public box's own (see [rendezvous-runbook.md](rendezvous-runbook.md)); not added by setup-node |
 | Gateway (Kestrel) | TCP 7443, HTTPS | under `mindattic`: loopback only (`Gateway.Bind` = `localhost`). Today it is what `Gateway.Bind` names, which setup sets to the node's Tailscale address plus loopback | interact token on every request; `/mesh/*` routes check loopback and the owner's own token as section 12.1 says | while the Gateway runs | none: on loopback it needs none, and the Tailscale rule (setup-node's existing one) covers it only while Tailscale is the path |
 
 Gateway HTTPS on 7443 still binds `Gateway.Bind`, the node's Tailscale address plus loopback, whatever

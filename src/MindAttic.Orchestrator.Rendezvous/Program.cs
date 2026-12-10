@@ -93,7 +93,10 @@ app.Use(async (http, next) =>
         && rest.Value?.Split('/') is { } parts && parts[0].Length == 0
         && (parts.Length == 2 && parts[1].Length > 0
             || parts.Length == 3 && parts[1].Length > 0 && parts[2].Equals("collect", StringComparison.OrdinalIgnoreCase));
-    if (!joiner && Caller(http) is null) { http.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+    // The db tunnel's link (M.ORCH-T4647) proves the member inside the WebSocket, as a Gateway's /mesh/link does.
+    var link = options.DbTunnelTarget > 0 && HttpMethods.IsGet(http.Request.Method)
+        && http.Request.Path.Equals(DbTunnelEndpoint.Route, StringComparison.OrdinalIgnoreCase);
+    if (!joiner && !link && Caller(http) is null) { http.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
     await next(http);
 });
 
@@ -146,6 +149,7 @@ app.MapGet("/signals", async (HttpContext http, int? waitSeconds) =>
 
 app.MapRelay(relay, Caller);
 app.MapJoinMailbox(new JoinMailbox(TimeSpan.FromMinutes(options.JoinMinutes), options.JoinAttempts), TimeSpan.FromSeconds(options.SignalWaitSeconds), Caller);
+await using var dbTunnel = options.DbTunnelTarget > 0 ? app.MapDbTunnel(serverCert, certs, roots, rosters, options.DbTunnelTarget) : null;
 
 log.LogInformation("rendezvous serving {Meshes} mesh(es) on {Bind}:{Port}, echo on UDP {EchoPort}", gate.MeshIds.Count, options.Bind, options.Port, options.EchoPort);
 await app.RunAsync();
