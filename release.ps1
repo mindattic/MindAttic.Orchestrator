@@ -30,6 +30,13 @@ param(
     [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
+# The machine's own OS, CPU and exe suffix (M.ORCH-T4748); Windows PowerShell 5.1 has no $IsWindows. As run.ps1 (M.ORCH-T3973).
+$onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
+$osName = if ($onWindows) { 'win' } elseif ((Test-Path -LiteralPath '/System/Library') -and -not (Test-Path -LiteralPath '/proc/version')) { 'osx' } else { 'linux' }
+$cpuName = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) { 'Arm64' { 'arm64' } default { 'x64' } }
+$rid = if ($onWindows) { 'win-x64' } else { "$osName-$cpuName" }
+$exeSuffix = if ($onWindows) { '.exe' } else { '' }
+$tarExe = if ($onWindows) { Join-Path $env:SystemRoot 'System32\tar.exe' } else { 'tar' }
 
 $out = Join-Path $PSScriptRoot 'artifacts\release'
 $stage = Join-Path $out 'stage'
@@ -43,7 +50,7 @@ $commit = (git -C $PSScriptRoot rev-parse origin/main).Trim()
 $tarball = Join-Path $out 'source.tar'
 git -C $PSScriptRoot archive --format=tar --output $tarball origin/main
 if ($LASTEXITCODE -ne 0) { throw 'git archive failed.' }
-& (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $tarball -C $source
+& $tarExe -xf $tarball -C $source
 if ($LASTEXITCODE -ne 0) { throw 'Extracting the source failed.' }
 Remove-Item -Force $tarball
 Write-Host "Building origin/main ($($commit.Substring(0, 8)))" -ForegroundColor Cyan
@@ -63,21 +70,23 @@ function Invoke-Publish([string]$Project, [string]$Output, [string[]]$Extra = @(
 # The whole-number version (M.ORCH-T1888), counted on the commit it ships: the archive has no .git of its own to ask.
 $orchestratorVersion = (& (Join-Path $PSScriptRoot 'version.ps1') -Ref $commit).TrimStart('v')
 Write-Host "Version v$orchestratorVersion" -ForegroundColor Cyan
-Invoke-Publish 'MindAttic.Orchestrator.Wpf' $app @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
-    '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
-Get-ChildItem $app -File | Where-Object Name -ne 'MindAttic.Orchestrator.Wpf.exe' | Remove-Item -Force
+if ($onWindows) {
+    Invoke-Publish 'MindAttic.Orchestrator.Wpf' $app @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
+        '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
+    Get-ChildItem $app -File | Where-Object Name -ne 'MindAttic.Orchestrator.Wpf.exe' | Remove-Item -Force
+} else { Write-Host "Skipping the WPF dashboard: Windows only." -ForegroundColor DarkYellow }
 # The headless daemon exe beside the dashboard exe, where the installer looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944, M.ORCH-T2005).
 $daemonStage = Join-Path $out 'daemon'
 if (Test-Path $daemonStage) { Remove-Item -Recurse -Force $daemonStage }
-Invoke-Publish 'MindAttic.Orchestrator.Daemon' $daemonStage @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true',
+Invoke-Publish 'MindAttic.Orchestrator.Daemon' $daemonStage @('--runtime', $rid, '--self-contained', 'true', '/p:PublishSingleFile=true',
     '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:DebugType=None')
-$daemonExe = Join-Path $daemonStage 'MindAttic.Orchestrator.Daemon.exe'
-if (-not (Test-Path $daemonExe)) { throw 'Publishing the daemon produced no MindAttic.Orchestrator.Daemon.exe.' }
+$daemonExe = Join-Path $daemonStage "MindAttic.Orchestrator.Daemon$exeSuffix"
+if (-not (Test-Path $daemonExe)) { throw "Publishing the daemon produced no MindAttic.Orchestrator.Daemon$exeSuffix." }
 Copy-Item $daemonExe $app -Force
 Remove-Item -Recurse -Force $daemonStage
-Invoke-Publish 'MindAttic.Orchestrator.Cli' (Join-Path $app 'Cli') @('--framework', 'net10.0-windows', "-p:MindAtticRoot=$workspace", '/p:DebugType=None')
+Invoke-Publish 'MindAttic.Orchestrator.Cli' (Join-Path $app 'Cli') @('--framework', $(if ($onWindows) { 'net10.0-windows' } else { 'net10.0' }), "-p:MindAtticRoot=$workspace", '/p:DebugType=None')
 # The WPF shell in WpfShell\ beside UiHost\, the backend it finds in ..\UiHost, as run.ps1 installs them (M.ORCH-T3712, M.ORCH-T4535).
-Invoke-Publish 'MindAttic.Orchestrator.UiHost' (Join-Path $app 'UiHost') @('--runtime', 'win-x64', '--self-contained', 'true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
+Invoke-Publish 'MindAttic.Orchestrator.UiHost' (Join-Path $app 'UiHost') @('--runtime', $rid, '--self-contained', 'true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
     "-p:MindAtticRoot=$workspace", '/p:DebugType=None')
 # The Electron app in Electron\, where it finds UiHost in ..\UiHost, and ChatHost's exe in ChatHost\ (M.ORCH-T3713), packaged from the
 # export by check-electron.ps1 as run.ps1 packages them. The export has no .git, so the kit writes the app into this checkout's
@@ -87,18 +96,20 @@ $env:ORCHESTRATOR_VERSION_REF = $commit
 try { & (Join-Path $PSScriptRoot 'tools\check-electron.ps1') -Repo $source -Workspace $workspace -Package }
 finally { Remove-Item Env:ORCHESTRATOR_VERSION_REF -ErrorAction SilentlyContinue }
 if ($LASTEXITCODE -ne 0) { throw 'Packaging the Electron app and ChatHost failed.' }
-# The WPF shell keeps its exe, the renderer\ its window loads and WebView2's loader if it is beside the exe; nothing else.
-$shell = Join-Path $app 'WpfShell'
-Invoke-Publish 'MindAttic.Orchestrator.WpfShell' $shell @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
-    '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
-Get-ChildItem $shell -File | Where-Object Name -notin 'MindAttic.Orchestrator.WpfShell.exe', 'WebView2Loader.dll' | Remove-Item -Force
-Get-ChildItem $shell -Directory | Where-Object Name -ne 'renderer' | Remove-Item -Recurse -Force
-if (-not (Test-Path (Join-Path $shell 'renderer\index.html'))) { throw "Publishing the WPF shell left no $shell\renderer\index.html." }
+if ($onWindows) {
+    # The WPF shell keeps its exe, the renderer\ its window loads and WebView2's loader if it is beside the exe; nothing else.
+    $shell = Join-Path $app 'WpfShell'
+    Invoke-Publish 'MindAttic.Orchestrator.WpfShell' $shell @('--runtime', 'win-x64', '--self-contained', 'true', '/p:PublishSingleFile=true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
+        '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
+    Get-ChildItem $shell -File | Where-Object Name -notin 'MindAttic.Orchestrator.WpfShell.exe', 'WebView2Loader.dll' | Remove-Item -Force
+    Get-ChildItem $shell -Directory | Where-Object Name -ne 'renderer' | Remove-Item -Recurse -Force
+    if (-not (Test-Path (Join-Path $shell 'renderer\index.html'))) { throw "Publishing the WPF shell left no $shell\renderer\index.html." }
+} else { Write-Host "Skipping the WPF shell: Windows only." -ForegroundColor DarkYellow }
 $electron = Join-Path $PSScriptRoot 'artifacts\Release\MindAttic.Orchestrator.Electron'
-if (-not (Test-Path (Join-Path $electron 'MindAttic.Orchestrator.Electron.exe'))) { throw "Packaging produced no $electron\MindAttic.Orchestrator.Electron.exe." }
+if (-not (Test-Path (Join-Path $electron "MindAttic.Orchestrator.Electron$exeSuffix"))) { throw "Packaging produced no $electron\MindAttic.Orchestrator.Electron$exeSuffix." }
 Copy-Item -LiteralPath $electron -Destination (Join-Path $app 'Electron') -Recurse
 New-Item -ItemType Directory -Force (Join-Path $app 'ChatHost') | Out-Null
-Copy-Item -LiteralPath (Join-Path $src 'MindAttic.Orchestrator.ChatHost\dist\MindAttic.Orchestrator.ChatHost.exe') -Destination (Join-Path $app 'ChatHost')
+Copy-Item -LiteralPath (Join-Path $src "MindAttic.Orchestrator.ChatHost\dist\MindAttic.Orchestrator.ChatHost$exeSuffix") -Destination (Join-Path $app 'ChatHost')
 foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     $project = "MindAttic.Orchestrator.$part"
     $version = ([xml](Get-Content (Join-Path $src "$project\$project.csproj"))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -106,25 +117,33 @@ foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     Invoke-Publish $project (Join-Path $app "$part\$version-$stamp") @('/p:DebugType=None')
 }
 
-$toolStore = Join-Path $env:USERPROFILE '.dotnet\tools\.store\mindattic.tickets.cli'
+$toolStore = Join-Path $(if ($onWindows) { $env:USERPROFILE } else { $HOME }) '.dotnet\tools\.store\mindattic.tickets.cli'
 $tickets = Get-ChildItem $toolStore -Recurse -Filter 'tickets.dll' -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if (-not $tickets) { throw "No installed tickets tool under $toolStore." }
 Write-Host "Copying the tickets tool from $($tickets.DirectoryName)" -ForegroundColor Cyan
-robocopy $tickets.DirectoryName (Join-Path $stage 'Tickets') /E /NFL /NDL /NJH /NJS /NP /XF *.pdb | Out-Null
-if ($LASTEXITCODE -ge 8) { throw 'Copying the tickets tool failed.' }
+if ($onWindows) {
+    robocopy $tickets.DirectoryName (Join-Path $stage 'Tickets') /E /NFL /NDL /NJH /NJS /NP /XF *.pdb | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw 'Copying the tickets tool failed.' }
+} else {
+    Copy-Item -LiteralPath $tickets.DirectoryName -Destination (Join-Path $stage 'Tickets') -Recurse
+    Get-ChildItem (Join-Path $stage 'Tickets') -Recurse -Filter *.pdb | Remove-Item -Force
+}
 
 # The settings cog opens MindAttic.Vault.Desktop (VaultDesktopContract.DefaultExePath: %LOCALAPPDATA%\MindAttic\Vault.Desktop).
-$vault = Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop'
-if (-not (Test-Path (Join-Path $vault 'MindAttic.Vault.Desktop.Wpf.exe'))) { throw "No installed Vault.Desktop at $vault." }
-Write-Host "Copying Vault.Desktop from $vault" -ForegroundColor Cyan
-robocopy $vault (Join-Path $stage 'Vault.Desktop') /E /NFL /NDL /NJH /NJS /NP /XF *.pdb *.stale-* | Out-Null
-if ($LASTEXITCODE -ge 8) { throw 'Copying Vault.Desktop failed.' }
+if ($onWindows) {
+    $vault = Join-Path $env:LOCALAPPDATA 'MindAttic\Vault.Desktop'
+    if (-not (Test-Path (Join-Path $vault 'MindAttic.Vault.Desktop.Wpf.exe'))) { throw "No installed Vault.Desktop at $vault." }
+    Write-Host "Copying Vault.Desktop from $vault" -ForegroundColor Cyan
+    robocopy $vault (Join-Path $stage 'Vault.Desktop') /E /NFL /NDL /NJH /NJS /NP /XF *.pdb *.stale-* | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw 'Copying Vault.Desktop failed.' }
+} else { Write-Host "Skipping Vault.Desktop: Windows only." -ForegroundColor DarkYellow }
 
 # The installer a new user runs. Every app has one deployed copy in the Release folder (MAT-T550): the Orchestrator in
 # <Release folder>\MindAttic.Orchestrator (where its Desktop exe installs itself, Core's Installer). The Release folder is
 # MINDATTIC_RELEASE, else setup.json's ReleaseFolder, else R:\Apps on a PC with an R: drive, else C:\Apps, else per-user
 # Programs; it is kept in MINDATTIC_RELEASE so the Orchestrator finds it. The tickets tool goes beside the Orchestrator with a shim on the user's
 # PATH. Then the dashboard opens on its Welcome window.
+if ($onWindows) {
 @'
 param([string]$Release, [switch]$DryRun) # -DryRun: copy only; no PATH or variable change, no dashboard
 $ErrorActionPreference = 'Stop'
@@ -168,11 +187,40 @@ Write-Host 'Done: the dashboard is opening on its Welcome window.' -ForegroundCo
 '@ | Set-Content -Encoding UTF8 (Join-Path $stage 'install.ps1')
 "@powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0install.ps1`"`r`n@pause" |
     Set-Content -Encoding ASCII (Join-Path $stage 'Install.cmd')
+} else {
+# The Unix installer: a pwsh script copying into ~/Applications (macOS) or ~/.local/share/MindAttic (Linux), with install.sh to start it (M.ORCH-T4748).
+@'
+param([string]$Release, [switch]$DryRun) # -DryRun: copy only; no shim, no app start
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$isMac = (Test-Path -LiteralPath '/System/Library') -and -not (Test-Path -LiteralPath '/proc/version')
+if (-not $Release) { $Release = $env:MINDATTIC_RELEASE }
+if (-not $Release) { $Release = if ($isMac) { Join-Path $HOME 'Applications' } else { Join-Path $HOME '.local/share/MindAttic' } }
+$Release = $Release.TrimEnd('/')
+$orchestrator = Join-Path $Release 'MindAttic.Orchestrator'
+Write-Host "Installing MindAttic.Orchestrator into $orchestrator" -ForegroundColor Cyan
+New-Item -ItemType Directory -Force $orchestrator | Out-Null
+Copy-Item -Path (Join-Path $here 'MindAttic.Orchestrator/*') -Destination $orchestrator -Recurse -Force
+$ticketsDir = Join-Path $orchestrator 'Tickets'
+Copy-Item -LiteralPath (Join-Path $here 'Tickets') -Destination $orchestrator -Recurse -Force
+$bin = Join-Path $orchestrator 'bin'
+New-Item -ItemType Directory -Force $bin | Out-Null
+"#!/bin/sh`nexec dotnet `"$ticketsDir/tickets.dll`" `"`$@`"" | Set-Content -Encoding ASCII (Join-Path $bin 'tickets')
+Get-ChildItem $orchestrator -Recurse -File | Where-Object { $_.Name -in 'MindAttic.Orchestrator.Electron', 'MindAttic.Orchestrator.UiHost', 'MindAttic.Orchestrator.Daemon', 'MindAttic.Orchestrator.ChatHost', 'orchestrator' -or $_.FullName -like '*/bin/tickets' } | ForEach-Object { chmod +x $_.FullName }
+if ($DryRun) { Write-Host "Dry run: installed into $Release; the shim and the app left alone." -ForegroundColor Green; return }
+Write-Host "Add $bin to your PATH and set MINDATTIC_RELEASE=$Release/ (shell profile)." -ForegroundColor Yellow
+$exe = Join-Path $orchestrator 'Electron/MindAttic.Orchestrator.Electron'
+if (Test-Path $exe) { Start-Process $exe; Write-Host 'Done: the dashboard is opening on its Welcome window.' -ForegroundColor Green }
+'@ | Set-Content -Encoding UTF8 (Join-Path $stage 'install.ps1')
+"#!/bin/sh`nexec pwsh -NoProfile -File `"`$(dirname `"`$0`")/install.ps1`" `"`$@`"`n" | Set-Content -Encoding ASCII -NoNewline (Join-Path $stage 'install.sh')
+}
 
 $zip = Join-Path $out "MindAttic.Orchestrator-$Tag.zip"
+if (-not $onWindows) { $zip = Join-Path $out "MindAttic.Orchestrator-$Tag-$rid.tar.gz" }
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Write-Host "Zipping $stage -> $zip" -ForegroundColor Cyan
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+if ($onWindows) { Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal }
+else { & $tarExe -czf $zip -C $stage .; if ($LASTEXITCODE -ne 0) { throw 'Packing the release failed.' } }
 Remove-Item -Recurse -Force $source
 Write-Host ("Built {0} ({1:N0} MB)" -f $zip, ((Get-Item $zip).Length / 1MB)) -ForegroundColor Green
 
