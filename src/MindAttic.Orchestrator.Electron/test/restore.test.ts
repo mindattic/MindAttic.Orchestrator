@@ -44,7 +44,19 @@ void test("a CLI page is saved with its login, so it can fall back to it", () =>
   assert.deepEqual(sessionOf("/code/cli/def", slice), { path: "/code/cli/def", login: "bob@x" });
   assert.deepEqual(sessionOf("/code/cli/def", undefined), { path: "/code/cli/def" });
   assert.deepEqual(sessionOf("/code/panel/inbox", slice), { path: "/code/panel/inbox" });
-  assert.equal(sessionOf("/code", slice), undefined);
+  assert.deepEqual(sessionOf("/code", slice), { path: "/code" });
+  assert.deepEqual(sessionOf("/code/variants", slice), { path: "/code/variants" });
+  assert.equal(sessionOf("/", slice), undefined);
+  assert.equal(sessionOf("/code/nowhere", slice), undefined);
+});
+
+void test("Home and Variants are shared pages like any route, so a window moved to them is followed (M.ORCH-T4709)", () => {
+  assert.deepEqual(parseSession(JSON.stringify({ path: "/code" })), { path: "/code" });
+  assert.deepEqual(sharedPage({ path: "/code/variants" }), { path: "/code/variants" });
+  const open = tabs({ "ann@x": ["abc"] });
+  assert.deepEqual(pageStart("/flow", "/flow", { path: "/code" }, "abc", open), { done: true, to: "/code" });
+  assert.deepEqual(pageStart("/code", undefined, { path: "/code" }, "abc", open), { done: true });
+  assert.deepEqual(pageStart("/code", undefined, { path: "/flow" }, "abc", open), { done: true, to: "/flow" });
 });
 
 void test("restore order: the saved page first, only in a window that started on no route; a start link routes after it", () => {

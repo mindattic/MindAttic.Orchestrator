@@ -16,6 +16,14 @@ export interface SavedSession {
 /** The storage key of this machine's saved session. */
 export const SESSION_KEY = "orch.session";
 
+/** The Code area's own pages, Home and Variants, which name no route but are pages a window can be on and share. */
+const CODE_PAGES: ReadonlySet<string> = new Set(["code", "code/variants"]);
+
+/** Whether `path` is a page to save and share: a route, or Home or Variants (M.ORCH-T4709). */
+export function isPage(path: string): boolean {
+  return parseRoute(path) !== undefined || CODE_PAGES.has(pageKey(path));
+}
+
 /** The saved session read back, or undefined when there is none or it isn't one. */
 export function parseSession(text: string | null): SavedSession | undefined {
   if (!text) return undefined;
@@ -23,17 +31,17 @@ export function parseSession(text: string | null): SavedSession | undefined {
     const raw = JSON.parse(text) as unknown;
     if (typeof raw !== "object" || raw === null) return undefined;
     const { path, login } = raw as Record<string, unknown>;
-    if (typeof path !== "string" || !parseRoute(path)) return undefined;
+    if (typeof path !== "string" || !isPage(path)) return undefined;
     return typeof login === "string" && login ? { path, login } : { path };
   } catch {
     return undefined;
   }
 }
 
-/** The session to save for route `path`: its login too when it is a CLI's page; undefined for a path that isn't a route. */
+/** The session to save for page `path`: its login too when it is a CLI's page; undefined for a path that isn't a page. */
 export function sessionOf(path: string, tabs: TabsSlice | undefined): SavedSession | undefined {
   const route = parseRoute(path);
-  if (!route) return undefined;
+  if (!route) return isPage(path) ? { path } : undefined;
   if (route.kind !== "cli") return { path };
   const login = tabs?.logins.find((entry) => entry.tabs.some((tab) => tab.id === route.tabId))?.login;
   return login ? { path, login } : { path };
@@ -96,12 +104,12 @@ export function shownStart(
 
 /**
  * The page UiHost keeps as this machine's (the sessions slice's `page`, M.ORCH-T4668) read back, or undefined when there is
- * none (an older UiHost, or none reported yet) or its path isn't a route.
+ * none (an older UiHost, or none reported yet) or its path isn't a page.
  */
 export function sharedPage(
   page: { readonly path?: unknown; readonly login?: unknown } | undefined,
 ): SavedSession | undefined {
-  if (typeof page?.path !== "string" || !parseRoute(page.path)) return undefined;
+  if (typeof page?.path !== "string" || !isPage(page.path)) return undefined;
   return typeof page.login === "string" && page.login ? { path: page.path, login: page.login } : { path: page.path };
 }
 
