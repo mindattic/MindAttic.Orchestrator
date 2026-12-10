@@ -10,7 +10,9 @@ public enum SecretScope
 
 /// <summary>
 /// Seals and unseals small secrets (keys, tokens) for this account or this machine (M.ORCH-T3951; docs/electron/cross-platform.md,
-/// section Plan). Windows uses DPAPI (<see cref="Windows.DpapiProtector"/>); macOS and Linux get theirs in M.ORCH-T3969. The
+/// section Plan). Windows uses DPAPI (<see cref="Windows.DpapiProtector"/>); macOS the Keychain (<see cref="MacKeychainProtector"/>)
+/// and Linux the Secret Service (<see cref="LinuxSecretServiceProtector"/>), or a user-only key file with no keyring
+/// (<see cref="LinuxKeyFileProtector"/>), M.ORCH-T3969. The
 /// <paramref name="entropy"/> each caller passes keeps one caller's blobs from opening as another's.
 /// </summary>
 public interface ISecretProtector
@@ -31,11 +33,30 @@ public static class SecretStore
     /// <summary>The protector for this OS. On an OS with none yet it throws <see cref="PlatformNotSupportedException"/>.</summary>
     public static ISecretProtector Protector => Platform.Get<ISecretProtector>();
 
+    /// <summary>Where this OS's protector keeps its key, in words (for <c>orchestrator doctor</c>).</summary>
+    public static string Describe() => Protector switch
+    {
+        KeyedProtector keyed when !OperatingSystem.IsWindows() => keyed.Store,
+        _ => "DPAPI",
+    };
+
     /// <summary>Registers each OS's protector (tests call it again after <see cref="Platform.Reset"/>).</summary>
     internal static void RegisterDefaults()
     {
         if (OperatingSystem.IsWindows()) Platform.Register<ISecretProtector>(OsKind.Windows, CreateDpapi);
+        else if (OperatingSystem.IsMacOS()) Platform.Register<ISecretProtector>(OsKind.MacOs, CreateKeychain);
+        else if (OperatingSystem.IsLinux()) Platform.Register<ISecretProtector>(OsKind.Linux, CreateLinux);
     }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private static ISecretProtector CreateKeychain() => new MacKeychainProtector();
+
+    /// <summary>The Secret Service when there is one, the user-only key file on a machine with no keyring or one already using it.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private static ISecretProtector CreateLinux() =>
+        !File.Exists(LinuxKeyFileProtector.DefaultUserKeyFile()) && LinuxSecretServiceProtector.Available()
+            ? new LinuxSecretServiceProtector()
+            : new LinuxKeyFileProtector();
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static ISecretProtector CreateDpapi() => new Windows.DpapiProtector();
