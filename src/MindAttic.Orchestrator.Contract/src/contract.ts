@@ -551,6 +551,16 @@ export default defineContract({
       build: t.enum(['Debug', 'Release']).named('BuildKind'),
       uptimeSeconds: t.integer(),
       capabilities: t.array(t.string()).describe('The Windows-only features this OS has (Platform.Capabilities): registry, virtualDesktops, desktopPin, timelapse, pagefile, windowHygiene.'),
+      shells: t
+        .array(
+          t
+            .object({
+              name: t.string(),
+              command: t.string().describe('What starts it: a bare program name on Windows, a whole path elsewhere.'),
+            })
+            .named('HostShell'),
+        )
+        .describe("The shells this machine's TermHost offers (Term's TermShells), its default first."),
     }).named('HostInfo'),
     'flow.topology': t
       .object({

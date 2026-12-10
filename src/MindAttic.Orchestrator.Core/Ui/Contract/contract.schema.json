@@ -2565,6 +2565,27 @@
             "type": "string"
           },
           "description": "The Windows-only features this OS has (Platform.Capabilities): registry, virtualDesktops, desktopPin, timelapse, pagefile, windowHygiene."
+        },
+        "shells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string",
+                "description": "What starts it: a bare program name on Windows, a whole path elsewhere."
+              }
+            },
+            "required": [
+              "name",
+              "command"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The shells this machine's TermHost offers (Term's TermShells), its default first."
         }
       },
       "required": [
@@ -2573,7 +2594,8 @@
         "appVersion",
         "build",
         "uptimeSeconds",
-        "capabilities"
+        "capabilities",
+        "shells"
       ],
       "additionalProperties": false
     },

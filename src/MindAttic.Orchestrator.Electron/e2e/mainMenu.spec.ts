@@ -6,7 +6,7 @@ test.use({
   appPath: ".",
   appName: "Orchestrator",
   fakeHostOptions: {
-    state: { "host.info": { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 5, capabilities: [] } },
+    state: { "host.info": { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 5, capabilities: [], shells: [] } },
     methods: {
       "cmd.settings.openVault": () => true,
       "cmd.providers.list": () => ({

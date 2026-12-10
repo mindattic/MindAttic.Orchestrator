@@ -521,15 +521,22 @@ public enum BuildKind
     [JsonStringEnumMemberName("Release")] Release,
 }
 
+/// <param name="Command">What starts it: a bare program name on Windows, a whole path elsewhere.</param>
+public sealed record HostShell(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("command")] string Command);
+
 /// <param name="AppVersion">vN, the whole-number Orchestrator version.</param>
 /// <param name="Capabilities">The Windows-only features this OS has (Platform.Capabilities): registry, virtualDesktops, desktopPin, timelapse, pagefile, windowHygiene.</param>
+/// <param name="Shells">The shells this machine's TermHost offers (Term's TermShells), its default first.</param>
 public sealed record HostInfo(
     [property: JsonPropertyName("machine")] string Machine,
     [property: JsonPropertyName("nodeId")] string NodeId,
     [property: JsonPropertyName("appVersion")] string AppVersion,
     [property: JsonPropertyName("build")] BuildKind Build,
     [property: JsonPropertyName("uptimeSeconds")] long UptimeSeconds,
-    [property: JsonPropertyName("capabilities")] IReadOnlyList<string> Capabilities);
+    [property: JsonPropertyName("capabilities")] IReadOnlyList<string> Capabilities,
+    [property: JsonPropertyName("shells")] IReadOnlyList<HostShell> Shells);
 
 /// <param name="Id">m:&lt;nodeId&gt; a machine, p:&lt;nodeId&gt;:&lt;process&gt;[:&lt;sub&gt;] a process on one, x:&lt;name&gt; a service outside the mesh.</param>
 /// <param name="Kind">machine, renderer, uihost, chathost, gateway, daemon, termhost, cli, viewers, claude, rendezvous, sql.</param>

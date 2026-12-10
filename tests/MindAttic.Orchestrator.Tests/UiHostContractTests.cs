@@ -43,7 +43,7 @@ public sealed class UiHostContractTests
             Assert.That(info.UptimeSeconds, Is.GreaterThanOrEqualTo(0));
             Assert.That(info, Is.EqualTo(host.Service<IElectronState>().Get<HostInfo>(OrchestratorStatePaths.HostInfo)));
             Assert.That(JsonSerializer.SerializeToNode(info, HostJson.Options)!.AsObject().Select(p => p.Key),
-                Is.EquivalentTo(new[] { "machine", "nodeId", "appVersion", "build", "uptimeSeconds", "capabilities" }));
+                Is.EquivalentTo(new[] { "machine", "nodeId", "appVersion", "build", "uptimeSeconds", "capabilities", "shells" }));
         });
     }
 
@@ -51,7 +51,7 @@ public sealed class UiHostContractTests
     public void Host_info_counts_uptime_from_the_host_start_and_names_the_version_by_its_major()
     {
         var start = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
-        var info = HostInfoService.Build("node-1", new Version(836, 0, 0, 0), start, start.AddMinutes(2), MindAttic.Orchestrator.Platform.OsKind.Windows);
+        var info = HostInfoService.Build("node-1", new Version(836, 0, 0, 0), start, start.AddMinutes(2), MindAttic.Orchestrator.Platform.OsKind.Windows, []);
         Assert.Multiple(() =>
         {
             Assert.That(info.NodeId, Is.EqualTo("node-1"));
@@ -64,13 +64,22 @@ public sealed class UiHostContractTests
     public void Host_info_lists_every_capability_on_windows_and_none_of_the_windows_only_ones_on_linux()
     {
         var start = new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
-        var windows = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Windows);
-        var linux = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Linux);
+        var windows = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Windows, []);
+        var linux = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Linux, []);
         Assert.Multiple(() =>
         {
             Assert.That(windows.Capabilities, Is.EquivalentTo(new[] { "registry", "virtualDesktops", "desktopPin", "timelapse", "pagefile", "windowHygiene" }));
             Assert.That(linux.Capabilities, Is.Empty);
         });
+    }
+
+    [Test]
+    public void Host_info_lists_the_shells_its_termhost_offers_in_their_order()
+    {
+        var start = new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+        var shells = new[] { new MindAttic.Orchestrator.Term.TermShell("zsh", "/bin/zsh"), new MindAttic.Orchestrator.Term.TermShell("bash", "/bin/bash") };
+        var info = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Linux, shells);
+        Assert.That(info.Shells, Is.EqualTo(new[] { new HostShell("zsh", "/bin/zsh"), new HostShell("bash", "/bin/bash") }));
     }
 
     [Test]

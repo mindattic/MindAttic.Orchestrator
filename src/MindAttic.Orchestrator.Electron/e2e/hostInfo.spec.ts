@@ -3,7 +3,7 @@
 import { expect, testWithFakeHost as test } from "@mindattic/electron-testing/playwright";
 import type { HostInfo } from "../src/renderer/hostInfo.ts";
 
-const info: HostInfo = { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 60, capabilities: [] };
+const info: HostInfo = { machine: "DESKTOP", nodeId: "", appVersion: "v884", build: "Release", uptimeSeconds: 60, capabilities: [], shells: [] };
 
 test.use({ appPath: ".", appName: "Orchestrator", fakeHostOptions: { state: { "host.info": info } } });
 

@@ -15,6 +15,18 @@ export function hasCapability(info: Pick<HostInfo, "capabilities"> | undefined, 
   return list?.includes(name) ?? false;
 }
 
+export type HostShell = HostInfo["shells"][number];
+
+/**
+ * The shells the backend's TermHost offers, its default first (M.ORCH-T4662): none until host.info arrives, and none on a
+ * backend too old to send the list.
+ */
+export function hostShells(info: Pick<HostInfo, "shells"> | undefined): readonly HostShell[] {
+  // An older UiHost sends no list at all: read it as possibly missing, as hasCapability does.
+  const list: readonly HostShell[] | undefined = info?.shells;
+  return list ?? [];
+}
+
 /** "v884 · Release · node 1a2b" (the node part only when this machine is enrolled in a mesh). */
 export function describeHostInfo(info: HostInfo): string {
   return [info.appVersion, info.build, ...(info.nodeId ? [`node ${info.nodeId}`] : [])].join(" · ");
