@@ -68,7 +68,7 @@ public sealed class UiHostContractTests
         var linux = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Linux, []);
         Assert.Multiple(() =>
         {
-            Assert.That(windows.Capabilities, Is.EquivalentTo(new[] { "registry", "virtualDesktops", "desktopPin", "timelapse", "pagefile", "windowHygiene" }));
+            Assert.That(windows.Capabilities, Is.EquivalentTo(new[] { "registry", "virtualDesktops", "desktopPin", "timelapse", "pagefile", "windowHygiene", "memberHosts" }));
             Assert.That(linux.Capabilities, Is.Empty);
         });
     }

@@ -68,6 +68,9 @@ try
     var members = new MemberSessionLauncher(LogonRunAs.Instance, CredentialManagerMemberCredentials.Instance, memberHosts,
         termHostExe: GatewayTermHost.Find, workspaceRoot: () => TicketsRunner.WorkspaceRoot, registryRoot: () => TermMemberHosts.DefaultRegistryRoot,
         peerSid: () => OperatingSystem.IsWindows() ? TermPipeAcl.CurrentUser.Value : string.Empty, startWait: StartWait);
+    // M.ORCH-T4262: off Windows the member routes answer MemberHostsRefusal (501) instead of starting anything.
+    if (!MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.MemberHosts))
+        log.Write("hub member hosts are Windows-only; members' CLIs under their own accounts are refused on this host");
     // M.ORCH-T2832: orchestrator mesh mirror-check's echo-shell probes, reaped past --mirror-probe-max-minutes.
     using var mirrorProbes = new TermHostMirrorProbes(GatewayTermHost.Find, TimeSpan.FromMinutes(options.MirrorProbeMaxMinutes), log);
     // M.ORCH-T3044: GET /mesh/ui/stream's rows, from orchestrator ui follow, restarted after an exit.

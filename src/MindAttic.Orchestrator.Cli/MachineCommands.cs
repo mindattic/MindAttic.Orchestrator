@@ -482,6 +482,11 @@ internal sealed class MachineIsolateCommand : Command<MachineIsolateCommand.Sett
             AnsiConsole.MarkupLine("[red]Only the host isolates members: run this on the host.[/]");
             return 1;
         }
+        if (!MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.MemberHosts))
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(MindAttic.Orchestrator.Platform.Capabilities.MemberHostsRefusal)}[/]");
+            return 1;
+        }
         if (GatewayAcl.Member(settings.Who) is not { } email) return 1;
         string? account = null;
         if (!settings.Clear)

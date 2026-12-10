@@ -15,6 +15,14 @@ using var log = new HostLog(options.Id);
 AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Write($"unhandled exception (terminating={e.IsTerminating}): {e.ExceptionObject}");
 TaskScheduler.UnobservedTaskException += (_, e) => { log.Error(e.Exception, "unobserved task exception; contained"); e.SetObserved(); };
 
+// A host under a member's own account (--peer-sid) is a hub member host, Windows-only (M.ORCH-T4262).
+if (options.IsMemberHost && !options.Launch && !MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.MemberHosts))
+{
+    log.Write("refused --peer-sid: hub member hosts are Windows-only");
+    Console.Error.WriteLine(MindAttic.Orchestrator.Platform.Capabilities.MemberHostsRefusal);
+    return 2;
+}
+
 try
 {
     // Before the --env values, so a member host's own TEMP (M.ORCH-T2218) still wins (M.ORCH-T2219).

@@ -26,8 +26,16 @@ public static class Capabilities
     /// <summary>Not taking the screen from a full-screen app and giving focus back after a window opens (Foreground).</summary>
     public const string WindowHygiene = "windowHygiene";
 
+    /// <summary>Hub member hosts (M.ORCH-T4262): a TermHost started under a member's own Windows account, that account's stored
+    /// password and its pipe and process rules (MemberSessionLauncher, TermMemberCredentials, MemberHost).</summary>
+    public const string MemberHosts = "memberHosts";
+
+    /// <summary>What anything that would start or set up a member host answers where <see cref="MemberHosts"/> is missing.</summary>
+    public static string MemberHostsRefusal =>
+        $"Hub member hosts are Windows-only: a CLI under a member's own Windows account, its stored password and its pipe rules need Windows, and this host runs {Os.Current}.";
+
     /// <summary>Every capability, in a fixed order.</summary>
-    public static IReadOnlyList<string> All { get; } = [Registry, VirtualDesktops, DesktopPin, Timelapse, Pagefile, WindowHygiene];
+    public static IReadOnlyList<string> All { get; } = [Registry, VirtualDesktops, DesktopPin, Timelapse, Pagefile, WindowHygiene, MemberHosts];
 
     /// <summary>The capabilities <paramref name="os"/> has: every one on Windows, none of these elsewhere yet.</summary>
     public static IReadOnlyList<string> For(OsKind os) => os == OsKind.Windows ? All : [];

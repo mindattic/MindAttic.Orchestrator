@@ -226,6 +226,8 @@ internal sealed class OrchestratorLauncher(MemberSessionLauncher? members = null
     {
         if (plan.Kind == TermLaunchKind.MemberUser)
         {
+            if (!MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.MemberHosts))
+                return new LaunchResult(false, MindAttic.Orchestrator.Platform.Capabilities.MemberHostsRefusal + " Nothing was started.", NotSupported: true);
             if (members is null || string.IsNullOrWhiteSpace(plan.Account))
                 return new LaunchResult(false, $"This host's gateway doesn't start CLIs under members' own Windows accounts ({plan.Account}), so nothing was started.", NotSupported: true);
             if (prompt is not null)
