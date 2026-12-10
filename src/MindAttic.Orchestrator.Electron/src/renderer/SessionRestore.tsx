@@ -51,8 +51,10 @@ export function beginSessionRestore() {
 
 /**
  * Keeps the main window's page saved on this machine as it changes, and once the tabs slice is in moves a restored CLI page
- * whose CLI is gone to its login's page. A window still on its start page once the sessions and tabs slices are in opens
- * on the tab the host kept as on screen (M.ORCH-T4349); a page it was asked for stands. The
+ * whose CLI is gone to its login's page. A window still on its start page, or on the page its own storage gave back, once
+ * the sessions and tabs slices are in opens on the tab the host kept as on screen (M.ORCH-T4349); a page it was asked for
+ * stands. The host's tab wins over the window's own saved page because each frontend keeps its own storage, so four of them
+ * on one UiHost would otherwise open on four different pages (M.ORCH-T4657). The
  * tabs of a run that didn't close are reopened by UiHost itself at start (M.ORCH-T4085), so nothing here offers them.
  */
 export function SessionRestore() {
@@ -61,6 +63,7 @@ export function SessionRestore() {
   const pending = useRef(start.restored);
   const sessions = host.useHostState("sessions");
   const opened = useRef(false);
+  const savedPath = useRef(start.restored?.path);
 
   useEffect(() => {
     if (!start.main) return;
@@ -93,7 +96,9 @@ export function SessionRestore() {
   useEffect(() => {
     if (!start.main || opened.current || !sessions || !tabs) return;
     opened.current = true;
-    const to = isStartPage(formatLocation(currentLocation())) ? shownPath(sessions.shown, tabs) : undefined;
+    const here = formatLocation(currentLocation());
+    const yields = isStartPage(here) || here === savedPath.current;
+    const to = yields ? shownPath(sessions.shown, tabs) : undefined;
     if (to) navigateTo(to, { replace: true });
   }, [sessions, tabs]);
 
