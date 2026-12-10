@@ -82,7 +82,7 @@ public static class MeshOwners
     private const string NonceSpend = """
         IF EXISTS (SELECT 1 FROM deleted) AND NOT EXISTS (SELECT 1 FROM inserted WHERE join_nonce IS NOT NULL)
                 AND NOT (UPDATE(machine) OR UPDATE(protocol) OR UPDATE(version) OR UPDATE(key_fingerprint) OR UPDATE(joined) OR UPDATE(last_seen)
-                         OR UPDATE(gateway_url) OR UPDATE(gateway_pin) OR UPDATE(display_name))
+                         OR UPDATE(gateway_url) OR UPDATE(gateway_pin) OR UPDATE(display_name) OR UPDATE(runtime_id))
                 RETURN;
         """;
 
@@ -92,10 +92,11 @@ public static class MeshOwners
         BEGIN CATCH IF ERROR_NUMBER() <> 2714 THROW; END CATCH;
         """;
 
-    /// <summary>A <c>mesh_members</c> trigger made before <c>display_name</c> (M.ORCH-T2615) is dropped to be made again with it.</summary>
+    /// <summary>A <c>mesh_members</c> trigger made before <c>display_name</c> (M.ORCH-T2615) or <c>runtime_id</c> (M.ORCH-T4751) is
+    /// dropped to be made again with them.</summary>
     private const string RenewMembersGuard = """
-        IF COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NOT NULL
-                AND OBJECT_DEFINITION(OBJECT_ID(N'dbo.mesh_members_owner')) NOT LIKE N'%display_name%'
+        IF COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NOT NULL AND COL_LENGTH(N'dbo.mesh_members', N'runtime_id') IS NOT NULL
+                AND OBJECT_DEFINITION(OBJECT_ID(N'dbo.mesh_members_owner')) NOT LIKE N'%runtime_id%'
         BEGIN TRY DROP TRIGGER dbo.mesh_members_owner; END TRY
         BEGIN CATCH IF ERROR_NUMBER() <> 3701 THROW; END CATCH;
         """;
@@ -113,7 +114,8 @@ public static class MeshOwners
             END
             """),
         Create("mesh_members_owner", Guard("mesh_members"),
-            "COL_LENGTH(N'dbo.mesh_members', N'join_nonce') IS NOT NULL AND COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NOT NULL"),
+            "COL_LENGTH(N'dbo.mesh_members', N'join_nonce') IS NOT NULL AND COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NOT NULL"
+            + " AND COL_LENGTH(N'dbo.mesh_members', N'runtime_id') IS NOT NULL"),
         Create("mesh_burn_owner", Guard("mesh_burn"), "OBJECT_ID(N'dbo.mesh_burn') IS NOT NULL"),
         Create("mesh_logins_owner", Guard("mesh_logins"), "OBJECT_ID(N'dbo.mesh_logins') IS NOT NULL"),
         Create("mesh_machine_stats_owner", Guard("mesh_machine_stats"), "OBJECT_ID(N'dbo.mesh_machine_stats') IS NOT NULL"),

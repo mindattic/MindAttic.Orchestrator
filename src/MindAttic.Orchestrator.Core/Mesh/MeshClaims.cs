@@ -346,13 +346,16 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     }
 
     /// <summary>Records this machine on <c>mesh_members</c> with its protocol and build, when it was last seen, and its display
-    /// name in its own casing (M.ORCH-T2615; skipped while the shared schema is older than that).</summary>
+    /// name in its own casing (M.ORCH-T2615) and runtime identifier (M.ORCH-T4751), each skipped while the shared schema is older
+    /// than it.</summary>
     public void Heartbeat(string? version)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         var named = MeshSchema.Has(config.ConnectionString, MeshMembers.DisplayNameVersion);
         var (set, columns, values) = named ? (", display_name = @d", ", display_name", ", @d") : ("", "", "");
+        var rid = MeshSchema.Has(config.ConnectionString, MeshMembers.RuntimeIdVersion);
+        if (rid) (set, columns, values) = (set + ", runtime_id = @r", columns + ", runtime_id", values + ", @r");
         command.CommandText = $"""
             UPDATE dbo.mesh_members SET protocol = @p, version = @v, last_seen = SYSUTCDATETIME(){set} WHERE machine = @m;
             IF @@ROWCOUNT = 0
@@ -367,6 +370,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         command.Parameters.AddWithValue("@p", Protocol);
         command.Parameters.AddWithValue("@v", (object?)version ?? DBNull.Value);
         if (named) command.Parameters.AddWithValue("@d", MeshMembers.HereDisplayName());
+        if (rid) command.Parameters.AddWithValue("@r", Platform.Os.CurrentRuntimeId);
         command.ExecuteNonQuery();
     }
 

@@ -6,7 +6,8 @@ using Spectre.Console.Cli;
 /// <summary>
 /// <c>orchestrator mesh versions [--json]</c> (M.ORCH-T2737): every mesh node's build of each core app from <c>mesh_builds</c>, a
 /// node per row and an app per column, each cell the short commit and its label; a cell behind its app's target
-/// (<see cref="MeshBuilds.Behind"/>) is marked. Exit 1 when this machine isn't in a mesh, 3 when the shared database can't be read.
+/// (<see cref="MeshBuilds.Behind"/>) is marked. Each node's OS is the runtime identifier its heartbeat reports on <c>mesh_members</c>
+/// (M.ORCH-T4751), "?" for a node or schema older than that. Exit 1 when this machine isn't in a mesh, 3 when the shared database can't be read.
 /// </summary>
 internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings>
 {
@@ -21,7 +22,13 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
     {
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
         IReadOnlyList<MeshBuilds.Row> rows;
-        try { rows = new MeshBuilds(config, Ctx.Settings.MeshConnectTimeoutSeconds).List(); }
+        Dictionary<string, string?> os;
+        try
+        {
+            rows = new MeshBuilds(config, Ctx.Settings.MeshConnectTimeoutSeconds).List();
+            os = new MeshMembers(config, Ctx.Settings.MeshConnectTimeoutSeconds).List()
+                .ToDictionary(m => m.Machine, m => m.RuntimeId, StringComparer.OrdinalIgnoreCase);
+        }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]"); return 3; }
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
 
@@ -31,7 +38,7 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
         {
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(rows.Select(r => new
             {
-                machine = r.Machine, app = r.App, commit = r.Commit, label = r.VersionLabel, dirty = r.Dirty,
+                machine = r.Machine, os = os.GetValueOrDefault(r.Machine), app = r.App, commit = r.Commit, label = r.VersionLabel, dirty = r.Dirty,
                 publishedAt = r.PublishedUtc, reportedAt = r.ReportedUtc, behind = behind.Contains(r),
                 path = paths.GetValueOrDefault(r.Machine)?.Path, latencyMs = paths.GetValueOrDefault(r.Machine)?.LatencyMs,
             }), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
@@ -45,11 +52,11 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
             return 0;
         }
         var apps = MeshBuildReport.CoreApps.Concat(rows.Select(r => r.App)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var table = new Table().Border(TableBorder.Rounded).AddColumn("Node").AddColumn("Path");
+        var table = new Table().Border(TableBorder.Rounded).AddColumn("Node").AddColumn("OS").AddColumn("Path");
         foreach (var app in apps) table.AddColumn(Markup.Escape(app.Replace("MindAttic.", "")));
         foreach (var machine in rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
-            var cells = new List<string> { Markup.Escape(machine), PathCell(paths.GetValueOrDefault(machine)) };
+            var cells = new List<string> { Markup.Escape(machine), os.GetValueOrDefault(machine) is { } rid ? Markup.Escape(rid) : "[grey]?[/]", PathCell(paths.GetValueOrDefault(machine)) };
             foreach (var app in apps)
             {
                 var row = rows.FirstOrDefault(r => string.Equals(r.Machine, machine, StringComparison.OrdinalIgnoreCase) && string.Equals(r.App, app, StringComparison.OrdinalIgnoreCase));
