@@ -1,0 +1,100 @@
+// The chat composer's keys and queue (M.ORCH-T3673): Enter sends, Shift+Enter is a newline, Esc interrupts only a
+// running turn, Up recalls the last message into an empty box, an IME's Enter never sends; queued chips' labels and the
+// per-chat draft. Run only when the owner asks: npm test.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  canSend,
+  composerDisabledReason,
+  composerKeyAction,
+  getDraft,
+  lastMessage,
+  queueChipLabel,
+  setDraft,
+  type ComposerKey,
+  type ComposerKeyState,
+} from "../src/renderer/chat/composer/keys.ts";
+import type { TranscriptItem } from "../src/renderer/chat/model/transcript.ts";
+
+function key(name: string, extra: Partial<ComposerKey> = {}): ComposerKey {
+  return { key: name, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false, ...extra };
+}
+
+function state(extra: Partial<ComposerKeyState> = {}): ComposerKeyState {
+  return { draft: "hello", running: false, disabledReason: null, lastMessage: "earlier", ...extra };
+}
+
+void test("Enter sends a draft with text", () => {
+  assert.equal(composerKeyAction(key("Enter"), state()), "send");
+});
+
+void test("Enter while a turn runs still sends, for ChatHost to queue", () => {
+  assert.equal(composerKeyAction(key("Enter"), state({ running: true })), "send");
+});
+
+void test("Enter on an empty or blank draft is swallowed", () => {
+  assert.equal(composerKeyAction(key("Enter"), state({ draft: "" })), "block");
+  assert.equal(composerKeyAction(key("Enter"), state({ draft: "  \n " })), "block");
+});
+
+void test("Enter is swallowed while ChatHost is disconnected", () => {
+  assert.equal(composerKeyAction(key("Enter"), state({ disabledReason: "ChatHost is not running" })), "block");
+});
+
+void test("Shift+Enter leaves the textarea its newline", () => {
+  assert.equal(composerKeyAction(key("Enter", { shiftKey: true }), state()), "default");
+});
+
+void test("an IME's Enter never sends", () => {
+  assert.equal(composerKeyAction(key("Enter", { isComposing: true }), state()), "default");
+});
+
+void test("Esc interrupts a running turn and does nothing when idle", () => {
+  assert.equal(composerKeyAction(key("Escape"), state({ running: true })), "interrupt");
+  assert.equal(composerKeyAction(key("Escape"), state({ running: false })), "default");
+});
+
+void test("Up recalls the last message only into an empty box", () => {
+  assert.equal(composerKeyAction(key("ArrowUp"), state({ draft: "" })), "recall");
+  assert.equal(composerKeyAction(key("ArrowUp"), state({ draft: "typing" })), "default");
+  assert.equal(composerKeyAction(key("ArrowUp"), state({ draft: "", lastMessage: null })), "default");
+});
+
+void test("canSend needs text and a connection", () => {
+  assert.equal(canSend("hi", null), true);
+  assert.equal(canSend(" ", null), false);
+  assert.equal(canSend("hi", "down"), false);
+});
+
+void test("the composer is disabled with a reason unless the connection is open", () => {
+  assert.equal(composerDisabledReason("open"), null);
+  for (const s of ["idle", "connecting", "reconnecting", "down"] as const) assert.ok(composerDisabledReason(s));
+});
+
+void test("the last message is the newest queued one, else the newest sent card with text", () => {
+  const items: TranscriptItem[] = [
+    { kind: "user", key: "u1", messageId: "m1", text: "first" },
+    { kind: "user", key: "u2", messageId: "m2", text: "second" },
+    { kind: "user", key: "u3", messageId: "m3", text: null },
+    { kind: "notice", key: "n1", tone: "info", text: "note" },
+  ];
+  assert.equal(lastMessage(items, []), "second");
+  assert.equal(lastMessage(items, [{ messageId: "q1", text: "queued", attachmentCount: 0 }]), "queued");
+  assert.equal(lastMessage([], []), null);
+});
+
+void test("a queued chip shows the first line, cut, with attachments counted", () => {
+  assert.equal(queueChipLabel({ messageId: "q", text: "do it", attachmentCount: 0 }), "do it");
+  assert.equal(queueChipLabel({ messageId: "q", text: "line one\nline two", attachmentCount: 0 }), "line one ...");
+  assert.equal(queueChipLabel({ messageId: "q", text: "x".repeat(80), attachmentCount: 0 }, 10), "xxxxxxx...");
+  assert.equal(queueChipLabel({ messageId: "q", text: "see", attachmentCount: 2 }), "see (+2 attachments)");
+});
+
+void test("each chat keeps its own draft", () => {
+  setDraft("a", "draft a");
+  setDraft("b", "draft b");
+  assert.equal(getDraft("a"), "draft a");
+  assert.equal(getDraft("b"), "draft b");
+  setDraft("a", "");
+  assert.equal(getDraft("a"), "");
+});

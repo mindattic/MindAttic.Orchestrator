@@ -2,6 +2,7 @@ import { Button, EmptyState } from "@mindattic/electron-react";
 import { memo, useEffect, useState } from "react";
 import type { ChatPermissionDecision } from "../../shared/chat-contract";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
+import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
 import { MessageList } from "./MessageList";
@@ -23,7 +24,7 @@ export interface ChatPageProps {
 
 /** A ChatHost chat (M.ORCH-T4691): its transcript from seq 1, live, in a centred column. */
 export function ChatPage({ chatId, title, sent }: ChatPageProps) {
-  const { transcript, error } = useTranscript(chatId, sent);
+  const { transcript, error, noteSent } = useTranscript(chatId, sent);
   return (
     <div className="orch-chat" data-testid="chat-page">
       <div className="orch-chat__header">
@@ -37,6 +38,7 @@ export function ChatPage({ chatId, title, sent }: ChatPageProps) {
         <MessageList items={transcript.items} renderItem={(item) => <ChatRow chatId={chatId} item={item} />} />
       )}
       <TodoPanel todos={transcript.todos} />
+      <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} />
     </div>
   );
 }

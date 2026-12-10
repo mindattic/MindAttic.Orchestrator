@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ChatTranscriptEvent } from "../../shared/chat-contract";
 import { createChatClient, type ChatClient } from "./client";
 import { createFrameBatch } from "./frameBatch";
@@ -28,7 +28,10 @@ const mounts = new Map<string, object>();
  * `chatId`'s transcript, folded from its events from seq 1 on, with `sent`'s text on its card. Events are folded once per
  * animation frame (M.ORCH-T4695): the replay and each frame's streamed deltas are one pass and one state update.
  */
-export function useTranscript(chatId: string, sent?: SentMessage): { transcript: Transcript; error: string | null } {
+export function useTranscript(
+  chatId: string,
+  sent?: SentMessage,
+): { transcript: Transcript; error: string | null; noteSent: (message: SentMessage) => void } {
   const [transcript, setTranscript] = useState(() =>
     sent ? noteSent(emptyTranscript, sent.messageId, sent.text) : emptyTranscript,
   );
@@ -54,5 +57,9 @@ export function useTranscript(chatId: string, sent?: SentMessage): { transcript:
     };
   }, [chatId]);
 
-  return { transcript, error };
+  const note = useCallback((message: SentMessage) => {
+    setTranscript((t) => noteSent(t, message.messageId, message.text));
+  }, []);
+
+  return { transcript, error, noteSent: note };
 }

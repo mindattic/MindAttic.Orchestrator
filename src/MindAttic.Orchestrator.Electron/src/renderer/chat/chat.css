@@ -427,3 +427,36 @@
   display: flex;
   gap: var(--ma-space-2);
 }
+
+.orch-composer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto var(--ma-space-3);
+}
+
+.orch-composer__queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-1);
+}
+
+.orch-composer__box {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ma-space-2);
+}
+
+.orch-composer__input {
+  flex: 1;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.orch-composer__status {
+  padding: 0 var(--ma-space-1);
+}
