@@ -11,6 +11,7 @@ import {
   focusesBox,
   imagePlaceholder,
   insertPlaceholders,
+  passthroughKey,
   sendResultText,
   sendsOnKey,
   sendToChats,
@@ -49,7 +50,8 @@ export interface PromptComposeProps {
  * and chat alike. Enter sends, Shift+Enter is a newline, Alt+V (or a paste holding images and no text) attaches the clipboard's
  * images as [Image #k] placeholders with thumbnails. A chosen CLI (any, with none chosen) that starts waiting focuses the box.
  * Send queues the draft on the chosen terminal CLIs (cmd.prompts.queue, M.ORCH-T4050) and sends it to the chosen chat CLIs
- * through ChatHost's chat.send, the pasted images as image attachments (M.ORCH-T4069).
+ * through ChatHost's chat.send, the pasted images as image attachments (M.ORCH-T4069). While the draft is empty and one local
+ * terminal CLI is chosen, Enter, Esc, the arrows, Tab, Shift+Tab and Ctrl+C go to that CLI through cmd.term.key (M.ORCH-T4189).
  */
 export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   const tabs = host.useHostState("tabs");
@@ -60,6 +62,7 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const queue = host.useHostCall("cmd.prompts.queue");
+  const termKey = host.useHostCall("cmd.term.key");
   const all = composeTargets(tabs);
   const chosen = splitTargets(targets, all);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -134,7 +137,19 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.altKey && event.key.toLowerCase() === "v") {
+    const passed = passthroughKey(
+      { key: event.key, shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, altKey: event.altKey, metaKey: event.metaKey, isComposing: event.nativeEvent.isComposing },
+      { text, images: images.length },
+      all.filter((target) => targets.has(target.id)),
+      tabs,
+    );
+    if (passed) {
+      event.preventDefault();
+      void termKey.call(passed).then(
+        (written) => { if (!written) setMessage("The CLI didn't take the key."); },
+        (error: unknown) => { setMessage(error instanceof Error ? error.message : String(error)); },
+      );
+    } else if (event.altKey && event.key.toLowerCase() === "v") {
       event.preventDefault();
       void clipboardImages().then(attach);
     } else if (sendsOnKey({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing })) {

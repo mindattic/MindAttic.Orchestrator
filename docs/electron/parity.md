@@ -139,12 +139,12 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
   or the Menu key opens Edit and Cancel; both match. F2, a double-click and the menu's Edit turn the row's text into a box: Enter
   sends it (`cmd.prompts.edit`, M.ORCH-T4169), Esc or leaving the box drops it, as `EndQueueEdit`. Unlike WPF, focus isn't put back
   on the row after an edit. F2 there does not reach Rename CLI tab, which applies on a CLI's page only.
-- Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). The passthrough is
-  missing. WPF's rule (`ComposeKeys.Passthrough`): only while the draft has no text and no images, Enter, Esc, the arrows, Tab,
-  Shift+Tab and Ctrl+C go to the selected terminal as win32-input-mode keys, and the box keeps a key that wasn't written. Electron
-  lacks two things for it: a command that writes a key to a CLI, since the compose box's page holds no terminal stream
-  (M.ORCH-T4188), and kit commands for keys without Ctrl, Alt or Meta inside a text field (M.COMP-T538). The box's side follows them
-  (M.ORCH-T4189).
+- Row 23, compose box: Enter, Shift+Enter, Alt+V and an image-only Ctrl+V match (`PromptCompose.tsx`). The passthrough matches
+  (M.ORCH-T4189, read, not run): while the draft has no text and no images and the one chosen CLI is a terminal this machine
+  hosts, Enter, Esc, the arrows, Tab, Shift+Tab and Ctrl+C go to it through `cmd.term.key` (M.ORCH-T4188), the rule being
+  `passthroughKey` in `compose.ts`. Unlike WPF, a key the CLI didn't take is not given back to the box (the box shows that it
+  wasn't taken), a tab on another mesh node is not reached, and the keys are bound in the field's own key handler, not as kit
+  commands, until the kit fires commands for keys without Ctrl, Alt or Meta inside a text field (M.COMP-T538).
 - Rows 75 and 76, terminal: match. Ctrl+V and Shift+Insert paste through `pastePayload` (bracketed when the CLI asks); Ctrl+C copies and
   Ctrl+X cuts a selection, and both go to the CLI with none (`TerminalPage.tsx`, `termRules.ts`).
 

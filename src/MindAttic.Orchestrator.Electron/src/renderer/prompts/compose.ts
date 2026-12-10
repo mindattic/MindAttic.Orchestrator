@@ -108,3 +108,36 @@ export function focusesBox(freshWaiting: readonly string[], targets: ReadonlySet
 /** WPF's Enter-queues rule: Enter sends, Shift+Enter is a newline, and IME composition never sends. */
 export const sendsOnKey = (key: { readonly key: string; readonly shiftKey: boolean; readonly isComposing?: boolean }): boolean =>
   key.key === "Enter" && !key.shiftKey && key.isComposing !== true;
+
+/** A key the compose box hands to its CLI, as cmd.term.key takes it. */
+export interface PassedKey {
+  readonly sessionId: string;
+  readonly key: string;
+  readonly shift: boolean;
+  readonly ctrl: boolean;
+}
+
+const passedKeys = new Set(["Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+/**
+ * WPF's passthrough (PromptComposeText_PreviewKeyDown, ComposeKeys.Passthrough): while the draft has no text and no images and
+ * the one chosen CLI is a terminal this machine hosts (cmd.term.key reaches no other node's tab), Enter, Esc, the arrows, Tab,
+ * Shift+Tab and Ctrl+C go to that CLI; letters and digits never do, so a prompt can start with "yes" or "3". Undefined when the
+ * box keeps the key.
+ */
+export function passthroughKey(
+  event: { readonly key: string; readonly shiftKey: boolean; readonly ctrlKey: boolean; readonly altKey: boolean; readonly metaKey: boolean; readonly isComposing?: boolean },
+  draft: { readonly text: string; readonly images: number },
+  chosen: readonly ComposeTarget[],
+  tabs: TabsSlice | undefined,
+): PassedKey | undefined {
+  if (draft.text.length > 0 || draft.images > 0 || event.isComposing === true || event.altKey || event.metaKey) return undefined;
+  const [only] = chosen;
+  if (chosen.length !== 1 || only?.kind !== "terminal") return undefined;
+  if (!(tabs?.logins ?? []).some((login) => login.tabs.some((tab) => tab.id === only.id && tab.node === null))) return undefined;
+  const sessionId = only.id;
+  if (!event.ctrlKey && (event.key === "Tab" || (!event.shiftKey && passedKeys.has(event.key))))
+    return { sessionId, key: event.key, shift: event.shiftKey, ctrl: false };
+  if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === "c") return { sessionId, key: "c", shift: false, ctrl: true };
+  return undefined;
+}
