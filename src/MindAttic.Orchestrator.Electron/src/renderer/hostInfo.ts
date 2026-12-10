@@ -6,10 +6,13 @@ export type HostInfo = StateOf<typeof contract, "host.info">;
 
 /**
  * Whether the backend's OS has a Windows-only feature (M.ORCH-T3956, M.ORCH-T4644): `registry`, `virtualDesktops`, `desktopPin`,
- * `timelapse`, `pagefile` or `windowHygiene`. False until host.info arrives.
+ * `timelapse`, `pagefile` or `windowHygiene`. False until host.info arrives, and on a backend too old to send the list.
  */
 export function hasCapability(info: Pick<HostInfo, "capabilities"> | undefined, name: string): boolean {
-  return !!info?.capabilities.includes(name);
+  // An older UiHost sends no list at all: the type says it's there, so read it as possibly missing, or the renderer throws
+  // and shows nothing.
+  const list: readonly string[] | undefined = info?.capabilities;
+  return list?.includes(name) ?? false;
 }
 
 /** "v884 · Release · node 1a2b" (the node part only when this machine is enrolled in a mesh). */

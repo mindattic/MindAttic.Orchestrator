@@ -17,4 +17,6 @@ void test("hasCapability reads host.info's list (M.ORCH-T4644)", () => {
   assert.equal(hasCapability(undefined, "desktopPin"), false);
   assert.equal(hasCapability(info, "desktopPin"), false);
   assert.equal(hasCapability({ capabilities: ["desktopPin", "timelapse"] }, "desktopPin"), true);
+  // An older UiHost sends no list: none, not a throw.
+  assert.equal(hasCapability({} as HostInfo, "desktopPin"), false);
 });
