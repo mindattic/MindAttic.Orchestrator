@@ -381,8 +381,10 @@ Built (registered in `main.ts`):
 
 - `chat.create { login, cwd, model?, permissionMode?, title? }` answers `{ chatId }`. `login` is the login email, `""` the
   global login. `permissionMode` is one of `default`, `acceptEdits`, `bypassPermissions`, `plan`, `dontAsk`, `auto`.
-  `title` is the cwd's folder name when not given. ChatHost asks UiHost's `chat.launchEnv` (section 5) for the
-  `claude.exe`, folder and environment; that environment holds a credential and is never logged.
+  `title` is the cwd's folder name when not given, until the first `chat.send` names it after its message's first line
+  with text, cut to 60 characters (the 60th an ellipsis when cut), unless `chat.rename` named it first. ChatHost asks
+  UiHost's `chat.launchEnv` (section 5) for the `claude.exe`, folder and environment; that environment holds a
+  credential and is never logged.
 - `chat.list` answers `ChatInfo[]`: `{ chatId, login, cwd, title, state, sdkSessionId, model, permissionMode }`. `state`
   is `idle` (no turn), `running` (a turn is running or queued) or `waiting` (a tool waits for its permission answer).
   `sdkSessionId`, `model` and `permissionMode` are null until known or given.
@@ -420,6 +422,11 @@ Built (registered in `main.ts`):
   hasMore: false }`. A block still being written is not in it until it ends. See Transcript.
 - `chat.close { chatId }` answers `{}`: ends the chat's query and its `claude.exe`, drops the chat and its events from
   memory, writes what of its transcript is left and sets its `closedAt` in the chats index.
+- `chat.reopen { chatId }` answers `{}` once a closed chat in the chats index is open again, as a restored one is (see
+  Resume): no `claude.exe` until a message or control needs one, seqs continuing its transcript, its next query resuming
+  its `sdkSessionId`; its `closedAt` goes back to null. A chat already open is left as it is.
+- `chat.rename { chatId, title }` answers `{}` once an open or closed chat is renamed and the chats index holds the new
+  title; an open chat sends `title.changed`. `title` is trimmed, 1 to 200 characters.
 
 Errors a chat method gives (section 3):
 
@@ -429,8 +436,9 @@ Errors a chat method gives (section 3):
 - 1001 HostUnavailable: UiHost is not running, so `chat.create` (and the first send of a chat that has no query) cannot
   get the launch environment.
 - 1002 NotFound: `No chat <id> is open.` for any method naming a chat ChatHost does not hold; for `chat.history`,
-  `No chat <id> is known.` for one neither open nor in the chats index; for `chat.dequeue`, a message not held; for
-  `chat.permission.respond` or `chat.question.respond`, a request not waiting (never was, or already answered or denied).
+  `chat.reopen` and `chat.rename`, `No chat <id> is known.` for one neither open nor in the chats index; for
+  `chat.dequeue`, a message not held; for `chat.permission.respond` or `chat.question.respond`, a request not waiting
+  (never was, or already answered or denied).
 - 1004 Refused: an attachment was refused (see Attachments), `chat.setMode` to `bypassPermissions` while a turn runs, or
   `allowAlways` for a request whose `allowAlways` is false, or a `chat.question.respond` that leaves a question
   unanswered, picks more than one option of a single-select question, or names a question or option the request lacks.
@@ -476,6 +484,12 @@ starts at 1 and has no gaps within a chat; `at` is ISO 8601 UTC. `parentToolUseI
 belongs to; null is the chat's own reply.
 
 - `session.init { sdkSessionId, model, tools, slashCommands, permissionMode, cwd }`
+- `session.resumed { sdkSessionId }`: a query started to resume the chat's Claude session did; its `session.init`
+  follows. See Resume.
+- `session.resumeFailed { reason }`: a query started to resume the chat's Claude session ended or threw before the
+  session started (`reason` redacted), so the messages put on it go to a fresh query, whose `session.init` follows. No
+  `error` or `turn.end` is sent for them. See Resume.
+- `title.changed { title }`: after `chat.rename`, or the first message naming a chat made without a title.
 - `turn.start { turnId, userMessageId }`: `userMessageId` is the `chat.send` `messageId` the turn answers (the SDK's
   `user_message_uuid`, else the oldest queued); null when Claude Code started the turn itself.
 - `text.delta { blockId, text, parentToolUseId }` and `thinking.delta { blockId, text, parentToolUseId }`: text comes
@@ -513,10 +527,11 @@ Delivery:
 - **Gap.** A client that sees a live seq above the one it expected subscribes again with `fromSeq` set to the first one
   missing. Subscribing before the backlog is applied leaves no gap: take `events`, then apply live events with
   `seq >= nextSeq`, deduped by `seq`.
-- **From disk.** Events older than the first one ChatHost holds in memory (`firstSeq`, 1 for every chat today, so none
-  until chats resume after a restart, M.ORCH-T3660) come from the transcript, compacted as `chat.history`'s are, and
-  memory's follow, all taken in the tick the subscription starts. A compacted record stands for several seqs, so the
-  seqs it skips are not a gap: a client compares live seqs only, never the backlog's or `chat.history`'s.
+- **From disk.** Events older than the first one ChatHost holds in memory (`firstSeq`, 1 for a chat made since
+  ChatHost started, one past its transcript's newest seq for a restored or reopened one, M.ORCH-T3660) come from the
+  transcript, compacted as `chat.history`'s are, and memory's follow, all taken in the tick the subscription starts. A
+  compacted record stands for several seqs, so the seqs it skips are not a gap: a client compares live seqs only, never
+  the backlog's or `chat.history`'s.
 - An open chat's events are kept in memory for its life; there is no cap yet.
 
 ### Transcript
@@ -541,7 +556,18 @@ The chats index, `chats\chats.json` beside them, lists every chat made: `[{ chat
 model, permissionMode, createdAt, updatedAt, closedAt }]` (ISO 8601 UTC times, `closedAt` null while open). It is read
 once when ChatHost starts and written whole through a temporary file. A chat is added at `chat.create`; `sdkSessionId`,
 `model` and `permissionMode` are set at `session.init`, `mode.changed` and `model.changed`; `updatedAt` moves at each
-`turn.end`; `closedAt` is set at `chat.close`. Nothing reads it back over the wire yet beyond `chat.history`'s check.
+`turn.end`; `closedAt` is set at `chat.close` and cleared at `chat.reopen`; `title` changes at `chat.rename` and at the
+first message of a chat made without one; `sdkSessionId` goes back to null at `session.resumeFailed`.
+
+### Resume
+
+When ChatHost starts it reads the chats index and restores each chat whose `closedAt` is null (M.ORCH-T3660). A restored
+chat is listed by `chat.list` and takes every method, but starts no `claude.exe` until a message or a control
+(`chat.models`, `chat.commands`) needs one; its next event's seq is one past the newest its transcript holds. Its first
+query is started with the SDK's `resume` set to the kept `sdkSessionId`; when Claude Code says the session started, the
+chat sends `session.resumed` and then `session.init`. A query that ends or throws before that sends
+`session.resumeFailed`, drops the kept `sdkSessionId`, and puts the messages it took, in order and ahead of any held
+message, on a fresh query without `resume`, which answers them as usual.
 
 ### Queued messages
 
