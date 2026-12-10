@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Platform.Secrets;
+using MindAttic.Orchestrator.Platform.Services;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -18,7 +19,7 @@ internal sealed class DoctorCommand : Command<DoctorCommand.Settings>
         public bool Json { get; init; }
     }
 
-    private static readonly Func<MeshDoctor.Check>[] Checks = [SecretsCheck];
+    private static readonly Func<MeshDoctor.Check>[] Checks = [SecretsCheck, LogonStartCheck];
 
     public override int Execute(CommandContext context, Settings settings)
     {
@@ -73,5 +74,25 @@ internal sealed class DoctorCommand : Command<DoctorCommand.Settings>
             return new(name, MeshDoctor.Verdict.Warn, $"Kept in {store}.",
                 "No keyring: install one (gnome-keyring or KeePassXC with its Secret Service on, and libsecret-tools for secret-tool). Secrets sealed under the key file keep using it until it is removed.");
         return new(name, MeshDoctor.Verdict.Ok, $"Kept in {store}.");
+    }
+
+    /// <summary>
+    /// Whether the daemon starts at logon through this OS's service installer (M.ORCH-T4750): its command line, and on macOS whether
+    /// launchd has it loaded and running. The daemon starts and supervises the Gateway, so the Gateway needs no logon start of its own.
+    /// Warns when there is none, or when MindAttic.Scheduler's job does it instead.
+    /// </summary>
+    private static MeshDoctor.Check LogonStartCheck()
+    {
+        const string name = "logon start";
+        if (!ServiceInstaller.Available)
+            return new(name, MeshDoctor.Verdict.Warn, "This OS has no service installer, so nothing starts the daemon at logon.", "Start the dashboard after signing in.");
+        var services = ServiceInstaller.Current;
+        if (services.JobExists(MindAttic.Orchestrator.Setup.Installer.SchedulerDaemonTask))
+            return new(name, MeshDoctor.Verdict.Ok, "MindAttic.Scheduler's job starts the daemon at logon; the daemon starts the Gateway.");
+        if (services.LogonStart(MindAttic.Orchestrator.Setup.Installer.LogonValueName) is not { } command)
+            return new(name, MeshDoctor.Verdict.Warn, "Nothing starts the daemon at logon.", "Open the dashboard once, or run its install, to add it.");
+        var state = services is MacLaunchd launchd && launchd.State(MindAttic.Orchestrator.Setup.Installer.LogonValueName) is var s
+            ? $" launchd: {(s.Loaded ? "loaded" : "not loaded")}, {(s.Running ? $"running (pid {s.Pid})" : "not running")}." : "";
+        return new(name, MeshDoctor.Verdict.Ok, $"The daemon starts at logon ({command}) and starts the Gateway.{state}");
     }
 }

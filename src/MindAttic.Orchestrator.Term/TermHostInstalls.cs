@@ -23,9 +23,14 @@ public static class TermHostInstalls
     /// <summary>One installed version folder: its name, parsed version and stamp, full path, and the exe it holds.</summary>
     public sealed record Installed(string Name, Version Version, string Stamp, string Directory, string ExeFile = ExeName)
     {
-        /// <summary>The full path of the exe in this folder.</summary>
-        public string Exe => Path.Combine(Directory, ExeFile);
+        /// <summary>The full path of the exe in this folder: off Windows without its <c>.exe</c> (<see cref="OnThisOs"/>).</summary>
+        public string Exe => Path.Combine(Directory, OnThisOs(ExeFile));
     }
+
+    /// <summary>An exe's file name as this OS writes it (M.ORCH-T4750): unchanged on Windows; on macOS and Linux a .NET app host has no
+    /// <c>.exe</c>, so the TermHost, Gateway and TermViewer installs are found there too.</summary>
+    public static string OnThisOs(string exeFile) =>
+        OperatingSystem.IsWindows() || !exeFile.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exeFile : exeFile[..^4];
 
     /// <summary>The folder that holds the versions, under the app's install dir (<c>&lt;Release folder&gt;\MindAttic.Orchestrator</c>, <see cref="SetupConfig.OrchestratorDir"/>).</summary>
     public static string Root(string installDir) => Path.Combine(installDir, FolderName);

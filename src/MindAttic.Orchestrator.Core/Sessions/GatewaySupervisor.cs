@@ -89,7 +89,7 @@ public sealed class GatewaySupervisor(Action<LogEventLevel, string> say)
         if (lastStartUtc != DateTime.MinValue && nowUtc - lastStartUtc < wait) return;
         if (FindExe() is not { } exe)
         {
-            SayOnce(LogEventLevel.Warning, $"the team gateway is turned on but isn't installed: no {TermGateway.ExeName} found (set {TermGateway.PathVariable} for a dev build)");
+            SayOnce(LogEventLevel.Warning, $"the team gateway is turned on but isn't installed: no {TermHostInstalls.OnThisOs(TermGateway.ExeName)} found (set {TermGateway.PathVariable} for a dev build)");
             return;
         }
         if (lastStartUtc != DateTime.MinValue) failures++;
@@ -148,10 +148,10 @@ public sealed class GatewaySupervisor(Action<LogEventLevel, string> say)
         {
             var installDir = new Setup.Installer().InstallDir;
             candidates.Add(GatewayInstalls.ResolveExe(installDir));
-            candidates.Add(Path.Combine(installDir, GatewayInstalls.FolderName, TermGateway.ExeName));
+            candidates.Add(Path.Combine(installDir, GatewayInstalls.FolderName, TermHostInstalls.OnThisOs(TermGateway.ExeName)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { }
-        candidates.Add(Path.Combine(AppContext.BaseDirectory, TermGateway.ExeName));
+        candidates.Add(Path.Combine(AppContext.BaseDirectory, TermHostInstalls.OnThisOs(TermGateway.ExeName)));
         return candidates.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p));
     }
 
