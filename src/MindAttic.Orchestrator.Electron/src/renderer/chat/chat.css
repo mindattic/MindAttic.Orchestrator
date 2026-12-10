@@ -263,3 +263,124 @@
   justify-content: flex-end;
   gap: var(--ma-space-3);
 }
+
+/* Bash output, the todo panel and plan cards (M.ORCH-T3670). The ANSI palette follows the terminal's --ma-term-* tokens. */
+.orch-chat {
+  --orch-ansi-0: var(--ma-term-black, var(--ma-chrome));
+  --orch-ansi-1: var(--ma-term-red, var(--ma-bad));
+  --orch-ansi-2: var(--ma-term-green, var(--ma-good));
+  --orch-ansi-3: var(--ma-term-yellow, var(--ma-warn));
+  --orch-ansi-4: var(--ma-term-blue, var(--ma-accent));
+  --orch-ansi-5: var(--ma-term-magenta, var(--ma-other));
+  --orch-ansi-6: var(--ma-term-cyan, var(--ma-link));
+  --orch-ansi-7: var(--ma-term-white, var(--ma-text));
+  --orch-ansi-8: var(--ma-term-bright-black, var(--ma-muted));
+  --orch-ansi-9: var(--ma-term-bright-red, var(--orch-ansi-1));
+  --orch-ansi-10: var(--ma-term-bright-green, var(--orch-ansi-2));
+  --orch-ansi-11: var(--ma-term-bright-yellow, var(--orch-ansi-3));
+  --orch-ansi-12: var(--ma-term-bright-blue, var(--orch-ansi-4));
+  --orch-ansi-13: var(--ma-term-bright-magenta, var(--orch-ansi-5));
+  --orch-ansi-14: var(--ma-term-bright-cyan, var(--orch-ansi-6));
+  --orch-ansi-15: var(--ma-term-bright-white, var(--ma-text));
+}
+
+.orch-bash {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ma-space-2);
+}
+
+.orch-bash__command {
+  flex: 1;
+  min-width: 0;
+}
+
+.orch-bash__prompt {
+  color: var(--ma-muted);
+  user-select: none;
+}
+
+.orch-todos {
+  flex: none;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto var(--ma-space-2);
+  border: 1px solid var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ma-surface);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-todos__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-1) var(--ma-space-2);
+  cursor: pointer;
+}
+
+.orch-todos__title {
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-todos__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  max-height: 200px;
+  margin: 0;
+  padding: 0 var(--ma-space-2) var(--ma-space-2);
+  overflow: auto;
+  list-style: none;
+}
+
+.orch-todos__item {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-2);
+}
+
+.orch-todos__mark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+  font-family: var(--ma-font-icon);
+  color: var(--ma-muted);
+}
+
+.orch-todos__item--in_progress {
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-todos__item--in_progress .orch-todos__mark {
+  color: var(--ma-accent);
+}
+
+.orch-todos__item--completed {
+  color: var(--ma-muted);
+  text-decoration: line-through;
+}
+
+.orch-todos__item--completed .orch-todos__mark {
+  color: var(--ma-good);
+}
+
+.orch-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-2) var(--ma-space-3);
+  border: 1px solid var(--ma-accent);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ma-surface);
+}
+
+.orch-plan__title {
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-plan__actions {
+  display: flex;
+  gap: var(--ma-space-2);
+}

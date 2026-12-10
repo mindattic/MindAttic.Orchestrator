@@ -31,6 +31,8 @@ export type TurnBlock =
       readonly id: string;
       readonly toolUseId: string;
       readonly toolName: string;
+      /** The tool's input as the request gave it. */
+      readonly input: unknown;
       readonly title: string | null;
       readonly decision: ChatPermissionDecision | null;
     }
@@ -191,7 +193,7 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
     case "permission.request":
       return updateTurn(t, (blocks) => [
         ...blocks,
-        { type: "permission", id: event.requestId, toolUseId: event.toolUseId, toolName: event.toolName, title: event.title, decision: null },
+        { type: "permission", id: event.requestId, toolUseId: event.toolUseId, toolName: event.toolName, input: event.input, title: event.title, decision: null },
       ]);
     case "permission.resolved":
       return updateBlock(

@@ -43,6 +43,8 @@ export function toolSummary(name: string, input: unknown): string {
       const done = todos.filter((t) => t.status === "completed").length;
       return `Update todos (${String(done)} of ${String(todos.length)} done)`;
     }
+    case "ExitPlanMode":
+      return "Plan";
   }
   const mcp = mcpName(name);
   return mcp ? `${mcp.server}: ${mcp.tool}` : name;
@@ -59,6 +61,17 @@ export function resultPreview(content: string): { readonly text: string; readonl
   const lines = content.split(/\r?\n/);
   if (lines.length <= RESULT_LONG_LINES) return { text: content, hiddenLines: 0 };
   return { text: lines.slice(0, RESULT_PREVIEW_LINES).join("\n"), hiddenLines: lines.length - RESULT_PREVIEW_LINES };
+}
+
+/** How a Bash call ended, for its badge: Claude Code starts a failed command's result with `Exit code N`; null while it runs. */
+export function bashOutcome(
+  result: { readonly isError: boolean; readonly content: string } | null,
+): { readonly kind: "exit"; readonly code: number } | { readonly kind: "failed" | "interrupted" } | null {
+  if (!result) return null;
+  if (/\[Request interrupted by user|^Command (was )?(manually )?interrupted/im.test(result.content)) return { kind: "interrupted" };
+  const exit = /^Exit code (\d+)/.exec(result.content);
+  if (exit?.[1]) return { kind: "exit", code: Number(exit[1]) };
+  return result.isError ? { kind: "failed" } : { kind: "exit", code: 0 };
 }
 
 /** A TodoWrite call's items; none when its input has no list. */

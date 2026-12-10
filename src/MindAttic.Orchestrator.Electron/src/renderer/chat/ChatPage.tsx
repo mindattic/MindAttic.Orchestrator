@@ -5,6 +5,8 @@ import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
 import { MessageList } from "./MessageList";
 import type { TranscriptItem, TurnBlock } from "./model/transcript";
+import { TodoPanel } from "./TodoPanel";
+import { PlanApproval } from "./tools/PlanTool";
 import { ToolCard } from "./tools/ToolCard";
 import { useTranscript, type SentMessage } from "./useTranscript";
 import "./chat.css";
@@ -31,13 +33,14 @@ export function ChatPage({ chatId, title, sent }: ChatPageProps) {
       {error ? (
         <EmptyState title="Chat unavailable" description={error} />
       ) : (
-        <MessageList items={transcript.items} renderItem={(item) => <ChatRow item={item} />} />
+        <MessageList items={transcript.items} renderItem={(item) => <ChatRow chatId={chatId} item={item} />} />
       )}
+      <TodoPanel todos={transcript.todos} />
     </div>
   );
 }
 
-function ChatRow({ item }: { readonly item: TranscriptItem }) {
+function ChatRow({ chatId, item }: { readonly chatId: string; readonly item: TranscriptItem }) {
   switch (item.kind) {
     case "user":
       return (
@@ -49,7 +52,7 @@ function ChatRow({ item }: { readonly item: TranscriptItem }) {
       return (
         <div className="orch-chat__turn">
           {item.blocks.map((block) => (
-            <TurnBlockView key={`${block.type}:${block.id}`} block={block} />
+            <TurnBlockView key={`${block.type}:${block.id}`} chatId={chatId} block={block} />
           ))}
           <CopyTurn text={turnMarkdown(item.blocks)} />
         </div>
@@ -74,7 +77,7 @@ function ChatRow({ item }: { readonly item: TranscriptItem }) {
   }
 }
 
-function TurnBlockView({ block }: { readonly block: TurnBlock }) {
+function TurnBlockView({ chatId, block }: { readonly chatId: string; readonly block: TurnBlock }) {
   switch (block.type) {
     case "text":
       return <StreamingMarkdown text={block.text} />;
@@ -88,6 +91,8 @@ function TurnBlockView({ block }: { readonly block: TurnBlock }) {
     case "tool":
       return <ToolCard tool={block} />;
     case "permission":
+      if (block.toolName === "ExitPlanMode")
+        return <PlanApproval chatId={chatId} requestId={block.id} input={block.input} decision={block.decision} />;
       return (
         <div className="orch-chat__placeholder">
           Permission for <span className="orch-chat__placeholder-name">{block.title ?? block.toolName}</span>{" "}

@@ -1,7 +1,7 @@
 import { Button } from "@mindattic/electron-react";
 import { useState } from "react";
 import type { ToolBlock } from "../model/transcript";
-import { toolView } from "./registry";
+import { toolView, type ToolView } from "./registry";
 import { resultPreview } from "./summaries";
 
 export type ToolState = "writing" | "running" | "done" | "error";
@@ -42,18 +42,24 @@ export function ToolCard({ tool }: { readonly tool: ToolBlock }) {
             ))}
           </div>
         )}
-        {tool.result && <ToolResult result={tool.result} />}
+        {tool.result && <ToolResult result={tool.result} Output={view.Output} />}
       </div>
     </details>
   );
 }
 
-function ToolResult({ result }: { readonly result: NonNullable<ToolBlock["result"]> }) {
+function ToolResult({
+  result,
+  Output,
+}: {
+  readonly result: NonNullable<ToolBlock["result"]>;
+  readonly Output: ToolView["Output"];
+}) {
   const [all, setAll] = useState(false);
   const preview = resultPreview(result.content);
   return (
     <div className={result.isError ? "orch-tool__result orch-tool__result--error" : "orch-tool__result"}>
-      <pre className="orch-tool__code">{all ? result.content : preview.text}</pre>
+      <pre className="orch-tool__code">{Output ? <Output text={all ? result.content : preview.text} /> : all ? result.content : preview.text}</pre>
       {!all && preview.hiddenLines > 0 && (
         <Button size="sm" onClick={() => { setAll(true); }}>
           Show all ({preview.hiddenLines.toLocaleString()} more lines)

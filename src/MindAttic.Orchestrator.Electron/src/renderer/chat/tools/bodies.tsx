@@ -1,12 +1,6 @@
 import { text, todoList } from "./summaries";
 import type { ToolBodyProps } from "./registry";
 
-/** Bash: the whole command, as its summary shows only the first line. */
-export function CommandBody({ tool }: ToolBodyProps) {
-  const command = text(tool.input, "command");
-  return command.includes("\n") ? <pre className="orch-tool__code">{command}</pre> : null;
-}
-
 /** Task/Agent: the prompt the subagent was given. */
 export function PromptBody({ tool }: ToolBodyProps) {
   const prompt = text(tool.input, "prompt");

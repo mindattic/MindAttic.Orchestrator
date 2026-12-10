@@ -1,7 +1,9 @@
 import type { ComponentType } from "react";
 import type { ToolBlock } from "../model/transcript";
-import { CommandBody, PromptBody, TodoBody } from "./bodies";
+import { AnsiOutput, BashBody } from "./BashTool";
+import { PromptBody, TodoBody } from "./bodies";
 import { GenericTool } from "./GenericTool";
+import { PlanBody } from "./PlanTool";
 import { mcpName, toolSummary } from "./summaries";
 
 export interface ToolBodyProps {
@@ -14,6 +16,8 @@ export interface ToolView {
   readonly summary: (input: unknown) => string;
   /** Null when the summary says all of the input. */
   readonly Body: ComponentType<ToolBodyProps> | null;
+  /** Draws the result's text; plain text when absent. */
+  readonly Output?: ComponentType<{ readonly text: string }>;
 }
 
 function view(name: string, icon: string, Body: ComponentType<ToolBodyProps> | null): ToolView {
@@ -28,12 +32,13 @@ const views: Readonly<Record<string, ToolView>> = {
   NotebookEdit: view("NotebookEdit", "", GenericTool),
   Grep: view("Grep", "", null),
   Glob: view("Glob", "", null),
-  Bash: view("Bash", "", CommandBody),
+  Bash: { ...view("Bash", "", BashBody), Output: AnsiOutput },
   WebFetch: view("WebFetch", "", null),
   WebSearch: view("WebSearch", "", null),
   Task: view("Task", "", PromptBody),
   Agent: view("Agent", "", PromptBody),
   TodoWrite: view("TodoWrite", "", TodoBody),
+  ExitPlanMode: view("ExitPlanMode", "", PlanBody),
 };
 
 /** The view for a tool by name; unknown and mcp__* tools get GenericTool. */
