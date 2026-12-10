@@ -26,7 +26,7 @@ internal static class JoinMailboxEndpoint
 
         async Task<IResult> Post(HttpContext http, string handle, JoinStep step)
         {
-            var source = http.Connection.RemoteIpAddress is { } ip ? (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString() : "?";
+            var source = http.Connection.RemoteIpAddress is { } ip ? JoinMailbox.Source(ip) : "?";
             if (await ReadCapped(http, mailbox.MaxBody) is not { } body)
             {
                 log.LogInformation("join {Handle} {Step} from {Source}: too large", Safe(handle), step, source);
@@ -59,7 +59,7 @@ internal static class JoinMailboxEndpoint
         app.MapGet("/join/pending", (HttpContext http, string? handle) =>
         {
             if (caller(http) is not { } me) return Results.Unauthorized();
-            if (mailbox.Pending(me.MeshId, handle ?? "") is not { } letters) return Results.NotFound();
+            if (mailbox.Pending(me.MeshId, me.NodeId, handle ?? "") is not { } letters) return Results.NotFound();
             if (letters.Count > 0) log.LogInformation("join {Handle}: {Count} letter(s) taken by {NodeId}", handle, letters.Count, me.NodeId);
             return Results.Ok(letters);
         });
