@@ -430,6 +430,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Seconds after a host starts during which flow.health reads it restarting, 0 to 3600 (default 60).")]
         public int? FlowHostRestartSeconds { get; init; }
 
+        [CommandOption("--flow-notice-after <SECONDS>")]
+        [Description("Seconds a Flow node, edge or login must stay unhealthy before the person gets a notice about it, 0 to 3600 (default 30).")]
+        public int? FlowNoticeAfterSeconds { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1299,6 +1303,12 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (flowHostRestartSeconds is < 0 or > 3600) { AnsiConsole.MarkupLine("[red]--flow-host-restart is 0 to 3600.[/]"); return 1; }
             s = s with { FlowHostRestartSeconds = flowHostRestartSeconds };
+            changed = true;
+        }
+        if (settings.FlowNoticeAfterSeconds is { } flowNoticeAfterSeconds)
+        {
+            if (flowNoticeAfterSeconds is < 0 or > 3600) { AnsiConsole.MarkupLine("[red]--flow-notice-after is 0 to 3600.[/]"); return 1; }
+            s = s with { FlowNoticeAfterSeconds = flowNoticeAfterSeconds };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)

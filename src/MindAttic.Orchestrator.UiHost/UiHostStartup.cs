@@ -139,7 +139,16 @@ public static class UiHostStartup
                 () => FlowHealthLimits.Of(store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()));
             health.Follow(services.GetRequiredService<FlowTopologyModel>(), services.GetRequiredService<FlowMetricsModel>(),
                 Registry(services).Options.RateWindow);
+            services.GetRequiredService<FlowNotices>().Follow(health, Registry(services).Options.RateWindow);
             return health;
+        });
+        builder.Services.AddSingleton(services =>
+        {
+            var store = services.GetRequiredService<JsonStore>();
+            var notices = services.GetRequiredService<DashboardModel>().Notices;
+            return new FlowNotices(
+                () => TimeSpan.FromSeconds((store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()).FlowNoticeAfterSeconds),
+                notices.Publish, notices.MarkRead);
         });
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowHealthModel>());
         builder.Services.AddHostedService<SliceAdapter>();

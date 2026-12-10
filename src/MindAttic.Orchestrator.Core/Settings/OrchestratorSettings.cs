@@ -1681,6 +1681,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds after a host starts during which flow.health reads it restarting, degraded (M.ORCH-T3964).</summary>
     public int FlowHostRestartSeconds { get; init; } = 60;
 
+    /// <summary>Seconds a Flow node, edge or login must stay unhealthy before the person gets a notice about it (M.ORCH-T3982).</summary>
+    public int FlowNoticeAfterSeconds { get; init; } = 30;
+
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     public int WallReadsPerSecond { get; init; } = 4;
 

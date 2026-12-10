@@ -1846,6 +1846,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 3600)]
     public int FlowHostRestartSeconds { get; set; } = 60;
 
+    /// <summary>Seconds a Flow node, edge or login must stay unhealthy before the person gets a notice about it (M.ORCH-T3982).</summary>
+    [Setting("Flow notice after (seconds)", Group = "Dashboard", Order = 95,
+        Help = "Seconds a box, link or login on the Flow tab must stay unhealthy before a notice says so; one that recovers sooner raises none. Each raises one notice, cleared once it recovers.")]
+    [SettingRange(0, 3600)]
+    public int FlowNoticeAfterSeconds { get; set; } = 30;
+
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     [Setting("Team wall reads per second", Group = "Dashboard", Order = 97,
         Help = "The most times a second the team wall reads the screen of each terminal tab it is showing. Only the tabs on the wall are read, and a tile is sent again only when its text changed.")]
@@ -3018,6 +3024,7 @@ public sealed class OrchestratorVaultSettings
         FlowChatSilentUnhealthyMinutes = s.FlowChatSilentUnhealthyMinutes,
         FlowLoginMarginPercent = s.FlowLoginMarginPercent,
         FlowHostRestartSeconds = s.FlowHostRestartSeconds,
+        FlowNoticeAfterSeconds = s.FlowNoticeAfterSeconds,
         WallReadsPerSecond = s.WallReadsPerSecond,
         LeakGrowthMbPerDay = s.LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = s.LeakGrowthHandlesPerDay,
@@ -3500,6 +3507,7 @@ public sealed class OrchestratorVaultSettings
         FlowChatSilentUnhealthyMinutes = Math.Clamp(FlowChatSilentUnhealthyMinutes, 1, 1440),
         FlowLoginMarginPercent = Math.Clamp(FlowLoginMarginPercent, 0, 50),
         FlowHostRestartSeconds = Math.Clamp(FlowHostRestartSeconds, 0, 3600),
+        FlowNoticeAfterSeconds = Math.Clamp(FlowNoticeAfterSeconds, 0, 3600),
         WallReadsPerSecond = Math.Clamp(WallReadsPerSecond, 1, 20),
         LeakGrowthMbPerDay = LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = LeakGrowthHandlesPerDay,
