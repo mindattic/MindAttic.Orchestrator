@@ -88,8 +88,11 @@ var punchLead = TimeSpan.FromMilliseconds(options.PunchLeadMs);
 // before any body is read.
 app.Use(async (http, next) =>
 {
-    var joiner = HttpMethods.IsPost(http.Request.Method) && http.Request.Path.StartsWithSegments("/join", out var rest)
-        && rest.Value is { } tail && !tail.EndsWith("/answer", StringComparison.Ordinal);
+    // Exactly /join/{handle} and /join/{handle}/collect (M.ORCH-T4552); the issuer's /answer and anything else need a certificate.
+    var joiner = HttpMethods.IsPost(http.Request.Method) && http.Request.Path.StartsWithSegments("/join", StringComparison.OrdinalIgnoreCase, out var rest)
+        && rest.Value?.Split('/') is { } parts && parts[0].Length == 0
+        && (parts.Length == 2 && parts[1].Length > 0
+            || parts.Length == 3 && parts[1].Length > 0 && parts[2].Equals("collect", StringComparison.OrdinalIgnoreCase));
     if (!joiner && Caller(http) is null) { http.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
     await next(http);
 });

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using MindAttic.Orchestrator.Platform.Files;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
 
@@ -13,7 +14,8 @@ public sealed record JoinCode(string Text, DateTimeOffset Expires);
 /// <summary>
 /// One-time join codes an existing node hands out (M.ORCH-T3695, docs/electron/mesh-transport.md section 4): 8 words from
 /// <see cref="JoinWords"/> (88 bits from the CSPRNG), live for <c>MeshJoinCodeMinutes</c>, good for one use. Only each code's
-/// hash is kept, in <paramref name="file"/>; the code itself is never stored or logged. A wrong code can't say which live code it
+/// hash and its <see cref="MailboxSecret"/> are kept, in <paramref name="file"/>, which only this account may read (the mailbox
+/// secret opens the code's rendezvous mail, M.ORCH-T4552); the code itself is never stored or logged. A wrong code can't say which live code it
 /// was meant for, so every wrong try counts against every live code, and a code that reaches <c>MeshJoinCodeAttempts</c> wrong
 /// tries is burned.
 /// </summary>
@@ -28,7 +30,7 @@ public sealed class JoinCodes(string file)
     /// <summary>How long past its expiry a used code's mailbox is still asked after, so a join approved near the end is collected.</summary>
     public static readonly TimeSpan CollectGrace = TimeSpan.FromMinutes(2);
 
-    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures, bool Used = false);
+    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures, bool Used = false, string? Mailbox = null);
 
     /// <summary>A fresh code of <see cref="Words"/> words joined by hyphens.</summary>
     public static string Generate() =>
@@ -48,20 +50,27 @@ public sealed class JoinCodes(string file)
     public static string Hash(string normalized) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("mindattic-mesh join code v1\n" + normalized)));
 
+    /// <summary>The secret a code's rendezvous mailbox is keyed by (<see cref="EnrolWire.Handle"/>, <see cref="EnrolWire.Seal"/>),
+    /// worked out from the code under its own label, so the <see cref="Hash"/> <see cref="Redeem"/> compares neither opens nor
+    /// makes the code's mail (M.ORCH-T4552).</summary>
+    public static string MailboxSecret(string normalized) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("mindattic-mesh join mailbox secret v1\n" + normalized)));
+
     /// <summary>Makes a code live for <paramref name="lifetime"/> from <paramref name="now"/>, burned after
     /// <paramref name="maxFailures"/> wrong tries.</summary>
     public JoinCode Issue(DateTimeOffset now, TimeSpan lifetime, int maxFailures)
     {
         var text = Generate();
         var expires = now + lifetime;
-        Update(entries => { entries.Add(new Entry(Hash(text), expires, 0, Math.Max(1, maxFailures))); return 0; });
+        Restrict();
+        Update(entries => { entries.Add(new Entry(Hash(text), expires, 0, Math.Max(1, maxFailures), Mailbox: MailboxSecret(text))); return 0; });
         return new JoinCode(text, expires);
     }
 
     /// <summary>Tries <paramref name="code"/> at <paramref name="now"/>: <see cref="JoinRedeem.Ok"/> uses it up (with when it
     /// would have expired, which bounds the approval prompt), <see cref="JoinRedeem.Expired"/> drops it, anything else counts as
     /// a wrong try against every live code. A used code stays on file, unredeemable, so its mailbox is still asked after
-    /// (<see cref="LiveHashes"/>) while the join it started waits on a person and is collected.</summary>
+    /// (<see cref="LiveMailboxes"/>) while the join it started waits on a person and is collected.</summary>
     public (JoinRedeem Result, DateTimeOffset Expires) Redeem(string? code, DateTimeOffset now) => Update(entries =>
     {
         entries.RemoveAll(e => e.Expires <= now - TimeSpan.FromDays(1));
@@ -92,10 +101,21 @@ public sealed class JoinCodes(string file)
     /// <summary>How many codes are live at <paramref name="now"/>.</summary>
     public int Live(DateTimeOffset now) => Update(entries => entries.Count(e => !e.Used && e.Expires > now));
 
-    /// <summary>The hashes whose rendezvous mailboxes (M.ORCH-T4501) are asked after at <paramref name="now"/>: each live code's,
-    /// and each used code's until <see cref="CollectGrace"/> past its expiry, so its join's collects are answered (M.ORCH-T4550).</summary>
-    public IReadOnlyList<string> LiveHashes(DateTimeOffset now) =>
-        Update(entries => entries.Where(e => e.Expires + (e.Used ? CollectGrace : TimeSpan.Zero) > now).Select(e => e.Hash).ToList());
+    /// <summary>The <see cref="MailboxSecret"/>s whose rendezvous mailboxes (M.ORCH-T4501) are asked after at <paramref name="now"/>:
+    /// each live code's, and each used code's until <see cref="CollectGrace"/> past its expiry, so its join's collects are answered
+    /// (M.ORCH-T4550).</summary>
+    public IReadOnlyList<string> LiveMailboxes(DateTimeOffset now) =>
+        Update(entries => entries.Where(e => e.Mailbox is not null && e.Expires + (e.Used ? CollectGrace : TimeSpan.Zero) > now)
+            .Select(e => e.Mailbox!).ToList());
+
+    /// <summary>Makes the file, or limits the one there, to this account before a secret goes into it.</summary>
+    private void Restrict()
+    {
+        UserOnlyFile.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        if (File.Exists(file)) { UserOnlyFile.Restrict(file); return; }
+        try { UserOnlyFile.Create(file).Dispose(); }
+        catch (IOException) when (File.Exists(file)) { UserOnlyFile.Restrict(file); }
+    }
 
     private T Update<T>(Func<List<Entry>, T> change) => LockedJson.Update(file, change);
 }

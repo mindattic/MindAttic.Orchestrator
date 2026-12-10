@@ -328,8 +328,8 @@ public sealed class JoinMailboxIssuer(RendezvousClient rendezvous, string codesF
             {
                 // A node that never made a code has no file, and gets none from this.
                 if (File.Exists(codesFile))
-                    foreach (var hash in codes.LiveHashes(DateTimeOffset.UtcNow))
-                        await AnswerAsync(hash, stop).ConfigureAwait(false);
+                    foreach (var mailbox in codes.LiveMailboxes(DateTimeOffset.UtcNow))
+                        await AnswerAsync(mailbox, stop).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
@@ -341,17 +341,18 @@ public sealed class JoinMailboxIssuer(RendezvousClient rendezvous, string codesF
         }
     }
 
-    private async Task AnswerAsync(string hash, CancellationToken stop)
+    private async Task AnswerAsync(string mailbox, CancellationToken stop)
     {
-        var handle = EnrolWire.Handle(hash);
+        var handle = EnrolWire.Handle(mailbox);
         foreach (var letter in await rendezvous.JoinPendingAsync(handle, stop).ConfigureAwait(false))
         {
             var step = letter.Step == JoinStep.Submit ? "submit" : "collect";
             int status;
             string answer;
-            byte[]? plain = null;
-            try { plain = EnrolWire.Open(hash, EnrolWire.FromJoiner, Convert.FromBase64String(letter.Body)); }
+            byte[]? plain = null, body = null;
+            try { body = Convert.FromBase64String(letter.Body); }
             catch (FormatException) { }
+            if (body is not null) plain = EnrolWire.Open(mailbox, EnrolWire.FromJoiner, body);
             if (plain is null) (status, answer) = (403, """{"error":"the letter wasn't sealed with this code"}""");
             else
             {
@@ -367,7 +368,7 @@ public sealed class JoinMailboxIssuer(RendezvousClient rendezvous, string codesF
                 };
             }
             var delivered = await rendezvous.JoinAnswerAsync(handle, letter.Id, status,
-                EnrolWire.Seal(hash, EnrolWire.FromIssuer, System.Text.Encoding.UTF8.GetBytes(answer)), stop).ConfigureAwait(false);
+                EnrolWire.Seal(mailbox, EnrolWire.FromIssuer, System.Text.Encoding.UTF8.GetBytes(answer), body), stop).ConfigureAwait(false);
             if (status != 202) log($"join mailbox {handle[..7]}: {step} answered {status}{(delivered ? "" : ", but the letter was gone")}");
         }
     }

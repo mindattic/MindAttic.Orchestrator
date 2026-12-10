@@ -169,10 +169,10 @@ public static class EnrolWire
         File.Move(keyNext, keyFile, overwrite: true);
     }
 
-    /// <summary>The rendezvous mailbox handle (M.ORCH-T4498) of the code kept under <paramref name="codeHash"/>
-    /// (<see cref="JoinCodes.Hash"/>): the joiner and the issuer each work it out, and it says nothing of the code.</summary>
-    public static string Handle(string codeHash) =>
-        "j" + Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("mindattic-mesh join handle v1\n" + codeHash)))[..24].ToLowerInvariant();
+    /// <summary>The rendezvous mailbox handle (M.ORCH-T4498) of the code whose <see cref="JoinCodes.MailboxSecret"/> is
+    /// <paramref name="mailbox"/>: the joiner and the issuer each work it out, and it says nothing of the code.</summary>
+    public static string Handle(string mailbox) =>
+        "j" + Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes("mindattic-mesh join handle v2\n" + mailbox)))[..24].ToLowerInvariant();
 
     /// <summary>What the two MACs bind to on a join through the mailbox, where no TLS certificate of the issuer's stands between
     /// them: the handle. The seal under the code's key is what keeps the rendezvous out of the middle there.</summary>
@@ -181,32 +181,38 @@ public static class EnrolWire
     /// <summary>Who sealed a mailbox body: the joiner's letters and the issuer's answers are sealed apart, so neither passes for the other.</summary>
     public const string FromJoiner = "joiner", FromIssuer = "issuer";
 
-    /// <summary><paramref name="plain"/> sealed for the rendezvous mailbox under the code kept as <paramref name="codeHash"/> (AES-256-GCM,
-    /// the key from HKDF over the hash, salted with the handle): nonce, tag, ciphertext. Only the code's holders can read or make one.</summary>
-    public static byte[] Seal(string codeHash, string from, byte[] plain)
+    /// <summary><paramref name="plain"/> sealed for the rendezvous mailbox under the code whose <see cref="JoinCodes.MailboxSecret"/> is
+    /// <paramref name="mailbox"/> (AES-256-GCM, the key from HKDF over the secret, salted with the handle): nonce, tag, ciphertext.
+    /// Only the code's holders can read or make one. An issuer's answer names the sealed <paramref name="letter"/> it answers in its
+    /// associated data, so it opens only as the answer to that letter and can't be replayed to another (M.ORCH-T4552).</summary>
+    public static byte[] Seal(string mailbox, string from, byte[] plain, byte[]? letter = null)
     {
-        var handle = Handle(codeHash);
+        var handle = Handle(mailbox);
         var sealedBody = new byte[12 + 16 + plain.Length];
         RandomNumberGenerator.Fill(sealedBody.AsSpan(0, 12));
-        using var aes = new AesGcm(SealKey(codeHash, handle), 16);
-        aes.Encrypt(sealedBody.AsSpan(0, 12), plain, sealedBody.AsSpan(28), sealedBody.AsSpan(12, 16), Encoding.ASCII.GetBytes(from + "\n" + handle));
+        using var aes = new AesGcm(SealKey(mailbox, handle), 16);
+        aes.Encrypt(sealedBody.AsSpan(0, 12), plain, sealedBody.AsSpan(28), sealedBody.AsSpan(12, 16), Associated(from, handle, letter));
         return sealedBody;
     }
 
-    /// <summary>The body <see cref="Seal"/> made, when <paramref name="from"/> sealed it under <paramref name="codeHash"/>; null otherwise.</summary>
-    public static byte[]? Open(string codeHash, string from, byte[] sealedBody)
+    /// <summary>The body <see cref="Seal"/> made, when <paramref name="from"/> sealed it under <paramref name="mailbox"/> (as the
+    /// answer to <paramref name="letter"/>, when one is given); null otherwise.</summary>
+    public static byte[]? Open(string mailbox, string from, byte[] sealedBody, byte[]? letter = null)
     {
         if (sealedBody.Length < 28) return null;
-        var handle = Handle(codeHash);
+        var handle = Handle(mailbox);
         var plain = new byte[sealedBody.Length - 28];
-        using var aes = new AesGcm(SealKey(codeHash, handle), 16);
-        try { aes.Decrypt(sealedBody.AsSpan(0, 12), sealedBody.AsSpan(28), sealedBody.AsSpan(12, 16), plain, Encoding.ASCII.GetBytes(from + "\n" + handle)); }
+        using var aes = new AesGcm(SealKey(mailbox, handle), 16);
+        try { aes.Decrypt(sealedBody.AsSpan(0, 12), sealedBody.AsSpan(28), sealedBody.AsSpan(12, 16), plain, Associated(from, handle, letter)); }
         catch (AuthenticationTagMismatchException) { return null; }
         return plain;
     }
 
-    private static byte[] SealKey(string codeHash, string handle) =>
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.ASCII.GetBytes(codeHash), 32, Encoding.ASCII.GetBytes(handle), Encoding.ASCII.GetBytes("mindattic-mesh join mailbox v1"));
+    private static byte[] Associated(string from, string handle, byte[]? letter) =>
+        Encoding.ASCII.GetBytes(from + "\n" + handle + "\n" + (letter is null ? "" : Convert.ToHexString(SHA256.HashData(letter))));
+
+    private static byte[] SealKey(string mailbox, string handle) =>
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.ASCII.GetBytes(mailbox), 32, Encoding.ASCII.GetBytes(handle), Encoding.ASCII.GetBytes("mindattic-mesh join mailbox v2"));
 
     private static string Der(X509Certificate2 cert) => Convert.ToBase64String(cert.RawData);
 
@@ -352,7 +358,7 @@ public sealed class MailboxEnrolClient : IEnrolClient
 {
     private readonly HttpClient http;
     private readonly TimeSpan patience;
-    private string? codeHash;
+    private string? mailbox;
 
     public MailboxEnrolClient(Uri rendezvous, TimeSpan timeout, TimeSpan patience)
     {
@@ -369,8 +375,8 @@ public sealed class MailboxEnrolClient : IEnrolClient
     public async Task<(EnrolSubmitAnswer? Answer, string? Problem)> SubmitAsync(string code, ECDsa key, string machine, string user, string os, CancellationToken ct)
     {
         if (JoinCodes.Normalize(code) is not { } normalized) return (null, "that isn't a join code");
-        codeHash = JoinCodes.Hash(normalized);
-        var handle = EnrolWire.Handle(codeHash);
+        mailbox = JoinCodes.MailboxSecret(normalized);
+        var handle = EnrolWire.Handle(mailbox);
         var chainHash = EnrolWire.MailboxChainHash(handle);
         var csr = Enrolment.CreateRequest(key, machine);
         var body = new EnrolSubmitBody(normalized, machine, user, os, Convert.ToBase64String(csr), Convert.ToBase64String(Enrolment.JoinerMac(normalized, csr, chainHash)));
@@ -388,9 +394,9 @@ public sealed class MailboxEnrolClient : IEnrolClient
 
     public async Task<(string? State, JoinGrant? Grant, string? Problem)> CollectAsync(string id, ECDsa key, CancellationToken ct)
     {
-        if (codeHash is null) return (null, null, "nothing was submitted");
+        if (mailbox is null) return (null, null, "nothing was submitted");
         var body = new EnrolCollectBody(id, Convert.ToBase64String(Enrolment.CollectProof(key, id)));
-        var (status, text, problem) = await PostAsync($"/join/{EnrolWire.Handle(codeHash)}/collect", body, ct).ConfigureAwait(false);
+        var (status, text, problem) = await PostAsync($"/join/{EnrolWire.Handle(mailbox)}/collect", body, ct).ConfigureAwait(false);
         if (problem is not null) return (null, null, problem);
         if (Read<EnrolCollectAnswer>(text!) is not { State.Length: > 0 } answer) return (null, null, EnrolClient.Problem(status, text!));
         if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
@@ -400,7 +406,7 @@ public sealed class MailboxEnrolClient : IEnrolClient
     /// <summary>Posts <paramref name="body"/> sealed and waits for the issuer's answer: its status and opened text, or why there's none.</summary>
     private async Task<(int Status, string? Text, string? Problem)> PostAsync<T>(string path, T body, CancellationToken ct)
     {
-        var sealedBody = EnrolWire.Seal(codeHash!, EnrolWire.FromJoiner, JsonSerializer.SerializeToUtf8Bytes(body, EnrolWire.Json));
+        var sealedBody = EnrolWire.Seal(mailbox!, EnrolWire.FromJoiner, JsonSerializer.SerializeToUtf8Bytes(body, EnrolWire.Json));
         var deadline = DateTimeOffset.UtcNow + patience;
         while (true)
         {
@@ -416,7 +422,7 @@ public sealed class MailboxEnrolClient : IEnrolClient
             }
             if (status == 429) return (status, null, "the rendezvous is limiting join attempts from this address; try again within the hour");
             if (status is 404 or 413 or 503 or 401) return (status, null, $"the rendezvous refused the join ({status})");
-            if (EnrolWire.Open(codeHash!, EnrolWire.FromIssuer, reply) is not { } plain)
+            if (EnrolWire.Open(mailbox!, EnrolWire.FromIssuer, reply, sealedBody) is not { } plain)
                 return (status, null, "the answer through the rendezvous wasn't sealed with this code; someone may be in the middle");
             return (status, Encoding.UTF8.GetString(plain), null);
         }
