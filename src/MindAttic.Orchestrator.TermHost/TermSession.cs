@@ -1,12 +1,9 @@
 using System.ComponentModel;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
-using Microsoft.Win32.SafeHandles;
-using MindAttic.Orchestrator.Platform.Processes.Windows;
+using MindAttic.Orchestrator.Platform.Pty;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.TermHost.Replay;
-using static MindAttic.Orchestrator.TermHost.Native;
 
 namespace MindAttic.Orchestrator.TermHost;
 
@@ -44,24 +41,21 @@ internal sealed class TermSession
     // queues behind it while it is written.
     private const int ReplayBudget = (int)(ViewerLink.MaxBacklog / 2);
 
-    private IntPtr hPC, hProcess;
-
-    // M.ORCH-T1674: the kill-on-close Job Object the CLI and everything it starts run in. Held until the CLI has exited (or
-    // this host goes, however it goes: Windows closes the handle with the process), which ends whatever is left of the tree.
-    // Null when Windows refused one or it is switched off: the tree is then found by parent pid, as before.
-    private JobObject? job;
+    // M.ORCH-T4639: the CLI on its pseudoterminal; null until it started. With ContainTree it holds the kill-on-close Job
+    // Object (M.ORCH-T1674) the CLI and everything it starts run in, until the CLI has exited (or this host goes, however it
+    // goes: Windows closes the handle with the process), which ends whatever is left of the tree.
+    private IPseudoTerminal? pty;
 
     /// <summary>The escape hatch (M.ORCH-T1674): <c>MINDATTIC_TERM_JOB=off</c> in the host's environment runs the CLI without a job.</summary>
     internal const string JobSwitch = "MINDATTIC_TERM_JOB";
 
-    // M.ORCH-T991: the pseudoconsole's lifetime. Every ResizePseudoConsole and the close take ptyGate; the close sets ptyClosed
-    // and zeroes hPC first, so no resize ever reaches a closed (freed) pseudoconsole. Never taken while holding gate.
+    // M.ORCH-T991: the pseudoconsole's lifetime. Every resize and the close take ptyGate; the close sets ptyClosed first, and
+    // the pseudoterminal's own gate keeps a resize from reaching it once closed. Never taken while holding gate.
     private readonly object ptyGate = new();
     private volatile bool ptyClosed;
 
     // When the pump last handed on output (Environment.TickCount64): a resize waits for a quiet gap after it (M.ORCH-T930).
     private long lastOutputTicks;
-    private Stream? ptyIn, ptyOut;
     private Thread? pump;
     private NamedPipeServerStream? firstInstance;
     private ushort cols = 120, rows = 30;
@@ -165,14 +159,8 @@ internal sealed class TermSession
             var code = ex is Win32Exception w ? w.NativeErrorCode : -1;
             var why = code == 2 || code == 3 ? $"command not found: {commandLine}" : ex.Message;
             log.Write($"the CLI couldn't start ({why}, error {code}): {ex}");
-            try { ClosePty(); } catch (Exception) { }
-            // CreatePseudoConsole can succeed and hand out ptyIn/ptyOut before CreateProcessW then fails; ClosePty only frees
-            // hPC, so these two are disposed here too (bughunt 2026-10-28).
-            try { ptyIn?.Dispose(); } catch (Exception) { }
-            try { ptyOut?.Dispose(); } catch (Exception) { }
-            ptyIn = null;
-            ptyOut = null;
-            EndJob();
+            // The launcher freed its pseudoconsole, pipes and job itself (bughunt 2026-10-28); nothing is resized after.
+            lock (ptyGate) ptyClosed = true;
             lock (screenGate)
             lock (gate)
             {
@@ -190,110 +178,23 @@ internal sealed class TermSession
 
     private void StartCli(string commandLine)
     {
-        if (!CreatePipe(out var inRead, out var inWrite, IntPtr.Zero, 0))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreatePipe");
-        // On a failure before the streams own them, the pipes' handles are closed (bughunt 2026-10-27).
-        if (!CreatePipe(out var outRead, out var outWrite, IntPtr.Zero, 0))
+        var contain = !string.Equals(Environment.GetEnvironmentVariable(JobSwitch)?.Trim(), "off", StringComparison.OrdinalIgnoreCase);
+        if (!contain) log.Write($"no job object: {JobSwitch}=off");
+        pty = PseudoTerminals.Start(new PtyStartInfo
         {
-            var error = Marshal.GetLastWin32Error();
-            CloseHandle(inRead);
-            CloseHandle(inWrite);
-            throw new Win32Exception(error, "CreatePipe");
-        }
-        var hr = CreatePseudoConsole(new COORD { X = (short)cols, Y = (short)rows }, inRead, outWrite, 0, out hPC);
-        if (hr != 0)
-        {
-            hPC = IntPtr.Zero;
-            foreach (var h in new[] { inRead, inWrite, outRead, outWrite }) CloseHandle(h);
-            throw new Win32Exception(hr, $"CreatePseudoConsole 0x{hr:x}");
-        }
-        ptyIn = new FileStream(new SafeFileHandle(inWrite, true), FileAccess.Write, 1, false);
-        ptyOut = new FileStream(new SafeFileHandle(outRead, true), FileAccess.Read, 1, false);
-
-        job = CreateJob();
-        try
-        {
-            PROCESS_INFORMATION pi;
-            try { pi = CreateCli(commandLine, job); }
-            // Never refused for the job's sake (M.ORCH-T1674): a start that fails with it is tried once more without. A command
-            // that isn't there (2, 3) fails the same either way.
-            catch (Win32Exception ex) when (job is not null && ex.NativeErrorCode is not (2 or 3))
-            {
-                log.Write($"starting the CLI in its job object failed ({ex.Message}, error {ex.NativeErrorCode}); starting it without one");
-                EndJob();
-                pi = CreateCli(commandLine, null);
-            }
-            hProcess = pi.hProcess;
-            CloseHandle(pi.hThread);
-            log.Write($"cli started pid={pi.dwProcessId}" + (job is null ? " (no job object: its children are found by parent pid)" : " in a kill-on-close job object"));
-        }
-        finally
-        {
-            // The pseudoconsole holds its own ends now.
-            CloseHandle(inRead);
-            CloseHandle(outWrite);
-        }
-    }
-
-    /// <summary>Starts the CLI on the pseudoconsole and, with <paramref name="inJob"/>, inside that job from its first instruction
-    /// (<c>PROC_THREAD_ATTRIBUTE_JOB_LIST</c>, M.ORCH-T1674): no child it starts can be born outside it. This host is not in the
-    /// job, and neither is the pseudoconsole's own OpenConsole, which this host started.</summary>
-    private PROCESS_INFORMATION CreateCli(string commandLine, JobObject? inJob)
-    {
-        var attributes = inJob is null ? 1 : 2;
-        var size = IntPtr.Zero;
-        InitializeProcThreadAttributeList(IntPtr.Zero, attributes, 0, ref size);
-        var list = Marshal.AllocHGlobal(size);
-        // The job list's value is a pointer to the handles, which must outlive the attribute list.
-        var jobs = inJob is null ? IntPtr.Zero : Marshal.AllocHGlobal(IntPtr.Size);
-        try
-        {
-            if (!InitializeProcThreadAttributeList(list, attributes, 0, ref size)) throw new Win32Exception(Marshal.GetLastWin32Error(), "InitializeProcThreadAttributeList");
-            try
-            {
-                if (!UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hPC, IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "UpdateProcThreadAttribute");
-                if (inJob is not null)
-                {
-                    Marshal.WriteIntPtr(jobs, inJob.Handle);
-                    if (!UpdateProcThreadAttribute(list, 0, JobObject.ProcThreadAttributeJobList, jobs, IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
-                        throw new Win32Exception(Marshal.GetLastWin32Error(), "UpdateProcThreadAttribute (job list)");
-                }
-                var si = new STARTUPINFOEX { lpAttributeList = list };
-                si.StartupInfo.cb = Marshal.SizeOf<STARTUPINFOEX>();
-                var cwd = string.IsNullOrWhiteSpace(options.Cwd) ? null : options.Cwd;
-                if (!CreateProcessW(null, (commandLine + "\0").ToCharArray(), IntPtr.Zero, IntPtr.Zero, false,
-                        EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, IntPtr.Zero, cwd, ref si, out var pi))
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateProcess: " + commandLine);
-                return pi;
-            }
-            finally { DeleteProcThreadAttributeList(list); }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(list);
-            if (jobs != IntPtr.Zero) Marshal.FreeHGlobal(jobs);
-        }
-    }
-
-    /// <summary>The CLI's job (M.ORCH-T1674), or null: switched off (<see cref="JobSwitch"/>) or refused by Windows, which is
-    /// logged and never stops the CLI from starting.</summary>
-    private JobObject? CreateJob()
-    {
-        if (string.Equals(Environment.GetEnvironmentVariable(JobSwitch)?.Trim(), "off", StringComparison.OrdinalIgnoreCase))
-        {
-            log.Write($"no job object: {JobSwitch}=off");
-            return null;
-        }
-        var created = JobObject.TryCreate(out var why);
-        if (created is null) log.Write($"no job object ({why}); the CLI's children are found by parent pid, as before");
-        return created;
+            CommandLine = commandLine,
+            WorkingDirectory = options.Cwd,
+            Columns = cols,
+            Rows = rows,
+            ContainTree = contain,
+            Log = log.Write,
+        });
     }
 
     /// <summary>Closes the CLI's job, which ends every process still in it (M.ORCH-T1674). Safe to call twice, and from any thread.</summary>
     private void EndJob()
     {
-        try { Interlocked.Exchange(ref job, null)?.Dispose(); }
+        try { pty?.KillTree(); }
         catch (Exception ex) { log.Error(ex, "closing the CLI's job object failed; contained"); }
     }
 
@@ -303,7 +204,7 @@ internal sealed class TermSession
         try
         {
             int n;
-            while ((n = ptyOut!.Read(buffer, 0, buffer.Length)) > 0) OnOutput(buffer.AsSpan(0, n));
+            while ((n = pty!.Output.Read(buffer, 0, buffer.Length)) > 0) OnOutput(buffer.AsSpan(0, n));
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
         catch (Exception ex) { log.Error(ex, "the output pump failed; contained"); }
@@ -344,11 +245,7 @@ internal sealed class TermSession
         var code = -1;
         try
         {
-            WaitForSingleObject(hProcess, INFINITE);
-            if (GetExitCodeProcess(hProcess, out var raw)) code = (int)raw;
-            // Never needed again after this: closed here like pi.hThread is, right after its last use (StartCli).
-            CloseHandle(hProcess);
-            hProcess = IntPtr.Zero;
+            code = pty!.WaitForExit();
             log.Write($"cli exited code={code}");
             // Whatever the CLI left running goes with it (M.ORCH-T1674), before the pseudoconsole closes: a leftover child that
             // still held the console would keep the pump from reaching EOF.
@@ -386,19 +283,12 @@ internal sealed class TermSession
         if (p.IsAlive) log.Write($"the output pump hasn't ended {Environment.TickCount64 - start}ms after the exit; sending Exit anyway");
     }
 
-    /// <summary>Closes the pseudoconsole once (M.ORCH-T991): under <see cref="ptyGate"/> it is marked closed and its handle zeroed
-    /// before the close, so a resize racing the exit finds it closed instead of calling ResizePseudoConsole on freed memory. The
-    /// close itself runs outside the lock: it can wait for the output pump to drain.</summary>
+    /// <summary>Closes the pseudoconsole once (M.ORCH-T991): under <see cref="ptyGate"/> it is marked closed first, so a resize
+    /// racing the exit finds it closed. The close itself runs outside the lock: it can wait for the output pump to drain.</summary>
     private void ClosePty()
     {
-        IntPtr closing;
-        lock (ptyGate)
-        {
-            ptyClosed = true;
-            closing = hPC;
-            hPC = IntPtr.Zero;
-        }
-        if (closing != IntPtr.Zero) ClosePseudoConsole(closing);
+        lock (ptyGate) ptyClosed = true;
+        pty?.Close();
     }
 
     private void MarkExited(int code) =>
@@ -843,9 +733,9 @@ internal sealed class TermSession
         {
             lock (ptyGate)
             {
-                if (ptyClosed || hPC == IntPtr.Zero) return;
-                var hr = ResizePseudoConsole(hPC, new COORD { X = (short)c, Y = (short)r });
-                log.Write($"resize {c}x{r}" + (hr == 0 ? "" : $" failed hr=0x{hr:x}"));
+                if (ptyClosed || pty is null) return;
+                try { if (pty.Resize(c, r)) log.Write($"resize {c}x{r}"); }
+                catch (Win32Exception ex) { log.Write($"resize {c}x{r} failed hr=0x{ex.NativeErrorCode:x}"); }
             }
         }
         catch (Exception ex) { log.Error(ex, "resize failed; contained"); }
@@ -856,7 +746,7 @@ internal sealed class TermSession
         lock (gate) { if (exited) return; }
         lock (inputGate)
         {
-            try { ptyIn!.Write(bytes); ptyIn.Flush(); flow.CliInput(bytes.Length); }
+            try { pty!.Input.Write(bytes); pty.Input.Flush(); flow.CliInput(bytes.Length); }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
         }
     }
