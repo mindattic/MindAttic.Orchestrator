@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Secrets;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
 
@@ -26,7 +27,7 @@ public static class NodeKeys
     public static ECDsa Create() => ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
     /// <summary>The key sealed in <paramref name="file"/>, made and sealed there first when there is none.</summary>
-    public static ECDsa LoadOrCreate(string file, DataProtectionScope scope = DataProtectionScope.CurrentUser)
+    public static ECDsa LoadOrCreate(string file, SecretScope scope = SecretScope.CurrentUser)
     {
         if (Load(file, scope) is { } existing) return existing;
         var key = Create();
@@ -35,10 +36,10 @@ public static class NodeKeys
     }
 
     /// <summary>The key sealed in <paramref name="file"/>; null when there is no file. A file this user can't unseal throws.</summary>
-    public static ECDsa? Load(string file, DataProtectionScope scope = DataProtectionScope.CurrentUser)
+    public static ECDsa? Load(string file, SecretScope scope = SecretScope.CurrentUser)
     {
         if (!File.Exists(file)) return null;
-        var pkcs8 = ProtectedData.Unprotect(File.ReadAllBytes(file), entropy, scope);
+        var pkcs8 = SecretStore.Protector.Unprotect(File.ReadAllBytes(file), entropy, scope);
         try
         {
             var key = ECDsa.Create();
@@ -50,14 +51,14 @@ public static class NodeKeys
 
     /// <summary>Seals <paramref name="key"/>'s private half into <paramref name="file"/> with DPAPI and limits the file to the
     /// current Windows user. The unsealed bytes are wiped before returning.</summary>
-    public static void Save(ECDsa key, string file, DataProtectionScope scope = DataProtectionScope.CurrentUser)
+    public static void Save(ECDsa key, string file, SecretScope scope = SecretScope.CurrentUser)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
         var pkcs8 = key.ExportPkcs8PrivateKey();
         try
         {
             var temp = file + ".tmp";
-            File.WriteAllBytes(temp, ProtectedData.Protect(pkcs8, entropy, scope));
+            File.WriteAllBytes(temp, SecretStore.Protector.Protect(pkcs8, entropy, scope));
             OnlyCurrentUser(temp);
             File.Move(temp, file, overwrite: true);
         }

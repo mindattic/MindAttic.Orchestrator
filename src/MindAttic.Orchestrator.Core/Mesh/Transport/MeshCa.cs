@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using MindAttic.Orchestrator.Platform.Secrets;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
 
@@ -40,12 +41,12 @@ public static class MeshCa
     }
 
     /// <summary>This node's issuer certificate joined to its key; null when it isn't an issuer.</summary>
-    public static X509Certificate2? LoadIssuer(string keyFile, string certFile) => LoadWithKey(keyFile, certFile, DataProtectionScope.CurrentUser);
+    public static X509Certificate2? LoadIssuer(string keyFile, string certFile) => LoadWithKey(keyFile, certFile, SecretScope.CurrentUser);
 
     /// <summary>The root certificate joined to its key on the founding node; null anywhere else.</summary>
-    public static X509Certificate2? LoadRoot(string keyFile, string certFile) => LoadWithKey(keyFile, certFile, DataProtectionScope.LocalMachine);
+    public static X509Certificate2? LoadRoot(string keyFile, string certFile) => LoadWithKey(keyFile, certFile, SecretScope.Machine);
 
-    private static X509Certificate2? LoadWithKey(string keyFile, string certFile, DataProtectionScope scope)
+    private static X509Certificate2? LoadWithKey(string keyFile, string certFile, SecretScope scope)
     {
         if (!File.Exists(certFile)) return null;
         var key = NodeKeys.Load(keyFile, scope);
@@ -61,7 +62,7 @@ public static class MeshCa
         if (File.Exists(keyFile)) throw new InvalidOperationException($"A mesh root key already exists at {keyFile}.");
         using var key = NodeKeys.Create();
         var root = CreateRoot(key, now);
-        NodeKeys.Save(key, keyFile, DataProtectionScope.LocalMachine);
+        NodeKeys.Save(key, keyFile, SecretScope.Machine);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(certFile))!);
         File.WriteAllBytes(certFile, root.Export(X509ContentType.Cert));
         return root;

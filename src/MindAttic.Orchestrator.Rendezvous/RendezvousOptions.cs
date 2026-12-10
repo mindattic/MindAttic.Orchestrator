@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using MindAttic.Orchestrator.Platform.Secrets;
 
 namespace MindAttic.Orchestrator.Rendezvous;
 
@@ -38,7 +39,7 @@ internal sealed record RendezvousOptions
     public string? Cert { get; init; }
     public string? Key { get; init; }
     public string? Csr { get; init; }
-    public DataProtectionScope KeyScope { get; init; } = DataProtectionScope.LocalMachine;
+    public SecretScope KeyScope { get; init; } = SecretScope.Machine;
     public string Bind { get; init; } = "0.0.0.0";
     public int Port { get; init; } = 7446;
     public int EchoPort { get; init; } = 7446;
@@ -131,10 +132,10 @@ internal sealed record RendezvousOptions
         return o;
     }
 
-    private static DataProtectionScope Scope(string value) => value switch
+    private static SecretScope Scope(string value) => value switch
     {
-        "user" => DataProtectionScope.CurrentUser,
-        "machine" => DataProtectionScope.LocalMachine,
+        "user" => SecretScope.CurrentUser,
+        "machine" => SecretScope.Machine,
         _ => throw new FormatException("--key-scope is user or machine"),
     };
 }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using MindAttic.Orchestrator.Mesh.Transport;
+using MindAttic.Orchestrator.Platform.Secrets;
 using MindAttic.Orchestrator.Rendezvous;
 using MindAttic.Orchestrator.Rendezvous.Relay;
 
@@ -22,7 +23,7 @@ if (args is ["keygen", .. var keygenArgs])
     NodeKeys.Save(made, keygen.Key!, keygen.KeyScope);
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(keygen.Csr!))!);
     File.WriteAllText(keygen.Csr!, PemEncoding.WriteString("CERTIFICATE REQUEST", Enrolment.CreateRequest(made, Environment.MachineName)));
-    Console.WriteLine($"Key {NodeKeys.NodeId(made)[..8]} sealed in {keygen.Key} ({(keygen.KeyScope == DataProtectionScope.LocalMachine ? "machine" : "user")} scope); "
+    Console.WriteLine($"Key {NodeKeys.NodeId(made)[..8]} sealed in {keygen.Key} ({(keygen.KeyScope == SecretScope.Machine ? "machine" : "user")} scope); "
         + $"its certificate request is {keygen.Csr}. On an issuer: orchestrator mesh rendezvous issue <csr> --name <host> --out <cer>.");
     return 0;
 }

@@ -1,9 +1,9 @@
-using System.Diagnostics;
-using System.Runtime.InteropServices;
+﻿using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using MindAttic.Orchestrator.Platform.Secrets;
 using MindAttic.Vault.Credentials;
 
 namespace MindAttic.Orchestrator.Sessions;
@@ -386,55 +386,21 @@ public sealed partial class LoginTokens(TokenStore? store = null)
     /// <summary>DPAPI failed to seal or unseal.</summary>
     public sealed class CryptographicFailure(string message) : Exception(message);
 
-    /// <summary>Windows DPAPI for the current user (<c>CryptProtectData</c>), the same seal PowerShell's
-    /// <c>ProtectedData.Unprotect(…, 'CurrentUser')</c> opens.</summary>
-    internal static partial class Dpapi
+    /// <summary>The current user's seal (<c>CryptProtectData</c> on Windows), through the platform's secrets seam (M.ORCH-T3951):
+    /// the same blobs PowerShell's <c>ProtectedData.Unprotect(…, 'CurrentUser')</c> opens, and those sealed before the seam still open.</summary>
+    internal static class Dpapi
     {
-        private const int UiForbidden = 0x1;
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct Blob { public int Size; public IntPtr Data; }
-
-        [LibraryImport("crypt32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool CryptProtectData(ref Blob input, string? description, ref Blob entropy, IntPtr reserved, IntPtr prompt, int flags, ref Blob output);
-
-        [LibraryImport("crypt32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool CryptUnprotectData(ref Blob input, IntPtr description, ref Blob entropy, IntPtr reserved, IntPtr prompt, int flags, ref Blob output);
-
-        [LibraryImport("kernel32.dll")]
-        private static partial IntPtr LocalFree(IntPtr memory);
-
-        public static byte[] Protect(byte[] data, byte[] entropy) =>
-            Call(data, entropy, (ref Blob i, ref Blob e, ref Blob o) => CryptProtectData(ref i, null, ref e, IntPtr.Zero, IntPtr.Zero, UiForbidden, ref o))
-            ?? throw new CryptographicFailure($"DPAPI couldn't seal the token (error {Marshal.GetLastPInvokeError()}).");
-
-        public static byte[]? Unprotect(byte[] data, byte[] entropy) =>
-            Call(data, entropy, (ref Blob i, ref Blob e, ref Blob o) => CryptUnprotectData(ref i, IntPtr.Zero, ref e, IntPtr.Zero, IntPtr.Zero, UiForbidden, ref o));
-
-        private delegate bool Crypt(ref Blob input, ref Blob entropy, ref Blob output);
-
-        private static byte[]? Call(byte[] data, byte[] entropy, Crypt crypt)
+        public static byte[] Protect(byte[] data, byte[] entropy)
         {
-            var hData = GCHandle.Alloc(data, GCHandleType.Pinned);
-            var hEntropy = GCHandle.Alloc(entropy, GCHandleType.Pinned);
-            var output = default(Blob);
-            try
-            {
-                var input = new Blob { Size = data.Length, Data = hData.AddrOfPinnedObject() };
-                var extra = new Blob { Size = entropy.Length, Data = hEntropy.AddrOfPinnedObject() };
-                if (!crypt(ref input, ref extra, ref output)) return null;
-                var result = new byte[output.Size];
-                Marshal.Copy(output.Data, result, 0, output.Size);
-                return result;
-            }
-            finally
-            {
-                if (output.Data != IntPtr.Zero) LocalFree(output.Data);
-                hData.Free();
-                hEntropy.Free();
-            }
+            try { return SecretStore.Protector.Protect(data, entropy); }
+            catch (System.Security.Cryptography.CryptographicException ex) { throw new CryptographicFailure($"DPAPI couldn't seal the token ({ex.Message})."); }
+        }
+
+        /// <summary>The unsealed bytes; null when this user can't open them.</summary>
+        public static byte[]? Unprotect(byte[] data, byte[] entropy)
+        {
+            try { return SecretStore.Protector.Unprotect(data, entropy); }
+            catch (System.Security.Cryptography.CryptographicException) { return null; }
         }
     }
 }

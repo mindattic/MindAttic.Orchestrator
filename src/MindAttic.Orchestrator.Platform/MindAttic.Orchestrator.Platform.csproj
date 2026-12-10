@@ -16,6 +16,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- DPAPI behind the secrets seam (M.ORCH-T3951); every call to it is Windows-only and guarded. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="MindAttic.Orchestrator.Platform.Tests" />
   </ItemGroup>
 
