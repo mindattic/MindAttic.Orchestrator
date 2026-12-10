@@ -94,10 +94,12 @@ public static class UiHostStartup
         builder.Services.AddSingleton(services =>
         {
             var store = services.GetRequiredService<JsonStore>();
-            return new Chats.ChatHostLink(services.GetRequiredService<MindAttic.Orchestrator.Chats.IChatHostConnector>(),
+            var link = new Chats.ChatHostLink(services.GetRequiredService<MindAttic.Orchestrator.Chats.IChatHostConnector>(),
                 services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>(),
                 () => Chats.ChatHostLinkOptions.From(store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()),
                 services.GetRequiredService<ILogger<Chats.ChatHostLink>>());
+            NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), link.CreateAsync);
+            return link;
         });
         builder.Services.AddHostedService(services => services.GetRequiredService<Chats.ChatHostLink>());
         builder.Services.AddSingleton(services =>

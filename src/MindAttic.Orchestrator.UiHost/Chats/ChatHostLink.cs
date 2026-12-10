@@ -47,6 +47,19 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
         return result?["messageId"]?.GetValue<string>() ?? "";
     }
 
+    /// <summary>Opens a chat on <paramref name="login"/> ("" the global login) in <paramref name="cwd"/> as <c>chat.create</c>, ChatHost
+    /// fetching its launch through <c>chat.launchEnv</c>, then lists again so it shows; answers its chat id.</summary>
+    /// <exception cref="InvalidOperationException">ChatHost isn't connected.</exception>
+    public async Task<string> CreateAsync(string login, string cwd, string? model, CancellationToken cancel = default)
+    {
+        var connection = current ?? throw new InvalidOperationException("ChatHost isn't connected.");
+        var parameters = new JsonObject { ["login"] = login, ["cwd"] = cwd };
+        if (model is not null) parameters["model"] = model;
+        var result = await connection.CallAsync("chat.create", parameters, cancel);
+        connection.Relist();
+        return result?["chatId"]?.GetValue<string>() ?? throw new ChatHostError("ChatHost opened no chat.");
+    }
+
     /// <summary>ChatHost's <c>chat.history</c> answer for the chat's newest <paramref name="limit"/> transcript records.</summary>
     /// <exception cref="InvalidOperationException">ChatHost isn't connected.</exception>
     public Task<JsonNode?> HistoryAsync(string chatId, int limit, CancellationToken cancel = default)
@@ -103,7 +116,7 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
         {
             chats.Touched(chatId, at);
             relist.Writer.TryWrite(true);
-        });
+        }, () => relist.Writer.TryWrite(true));
         var reading = connection.ReadAsync();
         try
         {
@@ -161,10 +174,13 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
     }
 
     /// <summary>JSON-RPC over one channel: numbered calls matched to their answers, chat events handed to <paramref name="touched"/>.</summary>
-    private sealed class Connection(IChatHostChannel channel, CancellationTokenSource closed, Action<string, string> touched)
+    private sealed class Connection(IChatHostChannel channel, CancellationTokenSource closed, Action<string, string> touched, Action relist)
     {
         private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> calls = new();
         private long nextId;
+
+        /// <summary>Asks for one coalesced <c>chat.list</c> soon.</summary>
+        public void Relist() => relist();
 
         public async Task<JsonNode?> CallAsync(string method, JsonObject parameters, CancellationToken cancel)
         {

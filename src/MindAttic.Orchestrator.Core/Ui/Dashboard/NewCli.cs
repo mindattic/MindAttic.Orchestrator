@@ -12,7 +12,7 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 /// providers, and a terminal CLI started headless on this machine the way a dispatched ticket's is (its <c>.pane</c> sidecar
 /// first, then its TermHost), so any dashboard docks it under its login once the host registers. Another mesh machine's start goes
 /// to that machine's gateway (M.ORCH-T4038), whose own Core starts it with its own guards and lists it in its sidebar section. The
-/// WPF host handles the same command with its own embedded tab instead; a chat page waits for ChatHost to open chats.
+/// WPF host handles the same command with its own embedded tab instead. A chat page opens in ChatHost through the registered <see cref="ChatOpener"/> (M.ORCH-T4059).
 /// </summary>
 public static class NewCli
 {
@@ -51,7 +51,9 @@ public static class NewCli
     internal static void Add(DashboardCommands commands, DashboardModel model)
     {
         commands.Handle<NewCliCommand, bool>(NewCliCommand.Name, (p, ct) =>
-            IsPeer(model, p.Machine) ? StartOnPeerAsync(model, p, ct) : Task.Run(() => Start(model, p with { Machine = null }), ct));
+            IsPeer(model, p.Machine) ? StartOnPeerAsync(model, p, ct)
+            : p.Kind == Chat ? OpenChatAsync(model, p with { Machine = null }, ct)
+            : Task.Run(() => Start(model, p with { Machine = null }), ct));
         commands.Handle<CliProvidersCommand, IReadOnlyList<CliProviderChoice>>(CliProvidersCommand.Name, _ => Providers());
     }
 
@@ -65,7 +67,7 @@ public static class NewCli
             return false;
         }
         if (p.Machine is not null) return No($"{p.Machine} is another machine, whose gateway starts it");
-        if (p.Kind == Chat) return No("a chat page opens through ChatHost, which doesn't open chats yet");
+        if (p.Kind == Chat) return No("a chat page opens through ChatHost (OpenChatAsync)");
         if (Directory(p.Repo) is not { } target) return No($"{p.Repo} is neither a roster repo nor a folder");
         var raw = p.CommandLine is not null;
         if (!raw && !ApiKeyPerson.Is(p.Login) && AccountDirs.Normalize(p.Login) is { } email && LoginLocks.IsLocked(LoginLocks.Load(model.Store), email))
@@ -94,6 +96,46 @@ public static class NewCli
         }
         log.Information("New CLI: started {Provider:l} in {Repo:l} on {Login:l}", provider, target.Title, p.Login);
         return true;
+    }
+
+    /// <summary>Opens chats in ChatHost for <paramref name="model"/>: login email ("" the global login), folder and model id (or null)
+    /// in, the new chat's id out. Registered by the process holding the ChatHost link (UiHost); none, and a chat page isn't opened.</summary>
+    public delegate Task<string> ChatOpener(string login, string cwd, string? modelId, CancellationToken ct);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, ChatOpener> ChatOpeners = [];
+
+    /// <summary>Has <paramref name="model"/>'s chat New CLIs opened through <paramref name="open"/>.</summary>
+    public static void OpenChatsWith(DashboardModel model, ChatOpener open) => ChatOpeners.AddOrUpdate(model, open);
+
+    /// <summary>Opens <paramref name="p"/>'s chat in ChatHost on this machine with the same login, lock and guard checks as a
+    /// terminal's (M.ORCH-T4059); ChatHost's <c>chat.launchEnv</c> trusts the folder and sets the login's environment. It shows as a
+    /// chat tab under its login once listed. False, with why logged, when it can't.</summary>
+    public static async Task<bool> OpenChatAsync(DashboardModel model, NewCliCommand p, CancellationToken ct)
+    {
+        var log = OrchestratorLog.For("Dashboard");
+        bool No(string why)
+        {
+            log.Warning("New CLI: chat in {Repo:l} on {Login:l} not opened: {Why:l}", p.Repo, p.Login, why);
+            return false;
+        }
+        if (!ChatOpeners.TryGetValue(model, out var open)) return No("this process has no link to ChatHost");
+        if (Directory(p.Repo) is not { } target) return No($"{p.Repo} is neither a roster repo nor a folder");
+        var global = ApiKeyPerson.Is(p.Login);
+        if (!global && AccountDirs.Normalize(p.Login) is { } email && LoginLocks.IsLocked(LoginLocks.Load(model.Store), email))
+            return No($"{p.Login} is locked");
+        var settings = model.Store.LoadSettings();
+        if ((NodeAdmission.StartHeld(settings) ?? DiskGuard.StartHeld(settings)) is { } held) return No(held);
+        string login;
+        if (global) login = "";
+        else if (Dispatcher.LoginOf(p.Login) is { } signedIn) login = signedIn.Email ?? p.Login;
+        else return No($"{p.Login} isn't signed in on this machine");
+        try
+        {
+            var chatId = await open(login, target.Path, string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(), ct).ConfigureAwait(false);
+            log.Information("New CLI: opened chat {ChatId:l} in {Repo:l} on {Login:l}", chatId, target.Title, p.Login);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException) { return No(ex.Message); }
     }
 
     /// <summary>Starts <paramref name="commandLine"/> as it is in <paramref name="folder"/> under a TermHost on no login
