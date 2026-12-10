@@ -20,7 +20,7 @@
     <ApplicationId>com.mindattic.orchestrator.maui</ApplicationId>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationIcon>..\..\assets\logo.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\assets\icons\maui.ico</ApplicationIcon>
     <!-- M.ORCH-T4589: the MAUI kit 13.0.0 is built on MAUI 10.0.110, newer than this SDK's workload default. -->
     <MauiVersion>10.0.110</MauiVersion>
     <!-- ...and on the Windows SDK projection whose WinRT.Runtime is 2.3, newer than this SDK's default. -->

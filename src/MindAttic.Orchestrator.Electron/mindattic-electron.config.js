@@ -9,8 +9,8 @@ export default {
     config: {
       productName: "MindAttic Orchestrator",
       executableName: "MindAttic.Orchestrator.Electron",
-      // The same logo as the WPF shell, UiHost and MAUI (assets/logo.ico); without it the exe shows Electron's default icon.
-      win: { icon: "../../assets/logo.ico" },
+      // The logo stamped with the Electron badge (tools/make-icons.ps1, M.ORCH-T4651); without it the exe shows Electron's default icon.
+      win: { icon: "../../assets/icons/electron.ico" },
     },
   },
 };
