@@ -673,8 +673,24 @@ function Restart-UiHost {
     }
     if (Test-SessionZero) { Write-Host 'Session 0: UiHost is left for the next frontend to start.' -ForegroundColor DarkGray; return }
     Remove-Item Env:MINDATTIC_UIHOST_TOKEN, Env:MINDATTIC_UIHOST_PORT -ErrorAction SilentlyContinue
-    try { $p = Start-Process -FilePath $uiHostExe -WindowStyle Hidden -PassThru -ErrorAction Stop }
-    catch { Write-Host "Starting UiHost FAILED: $($_.Exception.Message); a frontend starts it when it opens." -ForegroundColor Red; return }
+    # Started outside this script's job like the dashboard (Start-Outliving): the CLI's `spawn --no-window` prints its pid. Only a
+    # CLI without that verb, or none, falls back to Start-Process.
+    $p = $null
+    $spawned = $false
+    if (Test-Path $cliExe) {
+        try {
+            $said = (& $cliExe spawn --no-window -- $uiHostExe 2> $null) -join "`n"
+            if ($LASTEXITCODE -eq 0) {
+                $spawned = $true
+                if ($said -match '\(pid (\d+)\)') { $p = Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue }
+            }
+        } catch { }
+    }
+    if ($spawned -and -not $p) { Write-Host "UiHost started but exited at once; a frontend starts one when it opens." -ForegroundColor Yellow; return }
+    if (-not $spawned) {
+        try { $p = Start-Process -FilePath $uiHostExe -WindowStyle Hidden -PassThru -ErrorAction Stop }
+        catch { Write-Host "Starting UiHost FAILED: $($_.Exception.Message); a frontend starts it when it opens." -ForegroundColor Red; return }
+    }
     Write-Host "Started $uiHostExe (pid $($p.Id)); waiting for it to answer..." -ForegroundColor DarkGray
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
     while ([DateTime]::UtcNow -lt $deadline -and -not $p.HasExited) {
