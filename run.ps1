@@ -745,7 +745,9 @@ function Install-Tauri {
 
 # The Electron app and ChatHost (M.ORCH-T3713): the kit's flat Release folder into <install>\Electron\, so it finds the installed
 # UiHost in ..\UiHost (the kit's installFolder), and ChatHost's one exe (its dist folder also holds the bundle) into <install>\ChatHost\.
-# One identical to the installed copy is left as it is; a running one's files are renamed aside (Copy-Published) and it runs on.
+# One identical to the installed copy is left as it is. A running app (not ChatHost, which Electron starts) is stopped before its files
+# are replaced and started again afterwards: renaming aside (Copy-Published) can't move a file that is mapped into a running process, so
+# an open Electron or MAUI app failed to install with 'in use' / 'user-mapped section open' (M.ORCH-T4666).
 function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Exe, [switch]$ExeOnly) {
     if (-not (Test-Path -LiteralPath (Join-Path $From $Exe))) {
         Write-Host "$Name isn't packaged ($From has no $Exe); the installed one is left as it is." -ForegroundColor DarkGray
@@ -764,7 +766,12 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
         if ((Test-Path -LiteralPath $installed) -and (Get-TreeHash $From) -eq (Get-TreeHash $To)) {
             Write-Host "$Name is unchanged." -ForegroundColor DarkGray
         } else {
+            $name = [IO.Path]::GetFileNameWithoutExtension($Exe)
+            $wasRunning = -not $ExeOnly -and @(Get-Process -Name $name -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -and $_.Path.StartsWith($To, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+            if ($wasRunning) { Write-Host "Stopping the running $Name to replace it..." -ForegroundColor DarkGray; Stop-From $name $To }
             Copy-Published $From $To
+            if ($wasRunning) { Start-Process -FilePath $installed -WorkingDirectory $To | Out-Null }
             # ChatHost's exe is a copy of node.exe and carries its version, not vN.
             $version = if ($ExeOnly) { '' } else { " (v$((Get-Item -LiteralPath $installed).VersionInfo.FileMajorPart))" }
             Write-Host "Deployed $installed$version" -ForegroundColor Green
