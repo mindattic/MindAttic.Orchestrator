@@ -11,6 +11,8 @@
     <AssemblyName>MindAttic.Orchestrator.Platform</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->
     <Version>1.0.0</Version>
+    <!-- LibraryImport marshalling for the Windows readings (M.ORCH-T3955). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- An unguarded Windows-only call (CA1416, reachable on every platform) fails the build here. -->
     <WarningsAsErrors>$(WarningsAsErrors);CA1416</WarningsAsErrors>
   </PropertyGroup>

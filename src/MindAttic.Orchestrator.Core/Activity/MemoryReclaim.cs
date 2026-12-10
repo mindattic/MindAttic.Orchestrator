@@ -43,6 +43,8 @@ public static partial class MemoryReclaim
     /// before it left the machine still at or past <see cref="OrchestratorSettings.MemoryGuardStartPercent"/>.</summary>
     public static string Run(OrchestratorSettings s)
     {
+        // Working-set trimming is Windows' own (EmptyWorkingSet): nothing to do on Unix (M.ORCH-T3955).
+        if (!OperatingSystem.IsWindows()) return "nothing to reclaim on this OS";
         var before = MachineHealth.Memory()?.FreeGb;
         var notes = new List<string> { SelfTrim() };
         if (StillOver(s)) notes.Add(ForeignTrim());

@@ -95,7 +95,8 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
     }
 
     /// <summary>This machine's processor times now; null when Windows can't say.</summary>
-    public static CpuTimes? CpuNow() => GetSystemTimes(out var idle, out var kernel, out var user) ? new(idle, kernel, user) : null;
+    public static CpuTimes? CpuNow() =>
+        MindAttic.Orchestrator.Platform.Machine.MachineReadings.Current.Cpu() is { } c ? new(c.Idle, c.Kernel, c.User) : null; // M.ORCH-T3955
 
     /// <summary>This machine's RAM and volumes now, with <paramref name="cpu"/> as its CPU load.</summary>
     public static Reading Here(double? cpu)
@@ -260,7 +261,4 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
         } : null;
     }
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetSystemTimes(out long idle, out long kernel, out long user);
 }

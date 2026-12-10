@@ -80,14 +80,9 @@ public static partial class MachineHealth
                 catch (System.ComponentModel.Win32Exception) { } // another user's or a protected process
             }
 
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         var commit = 0.0;
         var freeGb = double.MaxValue;
-        if (GlobalMemoryStatusEx(ref mem))
-        {
-            commit = mem.ullTotalPageFile == 0 ? 0 : 100.0 * (mem.ullTotalPageFile - mem.ullAvailPageFile) / mem.ullTotalPageFile;
-            freeGb = mem.ullAvailPhys / (1024.0 * 1024 * 1024);
-        }
+        if (Memory() is { } m) (freeGb, commit) = (m.FreeGb, m.CommitPercent);
         return new HealthSample(total, commit, freeGb, [.. hogs.OrderByDescending(x => x.Handles).Take(3)])
         {
             TopMemory = [.. memory.OrderByDescending(x => x.Gb).Take(3)], ClaudeGb = claude,
@@ -133,10 +128,10 @@ public static partial class MachineHealth
     /// cheap enough for <see cref="MemoryGuard"/> to read every few seconds. Null when Windows can't say.</summary>
     public static (double FreeGb, double CommitPercent, double UsedPercent)? Memory()
     {
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        if (!GlobalMemoryStatusEx(ref mem)) return null;
-        var commit = mem.ullTotalPageFile == 0 ? 0 : 100.0 * (mem.ullTotalPageFile - mem.ullAvailPageFile) / mem.ullTotalPageFile;
-        return (mem.ullAvailPhys / (1024.0 * 1024 * 1024), commit, mem.dwMemoryLoad);
+        // Through the platform seam (M.ORCH-T3955): commit is Windows-only and reads 0 (unknown) elsewhere.
+        if (MindAttic.Orchestrator.Platform.Machine.MachineReadings.Current.Memory() is not { } m) return null;
+        var commit = m.CommitGb is { } c && m.CommitLimitGb is { } l && l > 0 ? 100.0 * c / l : 0;
+        return (m.FreeGb, commit, m.UsedPercent);
     }
 
     /// <summary>Free and in-use physical RAM, commit charge and the commit limit (GB), and every kernel handle open on the machine,
@@ -144,20 +139,16 @@ public static partial class MachineHealth
     /// can't say.</summary>
     public static (double FreeGb, double UsedPercent, double CommitGb, double CommitLimitGb, long Handles)? Performance()
     {
-        var info = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
-        if (!GetPerformanceInfo(ref info, info.cb)) return null;
-        const double Gb = 1024.0 * 1024 * 1024;
-        var page = (double)info.PageSize;
-        var total = (double)info.PhysicalTotal;
-        var avail = (double)info.PhysicalAvailable;
-        var used = total <= 0 ? 100 : Math.Round(100.0 * (total - avail) / total);
-        return (avail * page / Gb, used, info.CommitTotal * page / Gb, info.CommitLimit * page / Gb, info.HandleCount);
+        // Through the platform seam (M.ORCH-T3955): commit, its limit and handles read 0 (unknown) off Windows.
+        if (MindAttic.Orchestrator.Platform.Machine.MachineReadings.Current.Memory() is not { } m) return null;
+        return (m.FreeGb, m.UsedPercent, m.CommitGb ?? 0, m.CommitLimitGb ?? 0, m.Handles ?? 0);
     }
 
     /// <summary>The system's paged pool in MB (the kernel's pageable allocations), from one GetPerformanceInfo call. Null when
     /// Windows can't say.</summary>
     public static long? PagedPoolMb()
     {
+        if (!OperatingSystem.IsWindows()) return null;
         var info = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
         if (!GetPerformanceInfo(ref info, info.cb)) return null;
         return (long)Math.Round((double)info.KernelPaged * info.PageSize / (1024.0 * 1024));
@@ -165,27 +156,16 @@ public static partial class MachineHealth
 
     /// <summary>Physical RAM in use, as Windows itself reports it (dwMemoryLoad): the percent of total physical memory
     /// that's not free, for the dashboard's menu bar (M.ORCH-T1499). Null when Windows can't say.</summary>
-    public static double? RamUtilizationPercent()
-    {
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        return GlobalMemoryStatusEx(ref mem) ? mem.dwMemoryLoad : null;
-    }
+    public static double? RamUtilizationPercent() => MindAttic.Orchestrator.Platform.Machine.MachineReadings.Current.Memory()?.UsedPercent;
 
     /// <summary>Physical RAM in use (dwMemoryLoad, as <see cref="RamUtilizationPercent"/>) and free (ullAvailPhys, GB) from one
     /// read, for the dashboard's Resources RAM row (M.ORCH-T2686). Null when Windows can't say.</summary>
-    public static (double UsedPercent, double FreeGb)? Ram()
-    {
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        return GlobalMemoryStatusEx(ref mem) ? (mem.dwMemoryLoad, mem.ullAvailPhys / (1024.0 * 1024 * 1024)) : null;
-    }
+    public static (double UsedPercent, double FreeGb)? Ram() =>
+        MindAttic.Orchestrator.Platform.Machine.MachineReadings.Current.Memory() is { } m ? (m.UsedPercent, m.FreeGb) : null;
 
     /// <summary>Installed physical RAM in GB, as Windows reports it: the denominator for a per-process figure's own
     /// percent-of-total (M.ORCH-T1876, a CLI/Launcher tab's RAM tooltip). Null when Windows can't say.</summary>
-    public static double? TotalPhysGb()
-    {
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        return GlobalMemoryStatusEx(ref mem) ? mem.ullTotalPhys / (1024.0 * 1024 * 1024) : null;
-    }
+    public static double? TotalPhysGb() => MindAttic.Orchestrator.Platform.Machine.MachineReadings.Current.Memory()?.TotalGb;
 
     /// <summary>
     /// Whether a pagefile may grow without limit, from the Memory Management <c>PagingFiles</c> registry entries
@@ -207,6 +187,7 @@ public static partial class MachineHealth
     /// <summary><see cref="PagefileUnbounded(IEnumerable{string})"/> for this machine; false when it can't be read.</summary>
     public static bool PagefileUnbounded()
     {
+        if (!OperatingSystem.IsWindows()) return false; // no pagefile off Windows (M.ORCH-T3955)
         try
         {
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management");
@@ -215,16 +196,7 @@ public static partial class MachineHealth
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MEMORYSTATUSEX
-    {
-        public uint dwLength, dwMemoryLoad;
-        public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual;
-    }
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX buffer);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PERFORMANCE_INFORMATION

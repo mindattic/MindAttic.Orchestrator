@@ -132,7 +132,8 @@ public static class NodeAdmission
         if (MemoryGuard.Simulated(now) is { } fake) return new MemoryReading(fake, 0, CommitCounted: false, Simulated: true);
         if (MachineHealth.Performance() is not { } p) return null;
         var commit = p.CommitLimitGb <= 0 ? 0 : 100.0 * p.CommitGb / p.CommitLimitGb;
-        return new MemoryReading(p.FreeGb, commit, CommitCounted: fixedPagefile, UsedPercent: p.UsedPercent,
+        // No commit limit (any OS but Windows, M.ORCH-T3955): judged by free RAM alone.
+        return new MemoryReading(p.FreeGb, commit, CommitCounted: fixedPagefile && p.CommitLimitGb > 0, UsedPercent: p.UsedPercent,
             CommitGb: p.CommitGb, CommitLimitGb: p.CommitLimitGb, Handles: p.Handles);
     }
 
