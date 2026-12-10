@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Services;
 
 namespace MindAttic.Orchestrator.Setup;
 
@@ -393,8 +394,6 @@ public sealed class Installer
     /// <summary>The per-user Run value that starts the daemon at logon on a PC without MindAttic.Scheduler (M.ORCH-T1558).</summary>
     public const string LogonValueName = "MindAttic.Orchestrator.Daemon";
 
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-
     /// <summary>
     /// The daemon at logon on a release install (M.ORCH-T1558): Scheduler's job does it where Scheduler is installed, and this
     /// stands aside (its Run value removed); a PC with no such job, a new user's, gets a per-user Run value instead, so pacing
@@ -404,24 +403,29 @@ public sealed class Installer
     public static string? EnsureLogonStart(string exe)
     {
         if (!MachineTopology.Current.RunsDaemon) return null;
-        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey);
-        var current = key.GetValue(LogonValueName) as string;
-        if (Run("schtasks", "/Query", "/TN", SchedulerDaemonTask).Code == 0)
+        // Through the platform's service installer (M.ORCH-T3957); an OS without one yet starts nothing at logon.
+        if (!ServiceInstaller.Available) return null;
+        var services = ServiceInstaller.Current;
+        var current = services.LogonStart(LogonValueName);
+        if (services.JobExists(SchedulerDaemonTask))
         {
             if (current is null) return null;
-            key.DeleteValue(LogonValueName, throwOnMissingValue: false);
+            services.RemoveLogonStart(LogonValueName);
             return "left the daemon's logon start to Scheduler";
         }
-        var wanted = $"\"{exe}\" {DaemonArg}";
+        var wanted = WindowsScheduledTasks.CommandLine(exe, [DaemonArg]);
         if (string.Equals(current, wanted, StringComparison.OrdinalIgnoreCase)) return null;
-        key.SetValue(LogonValueName, wanted);
+        services.SetLogonStart(LogonValueName, exe, [DaemonArg]);
         return "starts the daemon at logon (no Scheduler job)";
     }
 
     /// <summary>Test seam: ends the legacy logon task (machine-wide). Tests replace it so an install into a temp folder never stops the
     /// real task; restore <see cref="DefaultEndLegacyTask"/> afterwards.</summary>
     internal static Action EndLegacyTask = DefaultEndLegacyTask;
-    internal static void DefaultEndLegacyTask() => Run("schtasks", "/End", "/TN", LegacyTaskName);
+    internal static void DefaultEndLegacyTask()
+    {
+        if (ServiceInstaller.Available) ServiceInstaller.Current.EndJob(LegacyTaskName);
+    }
 
     /// <summary>Test seam: starts the daemon from an exe (a real process). Tests replace it so no install starts a real daemon;
     /// restore <see cref="DefaultStartDaemon"/> afterwards.</summary>
@@ -488,19 +492,11 @@ public sealed class Installer
     public string? Uninstall()
     {
         StopInstalledCopies();
-        Run("schtasks", "/Delete", "/TN", LegacyTaskName, "/F");
+        if (ServiceInstaller.Available) ServiceInstaller.Current.DeleteJob(LegacyTaskName);
         foreach (var path in ShortcutPaths())
             try { File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        try
-        {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            key?.DeleteValue(LogonValueName, throwOnMissingValue: false);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { }
+        if (ServiceInstaller.Available) ServiceInstaller.Current.RemoveLogonStart(LogonValueName);
         // After the daemon is stopped, so it can't register them again.
         return AgentGateRemoval.Remove();
     }
-
-    // Bounded: a hung schtasks would otherwise hang uninstall with the daemon already stopped.
-    private static (int Code, string Output) Run(string file, params string[] args) => MachineSetup.Run(file, args, TimeSpan.FromMinutes(1));
 }
