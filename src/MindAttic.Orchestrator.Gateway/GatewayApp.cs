@@ -161,6 +161,9 @@ internal sealed class GatewayServices
 
     /// <summary>Where the hosted sessions' tab files are (M.ORCH-T2795, <see cref="TermTab"/>): the sessions folder when null.</summary>
     public string? TabDirectory { get; init; }
+
+    /// <summary>This machine's ChatHost, which the <c>/chats</c> routes call (M.ORCH-T4689).</summary>
+    public MindAttic.Orchestrator.Chats.IChatHostConnector ChatHost { get; init; } = new MindAttic.Orchestrator.Chats.ChatHostSocket();
 }
 
 /// <summary>A session as <c>GET /sessions</c> lists it: never its command line, folder, config dir, pipe or host pid.</summary>
@@ -300,7 +303,7 @@ internal sealed record TokenResponse(
 /// Everything but <c>/health</c> and <c>/auth/token</c> needs <c>Authorization: Bearer &lt;token&gt;</c>. Every handler contains
 /// its exceptions; nothing logs a token, a key or a header.
 /// </summary>
-internal static class GatewayApp
+internal static partial class GatewayApp
 {
     public static string Version { get; } = typeof(GatewayApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
@@ -1047,6 +1050,7 @@ internal static class GatewayApp
         });
 
         MapHub(app, g);
+        MapChats(app, g);
     }
 
     /// <summary>
