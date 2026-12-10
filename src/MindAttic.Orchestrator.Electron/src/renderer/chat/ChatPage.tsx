@@ -24,7 +24,7 @@ export interface ChatPageProps {
 
 /** A ChatHost chat (M.ORCH-T4691): its transcript from seq 1, live, in a centred column. */
 export function ChatPage({ chatId, title, sent }: ChatPageProps) {
-  const { transcript, error, noteSent } = useTranscript(chatId, sent);
+  const { transcript, error, noteSent, hasOlder, loadOlder } = useTranscript(chatId, sent);
   return (
     <div className="orch-chat" data-testid="chat-page">
       <div className="orch-chat__header">
@@ -35,7 +35,12 @@ export function ChatPage({ chatId, title, sent }: ChatPageProps) {
       {error ? (
         <EmptyState title="Chat unavailable" description={error} />
       ) : (
-        <MessageList items={transcript.items} renderItem={(item) => <ChatRow chatId={chatId} item={item} />} />
+        <MessageList
+          items={transcript.items}
+          renderItem={(item) => <ChatRow chatId={chatId} item={item} />}
+          hasOlder={hasOlder}
+          onLoadOlder={loadOlder}
+        />
       )}
       <TodoPanel todos={transcript.todos} />
       <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} />
