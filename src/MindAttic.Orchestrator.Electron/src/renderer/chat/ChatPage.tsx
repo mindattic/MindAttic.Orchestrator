@@ -1,5 +1,8 @@
-import { EmptyState } from "@mindattic/electron-react";
+import { Button, EmptyState } from "@mindattic/electron-react";
+import { useEffect, useState } from "react";
 import type { ChatPermissionDecision } from "../../shared/chat-contract";
+import { turnMarkdown } from "./markdown/links";
+import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
 import { MessageList } from "./MessageList";
 import type { TranscriptItem, TurnBlock } from "./model/transcript";
 import { ToolCard } from "./tools/ToolCard";
@@ -48,6 +51,7 @@ function ChatRow({ item }: { readonly item: TranscriptItem }) {
           {item.blocks.map((block) => (
             <TurnBlockView key={`${block.type}:${block.id}`} block={block} />
           ))}
+          <CopyTurn text={turnMarkdown(item.blocks)} />
         </div>
       );
     case "footer":
@@ -73,7 +77,7 @@ function ChatRow({ item }: { readonly item: TranscriptItem }) {
 function TurnBlockView({ block }: { readonly block: TurnBlock }) {
   switch (block.type) {
     case "text":
-      return <div className="orch-chat__text">{block.text}</div>;
+      return <StreamingMarkdown text={block.text} />;
     case "thinking":
       return (
         <details className="orch-chat__thinking">
@@ -100,6 +104,31 @@ function TurnBlockView({ block }: { readonly block: TurnBlock }) {
         </div>
       );
   }
+}
+
+/** Copies the turn's answer as markdown (M.ORCH-T3666); hidden while the turn has no text. */
+function CopyTurn({ text }: { readonly text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [copied]);
+  if (!text) return null;
+  const copy = () => {
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+    });
+  };
+  return (
+    <div className="orch-chat__turn-actions">
+      <Button size="sm" variant="tool" label={copied ? "Copied" : "Copy"} onClick={copy} />
+    </div>
+  );
 }
 
 function decisionText(decision: ChatPermissionDecision | null): string {

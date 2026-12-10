@@ -1,6 +1,6 @@
 import { toast } from "@mindattic/electron-react";
 import { listenForDeepLinks, runCommand, type Registry } from "@mindattic/electron-shell";
-import { parseDeepLink } from "../../shared/deeplink";
+import { parseDeepLink, type DeepLinkAction } from "../../shared/deeplink";
 import { ticketRoute } from "../shared/ticketLinks";
 import { carryOut } from "./hostInstruction";
 import { openRoute } from "./routes";
@@ -22,19 +22,24 @@ export function routeDeepLinks(registry: Registry): () => void {
       });
       return;
     }
-    switch (action.kind) {
-      case "route":
-        openRoute(action.route);
-        return;
-      case "command":
-        if (!runCommand(registry, action.id)) toast({ kind: "warning", title: "Unknown command", message: action.id });
-        return;
-      case "ticket":
-        openRoute(ticketRoute(action.id));
-        return;
-      case "openFile":
-        void carryOut({ kind: "openFile", target: action.path });
-        return;
-    }
+    openDeepLink(registry, action);
   });
+}
+
+/** Carries out what an orchestrator:// link asks for, from Main's deep-link router or a link clicked in the app. */
+export function openDeepLink(registry: Registry, action: DeepLinkAction): void {
+  switch (action.kind) {
+    case "route":
+      openRoute(action.route);
+      return;
+    case "command":
+      if (!runCommand(registry, action.id)) toast({ kind: "warning", title: "Unknown command", message: action.id });
+      return;
+    case "ticket":
+      openRoute(ticketRoute(action.id));
+      return;
+    case "openFile":
+      void carryOut({ kind: "openFile", target: action.path });
+      return;
+  }
 }
