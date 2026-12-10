@@ -10,6 +10,7 @@ import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 import { CAPTURE_WINDOW_CHANNEL, framePng } from "../shared/timelapse";
 import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle";
 import { chatHostEndpoint } from "./chatHost";
+import { dataFolder } from "./dataFolder";
 import { installTray } from "./tray";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
@@ -38,7 +39,19 @@ void createApp({
     discoveryFolder: discoveryFolder("Orchestrator"),
     exeEnv: "MINDATTIC_UIHOST_EXE",
     installFolder: "UiHost",
-    devPath: "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe",
+    // M.ORCH-T4001: off Windows the exe has no .exe, its dev build is net10.0, and the app bundle's resources come first.
+    devPath:
+      process.platform === "win32"
+        ? "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe"
+        : "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0/MindAttic.Orchestrator.UiHost",
+    ...(process.platform === "win32"
+      ? {}
+      : {
+          locate: (candidates: readonly string[]) => [
+            ...candidates.filter((c) => c.startsWith(process.resourcesPath)),
+            ...candidates.filter((c) => !c.startsWith(process.resourcesPath)),
+          ],
+        }),
     outlivesUi: true,
     // M.ORCH-T4635: the first start after an install took 19 s, and the kit's 20 s default then gave up for good (it does
     // not retry a failed first start), so Electron started alone never connected.
@@ -46,7 +59,8 @@ void createApp({
   },
   // M.ORCH-T4680: ChatHost, found from its chathost.json beside uihost.json or started detached; the renderer reaches it
   // with bridgeFor("chat").
-  backends: { chat: { endpoint: chatHostEndpoint(discoveryFolder("Orchestrator")) } },
+  // M.ORCH-T4001: chathost.json is in ChatHost's data folder, which on Linux is lower case unlike UiHost's.
+  backends: { chat: { endpoint: chatHostEndpoint(dataFolder()) } },
   // M.ORCH-T4042: each terminal page's /term socket, opened by Main with the launch token (the kit's stream relay).
   streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },
 }).then((app) => {

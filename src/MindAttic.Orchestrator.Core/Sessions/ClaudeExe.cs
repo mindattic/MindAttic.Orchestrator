@@ -20,8 +20,8 @@ public sealed record ClaudeExeLookup(string? Path, IReadOnlyList<string> Tried)
 /// </summary>
 public static class ClaudeExe
 {
-    /// <summary>The exe's file name.</summary>
-    public const string FileName = "claude.exe";
+    /// <summary>The exe's file name: <c>claude</c> off Windows (M.ORCH-T4001).</summary>
+    public static readonly string FileName = OperatingSystem.IsWindows() ? "claude.exe" : "claude";
 
     /// <summary>claude.exe as this machine's ClaudeExe setting, PATH, %USERPROFILE% and %APPDATA% find it; a setting that can't
     /// be read searches the rest.</summary>
@@ -59,8 +59,8 @@ public static class ClaudeExe
     private static IEnumerable<string> Candidates(string? setting, string? path, string? userProfile, string? appData)
     {
         if (Expand(setting) is { } s)
-            yield return s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? s : Join(s, FileName);
-        foreach (var entry in (path ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            yield return s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(s) == FileName ? s : Join(s, FileName);
+        foreach (var entry in (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             if (Expand(entry.Trim('"')) is { } dir) yield return Join(dir, FileName);
         if (Expand(userProfile) is { } home) yield return Join(home, ".local", "bin", FileName);
         if (Expand(appData) is { } roaming)

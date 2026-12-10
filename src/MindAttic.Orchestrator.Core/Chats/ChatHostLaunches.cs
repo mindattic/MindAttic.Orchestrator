@@ -10,7 +10,8 @@ public static class ChatHostLaunches
     public const string DiscoveryFileName = "chathost.json";
     public const string TokenFileName = "chathost.token";
     public const string ExeEnvVar = "MINDATTIC_CHATHOST_EXE";
-    public const string ExeName = "MindAttic.Orchestrator.ChatHost.exe";
+    /// <summary>ChatHost's single executable; no <c>.exe</c> off Windows (M.ORCH-T4001).</summary>
+    public static readonly string ExeName = OperatingSystem.IsWindows() ? "MindAttic.Orchestrator.ChatHost.exe" : "MindAttic.Orchestrator.ChatHost";
     public const string InstallFolder = "ChatHost";
     public const string DevProject = "MindAttic.Orchestrator.ChatHost";
     public const string DevScript = "chathost.cjs";

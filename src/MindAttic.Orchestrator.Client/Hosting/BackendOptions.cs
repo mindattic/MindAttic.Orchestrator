@@ -39,15 +39,15 @@ public sealed record BackendOptions
     /// <summary>When set, the only path searched for UiHost's exe.</summary>
     public const string ExeEnvVar = "MINDATTIC_UIHOST_EXE";
 
-    /// <summary>UiHost's exe.</summary>
-    public const string ExeName = "MindAttic.Orchestrator.UiHost.exe";
+    /// <summary>UiHost's exe; no <c>.exe</c> off Windows (M.ORCH-T4001).</summary>
+    public static readonly string ExeName = OperatingSystem.IsWindows() ? "MindAttic.Orchestrator.UiHost.exe" : "MindAttic.Orchestrator.UiHost";
 
     /// <summary>The folder beside the app's own that an install puts UiHost in.</summary>
     public const string InstallFolder = "UiHost";
 
     /// <summary>UiHost's project folder and its build output, searched from the app's folder upwards in a dev tree.</summary>
     public const string DevProject = "MindAttic.Orchestrator.UiHost";
-    public const string DevFramework = "net10.0-windows";
+    public static readonly string DevFramework = OperatingSystem.IsWindows() ? "net10.0-windows" : "net10.0";
 
     /// <summary>The protocol version this client speaks.</summary>
     public const int ProtocolVersion = 1;

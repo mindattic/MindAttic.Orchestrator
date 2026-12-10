@@ -56,6 +56,8 @@ function startChatHost(): void {
     appPath: app.getAppPath(),
     isPackaged: app.isPackaged,
     resolve,
+    platform: process.platform,
+    resourcesPath: process.resourcesPath,
   });
   const launch = pickChatHostLaunch(launches, existsSync);
   if (!launch) throw new Error(`ChatHost was not found. Searched: ${launches.map((l) => l.file).join("; ")}`);

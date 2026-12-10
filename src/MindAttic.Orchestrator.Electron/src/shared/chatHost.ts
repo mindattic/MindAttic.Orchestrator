@@ -8,6 +8,10 @@ export const CHATHOST_DISCOVERY_FILE = "chathost.json";
 export const CHATHOST_TOKEN_FILE = "chathost.token";
 export const CHATHOST_EXE = "MindAttic.Orchestrator.ChatHost.exe";
 
+/** ChatHost's single executable on `platform`: no `.exe` off Windows (M.ORCH-T4001). */
+export const chatHostExe = (platform = "win32"): string =>
+  platform === "win32" ? CHATHOST_EXE : "MindAttic.Orchestrator.ChatHost";
+
 /** One way to start ChatHost: `file` must exist; `command` is run with `args`. */
 export interface ChatHostLaunch {
   readonly file: string;
@@ -24,20 +28,29 @@ export interface ChatHostPlaces {
   readonly appPath: string;
   readonly isPackaged: boolean;
   readonly resolve: (...parts: string[]) => string;
+  /** process.platform; Windows when left out. */
+  readonly platform?: string;
+  /** process.resourcesPath, the app bundle's resources (Contents/Resources on macOS), searched first off Windows. */
+  readonly resourcesPath?: string;
 }
 
 /**
- * The ways to start ChatHost, in order: MINDATTIC_CHATHOST_EXE alone when set; else the installed
- * `<app>/../ChatHost/MindAttic.Orchestrator.ChatHost.exe`; then (unpackaged only) the ChatHost project's built exe and
+ * The ways to start ChatHost, in order: MINDATTIC_CHATHOST_EXE alone when set; else, off Windows, the app bundle's
+ * `<resources>/ChatHost/MindAttic.Orchestrator.ChatHost` (M.ORCH-T4001); the installed
+ * `<app>/../ChatHost/MindAttic.Orchestrator.ChatHost[.exe]`; then (unpackaged only) the ChatHost project's built exe and
  * its `node dist/chathost.cjs`.
  */
 export function chatHostLaunches(places: ChatHostPlaces): ChatHostLaunch[] {
   const exe = (file: string): ChatHostLaunch => ({ file, command: file, args: [] });
   if (places.exeEnv) return [exe(places.resolve(places.appPath, places.exeEnv))];
-  const launches = [exe(places.resolve(places.appFolder, "..", "ChatHost", CHATHOST_EXE))];
+  const exeName = chatHostExe(places.platform);
+  const launches: ChatHostLaunch[] = [];
+  if (places.platform !== undefined && places.platform !== "win32" && places.resourcesPath)
+    launches.push(exe(places.resolve(places.resourcesPath, "ChatHost", exeName)));
+  launches.push(exe(places.resolve(places.appFolder, "..", "ChatHost", exeName)));
   if (!places.isPackaged) {
     const dist = places.resolve(places.appPath, "..", "MindAttic.Orchestrator.ChatHost", "dist");
-    launches.push(exe(places.resolve(dist, CHATHOST_EXE)));
+    launches.push(exe(places.resolve(dist, exeName)));
     const script = places.resolve(dist, "chathost.cjs");
     launches.push({ file: script, command: "node", args: [script] });
   }
