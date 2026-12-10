@@ -4,6 +4,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindattic/electron-bridge/node";
 import type { z } from "zod";
+import { createFakeQuery, fakeDataDir, fakeEnvVar, fakeFlag, fakeLaunchEnv, fakePacing, fakeRequested, fakeTitle } from "./fakeEngine.js";
 import { FlowReporter } from "./flow.js";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
@@ -46,6 +47,16 @@ const lock = taken;
 
 log.info("ChatHost started", { pid: process.pid, node: process.version });
 
+// The stress harness's fake engine (M.ORCH-T4265): on only with --fake or MINDATTIC_CHATHOST_FAKE=1, never by a setting.
+const fake = fakeRequested();
+if (fake) {
+  log.info("ChatHost started in fake mode: chats stream scripted markdown, start no Claude process and report no usage", {
+    switch: process.argv.includes(fakeFlag) ? fakeFlag : fakeEnvVar,
+    ...fakePacing(),
+  });
+}
+const chatsRoot = chatsDir(fake ? fakeDataDir(dir) : dir);
+
 let listener: NodeHostListener | undefined;
 let stopping = false;
 function stop(reason: string, code = 0): void {
@@ -72,12 +83,12 @@ const host = roles.guard(createNodeHost({
 
 const uiHost = new UiHostClient(dir);
 const chats = new SessionManager({
-  queryFn: query,
-  launchEnv: (login, cwd) => uiHost.launchEnv(login, cwd),
+  queryFn: fake ? createFakeQuery() : query,
+  launchEnv: fake ? fakeLaunchEnv : (login, cwd) => uiHost.launchEnv(login, cwd),
   log,
   imagesDir: promptImagesDir(),
-  transcripts: new TranscriptStore(chatsDir(dir), log),
-  index: new ChatIndex(path.join(chatsDir(dir), "chats.json"), log),
+  transcripts: new TranscriptStore(chatsRoot, log),
+  index: new ChatIndex(path.join(chatsRoot, "chats.json"), log),
   emit: (event) => {
     host.emit(chatEventName, event);
   },
@@ -104,7 +115,8 @@ function refuseWhileDraining(): void {
 
 host.mapMethod("chat.create", (params) => {
   refuseWhileDraining();
-  return chats.create(parse(chatCreateParams, params));
+  const create = parse(chatCreateParams, params);
+  return chats.create(fake ? { ...create, title: fakeTitle(create.title, create.cwd) } : create);
 });
 host.mapMethod("chat.send", (params) => {
   refuseWhileDraining();
