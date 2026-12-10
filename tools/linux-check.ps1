@@ -18,6 +18,11 @@
     (the box needs no .NET SDK and nothing is installed), copies run.json back and removes the temp folder. ssh and scp use your own
     ssh config, keys and agent with BatchMode, so no password is ever asked, stored or put on a command line; no key is printed.
 
+    -Test (M.ORCH-T4255) builds the three test projects without the WPF app (the Linux copy drops the WPF reference and the test files that need it,
+    through tools/linux-check/tests.linux.props) and runs them with dotnet test in the same isolated HOME and XDG folders -Run uses. It writes passed,
+    failed and skipped per project, the first failure lines and the dropped test files to docs\linux-check-test.md, and results per test class to
+    docs\linux-check-test.json. It is for the owner to start: it is refused unless -OwnerRun is also given, and agents never give it.
+
 .PARAMETER Distro
     The WSL distro to build in; defaults to Ubuntu.
 
@@ -50,7 +55,9 @@ param(
     [string]$SshUser,
     [int]$SshPort,
     [switch]$Run,
-    [switch]$Plan
+    [switch]$Plan,
+    [switch]$Test,
+    [switch]$OwnerRun
 )
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -126,6 +133,27 @@ function Invoke-RemoteCheck {
         if ($remote) { & ssh.exe @sshArgs $target "rm -rf '$remote'" | Out-Null }
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+if ($Test) {
+    if (-not $OwnerRun) { Write-Host '-Test runs the tests: only the owner starts it, with -OwnerRun.'; exit 2 }
+    $raw = & wsl.exe -d $Distro -- bash -c "tr -d '\r' < '$script' | bash -s -- --test --rid $Rid '$wslRepo' '$wslOut'" 2>&1
+    $code = $LASTEXITCODE
+    $lines = @($raw | ForEach-Object { ([string]$_).Replace([string][char]0, '') })
+    $lines | ForEach-Object { Write-Host $_ }
+    $projects = @($lines | Where-Object { $_ -match '^TESTPROJ ' } | ForEach-Object { $_.Split(' ') })
+    if (-not $projects.Count) { Write-Host "No test project was built: WSL distro '$Distro' is missing, or has no .NET SDK."; exit 2 }
+    $testOut = Join-Path $repo "docs\linux-check-test$suffix.md"
+    $md = @('# Linux test run', '', "Core and mesh tests on $Rid in WSL $Distro, $(Get-Date -Format 'yyyy-MM-dd HH:mm'), by tools/linux-check.ps1 -Test (M.ORCH-T4255).", '', '| Project | Build | Passed | Failed | Skipped |', '| --- | --- | --- | --- | --- |')
+    foreach ($p in $projects) { $md += "| $($p[1]) | $($p[2]) | $($p[3]) | $($p[4]) | $($p[5]) |" }
+    $failures = @($lines | Where-Object { $_ -match '^FAILED ' })
+    if ($failures.Count) { $md += ''; $md += 'First failures:'; $md += ''; $failures | ForEach-Object { $md += "- $($_.Substring(7))" } }
+    $dropped = @($lines | Where-Object { $_ -match '^DROPPED ' })
+    if ($dropped.Count) { $md += ''; $md += "$($dropped[0].Substring(8)). They need the WPF app, so they do not run on Linux." }
+    Set-Content -LiteralPath $testOut -Value $md -Encoding UTF8
+    & wsl.exe -d $Distro -- bash -c "cat '$wslOut/test/tests.json'" 2>$null | Set-Content -LiteralPath (Join-Path $repo "docs\linux-check-test$suffix.json") -Encoding UTF8
+    Write-Host "Recorded in $testOut"
+    exit $code
 }
 
 if ($Ssh) { Invoke-RemoteCheck }

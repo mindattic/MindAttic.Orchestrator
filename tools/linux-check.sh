@@ -10,6 +10,10 @@
 # --run starts each host from the builds in out-dir (building a missing one first) and prints one
 # "HOST <name> <started|not-started> <up-seconds> <exit|running> <listening|-|no> <ok|FAIL|-> <class>" line per host, writes
 # out-dir/run/run.json, and exits 1 when any host failed; --plan lists the hosts and their checks.
+# --test (M.ORCH-T4255; the owner starts it) builds the test projects without the WPF app (tools/linux-check/tests.linux.props), then runs them
+# with dotnet test in the same isolated HOME and XDG folders --run uses, printing one
+# "TESTPROJ <project> <built|BUILD-FAIL> <passed> <failed> <skipped>" line per project, "FAILED <project> <text>" for the first failures,
+# and writing out-dir/test/tests.json (results per test class); exits 1 when a project fails to build or has a failing test.
 set -u
 mode=build
 rid=linux-x64
@@ -18,6 +22,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --run) mode=run; shift ;;
         --plan) mode=plan; shift ;;
+        --test) mode=test; shift ;;
         --rid) rid="${2:?--rid needs a runtime identifier}"; shift 2 ;;
         --no-build) nobuild=1; shift ;;
         *) break ;;
@@ -30,6 +35,7 @@ repo="${1:-$(cd "$here/.." && pwd)}"
 out="${2:-/tmp/linux-check}"
 wait_s="${LINUX_CHECK_WAIT:-20}"
 projects=(Core Term TermHost Gateway Daemon UiHost Cli Rendezvous)
+testprojects=(MindAttic.Orchestrator.Tests MindAttic.Orchestrator.Platform.Tests MindAttic.Orchestrator.Blazor.Tests)
 
 hosts_plan() {
     cat <<'PLAN'
@@ -86,7 +92,7 @@ if [ "$mode" = build ]; then
 fi
 
 # ---- --run: every host in a folder of its own, never the real data folder, mesh or database ----
-root="$out/run"
+if [ "$mode" = test ]; then root="$out/test"; else root="$out/run"; fi
 rm -rf "$root"
 mkdir -p "$root/home" "$root/data" "$root/config" "$root/cache" "$root/state" "$root/tmp" "$root/logs" "$root/runtime"
 chmod 700 "$root/runtime"
@@ -131,8 +137,53 @@ first_error() {
     printf '%s' "$line"
 }
 
-results=()
 failed=0
+
+# ---- --test: build the tests off the WPF app with the normal HOME (restore needs the NuGet cache), run them isolated ----
+if [ "$mode" = test ]; then
+    drop="$root/dropped-test-files.txt"
+    ( cd "$repo/tests/MindAttic.Orchestrator.Tests" && grep -rlE --include='*.cs' \
+        'MindAttic\.Orchestrator\.Wpf|MindAttic\.Orchestrator\.WpfShell|Orchestrator\.Term\.Wpf|TermViewer|System\.Windows|OffScreenWindow' . \
+        | sed 's|^\./||' | sort ) >"$drop"
+    echo "DROPPED $(wc -l <"$drop") test files that need the WPF app (list: $drop)"
+    tresults=()
+    for t in "${testprojects[@]}"; do
+        proj="$repo/tests/$t/$t.csproj" tout="$out/tests/$t" tlog="$root/logs/$t.build.log" rlog="$root/logs/$t.test.log" trx="$root/trx/$t"
+        mkdir -p "$trx"
+        if ! dotnet build "$proj" -c Release -p:EnableWindowsTargeting=true -p:LinuxCheck=true -p:LinuxCheckExcludeFile="$drop" -o "$tout" >"$tlog" 2>&1; then
+            echo "TESTPROJ $t BUILD-FAIL 0 0 0"
+            grep -m3 ': error ' "$tlog" | redact | cut -c1-300 | while IFS= read -r l; do echo "FAILED $t $l"; done
+            tresults+=("{\"project\":\"$t\",\"built\":false,\"passed\":0,\"failed\":0,\"skipped\":0,\"classes\":[]}")
+            failed=1; continue
+        fi
+        isolated dotnet test "$proj" -c Release --no-build -o "$tout" -p:LinuxCheck=true -p:LinuxCheckExcludeFile="$drop" \
+            --logger "trx;LogFileName=$trx/results.trx" >"$rlog" 2>&1 || failed=1
+        counts=$(grep -oE '<UnitTestResult [^>]*>' "$trx/results.trx" 2>/dev/null | sed -E 's/.*testName="([^"]*)".*outcome="([^"]*)".*/\2 \1/' \
+            | awk '{ o=$1; n=$2; sub(/\(.*/, "", n); sub(/\.[^.]*$/, "", n);
+                     if (o=="Passed") p[n]++; else if (o=="Failed") f[n]++; else s[n]++; c[n]=1 }
+                   END { for (n in c) printf "%s %d %d %d\n", n, p[n], f[n], s[n] }' | sort)
+        tp=0; tf=0; ts=0; cls=""
+        while read -r n p f s; do
+            [ -z "$n" ] && continue
+            tp=$((tp + p)); tf=$((tf + f)); ts=$((ts + s))
+            cls="${cls:+$cls,}{\"class\":\"$(json "$n")\",\"passed\":$p,\"failed\":$f,\"skipped\":$s}"
+        done <<<"$counts"
+        [ "$tf" -gt 0 ] && failed=1
+        [ -s "$trx/results.trx" ] || { failed=1; echo "FAILED $t no results were written: $(grep -m1 -E 'error|Error|failed' "$rlog" | redact | cut -c1-250)"; }
+        echo "TESTPROJ $t built $tp $tf $ts"
+        grep -E '^\s+Failed ' "$rlog" | head -5 | redact | cut -c1-300 | while IFS= read -r l; do echo "FAILED $t ${l#"${l%%[![:space:]]*}"}"; done
+        tresults+=("{\"project\":\"$t\",\"built\":true,\"passed\":$tp,\"failed\":$tf,\"skipped\":$ts,\"classes\":[$cls]}")
+    done
+    {
+        printf '{"checkedAt":"%s","arch":"%s","dropped":%s,"projects":[' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(uname -m)" "$(wc -l <"$drop")"
+        first=1; for r in "${tresults[@]}"; do [ $first = 1 ] || printf ','; first=0; printf '%s' "$r"; done
+        printf ']}\n'
+    } >"$root/tests.json"
+    echo "Recorded in $root/tests.json"
+    exit $failed
+fi
+
+results=()
 record() { # name state up exit listening check error
     local name="$1" state="$2" up="$3" ex="$4" lis="$5" chk="$6" err="$7" cls
     [ "$chk" = FAIL ] && { failed=1; cls=$(classify "$err"); } || cls="-"

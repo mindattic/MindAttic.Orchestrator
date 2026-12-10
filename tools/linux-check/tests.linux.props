@@ -1,0 +1,15 @@
+<Project>
+  <!-- Imported by the test project only when linux-check.sh --test builds it (-p:LinuxCheck=true), M.ORCH-T4255.
+       The tests reference the WPF app (UseWPF, net10.0-windows); on Linux the copy drops that reference and the test files that need
+       it. linux-check.sh writes the files to drop, one per line relative to the test project, to LinuxCheckExcludeFile. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <UseWPF>false</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Remove="..\..\src\MindAttic.Orchestrator.Wpf\MindAttic.Orchestrator.Wpf.csproj" />
+    <LinuxCheckDropped Condition="Exists('$(LinuxCheckExcludeFile)')" Include="$([System.IO.File]::ReadAllLines('$(LinuxCheckExcludeFile)'))" />
+    <Compile Remove="@(LinuxCheckDropped)" />
+  </ItemGroup>
+</Project>
