@@ -57,7 +57,8 @@ export function beginSessionRestore() {
  * to, stands (M.ORCH-T4349). The page UiHost keeps as this machine's wins over both once its CLI, if it is one, is open, and
  * after that start decision each page the window moves to is reported back with cmd.sessions.page, so all four frontends open
  * on one page; with no kept page (an older UiHost, or none reported yet) the window's own storage and the shown tab decide
- * (M.ORCH-T4669). The host's tab wins over the window's own saved page because each frontend keeps its own storage, so four of them
+ * (M.ORCH-T4669) without waiting: it goes to the shown tab if that is open and otherwise stands, and reports the page at once
+ * (M.ORCH-T4671). The host's tab wins over the window's own saved page because each frontend keeps its own storage, so four of them
  * on one UiHost would otherwise open on four different pages (M.ORCH-T4657). The
  * tabs of a run that didn't close are reopened by UiHost itself at start (M.ORCH-T4085), so nothing here offers them.
  */

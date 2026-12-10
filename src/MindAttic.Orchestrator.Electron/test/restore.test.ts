@@ -101,9 +101,11 @@ void test("the shared page wins over the start and restored pages; a CLI page wa
   });
 });
 
-void test("with no shared page (an older UiHost, or none kept yet) the start decision is the shown tab's, as before", () => {
+void test("with no shared page the window goes to the shown tab when it is open, else stands, and never waits", () => {
   const open = tabs({ "ann@x": ["abc"] });
-  assert.deepEqual(pageStart("/flow", "/flow", undefined, "abc", open), shownStart("/flow", "/flow", "abc", open));
-  assert.deepEqual(pageStart("/", undefined, undefined, null, open), { done: false });
+  assert.deepEqual(pageStart("/flow", "/flow", undefined, "abc", open), { done: true, to: "/code/cli/abc" });
+  assert.deepEqual(pageStart("/", undefined, undefined, null, open), { done: true });
+  assert.deepEqual(pageStart("/flow", "/flow", undefined, null, open), { done: true });
+  assert.deepEqual(pageStart("/flow", "/flow", undefined, "abc", tabs({})), { done: true });
   assert.deepEqual(pageStart("/tickets", "/flow", undefined, "abc", open), { done: true });
 });

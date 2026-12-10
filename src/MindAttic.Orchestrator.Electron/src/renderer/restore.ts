@@ -108,8 +108,9 @@ export function sharedPage(
 /**
  * Where the main window goes at start for this machine's shared page (M.ORCH-T4669), so every frontend on one UiHost opens on
  * the same page. Like shownStart it acts only while the window is still on its start page or the page its own storage gave
- * it; a CLI page waits until its tab is open, going meanwhile to the shown tab once that one is. With no shared page it is
- * shownStart.
+ * it; a CLI page waits until its tab is open, going meanwhile to the shown tab once that one is. With no shared page it never
+ * waits (M.ORCH-T4671): it goes to the shown tab when that one is open and otherwise stands where it is, so the page is
+ * decided, and reported, as soon as the sessions and tabs slices are in.
  */
 export function pageStart(
   here: string,
@@ -118,7 +119,7 @@ export function pageStart(
   shown: string | null | undefined,
   tabs: TabsSlice,
 ): { readonly done: boolean; readonly to?: string } {
-  if (!page) return shownStart(here, restored, shown, tabs);
+  if (!page) return { ...shownStart(here, restored, shown, tabs), done: true };
   if (!isStartPage(here) && (restored === undefined || pageKey(here) !== pageKey(restored))) return { done: true };
   const route = parseRoute(page.path);
   if (route?.kind === "cli" && !tabs.logins.some((entry) => entry.tabs.some((tab) => tab.id === route.tabId))) {
