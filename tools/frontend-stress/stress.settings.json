@@ -5,10 +5,10 @@
   // The frontends compared, each attached to the same UiHost. %VAR% is expanded. engine says how one takes a debugging
   // port: electron (its own Chromium, by switch) or webview2 (by WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS).
   "frontends": [
-    { "name": "electron", "engine": "electron", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Electron.exe" },
-    { "name": "tauri", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Tauri.exe" },
-    { "name": "maui", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" },
-    { "name": "wpf", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.WpfShell.exe" }
+    { "name": "electron", "engine": "electron", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\Electron\\MindAttic.Orchestrator.Electron.exe" },
+    { "name": "tauri", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\Tauri\\MindAttic.Orchestrator.Tauri.exe" },
+    { "name": "maui", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\Maui\\MindAttic.Orchestrator.Maui.exe" },
+    { "name": "wpf", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\WpfShell\\MindAttic.Orchestrator.WpfShell.exe" }
   ],
 
   // A started frontend has this long to open its debugging port, and each DevTools command this long to answer.

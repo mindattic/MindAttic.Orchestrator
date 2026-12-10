@@ -129,7 +129,7 @@ public sealed class StressOptions
     public bool Help { get; private set; }
 
     static string DefaultExe(string frontend) =>
-        $@"%MINDATTIC_RELEASE%MindAttic.Orchestrator\MindAttic.Orchestrator.{frontend}.exe";
+        $@"%MINDATTIC_RELEASE%MindAttic.Orchestrator\{frontend}\MindAttic.Orchestrator.{frontend}.exe";
 
     static readonly JsonSerializerOptions Json = new()
     {
