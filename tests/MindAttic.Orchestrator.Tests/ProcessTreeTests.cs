@@ -18,12 +18,15 @@ public sealed class ProcessTreeTests
     [TestCase("MindAttic.Orchestrator.UiHost.exe")]
     [TestCase("MindAttic.Orchestrator.ChatHost.exe")]
     [TestCase("CLAUDE.EXE")]
+    [TestCase("claude")]
+    [TestCase("MindAttic.Orchestrator.TermHost")]
     public void A_protected_root_name_is_recognised(string exe) => Assert.That(ProcessTree.IsProtectedRootName(exe), Is.True);
 
     [TestCase("chrome.exe")]
     [TestCase("svchost.exe")]
     [TestCase("node.exe")]
     [TestCase("sqlservr.exe")]
+    [TestCase("claudette")]
     public void Everything_else_is_not_a_protected_root_name(string exe) => Assert.That(ProcessTree.IsProtectedRootName(exe), Is.False);
 
     [Test]

@@ -1,14 +1,12 @@
-using System.Runtime.InteropServices;
-
 namespace MindAttic.Orchestrator.Sessions;
 
 /// <summary>Parent links between running processes, to tell which Launcher tab a Claude CLI runs in.</summary>
-public static partial class ProcessTree
+public static class ProcessTree
 {
     /// <summary>Whether <paramref name="ancestor"/> started <paramref name="pid"/>, directly or through processes between.</summary>
     public static bool IsAncestor(int ancestor, int pid) => IsAncestor(ancestor, pid, Parents());
 
-    /// <summary>The Claude CLI (claude.exe, or claude.exe.old.N once the updater renames it) that started <paramref name="pid"/>,
+    /// <summary>The Claude CLI (claude.exe, claude on Linux and macOS, or claude.exe.old.N once the updater renames it) that started <paramref name="pid"/>,
     /// directly or through processes between, as the gate's <c>cli_pid()</c> finds it; null when none did.</summary>
     public static int? ClaudeAncestor(int pid) => ClaudeAncestor(pid, Processes());
 
@@ -18,7 +16,7 @@ public static partial class ProcessTree
         for (var i = 0; i < 8 && processes.TryGetValue(pid, out var p) && p.Parent != 0; i++)
         {
             pid = p.Parent;
-            if (processes.TryGetValue(pid, out var up) && up.Exe.StartsWith("claude.exe", StringComparison.OrdinalIgnoreCase)) return pid;
+            if (processes.TryGetValue(pid, out var up) && IsNamed(up.Exe, ClaudeName)) return pid;
         }
         return null;
     }
@@ -64,16 +62,22 @@ public static partial class ProcessTree
 
     /// <summary>A Claude CLI, or an Orchestrator process that hosts one (M.ORCH-T1671): <see cref="MemoryReclaim"/> never kills
     /// anything under one of these past a working-set trim, since the machine's own automation lives there.</summary>
+    /// <summary>Bare names, no <c>.exe</c>, so they match on every OS (M.ORCH-T3953): see <see cref="IsNamed"/>.</summary>
     private static readonly string[] ProtectedRootNames =
-        ["claude.exe", "MindAttic.Launcher.exe", "MindAttic.Orchestrator.TermHost.exe",
-         Term.AppExes.Wpf + ".exe", Term.AppExes.LegacyWpf + ".exe", Term.AppExes.Electron + ".exe",
-         Term.AppExes.UiHost + ".exe", Term.AppExes.ChatHost + ".exe"];
+        [ClaudeName, "MindAttic.Launcher", "MindAttic.Orchestrator.TermHost",
+         Term.AppExes.Wpf, Term.AppExes.LegacyWpf, Term.AppExes.Electron, Term.AppExes.UiHost, Term.AppExes.ChatHost];
 
-    /// <summary>Whether <paramref name="exe"/> is one of <see cref="ProtectedRootNames"/>, or that name once the updater
-    /// renames it (<c>claude.exe.old.N</c>), the same way <see cref="ClaudeAncestor(int, IReadOnlyDictionary{int, (int, string)})"/>
-    /// matches it.</summary>
-    internal static bool IsProtectedRootName(string exe) =>
-        ProtectedRootNames.Any(r => exe.StartsWith(r, StringComparison.OrdinalIgnoreCase));
+    private const string ClaudeName = "claude";
+
+    /// <summary>Whether <paramref name="exe"/> is <paramref name="name"/>: bare (Linux, macOS), with <c>.exe</c>, or with the
+    /// suffix the updater adds when it renames one (<c>claude.exe.old.N</c>).</summary>
+    internal static bool IsNamed(string exe, string name) =>
+        exe.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+        && (exe.Length == name.Length || exe.AsSpan(name.Length).StartsWith(".exe", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether <paramref name="exe"/> is one of <see cref="ProtectedRootNames"/>, the same way
+    /// <see cref="ClaudeAncestor(int, IReadOnlyDictionary{int, (int, string)})"/> matches the CLI.</summary>
+    internal static bool IsProtectedRootName(string exe) => ProtectedRootNames.Any(r => IsNamed(exe, r));
 
     /// <summary>Whether <paramref name="pid"/>, or anything above it up to 16 steps, is a protected root: everywhere
     /// <see cref="MemoryReclaim"/>'s foreign trim and kill steps must stop at a trim, or stay off entirely.</summary>
@@ -88,42 +92,6 @@ public static partial class ProcessTree
         return false;
     }
 
-    private static Dictionary<int, (int Parent, string Exe)> Processes()
-    {
-        var parents = new Dictionary<int, (int Parent, string Exe)>();
-        var snap = CreateToolhelp32Snapshot(2 /* processes */, 0);
-        if (snap == new IntPtr(-1)) return parents;
-        try
-        {
-            var e = new PROCESSENTRY32W { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>() };
-            for (var ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e))
-                parents[(int)e.th32ProcessID] = ((int)e.th32ParentProcessID, e.szExeFile ?? "");
-        }
-        finally { CloseHandle(snap); }
-        return parents;
-    }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct PROCESSENTRY32W
-    {
-        public uint dwSize, cntUsage, th32ProcessID;
-        public IntPtr th32DefaultHeapID;
-        public uint th32ModuleID, cntThreads, th32ParentProcessID;
-        public int pcPriClassBase;
-        public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
-    }
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    private static partial IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool CloseHandle(IntPtr handle);
+    private static Dictionary<int, (int Parent, string Exe)> Processes() =>
+        Platform.Processes.ProcessPlatform.Current.Snapshot().ToDictionary(p => p.Key, p => (p.Value.Parent, p.Value.Name));
 }

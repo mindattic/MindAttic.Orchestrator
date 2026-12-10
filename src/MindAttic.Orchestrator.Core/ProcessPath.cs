@@ -44,11 +44,11 @@ public static class ProcessPath
             var expanded = Environment.ExpandEnvironmentVariables(e);
             if (seen.Add(Key(expanded))) result.Add(expanded);
         }
-        return string.Join(';', result);
+        return string.Join(Path.PathSeparator, result);
     }
 
     private static List<string> Split(string? path) =>
-        (path ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     private static string Key(string entry) => entry.TrimEnd('\\', '/');
 }
