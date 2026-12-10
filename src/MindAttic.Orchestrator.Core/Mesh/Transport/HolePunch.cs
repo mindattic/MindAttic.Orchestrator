@@ -182,6 +182,7 @@ public sealed class PunchPort(int port, Func<int, IPunchSocket>? open = null)
                 peer = await HolePunch.RunAsync(socket, signal.SessionId, targets, signal.StartAt, probe, timeout, cancel);
             }
             if (peer is null) throw new TimeoutException($"no answer to the hole punch within {timeout.TotalSeconds:0} s");
+            if (!QuicPlatform.Available) throw new PlatformNotSupportedException("QUIC isn't available on this OS");
             if (RelayClient.IsTlsClient(self.NodeId, signal.PeerNodeId))
                 return await QuicPeerLink.DialAsync(peer, signal.PeerNodeId, PeerPaths.Punched, self, options, cancel, local);
             await using var listener = await QuicPeerListener.ListenAsync(local, self, options, cancel);

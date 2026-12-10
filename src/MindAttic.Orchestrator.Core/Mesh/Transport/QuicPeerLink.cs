@@ -1,9 +1,17 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Quic;
+using System.Runtime.Versioning;
 using System.Threading.Channels;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
+
+/// <summary>The OS check the QUIC types need: System.Net.Quic exists on Linux, macOS and Windows only.</summary>
+public static class QuicPlatform
+{
+    [SupportedOSPlatformGuard("linux"), SupportedOSPlatformGuard("macos"), SupportedOSPlatformGuard("windows")]
+    public static bool Available => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
+}
 
 /// <summary>
 /// A peer link over QUIC (M.ORCH-T3700, docs/electron/mesh-transport.md section 8): <c>System.Net.Quic</c> over MsQuic, TLS 1.3
@@ -11,6 +19,7 @@ namespace MindAttic.Orchestrator.Mesh.Transport;
 /// (revocation included) at every handshake, no 0-RTT, the idle timeout and keep-alive from <see cref="PeerLinkOptions"/>. Each
 /// stream is a QUIC bidirectional stream.
 /// </summary>
+[SupportedOSPlatform("linux"), SupportedOSPlatform("macos"), SupportedOSPlatform("windows")]
 public sealed class QuicPeerLink : PeerLink
 {
     internal const long ClosedCode = 0, StreamAbortedCode = 1;
@@ -97,6 +106,7 @@ public sealed class QuicPeerLink : PeerLink
 /// This node's QUIC listener for peer links: every connection must present a mesh certificate the <see cref="PeerValidator"/>
 /// accepts (revocation included). <see cref="AcceptAsync"/> throws for a connection whose handshake failed; the listener goes on.
 /// </summary>
+[SupportedOSPlatform("linux"), SupportedOSPlatform("macos"), SupportedOSPlatform("windows")]
 public sealed class QuicPeerListener : IAsyncDisposable
 {
     private readonly QuicListener listener;

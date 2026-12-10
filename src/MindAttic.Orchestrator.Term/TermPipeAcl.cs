@@ -53,6 +53,7 @@ public static class TermPipeAcl
     }
 
     /// <summary>The DACL for a pipe served by <paramref name="self"/> for <paramref name="peer"/> (see the class summary).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static PipeSecurity For(SecurityIdentifier self, SecurityIdentifier peer)
     {
         var security = new PipeSecurity();

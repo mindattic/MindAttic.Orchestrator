@@ -79,7 +79,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
         }
         else if (dial is null && traversal is { LanDiscovery: true }) paths = MeshTraversal.LanOnly(traversal, manager, log);
         var host = started = new MeshLinkHost(manager, store, dial ?? (paths is null ? null : new Func<RosterMember, CancellationToken, Task<IPeerLink>>(paths.DialAsync)), log) { paths = paths, enrolled = enrolled };
-        if (QuicPeerLink.IsSupported)
+        if (QuicPlatform.Available && QuicPeerLink.IsSupported)
         {
             try
             {
@@ -156,6 +156,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
             if (refusedTold.TryAdd(member.NodeId, 0)) log($"mesh links: Tailscale is forbidden; {member.Machine} resolves to a Tailscale address and isn't dialled");
             throw new IOException($"{member.Machine} resolves to a Tailscale address and Tailscale is forbidden");
         }
+        if (!QuicPlatform.Available) throw new PlatformNotSupportedException("QUIC isn't available on this OS");
         return await QuicPeerLink.DialAsync(new IPEndPoint(addresses[0], manager.Options.QuicPort), member.NodeId, PeerPaths.Overlay,
             manager.Self, manager.Options, cancel).ConfigureAwait(false);
     }
@@ -189,7 +190,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await stop.CancelAsync().ConfigureAwait(false);
-        if (listener is not null) await listener.DisposeAsync().ConfigureAwait(false);
+        if (QuicPlatform.Available && listener is not null) await listener.DisposeAsync().ConfigureAwait(false);
         await manager.DisposeAsync().ConfigureAwait(false);
         paths?.Dispose();
         enrolled?.Dispose();

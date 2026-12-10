@@ -82,7 +82,7 @@ public sealed class PathSelector(PathOptions options, Action<string>? log = null
                 await punch.LinkAsync(signal, self, link, options.Probe, options.PunchTimeout, cancel),
             { Path: PeerPaths.RelayWs, Signal: { } signal } when rendezvous is not null =>
                 await RelayAsync(rendezvous, signal.SessionId, peerNodeId, self, link, cancel),
-            { EndPoint: { } at } when Candidates.IsDirect(candidate.Path) =>
+            { EndPoint: { } at } when Candidates.IsDirect(candidate.Path) && QuicPlatform.Available =>
                 await QuicPeerLink.DialAsync(at, peerNodeId, candidate.Path, self, link, cancel),
             _ => throw new NotSupportedException($"no way to dial a {candidate.Path} candidate here"),
         };

@@ -153,6 +153,7 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
     }
 
     /// <summary>Takes every peer that dials <paramref name="listener"/> until <paramref name="cancel"/>.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("linux"), System.Runtime.Versioning.SupportedOSPlatform("macos"), System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public async Task ServeQuicAsync(QuicPeerListener listener, CancellationToken cancel)
     {
         while (!cancel.IsCancellationRequested)
