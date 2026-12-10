@@ -134,102 +134,141 @@ internal static partial class GatewayApp
         var mode = access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch;
         g.Log.Write($"attach chat {record.Id} by {who.Subject} from {from} ({mode})");
         g.Audit.Write(Record(g, TermGatewayAudit.Attach, who.Subject, record.Id, mode, from, detail: "chat stream"));
-
-        using var revoke = new CancellationTokenSource();
-        using var stopWatch = new CancellationTokenSource();
-        string? revokedWhy = null;
-        // As a session's stream: the token, the node and the grant checked again every interval; a check that can't be made
-        // MaxWatchFailures times running closes the stream (fails closed).
-        var watch = Task.Run(async () =>
+        // The chat owner's dashboard shows the same "being watched" banner a session stream drives (M.ORCH-T935, M.ORCH-T4737).
+        var watcher = g.Watchers.Attach(record.Id, who.Subject, access, from);
+        try
         {
-            var failures = 0;
-            while (!stopWatch.IsCancellationRequested)
+
+            using var revoke = new CancellationTokenSource();
+            using var stopWatch = new CancellationTokenSource();
+            string? revokedWhy = null;
+            // As a session's stream (M.ORCH-T1041): the viewer may send a fresh token in band, a "gateway.refreshToken" call with
+            // params.token, before its own expires; one the stream's own checks would take extends it (M.ORCH-T4737). Never logged.
+            var refusedRefreshes = 0;
+            void Refresh(string fresh)
             {
-                try { await Task.Delay(g.AuditInterval, stopWatch.Token).ConfigureAwait(false); }
-                catch (OperationCanceledException) { return; }
-                string? why = null;
-                try
+                var p = g.Tokens.Validate(fresh.Trim());
+                var refused = credential is null ? "the stream has no token"
+                    : p is null ? "bad or expired token"
+                    : !string.Equals(p.Subject.Trim(), who.Subject.Trim(), StringComparison.OrdinalIgnoreCase) ? "another member's token"
+                    : IsRevokedMember(g, p.Subject) ? "their member key was revoked"
+                    : IsRevokedPeer(g, p) ? "its mesh peer key was revoked"
+                    : (Shared() ? Access(g, p.Subject, p.Scope, record, requestedMode).Access : GatewayAccess.None) < access ? "less access than the stream has"
+                    : null;
+                if (refused is not null)
                 {
-                    var (current, holder) = credential?.Now ?? ("", who);
-                    if (credential is not null && g.Tokens.Validate(current) is null)
-                        why = g.Tokens.Expired(holder) ? "token expired" : "revoked: the signing key changed";
-                    else if (nodeRefused?.Invoke() is { } gone) why = "revoked: " + gone;
-                    else if (IsRevokedMember(g, who.Subject)) why = "revoked: their member key was revoked";
-                    else if (credential is not null && IsRevokedPeer(g, holder)) why = "revoked: its mesh peer key was revoked";
-                    else
+                    if (Interlocked.Increment(ref refusedRefreshes) > MaxRefusedRefreshes) return;
+                    g.Log.Write($"token refresh for chat {record.Id} by {who.Subject} refused: {refused}");
+                    g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, record.Id, mode, from, detail: "chat stream token refresh refused: " + refused));
+                    return;
+                }
+                if (credential!.Extend(fresh.Trim(), p!))
+                    g.Log.Write($"token for chat {record.Id} by {who.Subject} refreshed: good until {p!.ExpiresUtc:HH:mm:ss}Z");
+            }
+            // As a session's stream: the token, the node and the grant checked again every interval; a check that can't be made
+            // MaxWatchFailures times running closes the stream (fails closed).
+            var watch = Task.Run(async () =>
+            {
+                var failures = 0;
+                while (!stopWatch.IsCancellationRequested)
+                {
+                    try { await Task.Delay(g.AuditInterval, stopWatch.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { return; }
+                    string? why = null;
+                    try
                     {
-                        var now = Shared() ? Access(g, who.Subject, holder.Scope, record, requestedMode).Access : GatewayAccess.None;
-                        if (now < access) why = $"dropped to {now}";
+                        var (current, holder) = credential?.Now ?? ("", who);
+                        if (credential is not null && g.Tokens.Validate(current) is null)
+                            why = g.Tokens.Expired(holder) ? "token expired" : "revoked: the signing key changed";
+                        else if (nodeRefused?.Invoke() is { } gone) why = "revoked: " + gone;
+                        else if (IsRevokedMember(g, who.Subject)) why = "revoked: their member key was revoked";
+                        else if (credential is not null && IsRevokedPeer(g, holder)) why = "revoked: its mesh peer key was revoked";
+                        else
+                        {
+                            var now = Shared() ? Access(g, who.Subject, holder.Scope, record, requestedMode).Access : GatewayAccess.None;
+                            if (now < access) why = $"dropped to {now}";
+                        }
+                        failures = 0;
                     }
-                    failures = 0;
+                    catch (Exception ex)
+                    {
+                        g.Log.Error(ex, "checking a chat stream's access failed; contained");
+                        if (++failures >= MaxWatchFailures) why = $"couldn't be checked {failures} times running";
+                    }
+                    if (why is null) continue;
+                    revokedWhy = why;
+                    g.Log.Write($"access to chat {record.Id} by {who.Subject} {why}; closing the stream");
+                    try { await revoke.CancelAsync().ConfigureAwait(false); }
+                    catch (Exception ex) { g.Log.Error(ex, "closing a revoked chat stream failed; contained"); }
+                    return;
                 }
-                catch (Exception ex)
-                {
-                    g.Log.Error(ex, "checking a chat stream's access failed; contained");
-                    if (++failures >= MaxWatchFailures) why = $"couldn't be checked {failures} times running";
-                }
-                if (why is null) continue;
-                revokedWhy = why;
-                g.Log.Write($"access to chat {record.Id} by {who.Subject} {why}; closing the stream");
-                try { await revoke.CancelAsync().ConfigureAwait(false); }
-                catch (Exception ex) { g.Log.Error(ex, "closing a revoked chat stream failed; contained"); }
-                return;
-            }
-        });
+            });
 
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, revoke.Token);
-        long up = 0, down = 0, refused = 0;
-        var fromViewer = Task.Run(async () =>
-        {
-            while (await viewer.ReceiveAsync(stop.Token).ConfigureAwait(false) is { } text)
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, revoke.Token);
+            long up = 0, down = 0, refused = 0;
+            var fromViewer = Task.Run(async () =>
             {
-                JsonObject? frame;
-                try { frame = JsonNode.Parse(text) as JsonObject; }
-                catch (JsonException) { frame = null; }
-                if (ChatFrameAllowed(frame, record.Id, access, out var method))
+                while (await viewer.ReceiveAsync(stop.Token).ConfigureAwait(false) is { } text)
                 {
-                    await host.SendAsync(text, stop.Token).ConfigureAwait(false);
-                    up++;
-                    g.Audit.Write(Record(g, TermGatewayAudit.Input, who.Subject, record.Id, mode, from, 1, Encoding.UTF8.GetByteCount(text), detail: method));
-                    continue;
+                    JsonObject? frame;
+                    try { frame = JsonNode.Parse(text) as JsonObject; }
+                    catch (JsonException) { frame = null; }
+                    if (frame?["method"] is JsonValue m && m.TryGetValue<string>(out var name) && name == ChatRefreshMethod)
+                    {
+                        try { Refresh(frame["params"]?["token"] is JsonValue tv && tv.TryGetValue<string>(out var fresh) ? fresh : ""); }
+                        catch (Exception ex) { g.Log.Error(ex, "refreshing a chat stream's token failed; contained"); }
+                        continue;
+                    }
+                    if (ChatFrameAllowed(frame, record.Id, access, out var method))
+                    {
+                        await host.SendAsync(text, stop.Token).ConfigureAwait(false);
+                        up++;
+                        g.Audit.Write(Record(g, TermGatewayAudit.Input, who.Subject, record.Id, mode, from, 1, Encoding.UTF8.GetByteCount(text), detail: method));
+                        continue;
+                    }
+                    if (++refused <= MaxAuditedChatRefusals)
+                        g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, record.Id, mode, from,
+                            detail: "chat stream frame forbidden: " + (method.Length == 0 ? "no chat method" : TermProtocol.Sanitize(method.Length > 64 ? method[..64] : method))));
+                    var callId = frame?["id"] is JsonValue v && (v.TryGetValue<string>(out var _) || v.TryGetValue<long>(out var _)) ? v.DeepClone() : null;
+                    await viewer.SendAsync(new JsonObject
+                    {
+                        ["jsonrpc"] = "2.0",
+                        ["id"] = callId,
+                        ["error"] = new JsonObject { ["code"] = ChatForbidden, ["message"] = "Forbidden" },
+                    }.ToJsonString(), stop.Token).ConfigureAwait(false);
                 }
-                if (++refused <= MaxAuditedChatRefusals)
-                    g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, record.Id, mode, from,
-                        detail: "chat stream frame forbidden: " + (method.Length == 0 ? "no chat method" : TermProtocol.Sanitize(method.Length > 64 ? method[..64] : method))));
-                var callId = frame?["id"] is JsonValue v && (v.TryGetValue<string>(out var _) || v.TryGetValue<long>(out var _)) ? v.DeepClone() : null;
-                await viewer.SendAsync(new JsonObject
-                {
-                    ["jsonrpc"] = "2.0",
-                    ["id"] = callId,
-                    ["error"] = new JsonObject { ["code"] = ChatForbidden, ["message"] = "Forbidden" },
-                }.ToJsonString(), stop.Token).ConfigureAwait(false);
-            }
-        });
-        var fromHost = Task.Run(async () =>
-        {
-            while (await host.ReceiveAsync(stop.Token).ConfigureAwait(false) is { } text)
+            });
+            var fromHost = Task.Run(async () =>
             {
-                if (NamesOtherChat(text, record.Id)) continue;
-                await viewer.SendAsync(text, stop.Token).ConfigureAwait(false);
-                down++;
+                while (await host.ReceiveAsync(stop.Token).ConfigureAwait(false) is { } text)
+                {
+                    if (NamesOtherChat(text, record.Id)) continue;
+                    await viewer.SendAsync(text, stop.Token).ConfigureAwait(false);
+                    down++;
+                }
+            });
+            var first = await Task.WhenAny(fromViewer, fromHost).ConfigureAwait(false);
+            var ended = revokedWhy ?? (first == fromViewer ? "the viewer" : "ChatHost");
+            await stop.CancelAsync().ConfigureAwait(false);
+            await stopWatch.CancelAsync().ConfigureAwait(false);
+            foreach (var task in new[] { fromViewer, fromHost, watch })
+            {
+                try { await task.ConfigureAwait(false); }
+                catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or ObjectDisposedException) { }
+                catch (Exception ex) { g.Log.Error(ex, $"chat stream {record.Id} failed; contained"); }
             }
-        });
-        var first = await Task.WhenAny(fromViewer, fromHost).ConfigureAwait(false);
-        var ended = revokedWhy ?? (first == fromViewer ? "the viewer" : "ChatHost");
-        await stop.CancelAsync().ConfigureAwait(false);
-        await stopWatch.CancelAsync().ConfigureAwait(false);
-        foreach (var task in new[] { fromViewer, fromHost, watch })
-        {
-            try { await task.ConfigureAwait(false); }
-            catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or ObjectDisposedException) { }
-            catch (Exception ex) { g.Log.Error(ex, $"chat stream {record.Id} failed; contained"); }
+            try { await viewer.CloseAsync(revokedWhy).ConfigureAwait(false); }
+            catch (Exception ex) { g.Log.Error(ex, "closing a chat stream failed; contained"); }
+            g.Log.Write($"detach chat {record.Id} by {who.Subject}: ended by {ended}, {up} frames up, {down} down, {refused} refused");
+            g.Audit.Write(Record(g, TermGatewayAudit.Detach, who.Subject, record.Id, mode, from, up,
+                detail: $"chat stream ended by {ended}; {down} frames down, {refused} refused"));
         }
-        try { await viewer.CloseAsync(revokedWhy).ConfigureAwait(false); }
-        catch (Exception ex) { g.Log.Error(ex, "closing a chat stream failed; contained"); }
-        g.Log.Write($"detach chat {record.Id} by {who.Subject}: ended by {ended}, {up} frames up, {down} down, {refused} refused");
-        g.Audit.Write(Record(g, TermGatewayAudit.Detach, who.Subject, record.Id, mode, from, up,
-            detail: $"chat stream ended by {ended}; {down} frames down, {refused} refused"));
+        finally { g.Watchers.Detach(watcher); }
     }
+
+    /// <summary>The in-band call a chat stream's viewer sends a fresh token with (M.ORCH-T4737); the Gateway answers it itself, and it
+    /// never reaches ChatHost.</summary>
+    internal const string ChatRefreshMethod = "gateway.refreshToken";
 
     /// <summary>Whether a viewer's frame may go to ChatHost: a <c>chat.*</c> call on <paramref name="chatId"/> whose method
     /// <paramref name="access"/> allows. <paramref name="method"/> is its method, or empty when it names none.</summary>
