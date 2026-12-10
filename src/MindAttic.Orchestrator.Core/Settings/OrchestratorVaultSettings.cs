@@ -326,6 +326,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 20)]
     public int MeshJoinCodeAttempts { get; set; } = 5;
 
+    /// <summary>Minutes a client pairing code from <c>orchestrator mesh client pair</c> stays valid (M.ORCH-T3912).</summary>
+    [Setting("Client pairing code (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes the one-time code orchestrator mesh client pair shows stays valid for pairing a phone or browser. An unused code expires after it.")]
+    [SettingRange(2, 60)]
+    public int ClientPairCodeMinutes { get; set; } = 10;
+
+    /// <summary>Wrong pairing-code tries after which every live client pairing code is burned (M.ORCH-T3912).</summary>
+    [Setting("Client pairing code tries", Group = "Scheduler", Order = 11,
+        Help = "Wrong pairing codes this machine accepts before it burns every pairing code it has live; make a new code afterwards.")]
+    [SettingRange(1, 20)]
+    public int ClientPairCodeAttempts { get; set; } = 5;
+
     /// <summary>Hours a node's old key stays valid after <c>orchestrator mesh rotate-key</c>, so open links drain (M.ORCH-T3696).</summary>
     [Setting("Mesh key rotation grace (hours)", Group = "Scheduler", Order = 11,
         Help = "Hours a machine's old mesh key is still accepted after it rotates to a new one, so links open on the old key can finish; after that the old key is refused like a revoked one.")]
@@ -2830,6 +2842,8 @@ public sealed class OrchestratorVaultSettings
         MeshNodeCertDays = s.MeshNodeCertDays,
         MeshJoinCodeMinutes = s.MeshJoinCodeMinutes,
         MeshJoinCodeAttempts = s.MeshJoinCodeAttempts,
+        ClientPairCodeMinutes = s.ClientPairCodeMinutes,
+        ClientPairCodeAttempts = s.ClientPairCodeAttempts,
         MeshRotateGraceHours = s.MeshRotateGraceHours,
         KeepPreviousBuilds = s.KeepPreviousBuilds,
         MeshClaimRetries = s.MeshClaimRetries,
@@ -3316,6 +3330,8 @@ public sealed class OrchestratorVaultSettings
         MeshNodeCertDays = MeshNodeCertDays,
         MeshJoinCodeMinutes = MeshJoinCodeMinutes,
         MeshJoinCodeAttempts = MeshJoinCodeAttempts,
+        ClientPairCodeMinutes = ClientPairCodeMinutes,
+        ClientPairCodeAttempts = ClientPairCodeAttempts,
         MeshRotateGraceHours = MeshRotateGraceHours,
         KeepPreviousBuilds = KeepPreviousBuilds,
         MeshPeerStaleSeconds = MeshPeerStaleSeconds,

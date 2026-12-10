@@ -397,6 +397,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshJoinCodeAttempts { get; init; } = 5;
 
+    /// <summary>Minutes a client pairing code from <c>orchestrator mesh client pair</c> stays valid (M.ORCH-T3912).</summary>
+    [MeshShared]
+    public int ClientPairCodeMinutes { get; init; } = 10;
+
+    /// <summary>Wrong pairing-code tries after which every live client pairing code is burned (M.ORCH-T3912).</summary>
+    [MeshShared]
+    public int ClientPairCodeAttempts { get; init; } = 5;
+
     /// <summary>Hours a node's old key stays valid after <c>orchestrator mesh rotate-key</c>, so open links drain (M.ORCH-T3696).</summary>
     [MeshShared]
     public int MeshRotateGraceHours { get; init; } = 24;

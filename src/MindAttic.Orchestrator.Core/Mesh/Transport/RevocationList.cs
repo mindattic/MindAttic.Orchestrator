@@ -25,8 +25,10 @@ public sealed record RosterMember(string NodeId, string Machine, IReadOnlyList<s
 /// <summary>A revoked NodeId (a node or an issuer), why, when and by whom.</summary>
 public sealed record RosterRevocation(string NodeId, string Reason, DateTimeOffset At, string By);
 
-/// <summary>What a roster says: the mesh it is for, its version (which only goes up), every member and every revocation.</summary>
-public sealed record RosterBody(string MeshId, long Version, IReadOnlyList<RosterMember> Members, IReadOnlyList<RosterRevocation> Revoked)
+/// <summary>What a roster says: the mesh it is for, its version (which only goes up), every member, every revocation and the
+/// paired client devices (<see cref="ClientRoster"/>, M.ORCH-T3912; absent in a roster that has none).</summary>
+public sealed record RosterBody(string MeshId, long Version, IReadOnlyList<RosterMember> Members, IReadOnlyList<RosterRevocation> Revoked,
+    IReadOnlyList<ClientDevice>? Clients = null)
 {
     /// <summary>The first roster of mesh <paramref name="meshId"/>, holding <paramref name="members"/>.</summary>
     public static RosterBody First(string meshId, IEnumerable<RosterMember> members) => new(meshId, 1, [.. members], []);
@@ -35,9 +37,10 @@ public sealed record RosterBody(string MeshId, long Version, IReadOnlyList<Roste
 
     public bool IsRevoked(string nodeId) => Revoked.Any(r => r.NodeId == nodeId);
 
-    /// <summary>Whether <paramref name="nodeId"/> is refused at <paramref name="now"/>: revoked, or a rotated key past its grace.</summary>
+    /// <summary>Whether <paramref name="nodeId"/> is refused at <paramref name="now"/>: revoked, a client device's key (a client
+    /// never acts as a node, M.ORCH-T3912), or a rotated key past its grace.</summary>
     public bool Refuses(string nodeId, DateTimeOffset now) =>
-        IsRevoked(nodeId) || Member(nodeId) is { RotatedUntil: { } until } && now >= until;
+        IsRevoked(nodeId) || this.Device(nodeId) is not null || Member(nodeId) is { RotatedUntil: { } until } && now >= until;
 
     /// <summary>The next version with <paramref name="member"/> added, or put in place of the member with its NodeId.</summary>
     public RosterBody With(RosterMember member) =>
