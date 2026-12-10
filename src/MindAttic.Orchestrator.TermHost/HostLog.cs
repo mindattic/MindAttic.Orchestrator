@@ -6,8 +6,7 @@ namespace MindAttic.Orchestrator.TermHost;
 /// </summary>
 internal sealed class HostLog : IDisposable
 {
-    public static string Directory { get; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "terms");
+    public static string Directory => Term.TermSessions.DefaultDirectory;
 
     private readonly object gate = new();
     private StreamWriter? writer;

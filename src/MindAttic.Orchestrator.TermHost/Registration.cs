@@ -154,6 +154,7 @@ internal sealed class Registration
     /// be told.</summary>
     private static string? AccountName()
     {
+        if (!OperatingSystem.IsWindows()) return Environment.UserName is { Length: > 0 } user ? user : null;
         try
         {
             using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
