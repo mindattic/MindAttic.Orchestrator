@@ -1,4 +1,14 @@
 /** Options for `mindattic-electron` (build, dev, release); everything left out is the kit's default. */
+
+// M.ORCH-T4755: the macOS and Linux packages carry UiHost and ChatHost in their resources, staged for this machine's OS and CPU
+// by scripts/stage-backends.mjs (ChatHost's executable is packaged only on its own OS and CPU), so each package is built for the
+// CPU of the machine that builds it.
+const backends = [
+  { from: "../../artifacts/backends/${os}-${arch}/UiHost", to: "backend" },
+  { from: "../../artifacts/backends/${os}-${arch}/ChatHost", to: "ChatHost" },
+];
+const thisCpu = process.arch === "arm64" ? "arm64" : "x64";
+
 export default {
   appName: "MindAttic.Orchestrator",
   main: { bundle: [/^@mindattic\//] },
@@ -21,21 +31,23 @@ export default {
       protocols: [{ name: "MindAttic Orchestrator", schemes: ["orchestrator"] }],
       // M.ORCH-T3959: with MINDATTIC_MAC_SIGN=1 the hook signs, notarises and staples the .app before the dmg and zip are packed (tools/mac-sign.ps1).
       afterSign: "./mac-after-sign.cjs",
-      // npm run dist:mac on a Mac; nothing here cross-builds macOS from Windows.
+      // npm run dist:mac on a Mac, once for each CPU on a Mac of that CPU; nothing here cross-builds macOS from Windows.
       mac: {
         target: [
-          { target: "dmg", arch: ["arm64", "x64"] },
-          { target: "zip", arch: ["arm64", "x64"] },
+          { target: "dmg", arch: [thisCpu] },
+          { target: "zip", arch: [thisCpu] },
         ],
+        extraResources: backends,
         category: "public.app-category.developer-tools",
         icon: "../../assets/icons/electron.icns",
       },
       // npm run dist:linux on Linux.
       linux: {
         target: [
-          { target: "AppImage", arch: ["x64"] },
-          { target: "deb", arch: ["x64"] },
+          { target: "AppImage", arch: [thisCpu] },
+          { target: "deb", arch: [thisCpu] },
         ],
+        extraResources: backends,
         category: "Development",
         maintainer: "MindAttic",
         synopsis: "MindAttic Orchestrator",
