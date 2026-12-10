@@ -31,7 +31,7 @@ public sealed record FlowLoginUse(string Login, double FiveHourUsed, double Five
 
 /// <summary>Everything Flow health is graded from. <paramref name="Memory"/> is the memory guard's level by machine node id
 /// (<c>m:&lt;nodeId&gt;</c>); <paramref name="TurnsRunning"/> is <c>ChatHostFlow.Latest.TurnsRunning</c>, null before ChatHost
-/// reported.</summary>
+/// reported; <paramref name="Stale"/> is the machine node ids of the peers whose summaries went stale (<c>FlowPeers.Stale</c>).</summary>
 public sealed record FlowHealthInputs(
     FlowTopologySlice? Topology,
     FlowMetricsSlice? Metrics,
@@ -39,7 +39,8 @@ public sealed record FlowHealthInputs(
     IReadOnlyDictionary<string, MemoryLevel> Memory,
     IReadOnlyList<FlowLoginUse> Logins,
     long? TurnsRunning,
-    DateTimeOffset Now);
+    DateTimeOffset Now,
+    IReadOnlyList<string>? Stale = null);
 
 /// <summary>One node's, edge's or login's grade and why; the reason is empty while healthy.</summary>
 public sealed record FlowGrade(HealthGrade Grade, string Reason)
@@ -66,7 +67,7 @@ public sealed record FlowHealthReport(
 /// caller passes now). An edge stalls with data queued and no activity for <c>FlowStall*Seconds</c>; a mesh link off Tailscale
 /// with no round trip is down and one on a relay is degraded; an expected host missing is unhealthy and one up for less than
 /// <c>FlowHostRestartSeconds</c> is restarting, degraded; the memory guard's Tight is degraded and Critical or Emergency
-/// unhealthy; a login at a cutoff is unhealthy and within <c>FlowLoginMarginPercent</c> of one degraded; the claude edge with
+/// unhealthy; a peer machine whose summary went stale is degraded, stale (M.ORCH-T4705); a login at a cutoff is unhealthy and within <c>FlowLoginMarginPercent</c> of one degraded; the claude edge with
 /// turns running and no chat event for <c>FlowChatSilent*Minutes</c> is silent. A node's grade is the worst of its own checks;
 /// an edge's grade never colours its nodes; an idle edge is healthy.
 /// </summary>
@@ -115,6 +116,8 @@ public static class FlowHealth
             var checks = Checks(nodes, machine);
             if (grade != HealthGrade.Healthy) checks.Add((grade, $"memory {level.ToString().ToLowerInvariant()}"));
         }
+
+        foreach (var machine in inputs.Stale ?? []) Checks(nodes, machine).Add((HealthGrade.Degraded, "stale"));
 
         var stall = new HealthLine(limits.StallDegradedSeconds, limits.StallUnhealthySeconds, LowerIsWorse: false);
         var silent = new HealthLine(limits.ChatSilentDegradedMinutes * 60.0, limits.ChatSilentUnhealthyMinutes * 60.0, LowerIsWorse: false);

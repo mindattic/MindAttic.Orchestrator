@@ -11,19 +11,26 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Flow;
 /// the edges it counts (<see cref="GatewayFlow"/>, M.ORCH-T4430: <paramref name="gateway"/>, <see cref="GatewayFlow.Process"/>
 /// when null), which has one <see cref="FlowOptions.RateWindow"/> to answer, and asks the daemon for the edges it counts
 /// (<see cref="DaemonFlow"/>, M.ORCH-T4487: <paramref name="daemon"/>, <see cref="DaemonFlow.Process"/> when null), whose last
-/// answer is added; an edge both count keeps the registry's row, then the Gateway's. No
+/// answer is added; an edge both count keeps the registry's row, then the Gateway's. The peers' rows are joined last
+/// (<see cref="FlowPeers.Metrics"/>, M.ORCH-T4705: <paramref name="peers"/>, none when null), this node's winning and a stale
+/// peer's dropped. No
 /// edge's owner reports a queue yet, so every queue is null: unknown, not zero.
 /// </summary>
 public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, TimeProvider? clock = null, GatewayFlow? gateway = null,
-    DaemonFlow? daemon = null) : IUiSliceSource
+    DaemonFlow? daemon = null, Func<IReadOnlyList<FlowPeer>>? peers = null) : IUiSliceSource
 {
+    private readonly Func<IReadOnlyList<FlowPeer>> peers = peers ?? (() => []);
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly GatewayFlow gateway = gateway ?? GatewayFlow.Process;
     private readonly DaemonFlow daemon = daemon ?? DaemonFlow.Process;
+    private volatile FlowMetricsSlice local = new(null, new Dictionary<string, FlowEdgeMetrics>());
     private volatile FlowMetricsSlice current = new(null, new Dictionary<string, FlowEdgeMetrics>());
 
     /// <summary>The last sample; no edges before the first.</summary>
     public FlowMetricsSlice Current => current;
+
+    /// <summary>This node's own last sample, without its peers' rows: what it publishes of itself (<see cref="FlowPeers.Own"/>).</summary>
+    public FlowMetricsSlice Local => local;
 
     /// <summary>Raised after each sample taken, on the sampler's thread.</summary>
     public event Action? Changed;
@@ -42,7 +49,9 @@ public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, 
         gateway.Read(registry.Options.RateWindow);
         var edges = registry.Counters.ToDictionary(c => c.Id.Value, Metrics, StringComparer.Ordinal);
         foreach (var row in gateway.Rows.Concat(daemon.Rows)) edges.TryAdd(row.Id.Value, row.Metrics);
-        current = new(clock.GetUtcNow().UtcDateTime.ToString("O"), edges);
+        var now = clock.GetUtcNow().UtcDateTime;
+        local = new(now.ToString("O"), edges);
+        current = FlowPeers.Metrics(local, peers(), now);
         Changed?.Invoke();
         return true;
     }

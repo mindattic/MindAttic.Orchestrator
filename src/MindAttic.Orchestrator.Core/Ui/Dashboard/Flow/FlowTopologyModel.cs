@@ -9,7 +9,8 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Flow;
 /// counts and the nodes at their ends, with this machine always among them, joined with the processes this machine runs that
 /// it counts no edge to (<see cref="FlowProcesses"/>, M.ORCH-T4428), so a CLI just started is there before any terminal page
 /// attaches, with the edges the Gateway counts (<see cref="GatewayFlow"/>, M.ORCH-T4430), a mesh link with its path, and with
-/// the daemon's (<see cref="DaemonFlow"/>, M.ORCH-T4487). It
+/// the daemon's (<see cref="DaemonFlow"/>, M.ORCH-T4487), and with the peers' summaries (<see cref="FlowPeers.Topology"/>,
+/// M.ORCH-T4705), this node's own rows winning, so the tab shows the whole mesh. It
 /// is worked out again when the registry says an edge came or went (<see cref="FlowRegistry.Changed"/>), once per
 /// <see cref="FlowOptions.RateWindow"/>, when the processes are read again, and after each read of the Gateway or the daemon, and raises
 /// <see cref="Changed"/> only when the nodes, the edges or a path differ, so traffic alone never moves it.
@@ -21,24 +22,27 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
     private readonly Func<FlowProcesses> processes;
     private readonly GatewayFlow gateway;
     private readonly DaemonFlow daemon;
+    private readonly Func<IReadOnlyList<FlowPeer>> peers;
     private readonly object gate = new(), reading = new();
     private readonly Timer timer;
     private FlowProcesses running;
-    private FlowTopologySlice current;
+    private FlowTopologySlice local, current;
 
     /// <summary><paramref name="processes"/> reads what this machine runs; <see cref="FlowProcesses.Local"/> when null.
     /// <paramref name="gateway"/> and <paramref name="daemon"/> are this machine's own (<see cref="GatewayFlow.Process"/>,
-    /// <see cref="DaemonFlow.Process"/>) when null.</summary>
+    /// <see cref="DaemonFlow.Process"/>) when null. <paramref name="peers"/> reads the peers' summaries; none when null.</summary>
     public FlowTopologyModel(FlowRegistry registry, string selfNodeId, Func<FlowProcesses>? processes = null, GatewayFlow? gateway = null,
-        DaemonFlow? daemon = null)
+        DaemonFlow? daemon = null, Func<IReadOnlyList<FlowPeer>>? peers = null)
     {
+        this.peers = peers ?? (() => []);
         this.gateway = gateway ?? GatewayFlow.Process;
         this.daemon = daemon ?? DaemonFlow.Process;
         this.registry = registry;
         this.selfNodeId = selfNodeId;
         this.processes = processes ?? (() => FlowProcesses.Local(selfNodeId));
         running = this.processes();
-        current = Build(registry.Counters.Select(c => c.Id), selfNodeId, running, [.. this.gateway.Rows, .. this.daemon.Rows]);
+        local = Build(registry.Counters.Select(c => c.Id), selfNodeId, running, [.. this.gateway.Rows, .. this.daemon.Rows]);
+        current = FlowPeers.Topology(local, this.peers());
         registry.Changed += Refresh;
         this.gateway.Changed += Refresh;
         this.daemon.Changed += Refresh;
@@ -49,6 +53,12 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
     public FlowTopologySlice Current
     {
         get { lock (gate) return current; }
+    }
+
+    /// <summary>This node's own graph, without its peers' rows: what it publishes of itself (<see cref="FlowPeers.Own"/>).</summary>
+    public FlowTopologySlice Local
+    {
+        get { lock (gate) return local; }
     }
 
     /// <summary>Raised after a node or an edge came or went, on the thread that took or dropped its counter or the timer's.</summary>
@@ -84,7 +94,8 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
     {
         lock (gate)
         {
-            var next = Build(registry.Counters.Select(c => c.Id), selfNodeId, running, [.. gateway.Rows, .. daemon.Rows]);
+            local = Build(registry.Counters.Select(c => c.Id), selfNodeId, running, [.. gateway.Rows, .. daemon.Rows]);
+            var next = FlowPeers.Topology(local, peers());
             if (current.Nodes.Select(n => n.Id).SequenceEqual(next.Nodes.Select(n => n.Id), StringComparer.Ordinal)
                 && current.Edges.Select(e => (e.Id, e.Path)).SequenceEqual(next.Edges.Select(e => (e.Id, e.Path)))) return;
             current = next;

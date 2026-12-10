@@ -159,6 +159,17 @@ public sealed class FlowHealthTests
     }
 
     [Test]
+    public void A_stale_peer_machine_is_degraded_stale_not_healthy()
+    {
+        var report = FlowHealth.Grade(Inputs() with { Stale = ["m:b"] }, Limits);
+        Assert.Multiple(() =>
+        {
+            Assert.That(report.Nodes["m:b"], Is.EqualTo(new FlowGrade(HealthGrade.Degraded, "stale")));
+            Assert.That(report.Nodes["m:a"], Is.EqualTo(FlowGrade.Healthy));
+        });
+    }
+
+    [Test]
     public void The_text_report_lists_what_is_not_healthy_worst_first()
     {
         var rows = new Dictionary<string, FlowEdgeMetrics> { ["e"] = Row(last: Now, roundTripMs: 20) };

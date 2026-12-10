@@ -1,5 +1,6 @@
 using MindAttic.Components.Electron.Host;
 using MindAttic.Orchestrator.Flow;
+using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui;
 using MindAttic.Orchestrator.Ui.Contract;
@@ -113,20 +114,25 @@ public static class UiHostStartup
         builder.Services.AddSingleton(services => new MindAttic.Orchestrator.Scheduling.ChatAllocate(services.GetRequiredService<JsonStore>(),
             services.GetRequiredService<MindAttic.Orchestrator.Sessions.ChatSessions>(), services.GetRequiredService<MindAttic.Orchestrator.Scheduling.ChatDispatch>()));
         builder.Services.AddHostedService<Chats.ChatAllocator>();
-        builder.Services.AddSingleton(services => new FlowTopologyModel(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
+        builder.Services.AddSingleton(services => new FlowTopologyModel(Registry(services), FlowNodeId(), peers: FlowBook.Default.Peers));
         builder.Services.AddSingleton(services =>
         {
             var sessions = services.GetRequiredService<HostSessions>();
-            return new FlowMetricsModel(Registry(services), () => FlowMetricsSampler.Watched(sessions));
+            return new FlowMetricsModel(Registry(services), () => FlowMetricsSampler.Watched(sessions), peers: FlowBook.Default.Peers);
         });
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowTopologyModel>());
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowMetricsModel>());
         builder.Services.AddHostedService(services => new FlowMetricsSampler(services.GetRequiredService<FlowMetricsModel>(), Registry(services)));
+        builder.Services.AddHostedService(services => new FlowSummaryWriter(services.GetRequiredService<FlowTopologyModel>(),
+            services.GetRequiredService<FlowMetricsModel>(), Registry(services), FlowNodeId(), FlowBook.Default));
         builder.Services.AddHostedService<SliceAdapter>();
         builder.Services.AddSingleton(services => new ChatHostFlow(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;
     }
+
+    /// <summary>This node's id as the Flow slices name it: the mesh's, else the machine name.</summary>
+    private static string FlowNodeId() => HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName;
 
     /// <summary>The registry the Flow slices read: a registered one, else this process's, as <see cref="UiSessionFlow"/> takes it.</summary>
     private static FlowRegistry Registry(IServiceProvider services) => services.GetService<FlowRegistry>() ?? FlowRegistry.Process;
