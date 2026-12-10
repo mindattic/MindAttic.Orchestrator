@@ -30,7 +30,7 @@ test("Ctrl+2 and Ctrl+3 open Tickets and Flow, and Ctrl+1 returns to the CLI Cod
   await expect(window.getByRole("tree", { name: "Ticket hierarchy" })).toBeVisible();
   await window.keyboard.press("Control+3");
   await expect(window).toHaveURL(/#\/flow$/);
-  await expect(window.getByText("The flow graph isn't in this app yet.")).toBeVisible();
+  await expect(window.getByTestId("flow-graph")).toBeVisible();
   await window.keyboard.press("Control+1");
   await expect(window).toHaveURL(/#\/code\/cli\/tab-1$/);
   await expect(window.getByRole("group", { name: "MindAttic.Orchestrator" })).toBeVisible();

@@ -1,13 +1,14 @@
-import { EmptyState, Toolbar } from "@mindattic/electron-react";
+import { Toolbar } from "@mindattic/electron-react";
 import { openRoute } from "../app/routes";
+import { FlowArea } from "../flow/FlowArea";
 
 /**
- * The Flow area: its strip, then a placeholder until its graph lands (M.ORCH-T3967). The strip's Memory guard opens
- * panel/guard (M.ORCH-T3906).
+ * The Flow area: its strip, then the flow graph (M.ORCH-T3967). The strip's Memory guard opens panel/guard
+ * (M.ORCH-T3906).
  */
 export function FlowPage() {
   return (
-    <>
+    <div className="orch-flow">
       <Toolbar
         label="Flow"
         data-testid="flow-strip"
@@ -22,7 +23,7 @@ export function FlowPage() {
           },
         ]}
       />
-      <EmptyState title="Flow" description="The flow graph isn't in this app yet." />
-    </>
+      <FlowArea />
+    </div>
   );
 }

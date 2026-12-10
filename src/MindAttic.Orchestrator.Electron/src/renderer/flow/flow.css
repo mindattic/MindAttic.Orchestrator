@@ -1,0 +1,92 @@
+/* The Flow graph (M.ORCH-T3967): machines as columns, processes as boxes, edges as lines sized by rate and tinted by health. */
+.orch-flow {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.orch-flow__frame {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.orch-flow__svg {
+  display: block;
+}
+
+.orch-flow__column,
+.orch-flow__box,
+.orch-flow__line {
+  --orch-flow-tone: var(--ma-muted);
+}
+
+.orch-flow__svg [data-tone="good"] {
+  --orch-flow-tone: var(--ma-good);
+}
+
+.orch-flow__svg [data-tone="warn"] {
+  --orch-flow-tone: var(--ma-warn);
+}
+
+.orch-flow__svg [data-tone="bad"] {
+  --orch-flow-tone: var(--ma-bad);
+}
+
+.orch-flow__column rect {
+  fill: color-mix(in srgb, var(--ma-border) 12%, transparent);
+  stroke: color-mix(in srgb, var(--orch-flow-tone) 50%, var(--ma-border));
+  stroke-width: 1;
+}
+
+.orch-flow__column text {
+  fill: var(--ma-text);
+  font-size: var(--ma-text-sm);
+  font-weight: 600;
+}
+
+.orch-flow__box rect {
+  fill: color-mix(in srgb, var(--orch-flow-tone) 14%, var(--ma-surface));
+  stroke: color-mix(in srgb, var(--orch-flow-tone) 60%, var(--ma-border));
+  stroke-width: 1;
+}
+
+.orch-flow__label {
+  display: block;
+  overflow: hidden;
+  color: var(--ma-text);
+  font-size: var(--ma-text-xs);
+  line-height: 28px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.orch-flow__line {
+  fill: none;
+  stroke: var(--orch-flow-tone);
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.orch-flow__line[data-unmeasured] {
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+
+.orch-flow__svg[data-animate] .orch-flow__line[data-moving] {
+  stroke-dasharray: 10 6;
+  animation: orch-flow-move 1s linear infinite;
+}
+
+@keyframes orch-flow-move {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orch-flow__svg[data-animate] .orch-flow__line[data-moving] {
+    animation: none;
+  }
+}
