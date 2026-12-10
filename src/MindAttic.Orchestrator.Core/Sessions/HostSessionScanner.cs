@@ -159,6 +159,7 @@ public sealed partial class HostSessionScanner(OrchestratorOptions options)
 
     private static string? QueryCommandLine(int pid)
     {
+        if (!OperatingSystem.IsWindows()) return null;
         try
         {
             using var searcher = new ManagementObjectSearcher($"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {pid}");

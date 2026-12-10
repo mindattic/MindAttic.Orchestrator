@@ -308,6 +308,7 @@ public static partial class ProcessReaper
 
     private static string? CommandLineOf(int pid)
     {
+        if (!OperatingSystem.IsWindows()) return null;
         try
         {
             using var searcher = new ManagementObjectSearcher($"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {pid}");

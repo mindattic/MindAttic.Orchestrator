@@ -119,6 +119,7 @@ public static class TestTermHostReaper
     private static IReadOnlyList<HostInfo> Snapshot()
     {
         var result = new List<HostInfo>();
+        if (!OperatingSystem.IsWindows()) return result;
         try
         {
             using var searcher = new ManagementObjectSearcher(

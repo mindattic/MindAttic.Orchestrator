@@ -437,6 +437,7 @@ public static class BusyClis
     private static IReadOnlyDictionary<int, string> CommandLinesOf(List<string> problems)
     {
         var map = new Dictionary<int, string>();
+        if (!OperatingSystem.IsWindows()) return map;
         try
         {
             using var searcher = new System.Management.ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'claude.exe'");

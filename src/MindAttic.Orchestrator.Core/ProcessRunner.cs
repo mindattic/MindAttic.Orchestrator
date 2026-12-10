@@ -95,7 +95,7 @@ public sealed class ProcessRunner : IProcessRunner
     // without a job.
     private static void End(Process p, JobObject? job)
     {
-        job?.Terminate();
+        if (OperatingSystem.IsWindows()) job?.Terminate();
         // AggregateException: part of the tree couldn't be ended (protected, or exiting mid-kill); still killed as far as it goes.
         try { p.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or AggregateException) { } // exited meanwhile
     }
@@ -120,13 +120,16 @@ public sealed class ProcessRunner : IProcessRunner
             else psi.Environment[name] = value;
         }
         // Made before the process, held to the end of the run: if this process dies first, the job closes and the tree ends.
-        var job = JobObject.TryCreate(out _);
+        var job = OperatingSystem.IsWindows() ? JobObject.TryCreate(out _) : null;
         try { return Run(psi, timeout, job); }
         finally
         {
             // Closing ends what's left in the job; releasing lets it run on.
-            if (EndLeftovers) job?.Dispose();
-            else job?.Release();
+            if (OperatingSystem.IsWindows())
+            {
+                if (EndLeftovers) job?.Dispose();
+                else job?.Release();
+            }
         }
     }
 
@@ -135,7 +138,7 @@ public sealed class ProcessRunner : IProcessRunner
         using var p = Process.Start(psi)!;
         // Joined as soon as it exists: Process can't start one inside a job, so a child it started in these first moments would
         // be outside it. One that has already exited can't join, and has nothing left to own.
-        try { job?.TryAssign(p.Handle, out _); }
+        try { if (OperatingSystem.IsWindows()) job?.TryAssign(p.Handle, out _); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         var output = p.StandardOutput.ReadToEndAsync();
         var error = p.StandardError.ReadToEndAsync();
@@ -177,7 +180,7 @@ public sealed class ProcessRunner : IProcessRunner
             return stopped is null ? ProcessResult.Killed : ProcessResult.Killed with { StoppedFor = stopped };
         }
         // A build's or test's leftovers end here, so the pipes they inherited reach EOF and the output is whole.
-        if (EndLeftovers) job?.Terminate();
+        if (EndLeftovers && OperatingSystem.IsWindows()) job?.Terminate();
         // The readers end at the pipes' EOF, not at the process's exit: a grandchild that inherited them (and outlives it)
         // would hold the daemon's loop forever, so the wait for them still counts against the timeout. Output cut short
         // that way is reported as timed out, never as a success with nothing to say; marked Exited, since the process itself

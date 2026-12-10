@@ -198,6 +198,7 @@ public sealed class SessionLiveness(
     /// <summary>Every running process with its command line; null when they can't be read (then nothing is known not to use a folder).</summary>
     internal static IReadOnlyList<Proc>? Processes()
     {
+        if (!OperatingSystem.IsWindows()) return null;
         try
         {
             var list = new List<Proc>();
