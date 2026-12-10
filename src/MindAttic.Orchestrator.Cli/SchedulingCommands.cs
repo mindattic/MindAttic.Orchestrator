@@ -390,6 +390,18 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Milliseconds UiHost gathers a burst of changes to one dashboard slice into one update, 0 to 1000 (default 33).")]
         public int? UiHostSliceCoalesceMs { get; init; }
 
+        [CommandOption("--chathost-reconnect-min <MS>")]
+        [Description("Milliseconds UiHost first waits before reaching ChatHost again after losing it, 50 to 60000 (default 500).")]
+        public int? ChatHostReconnectMinMs { get; init; }
+
+        [CommandOption("--chathost-reconnect-max <MS>")]
+        [Description("The longest UiHost waits between tries to reach ChatHost, 100 to 300000 ms (default 10000).")]
+        public int? ChatHostReconnectMaxMs { get; init; }
+
+        [CommandOption("--chathost-list-poll <SECONDS>")]
+        [Description("Seconds between UiHost's chat.list calls to ChatHost, 1 to 600 (default 5).")]
+        public int? ChatHostListPollSeconds { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1199,6 +1211,24 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (uiHostSliceCoalesce is < 0 or > 1000) { AnsiConsole.MarkupLine("[red]--uihost-slice-coalesce is 0 to 1000.[/]"); return 1; }
             s = s with { UiHostSliceCoalesceMs = uiHostSliceCoalesce };
+            changed = true;
+        }
+        if (settings.ChatHostReconnectMinMs is { } chatHostReconnectMin)
+        {
+            if (chatHostReconnectMin is < 50 or > 60000) { AnsiConsole.MarkupLine("[red]--chathost-reconnect-min is 50 to 60000.[/]"); return 1; }
+            s = s with { ChatHostReconnectMinMs = chatHostReconnectMin };
+            changed = true;
+        }
+        if (settings.ChatHostReconnectMaxMs is { } chatHostReconnectMax)
+        {
+            if (chatHostReconnectMax is < 100 or > 300000) { AnsiConsole.MarkupLine("[red]--chathost-reconnect-max is 100 to 300000.[/]"); return 1; }
+            s = s with { ChatHostReconnectMaxMs = chatHostReconnectMax };
+            changed = true;
+        }
+        if (settings.ChatHostListPollSeconds is { } chatHostListPoll)
+        {
+            if (chatHostListPoll is < 1 or > 600) { AnsiConsole.MarkupLine("[red]--chathost-list-poll is 1 to 600.[/]"); return 1; }
+            s = s with { ChatHostListPollSeconds = chatHostListPoll };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)

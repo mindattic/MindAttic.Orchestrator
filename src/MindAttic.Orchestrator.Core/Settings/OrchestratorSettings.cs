@@ -656,6 +656,16 @@ public sealed record OrchestratorSettings
     /// <summary>Milliseconds UiHost gathers a burst of changes to one dashboard slice into one state patch (M.ORCH-T3646).</summary>
     public int UiHostSliceCoalesceMs { get; init; } = 33;
 
+    /// <summary>Milliseconds UiHost first waits before reaching ChatHost again after losing it; each failed try doubles it up to
+    /// <see cref="ChatHostReconnectMaxMs"/> (M.ORCH-T4678).</summary>
+    public int ChatHostReconnectMinMs { get; init; } = 500;
+
+    /// <summary>The longest UiHost waits between tries to reach ChatHost (M.ORCH-T4678).</summary>
+    public int ChatHostReconnectMaxMs { get; init; } = 10000;
+
+    /// <summary>Seconds between UiHost's <c>chat.list</c> calls to ChatHost, so chats made elsewhere appear (M.ORCH-T4678).</summary>
+    public int ChatHostListPollSeconds { get; init; } = 5;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]

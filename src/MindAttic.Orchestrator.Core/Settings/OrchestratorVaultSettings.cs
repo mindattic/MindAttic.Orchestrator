@@ -690,6 +690,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1000)]
     public int UiHostSliceCoalesceMs { get; set; } = 33;
 
+    /// <summary>Milliseconds UiHost first waits before reaching ChatHost again after losing it (M.ORCH-T4678).</summary>
+    [Setting("ChatHost reconnect first wait (ms)", Group = "Dashboard", Order = 93,
+        Help = "Milliseconds UiHost waits before trying to reach ChatHost again after losing it. Each failed try doubles the wait, up to the longest wait below.")]
+    [SettingRange(50, 60000)]
+    public int ChatHostReconnectMinMs { get; set; } = 500;
+
+    /// <summary>The longest UiHost waits between tries to reach ChatHost (M.ORCH-T4678).</summary>
+    [Setting("ChatHost reconnect longest wait (ms)", Group = "Dashboard", Order = 93,
+        Help = "The longest UiHost waits between tries to reach ChatHost while it is down.")]
+    [SettingRange(100, 300000)]
+    public int ChatHostReconnectMaxMs { get; set; } = 10000;
+
+    /// <summary>Seconds between UiHost's chat.list calls to ChatHost (M.ORCH-T4678).</summary>
+    [Setting("ChatHost chat list poll (seconds)", Group = "Dashboard", Order = 93,
+        Help = "Seconds between UiHost asking ChatHost for its chats, so a chat opened elsewhere appears in the dashboard.")]
+    [SettingRange(1, 600)]
+    public int ChatHostListPollSeconds { get; set; } = 5;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2813,6 +2831,9 @@ public sealed class OrchestratorVaultSettings
         MeshPlacementMaxCpuPercent = s.MeshPlacementMaxCpuPercent,
         UiHostIdleExitMinutes = s.UiHostIdleExitMinutes,
         UiHostSliceCoalesceMs = s.UiHostSliceCoalesceMs,
+        ChatHostReconnectMinMs = s.ChatHostReconnectMinMs,
+        ChatHostReconnectMaxMs = s.ChatHostReconnectMaxMs,
+        ChatHostListPollSeconds = s.ChatHostListPollSeconds,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -3287,6 +3308,9 @@ public sealed class OrchestratorVaultSettings
         MeshPlacementMaxCpuPercent = Math.Clamp(MeshPlacementMaxCpuPercent, 10, 100),
         UiHostIdleExitMinutes = UiHostIdleExitMinutes,
         UiHostSliceCoalesceMs = Math.Clamp(UiHostSliceCoalesceMs, 0, 1000),
+        ChatHostReconnectMinMs = Math.Clamp(ChatHostReconnectMinMs, 50, 60000),
+        ChatHostReconnectMaxMs = Math.Clamp(ChatHostReconnectMaxMs, 100, 300000),
+        ChatHostListPollSeconds = Math.Clamp(ChatHostListPollSeconds, 1, 600),
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,
