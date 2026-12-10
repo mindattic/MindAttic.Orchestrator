@@ -460,3 +460,34 @@
 .orch-composer__status {
   padding: 0 var(--ma-space-1);
 }
+
+.orch-composer__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-2);
+  padding: 0 var(--ma-space-1);
+}
+
+.orch-composer__where {
+  overflow: hidden;
+  max-width: 40%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-composer__picker {
+  min-width: 0;
+}
+
+.orch-composer__picker--danger {
+  border-color: var(--ma-warn);
+  color: var(--ma-warn);
+}
+
+.orch-composer__cost {
+  display: flex;
+  gap: var(--ma-space-2);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}

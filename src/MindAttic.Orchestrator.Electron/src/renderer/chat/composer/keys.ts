@@ -24,10 +24,11 @@ export interface ComposerKeyState {
 }
 
 /**
- * What a key does in the composer: `send` the draft, `interrupt` the running turn, `recall` the last message, `block`
- * (swallow the key, e.g. Enter on an empty draft) or `default` (let the textarea have it, Shift+Enter's newline included).
+ * What a key does in the composer: `send` the draft, `interrupt` the running turn, `recall` the last message,
+ * `cycleMode` (Shift+Tab steps the permission mode as in Claude Code, M.ORCH-T3676), `block` (swallow the key, e.g.
+ * Enter on an empty draft) or `default` (let the textarea have it, Shift+Enter's newline included).
  */
-export type ComposerKeyAction = "send" | "interrupt" | "recall" | "block" | "default";
+export type ComposerKeyAction = "send" | "interrupt" | "recall" | "cycleMode" | "block" | "default";
 
 export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): ComposerKeyAction {
   if (key.isComposing) return "default";
@@ -39,6 +40,10 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       return state.running ? "interrupt" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
+    case "Tab":
+      return key.shiftKey && !key.altKey && !key.ctrlKey && !key.metaKey && state.disabledReason === null
+        ? "cycleMode"
+        : "default";
     default:
       return "default";
   }

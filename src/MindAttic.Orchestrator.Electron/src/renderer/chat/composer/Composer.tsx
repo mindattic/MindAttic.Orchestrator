@@ -2,7 +2,10 @@ import { Button, TextArea } from "@mindattic/electron-react";
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { Transcript } from "../model/transcript";
 import { chatClient, type SentMessage } from "../useTranscript";
+import { FooterBar } from "./FooterBar";
+import { nextMode } from "./footer";
 import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
+import { changeMode } from "./ModePicker";
 import { QueueChips } from "./QueueChips";
 
 export interface ComposerProps {
@@ -14,8 +17,9 @@ export interface ComposerProps {
 
 /**
  * The chat's composer (M.ORCH-T3673): Enter sends, Shift+Enter adds a line, Esc (or Stop) interrupts the running turn,
- * Up in an empty box recalls the last message. A message sent while Claude works waits as a queued chip until the turn
- * ends. The draft is kept per chat for the session (mount it keyed by chat); the box grows to 40% of the page.
+ * Up in an empty box recalls the last message, Shift+Tab steps the permission mode (M.ORCH-T3676). A message sent while
+ * Claude works waits as a queued chip until the turn ends. The draft is kept per chat for the session (mount it keyed by
+ * chat); the box grows to 40% of the page. The footer bar under it holds the pickers and the cost.
  */
 export function Composer({ chatId, transcript, onSent }: ComposerProps) {
   const client = chatClient();
@@ -73,6 +77,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
     event.preventDefault();
     if (action === "send") send();
     else if (action === "interrupt") interrupt();
+    else if (action === "cycleMode") changeMode(chatId, transcript.permissionMode, nextMode(transcript.permissionMode), setError);
     else if (action === "recall" && last) {
       change(last);
       requestAnimationFrame(() => {
@@ -112,6 +117,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
         )}
       </div>
       {(error ?? disabledReason) && <div className="orch-composer__status orch-chat__meta">{error ?? disabledReason}</div>}
+      <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
     </div>
   );
 }
