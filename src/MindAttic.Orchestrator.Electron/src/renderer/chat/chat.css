@@ -445,6 +445,20 @@
   gap: var(--ma-space-1);
 }
 
+.orch-composer__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-1);
+}
+
+.orch-composer__thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--ma-radius-sm);
+  object-fit: cover;
+}
+
 .orch-composer__box {
   position: relative;
   display: flex;

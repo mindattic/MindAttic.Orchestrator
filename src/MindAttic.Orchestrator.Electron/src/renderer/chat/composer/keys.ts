@@ -23,6 +23,8 @@ export interface ComposerKeyState {
   readonly lastMessage: string | null;
   /** The @ file or slash command popup is open with this many rows (M.ORCH-T3675); 0 or absent when it is closed. */
   readonly popupRows?: number;
+  /** Attachment chips waiting to go with the next message (M.ORCH-T3674); a message of attachments alone may be sent. */
+  readonly attachments?: number;
 }
 
 /**
@@ -53,7 +55,7 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
   switch (key.key) {
     case "Enter":
       if (key.shiftKey || key.altKey || key.ctrlKey || key.metaKey) return "default";
-      return canSend(state.draft, state.disabledReason) ? "send" : "block";
+      return canSend(state.draft, state.disabledReason, state.attachments) ? "send" : "block";
     case "Escape":
       return state.running ? "interrupt" : "default";
     case "ArrowUp":
@@ -84,9 +86,9 @@ function popupKeyAction(key: ComposerKey): ComposerKeyAction | null {
   }
 }
 
-/** A draft with text goes while ChatHost is connected; one sent during a turn is queued by ChatHost. */
-export function canSend(draft: string, disabledReason: string | null): boolean {
-  return disabledReason === null && draft.trim() !== "";
+/** A draft with text or attachments goes while ChatHost is connected; one sent during a turn is queued by ChatHost. */
+export function canSend(draft: string, disabledReason: string | null, attachments = 0): boolean {
+  return disabledReason === null && (draft.trim() !== "" || attachments > 0);
 }
 
 /** Why the composer is disabled while ChatHost's connection is not open, or null when it is. */

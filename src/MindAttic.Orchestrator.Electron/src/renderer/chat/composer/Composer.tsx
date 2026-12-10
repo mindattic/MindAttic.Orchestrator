@@ -1,8 +1,30 @@
-import { Button, TextArea } from "@mindattic/electron-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { Button, TextArea, usePlatform } from "@mindattic/electron-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
 import type { ChatCommand, ChatFileMatch } from "../../../shared/chat-contract";
+import { orchestratorNative } from "../../native";
 import type { Transcript } from "../model/transcript";
 import { chatClient, type SentMessage } from "../useTranscript";
+import { AttachmentChips } from "./AttachmentChips";
+import {
+  addAttachments,
+  attachmentPlan,
+  attachmentsPayload,
+  base64Of,
+  fileAttachment,
+  getAttachments,
+  imageAttachment,
+  removeAttachment,
+  setAttachments,
+  type ComposerAttachment,
+} from "./attachments";
 import {
   commandPicker,
   commandText,
@@ -34,7 +56,8 @@ export interface ComposerProps {
  * Up in an empty box recalls the last message, Shift+Tab steps the permission mode (M.ORCH-T3676). A message sent while
  * Claude works waits as a queued chip until the turn ends. The draft is kept per chat for the session (mount it keyed by
  * chat); the box grows to 40% of the page. The footer bar under it holds the pickers and the cost. Typing @ searches the
- * chat's folder and / at the start lists the session's commands, in a popup over the box (M.ORCH-T3675).
+ * chat's folder and / at the start lists the session's commands, in a popup over the box (M.ORCH-T3675). Images pasted,
+ * dropped or picked, and files dropped or picked, wait as chips above the box and go with the next message (M.ORCH-T3674).
  */
 export function Composer({ chatId, transcript, onSent }: ComposerProps) {
   const client = chatClient();
@@ -50,6 +73,9 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
   const [highlight, setHighlight] = useState({ of: "", index: 0 });
   const [files, setFiles] = useState<readonly ChatFileMatch[]>([]);
   const [commands, setCommands] = useState<readonly ChatCommand[]>([]);
+  const [attachments, setAttachmentsState] = useState(() => getAttachments(chatId));
+  const filePicker = useRef<HTMLInputElement>(null);
+  const shell = usePlatform();
 
   const trigger = disabledReason === null ? completionTrigger(draft, caret) : null;
   const popupKey = triggerKey(trigger);
@@ -145,13 +171,72 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
     placeCaret(next.caret);
   };
 
+  const keepAttachments = (list: readonly ComposerAttachment[]) => {
+    setAttachments(chatId, list);
+    setAttachmentsState(list);
+  };
+
+  const pathsOf = async (files: readonly File[]): Promise<readonly (string | undefined)[]> => {
+    if (shell.pathForFile) return files.map((file) => shell.pathForFile?.(file) ?? undefined);
+    const droppedPaths = orchestratorNative()?.droppedPaths;
+    if (!droppedPaths) return files.map(() => undefined);
+    return droppedPaths(files).catch(() => files.map(() => undefined));
+  };
+
+  /** Only files the user pasted, dropped or picked come here; an image is read, any other file goes by its path. */
+  const attach = async (files: readonly File[]) => {
+    if (files.length === 0 || disabledReason !== null) return;
+    const paths = await pathsOf(files);
+    const refusals: string[] = [];
+    const incoming: ComposerAttachment[] = [];
+    for (const [index, file] of files.entries()) {
+      const plan = attachmentPlan({ name: file.name, type: file.type, size: file.size, path: paths[index] });
+      if (plan.kind === "refused") refusals.push(plan.reason);
+      else if (plan.kind === "file") incoming.push(fileAttachment(plan.path));
+      else {
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          incoming.push(imageAttachment(file.name, file.type, base64Of(bytes), bytes.length));
+        } catch {
+          refusals.push(`${file.name || "The image"} couldn't be read.`);
+        }
+      }
+    }
+    const added = addAttachments(getAttachments(chatId), incoming);
+    keepAttachments(added.list);
+    if (added.refused) refusals.push(added.refused);
+    setError(refusals.length > 0 ? refusals.join(" ") : null);
+  };
+
+  const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(event.clipboardData.files);
+    if (files.length === 0 || event.clipboardData.getData("text/plain") !== "") return;
+    event.preventDefault();
+    void attach(files);
+  };
+
+  const dragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files") || disabledReason !== null) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const drop = (event: DragEvent<HTMLDivElement>) => {
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length === 0) return;
+    event.preventDefault();
+    void attach(files);
+  };
+
   const send = () => {
-    if (!canSend(draft, disabledReason)) return;
+    if (!canSend(draft, disabledReason, attachments.length)) return;
     const text = draft;
+    const sending = attachments;
     change("");
+    keepAttachments([]);
     setError(null);
     client
-      .send({ chatId, text })
+      .send({ chatId, text, attachments: attachmentsPayload(sending) })
       .then(({ messageId }) => {
         onSent({ messageId, text });
       })
@@ -161,6 +246,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
           setDraft(chatId, text);
           setDraftState((current) => (current === "" ? text : current));
         }
+        if (getAttachments(chatId).length === 0) keepAttachments(sending);
       });
   };
 
@@ -181,7 +267,14 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
         metaKey: event.metaKey,
         isComposing: event.nativeEvent.isComposing,
       },
-      { draft, running, disabledReason, lastMessage: last, popupRows: popup ? rows.length : 0 },
+      {
+        draft,
+        running,
+        disabledReason,
+        lastMessage: last,
+        popupRows: popup ? rows.length : 0,
+        attachments: attachments.length,
+      },
     );
     if (action === "default") return;
     event.preventDefault();
@@ -201,9 +294,33 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
   };
 
   return (
-    <div ref={root} className="orch-composer" data-testid="chat-composer">
+    <div ref={root} className="orch-composer" data-testid="chat-composer" onDragOver={dragOver} onDrop={drop}>
       <QueueChips chatId={chatId} queue={transcript.queue} />
+      <AttachmentChips
+        attachments={attachments}
+        onRemove={(id) => {
+          keepAttachments(removeAttachment(getAttachments(chatId), id));
+        }}
+      />
       <div className="orch-composer__box">
+        <input
+          ref={filePicker}
+          type="file"
+          multiple
+          hidden
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            void attach(files);
+          }}
+        />
+        <Button
+          size="sm"
+          label="Attach"
+          title="Attach images or files; you can also paste or drop them"
+          disabled={disabledReason !== null}
+          onClick={() => filePicker.current?.click()}
+        />
         {popup && (
           <CompletionPopup
             label={popup.kind === "mention" ? "Files" : "Commands"}
@@ -220,6 +337,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
           value={draft}
           onValueChange={change}
           onKeyDown={keyDown}
+          onPaste={paste}
           onSelect={(event) => {
             track(draft, event.currentTarget.selectionStart);
           }}
@@ -238,7 +356,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
             variant="primary"
             label="Send"
             title="Send (Enter); Shift+Enter adds a line"
-            disabled={!canSend(draft, disabledReason)}
+            disabled={!canSend(draft, disabledReason, attachments.length)}
             onClick={send}
           />
         )}
