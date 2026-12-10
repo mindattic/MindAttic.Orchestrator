@@ -102,6 +102,9 @@ public static class UiHostStartup
         });
         builder.Services.AddSingleton(services => new MindAttic.Orchestrator.Scheduling.ChatDispatch(services.GetRequiredService<JsonStore>(),
             services.GetRequiredService<Chats.ChatHostLink>().SendAsync));
+        builder.Services.AddSingleton(services => new MindAttic.Orchestrator.Scheduling.ChatAllocate(services.GetRequiredService<JsonStore>(),
+            services.GetRequiredService<MindAttic.Orchestrator.Sessions.ChatSessions>(), services.GetRequiredService<MindAttic.Orchestrator.Scheduling.ChatDispatch>()));
+        builder.Services.AddHostedService<Chats.ChatAllocator>();
         builder.Services.AddSingleton(services => new FlowTopologyModel(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
         builder.Services.AddSingleton(services =>
         {
