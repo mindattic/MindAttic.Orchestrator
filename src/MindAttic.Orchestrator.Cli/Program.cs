@@ -210,6 +210,13 @@ internal static class CliApp
                     r.SetDescription("The mesh rendezvous's certificate (M.ORCH-T4484, docs/electron/rendezvous-runbook.md).");
                     r.AddCommand<MeshRendezvousIssueCommand>("issue").WithDescription("issue <csr> --name <host> --out <cer>: on an issuer node, signs the request MindAttic.Orchestrator.Rendezvous keygen made on the rendezvous box for MeshNodeCertDays, adds it to the roster with the rendezvous role (not node, so no link is kept to it) and writes its certificate, then this issuer's, as PEM to --out.");
                 });
+                m.AddBranch("client", c =>
+                {
+                    c.SetDescription("Client devices paired with the mesh (M.ORCH-T4742, docs/electron/remote-clients.md section 3).");
+                    c.AddCommand<MeshClientPairCommand>("pair").WithDescription("On an issuer node, make a one-time client pairing code: 6 words, shown once, live ClientPairCodeMinutes, burned after ClientPairCodeAttempts wrong tries.");
+                    c.AddCommand<MeshClientListCommand>("list").WithDescription("The client devices the roster lists: id prefix, name, added, last seen and revoked. Never a code or a key.");
+                    c.AddCommand<MeshClientRevokeCommand>("revoke").WithDescription("revoke <device> [[--reason <why>]] [[--yes]]: on an issuer node, publishes the next signed roster with the device (name or id prefix) revoked; it stays listed and every node refuses it. Asks first unless --yes.");
+                });
                 m.AddCommand<MeshEnrolCommand>("enrol").IsHidden().WithDescription("The gateway's /mesh/enrol and /mesh/rotate run it (M.ORCH-T3780, M.ORCH-T3791): enrol submit|collect|rotate --from <address> --chain <hash>, the body on standard input; prints one line of JSON.");
                 m.AddCommand<MeshAdmitCommand>("admit").IsHidden().WithDescription("The gateway's /mesh/join runs it (M.ORCH-T2589): admit <machine> --nonce <nonce>, the joiner's peer key on standard input; prints the key minted for it.");
             });
