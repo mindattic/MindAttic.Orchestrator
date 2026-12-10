@@ -6,6 +6,7 @@ import { ADMIN_SHELL_CHANNEL, adminShellCommand } from "../shared/adminShell";
 import { APP_BUILD_CHANNEL, appBuildOf } from "../shared/appBuild";
 import { DEFAULT_UI_ENV, isElectronDefaultUi } from "../shared/deeplink";
 import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from "../shared/hostInstruction";
+import { PEER_CHAT_PATH, PEER_CHAT_STREAM, peerChatFirstFrame } from "../shared/peerChatWire";
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 import { CAPTURE_WINDOW_CHANNEL, framePng } from "../shared/timelapse";
 import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle";
@@ -62,7 +63,11 @@ void createApp({
   // M.ORCH-T4001: chathost.json is in ChatHost's data folder, which on Linux is lower case unlike UiHost's.
   backends: { chat: { endpoint: chatHostEndpoint(dataFolder()) } },
   // M.ORCH-T4042: each terminal page's /term socket, opened by Main with the launch token (the kit's stream relay).
-  streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },
+  // M.ORCH-T4785: a peer's chat page, UiHost's /peer-chat relay opened the same way with the machine and chat in the first frame.
+  streams: {
+    [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame },
+    [PEER_CHAT_STREAM]: { path: PEER_CHAT_PATH, firstFrame: peerChatFirstFrame },
+  },
 }).then((app) => {
   if (!app) return;
   // M.ORCH-T3751: the tray with WPF's menu; closing or minimizing the window hides it there.

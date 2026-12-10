@@ -43,6 +43,7 @@ import { nextMode } from "./footer";
 import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
 import { changeMode } from "./ModePicker";
 import { QueueChips } from "./QueueChips";
+import { isReadOnly, noteForbidden, subscribeReadOnly } from "../peerChat";
 
 export interface ComposerProps {
   readonly chatId: string;
@@ -60,9 +61,12 @@ export interface ComposerProps {
  * dropped or picked, and files dropped or picked, wait as chips above the box and go with the next message (M.ORCH-T3674).
  */
 export function Composer({ chatId, transcript, onSent }: ComposerProps) {
-  const client = chatClient();
+  const client = chatClient(chatId);
   const status = useSyncExternalStore(client.connection.status.subscribe, client.connection.status.getSnapshot);
-  const disabledReason = composerDisabledReason(status.state);
+  const peerReadOnly = useSyncExternalStore(subscribeReadOnly, () => isReadOnly(chatId));
+  const disabledReason = peerReadOnly
+    ? "Read-only: the other machine doesn't let you send to this chat."
+    : composerDisabledReason(status.state);
   const [draft, setDraftState] = useState(() => getDraft(chatId));
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -241,6 +245,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
         onSent({ messageId, text });
       })
       .catch((e: unknown) => {
+        noteForbidden(chatId, e);
         setError(e instanceof Error ? e.message : String(e));
         if (getDraft(chatId) === "") {
           setDraft(chatId, text);

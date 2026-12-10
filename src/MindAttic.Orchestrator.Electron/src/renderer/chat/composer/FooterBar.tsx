@@ -23,7 +23,7 @@ export function FooterBar({ chatId, transcript, disabled, onError }: FooterBarPr
 
   useEffect(() => {
     let live = true;
-    chatClient()
+    chatClient(chatId)
       .list()
       .then((chats) => {
         if (live) setInfo(chats.find((c) => c.chatId === chatId) ?? null);

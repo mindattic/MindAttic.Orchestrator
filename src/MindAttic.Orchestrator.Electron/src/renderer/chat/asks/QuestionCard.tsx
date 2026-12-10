@@ -105,7 +105,7 @@ export function QuestionCard({ chatId, block }: { readonly chatId: string; reado
   const submit = () => {
     setBusy(true);
     setError(null);
-    const client = chatClient();
+    const client = chatClient(chatId);
     answerQuestions((params) => client.respondQuestion(params), chatId, block.id, questions, drafts)
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));

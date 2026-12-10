@@ -29,7 +29,7 @@ export function PermissionCard({ chatId, block }: { readonly chatId: string; rea
   const answer = (decision: ChatPermissionDecision) => {
     setBusy(true);
     setError(null);
-    const client = chatClient();
+    const client = chatClient(chatId);
     answerPermission((params) => client.respondPermission(params), chatId, block.id, decision, message)
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));

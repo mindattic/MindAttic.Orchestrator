@@ -15,7 +15,7 @@ export function QueueChips({ chatId, queue }: { readonly chatId: string; readonl
           title={message.text}
           removeLabel="Cancel queued message"
           onRemove={() => {
-            void chatClient().dequeue({ chatId, messageId: message.messageId }).catch(() => undefined);
+            void chatClient(chatId).dequeue({ chatId, messageId: message.messageId }).catch(() => undefined);
           }}
         >
           {queueChipLabel(message)}

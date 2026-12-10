@@ -2,6 +2,7 @@ import { TreeView, type TreeNode, type TreeRowState } from "@mindattic/electron-
 import { useRoute } from "@mindattic/electron-shell";
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { openRoute } from "../app/routes";
+import { openPeerChat } from "../chat/peerChat";
 import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { host } from "../host";
 import { tabDropPlan, treeDropPlan } from "../tabs/drops";
@@ -126,6 +127,12 @@ export function SidebarTree() {
     for (const change of expansionChanges(slice, keys)) void setExpanded.call(change);
   };
 
+  const openPeerChatRoute = (machine: SidebarMachine, cli: SidebarCli) => {
+    const tabId = peerTabId(machine, cli);
+    openPeerChat(tabId, { machine: machine.nodeId, chatId: peerCliParams(machine, cli).sessionId, title: cli.title });
+    openRoute({ kind: "cli", tabId });
+  };
+
   const openPeer = async (machine: SidebarMachine, cli: SidebarCli) => {
     if (await openPeerTab.call(peerCliParams(machine, cli))) openRoute({ kind: "cli", tabId: peerTabId(machine, cli) });
   };
@@ -135,8 +142,9 @@ export function SidebarTree() {
     const row = key === undefined ? undefined : rowOfKey(nodes, key);
     if (row?.kind === "cli") {
       if (row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
-      // Another machine's chat (M.ORCH-T4731) only shows: opening one here needs its chat relayed over the mesh (M.ORCH-T4732).
-      else if (row.cli.kind !== "chat") void openPeer(row.machine, row.cli);
+      // Another machine's chat opens through UiHost's peer-chat relay (M.ORCH-T4785), a terminal as a peer tab.
+      else if (row.cli.kind === "chat") openPeerChatRoute(row.machine, row.cli);
+      else void openPeer(row.machine, row.cli);
     }
     if (row?.kind === "chat") openRoute({ kind: "cli", tabId: row.chat.chatId });
     if (row?.kind === "add" && row.login.canAdd) {

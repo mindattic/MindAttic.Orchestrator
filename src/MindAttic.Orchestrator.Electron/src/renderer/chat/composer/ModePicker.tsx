@@ -15,7 +15,7 @@ export function confirmBypass(): Promise<boolean> {
 
 /** Switches `chatId` to `mode`, confirming Bypass first; errors go to `onError`. */
 export function changeMode(chatId: string, current: string | null, mode: ChatPermissionMode, onError: (message: string) => void): void {
-  pickMode(chatClient(), chatId, current, mode, confirmBypass).catch((e: unknown) => {
+  pickMode(chatClient(chatId), chatId, current, mode, confirmBypass).catch((e: unknown) => {
     onError(e instanceof Error ? e.message : String(e));
   });
 }

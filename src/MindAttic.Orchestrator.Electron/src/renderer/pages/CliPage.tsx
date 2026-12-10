@@ -1,6 +1,7 @@
 import { EmptyState } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
 import { ChatPage } from "../chat/ChatPage";
+import { peerChatOf } from "../chat/peerChat";
 import { host } from "../host";
 import { TerminalPage } from "../terminal/TerminalPage";
 
@@ -10,7 +11,9 @@ export function CliPage({ params }: PageProps) {
   const tabs = host.useHostState("tabs");
   const login = tabs?.logins.find((entry) => entry.tabs.some((tab) => tab.id === tabId));
   const tab = login?.tabs.find((entry) => entry.id === tabId);
+  const peer = peerChatOf(tabId);
   const chat = host.useHostState("chats")?.chats.find((entry) => entry.chatId === tabId);
+  if (peer) return <ChatPage key={tabId} chatId={peer.chatId} title={peer.title} />;
   if (!tabs) return <EmptyState title="MindAttic Orchestrator" description="Connecting to the backend..." />;
   if (tab?.kind === "terminal") return <TerminalPage key={tab.id} sessionId={tab.id} title={tab.title} login={login?.login ?? ""} />;
   if (tab?.kind === "chat") return <ChatPage key={tab.id} chatId={tab.id} title={tab.title} />;

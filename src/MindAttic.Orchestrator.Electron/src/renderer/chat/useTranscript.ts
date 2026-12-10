@@ -10,11 +10,14 @@ import {
   type HistoryCursor,
 } from "./model/paging";
 import { buildTranscript, emptyTranscript, noteSent, type Transcript } from "./model/transcript";
+import { peerChatClient } from "./peerChat";
 
 let shared: ChatClient | undefined;
 
-/** The renderer's one ChatClient, started on first use. */
-export function chatClient(): ChatClient {
+/** The ChatClient of `chatId`: its peer relay's when the page opened it as a peer's chat (M.ORCH-T4785), else the renderer's one, started on first use. */
+export function chatClient(chatId?: string): ChatClient {
+  const peer = chatId === undefined ? undefined : peerChatClient(chatId);
+  if (peer) return peer;
   if (!shared) {
     shared = createChatClient();
     void shared.start();
@@ -58,7 +61,7 @@ export function useTranscript(
     const mount = {};
     mounts.set(chatId, mount);
     const live = () => mounts.get(chatId) === mount;
-    const client = chatClient();
+    const client = chatClient(chatId);
     let retained: ChatTranscriptEvent[] = [];
     let cursor: HistoryCursor | null = null;
     let loading = false;

@@ -31,7 +31,7 @@ export function PlanApproval({ chatId, requestId, input, decision }: PlanApprova
   const answer = (approve: boolean) => {
     setBusy(true);
     setError(null);
-    const client = chatClient();
+    const client = chatClient(chatId);
     answerPlan((params) => client.respondPermission(params), chatId, requestId, approve, note)
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));

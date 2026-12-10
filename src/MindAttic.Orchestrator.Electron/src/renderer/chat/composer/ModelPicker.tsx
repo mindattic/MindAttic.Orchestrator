@@ -18,7 +18,7 @@ export function ModelPicker({ chatId, model, disabled, onError }: ModelPickerPro
 
   useEffect(() => {
     let live = true;
-    chatClient()
+    chatClient(chatId)
       .models(chatId)
       .then((list) => {
         if (live) setModels(list);
@@ -40,7 +40,7 @@ export function ModelPicker({ chatId, model, disabled, onError }: ModelPickerPro
       aria-label="Model"
       emptyText="No models yet"
       onValueChange={(next) => {
-        pickModel(chatClient(), chatId, model, next).catch((e: unknown) => {
+        pickModel(chatClient(chatId), chatId, model, next).catch((e: unknown) => {
           onError(e instanceof Error ? e.message : String(e));
         });
       }}

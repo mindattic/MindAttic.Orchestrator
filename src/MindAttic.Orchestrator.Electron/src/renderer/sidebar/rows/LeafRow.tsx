@@ -94,7 +94,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
             row.machine.isThis
               ? undefined
               : peerChat
-                ? `${row.cli.title} is a chat on ${row.machine.name}; it opens there`
+                ? `${row.cli.title} is a chat on ${row.machine.name}; it opens here through the mesh`
                 : `Open ${row.cli.title} on ${row.machine.name} here`
           }
           className={peerChat ? "orch-sidebar-row--dim" : undefined}
