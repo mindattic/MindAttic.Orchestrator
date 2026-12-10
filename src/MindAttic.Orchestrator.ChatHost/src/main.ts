@@ -35,7 +35,12 @@ import { ChatIndex } from "./store/ChatIndex.js";
 import { TranscriptStore } from "./store/TranscriptStore.js";
 import { UiHostClient } from "./uihost/UiHostClient.js";
 
-const dir = dataDir();
+// The stress harness's fake engine (M.ORCH-T4265): on only with --fake or MINDATTIC_CHATHOST_FAKE=1, never by a setting. A fake
+// ChatHost keeps its own lock, discovery file, token and chats in the stress folder, so it runs beside the real one and neither
+// refuses nor stops the other (M.ORCH-T4775); UiHost stays the one in the real data folder.
+const fake = fakeRequested();
+const uiHostDir = dataDir();
+const dir = fake ? fakeDataDir(uiHostDir) : uiHostDir;
 const log = createLogger();
 
 const taken = acquire(lockFile(dir));
@@ -47,15 +52,13 @@ const lock = taken;
 
 log.info("ChatHost started", { pid: process.pid, node: process.version });
 
-// The stress harness's fake engine (M.ORCH-T4265): on only with --fake or MINDATTIC_CHATHOST_FAKE=1, never by a setting.
-const fake = fakeRequested();
 if (fake) {
   log.info("ChatHost started in fake mode: chats stream scripted markdown, start no Claude process and report no usage", {
     switch: process.argv.includes(fakeFlag) ? fakeFlag : fakeEnvVar,
     ...fakePacing(),
   });
 }
-const chatsRoot = chatsDir(fake ? fakeDataDir(dir) : dir);
+const chatsRoot = chatsDir(dir);
 
 let listener: NodeHostListener | undefined;
 let stopping = false;
@@ -81,7 +84,7 @@ const host = roles.guard(createNodeHost({
   },
 }));
 
-const uiHost = new UiHostClient(dir);
+const uiHost = new UiHostClient(uiHostDir);
 const chats = new SessionManager({
   queryFn: fake ? createFakeQuery() : query,
   launchEnv: fake ? fakeLaunchEnv : (login, cwd) => uiHost.launchEnv(login, cwd),
@@ -222,7 +225,8 @@ chats
       return;
     }
     listener = listening;
-    flow.start();
+    // A fake ChatHost's counts would overwrite the real one's in UiHost, which decides redeploys by them.
+    if (!fake) flow.start();
     log.info("ChatHost listening", { port: listening.port, path: listening.path, discoveryFile: listening.discoveryFile });
   },
   (err: unknown) => {

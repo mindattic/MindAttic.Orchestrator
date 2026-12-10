@@ -7,25 +7,26 @@ namespace MindAttic.Orchestrator.FrontendStress.Drive;
 
 /// <summary>The harness as a client of UiHost's /ui socket (M.ORCH-T4305, docs/electron/protocol.md): found by UiHost's
 /// discovery file and the token file beside it, it says hello, calls cmd.* commands and reads whole state snapshots. It
-/// offers no state.patch, so every change of a path it follows comes whole.</summary>
+/// offers no state.patch, so every change of a path it follows comes whole. The same kit hello reaches a ChatHost by its
+/// chathost.json (M.ORCH-T4775).</summary>
 public sealed class UiHostClient : IAsyncDisposable
 {
-    const string TokenFileName = "uihost.token";
-
     readonly ClientWebSocket socket = new();
     readonly TimeSpan timeout;
     readonly Dictionary<string, JsonNode?> state = new(StringComparer.Ordinal);
     string token = "";
+    string hostName = "UiHost";
     int port;
     int lastId;
 
     UiHostClient(TimeSpan timeout) => this.timeout = timeout;
 
-    /// <summary>Connects to the UiHost <paramref name="discoveryFile"/> names and says hello. Throws
-    /// <see cref="IOException"/> with the reason when no UiHost is there or it refuses.</summary>
-    public static async Task<UiHostClient> ConnectAsync(string discoveryFile, TimeSpan timeout)
+    /// <summary>Connects to the host <paramref name="discoveryFile"/> names and says hello, with the token of the file
+    /// beside it named the same with .token for .json (uihost.token, chathost.token). Throws <see cref="IOException"/> with
+    /// the reason when no <paramref name="hostName"/> is there or it refuses.</summary>
+    public static async Task<UiHostClient> ConnectAsync(string discoveryFile, TimeSpan timeout, string hostName = "UiHost")
     {
-        if (!File.Exists(discoveryFile)) throw new IOException($"no UiHost is running: {discoveryFile} is not there");
+        if (!File.Exists(discoveryFile)) throw new IOException($"no {hostName} is running: {discoveryFile} is not there");
         int port;
         string path;
         try
@@ -38,11 +39,11 @@ public sealed class UiHostClient : IAsyncDisposable
         {
             throw new IOException($"{discoveryFile}: {e.Message}");
         }
-        var tokenFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(discoveryFile))!, TokenFileName);
+        var tokenFile = Path.ChangeExtension(Path.GetFullPath(discoveryFile), ".token");
         if (!File.Exists(tokenFile)) throw new IOException($"{tokenFile} is not there");
         var token = File.ReadAllText(tokenFile).Trim();
 
-        var client = new UiHostClient(timeout) { token = token };
+        var client = new UiHostClient(timeout) { token = token, hostName = hostName };
         client.port = port;
         try
         {
@@ -62,7 +63,7 @@ public sealed class UiHostClient : IAsyncDisposable
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException)
         {
             await client.DisposeAsync();
-            throw new IOException($"UiHost on port {port} did not take the harness: {e.Message}");
+            throw new IOException($"{hostName} on port {port} did not take the harness: {e.Message}");
         }
     }
 
@@ -81,7 +82,7 @@ public sealed class UiHostClient : IAsyncDisposable
             if (message["error"] is { } error) throw new IOException($"{method}: {error["message"]?.GetValue<string>()}");
             return message["result"];
         }
-        throw new IOException($"{method}: UiHost did not answer in {timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds");
+        throw new IOException($"{method}: {hostName} did not answer in {timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds");
     }
 
     /// <summary>Attaches a /term socket to one session (docs/electron/protocol.md section 6) with the launch token as its first
@@ -139,7 +140,7 @@ public sealed class UiHostClient : IAsyncDisposable
             {
                 var read = await socket.ReceiveAsync(buffer, reading.Token);
                 if (read.MessageType == WebSocketMessageType.Close)
-                    throw new IOException($"UiHost closed the connection: {socket.CloseStatusDescription}");
+                    throw new IOException($"{hostName} closed the connection: {socket.CloseStatusDescription}");
                 frame.Write(buffer, 0, read.Count);
                 if (read.EndOfMessage) break;
             }

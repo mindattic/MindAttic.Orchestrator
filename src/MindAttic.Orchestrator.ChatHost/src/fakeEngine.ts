@@ -52,7 +52,10 @@ export function fakePacing(env: NodeJS.ProcessEnv = process.env): FakePacing {
   };
 }
 
-/** Fake chats keep their own index and transcripts, so a real ChatHost never restores one as a Claude chat. */
+/**
+ * A fake ChatHost's own data folder (M.ORCH-T4775): its lock, chathost.json, chathost.token and chats, so it runs beside
+ * the real one and a real ChatHost never restores a fake chat as a Claude chat.
+ */
 export const fakeDataDir = (dir: string): string => path.join(dir, "stress");
 
 /** A fake chat's title: `stress-` and the title asked for, or the folder's name. */
