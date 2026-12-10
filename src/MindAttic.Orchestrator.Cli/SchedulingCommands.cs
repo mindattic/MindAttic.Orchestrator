@@ -402,6 +402,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Seconds between UiHost's chat.list calls to ChatHost, 1 to 600 (default 5).")]
         public int? ChatHostListPollSeconds { get; init; }
 
+        [CommandOption("--chathost-flow-report <MS>")]
+        [Description("Milliseconds between ChatHost's flow.report calls to UiHost, 250 to 60000 (default 2000).")]
+        public int? ChatHostFlowReportMs { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1229,6 +1233,12 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (chatHostListPoll is < 1 or > 600) { AnsiConsole.MarkupLine("[red]--chathost-list-poll is 1 to 600.[/]"); return 1; }
             s = s with { ChatHostListPollSeconds = chatHostListPoll };
+            changed = true;
+        }
+        if (settings.ChatHostFlowReportMs is { } chatHostFlowReport)
+        {
+            if (chatHostFlowReport is < 250 or > 60000) { AnsiConsole.MarkupLine("[red]--chathost-flow-report is 250 to 60000.[/]"); return 1; }
+            s = s with { ChatHostFlowReportMs = chatHostFlowReport };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)

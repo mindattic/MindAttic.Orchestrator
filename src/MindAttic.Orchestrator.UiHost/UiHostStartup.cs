@@ -121,6 +121,7 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowMetricsModel>());
         builder.Services.AddHostedService(services => new FlowMetricsSampler(services.GetRequiredService<FlowMetricsModel>(), Registry(services)));
         builder.Services.AddHostedService<SliceAdapter>();
+        builder.Services.AddSingleton(services => new ChatHostFlow(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
         return builder;
     }

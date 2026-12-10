@@ -1,6 +1,8 @@
 using System.Text.Json;
 using MindAttic.Components.Electron.Host;
+using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Contract;
 using MindAttic.Orchestrator.Ui.Dashboard;
 using MindAttic.Orchestrator.UiHost.Handlers;
@@ -15,8 +17,9 @@ namespace MindAttic.Orchestrator.UiHost;
 /// record. A command only the WPF host runs answers <see cref="NotAvailableHereCode"/>, a refusal <see cref="RefusedCode"/> with
 /// Core's problems, and a name Core doesn't declare <see cref="UnknownCommandCode"/> (protocol.md section 3).
 /// <c>chat.launchEnv</c> is <see cref="ChatLaunchHandler"/>'s, on the registered <see cref="ClaudeLaunchEnv"/> or the real one.
+/// <c>flow.report</c> is <see cref="FlowReportHandler"/>'s, on the registered <see cref="ChatHostFlow"/> or one in this process's registry.
 /// </summary>
-internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContextAccessor calls, ClaudeLaunchEnv? launchEnv = null) : IOrchestratorMethods
+internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContextAccessor calls, ClaudeLaunchEnv? launchEnv = null, ChatHostFlow? chatHostFlow = null, JsonStore? store = null) : IOrchestratorMethods
 {
     /// <summary>The command is declared in Core but only the WPF host runs it so far; <c>data: { method }</c>.</summary>
     public const int NotAvailableHereCode = 2000;
@@ -31,6 +34,9 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     private readonly ChatLaunchHandler chatLaunch = new(calls, launchEnv ?? ClaudeLaunchEnv.Default);
+
+    private readonly FlowReportHandler flowReport = new(calls, chatHostFlow ?? new ChatHostFlow(FlowRegistry.Process, HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName),
+        () => store?.TryLoadSettings(out var settings) == true ? settings : new OrchestratorSettings());
 
     public Task<HostInstruction> CmdTicketsOpenAsync(CmdTicketsOpenParams parameters, CancellationToken cancellationToken) => RunAsync<HostInstruction>(OrchestratorMethodNames.CmdTicketsOpen, parameters, cancellationToken);
 
@@ -223,6 +229,8 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
     public Task<bool> CmdSettingsSetAsync(CmdSettingsSetParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdSettingsSet, parameters, cancellationToken);
 
     public Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken) => Task.FromResult(chatLaunch.LaunchEnv(parameters));
+
+    public Task<FlowReported> FlowReportAsync(FlowReportParams parameters, CancellationToken cancellationToken) => Task.FromResult(flowReport.Report(parameters));
 
     /// <summary>Runs <paramref name="method"/> on the model's commands with <paramref name="parameters"/> as JSON (the contract's
     /// names are the Core records' web-cased ones) and reads its result back as <typeparamref name="TResult"/>; a null result only when

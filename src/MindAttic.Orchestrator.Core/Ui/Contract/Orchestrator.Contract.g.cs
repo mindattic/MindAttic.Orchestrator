@@ -519,6 +519,26 @@ public sealed record ChatLaunch(
     [property: JsonPropertyName("billing")] string Billing,
     [property: JsonPropertyName("settingSources")] IReadOnlyList<string> SettingSources);
 
+/// <param name="ChatsOpen">Chats open in ChatHost now.</param>
+/// <param name="TurnsRunning">Chats with a turn running now.</param>
+/// <param name="HeldMessages">Messages waiting for a turn to end before they go to Claude.</param>
+/// <param name="WaitingAsks">Permission requests and questions waiting for an answer.</param>
+/// <param name="EventsTotal">Chat events ChatHost took from Claude since it started.</param>
+/// <param name="MessagesTotal">Messages ChatHost sent to Claude since it started.</param>
+/// <param name="AtUtc">ISO 8601 UTC time of the counts.</param>
+public sealed record FlowReportParams(
+    [property: JsonPropertyName("chatsOpen")] long ChatsOpen,
+    [property: JsonPropertyName("turnsRunning")] long TurnsRunning,
+    [property: JsonPropertyName("heldMessages")] long HeldMessages,
+    [property: JsonPropertyName("waitingAsks")] long WaitingAsks,
+    [property: JsonPropertyName("eventsTotal")] long EventsTotal,
+    [property: JsonPropertyName("messagesTotal")] long MessagesTotal,
+    [property: JsonPropertyName("atUtc")] string AtUtc);
+
+/// <param name="IntervalMs">Milliseconds until ChatHost should report again (the ChatHostFlowReportMs setting).</param>
+public sealed record FlowReported(
+    [property: JsonPropertyName("intervalMs")] long IntervalMs);
+
 [JsonConverter(typeof(JsonStringEnumConverter<BuildKind>))]
 public enum BuildKind
 {
@@ -1676,6 +1696,7 @@ public static class OrchestratorMethodNames
     public const string CmdTabSetColour = "cmd.tab.setColour";
     public const string CmdTermKey = "cmd.term.key";
     public const string ChatLaunchEnv = "chat.launchEnv";
+    public const string FlowReport = "flow.report";
 }
 
 /// <summary>Each state path.</summary>

@@ -550,6 +550,23 @@ export default defineContract({
         .named('ChatLaunch'),
       'ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.',
     ),
+    'flow.report': command(
+      t.object({
+        chatsOpen: t.integer().describe('Chats open in ChatHost now.'),
+        turnsRunning: t.integer().describe('Chats with a turn running now.'),
+        heldMessages: t.integer().describe('Messages waiting for a turn to end before they go to Claude.'),
+        waitingAsks: t.integer().describe('Permission requests and questions waiting for an answer.'),
+        eventsTotal: t.integer().describe('Chat events ChatHost took from Claude since it started.'),
+        messagesTotal: t.integer().describe('Messages ChatHost sent to Claude since it started.'),
+        atUtc: t.string().describe('ISO 8601 UTC time of the counts.'),
+      }),
+      t
+        .object({
+          intervalMs: t.integer().describe('Milliseconds until ChatHost should report again (the ChatHostFlowReportMs setting).'),
+        })
+        .named('FlowReported'),
+      "ChatHost only (any other role: 1006): ChatHost's gauges and totals, so its flow shows in flow.metrics.",
+    ),
   },
   state: {
     'host.info': t.object({

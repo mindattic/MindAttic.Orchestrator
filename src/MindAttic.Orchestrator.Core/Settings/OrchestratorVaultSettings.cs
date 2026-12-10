@@ -708,6 +708,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 600)]
     public int ChatHostListPollSeconds { get; set; } = 5;
 
+    /// <summary>Milliseconds between ChatHost's flow.report calls to UiHost (M.ORCH-T4697).</summary>
+    [Setting("ChatHost flow report (ms)", Group = "Dashboard", Order = 93,
+        Help = "Milliseconds between ChatHost reporting its open chats, running turns, held messages, waiting questions and event counts to UiHost, which the Flow view shows.")]
+    [SettingRange(250, 60000)]
+    public int ChatHostFlowReportMs { get; set; } = 2000;
+
     /// <summary>Seconds between the daemon's cross-machine mail relay passes (M.ORCH-T2717).</summary>
     [Setting("Mesh mail relay (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds between the daemon's passes over the shared mesh database's mail table: messages other machines sent to CLIs here are put in the local mailbox (each CLI takes its mail at its next prompt), and read receipts go back for the ones already taken.")]
@@ -2834,6 +2840,7 @@ public sealed class OrchestratorVaultSettings
         ChatHostReconnectMinMs = s.ChatHostReconnectMinMs,
         ChatHostReconnectMaxMs = s.ChatHostReconnectMaxMs,
         ChatHostListPollSeconds = s.ChatHostListPollSeconds,
+        ChatHostFlowReportMs = s.ChatHostFlowReportMs,
         MeshMailRelaySeconds = s.MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = s.MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = s.MeshMirrorStaleSeconds,
@@ -3311,6 +3318,7 @@ public sealed class OrchestratorVaultSettings
         ChatHostReconnectMinMs = Math.Clamp(ChatHostReconnectMinMs, 50, 60000),
         ChatHostReconnectMaxMs = Math.Clamp(ChatHostReconnectMaxMs, 100, 300000),
         ChatHostListPollSeconds = Math.Clamp(ChatHostListPollSeconds, 1, 600),
+        ChatHostFlowReportMs = Math.Clamp(ChatHostFlowReportMs, 250, 60000),
         MeshMailRelaySeconds = MeshMailRelaySeconds,
         MeshMailWaitPollSeconds = MeshMailWaitPollSeconds,
         MeshMirrorStaleSeconds = MeshMirrorStaleSeconds,

@@ -2556,6 +2556,65 @@
         ],
         "additionalProperties": false
       }
+    },
+    "flow.report": {
+      "description": "ChatHost only (any other role: 1006): ChatHost's gauges and totals, so its flow shows in flow.metrics.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "chatsOpen": {
+            "type": "integer",
+            "description": "Chats open in ChatHost now."
+          },
+          "turnsRunning": {
+            "type": "integer",
+            "description": "Chats with a turn running now."
+          },
+          "heldMessages": {
+            "type": "integer",
+            "description": "Messages waiting for a turn to end before they go to Claude."
+          },
+          "waitingAsks": {
+            "type": "integer",
+            "description": "Permission requests and questions waiting for an answer."
+          },
+          "eventsTotal": {
+            "type": "integer",
+            "description": "Chat events ChatHost took from Claude since it started."
+          },
+          "messagesTotal": {
+            "type": "integer",
+            "description": "Messages ChatHost sent to Claude since it started."
+          },
+          "atUtc": {
+            "type": "string",
+            "description": "ISO 8601 UTC time of the counts."
+          }
+        },
+        "required": [
+          "chatsOpen",
+          "turnsRunning",
+          "heldMessages",
+          "waitingAsks",
+          "eventsTotal",
+          "messagesTotal",
+          "atUtc"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "intervalMs": {
+            "type": "integer",
+            "description": "Milliseconds until ChatHost should report again (the ChatHostFlowReportMs setting)."
+          }
+        },
+        "required": [
+          "intervalMs"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "state": {

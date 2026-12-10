@@ -390,4 +390,8 @@ public interface IOrchestratorMethods
     /// <summary>ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.</summary>
     [HostMethod(OrchestratorMethodNames.ChatLaunchEnv)]
     Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>ChatHost only (any other role: 1006): ChatHost's gauges and totals, so its flow shows in flow.metrics.</summary>
+    [HostMethod(OrchestratorMethodNames.FlowReport)]
+    Task<FlowReported> FlowReportAsync(FlowReportParams parameters, CancellationToken cancellationToken);
 }

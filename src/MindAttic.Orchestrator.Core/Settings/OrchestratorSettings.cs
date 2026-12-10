@@ -666,6 +666,9 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between UiHost's <c>chat.list</c> calls to ChatHost, so chats made elsewhere appear (M.ORCH-T4678).</summary>
     public int ChatHostListPollSeconds { get; init; } = 5;
 
+    /// <summary>Milliseconds between ChatHost's <c>flow.report</c> calls to UiHost, so its flow shows in <c>flow.metrics</c> (M.ORCH-T4697).</summary>
+    public int ChatHostFlowReportMs { get; init; } = 2000;
+
     /// <summary>Seconds between the daemon's passes taking this machine's cross-machine mail (<c>mesh_mail</c>) into its local
     /// mailbox and sending read receipts back (M.ORCH-T2717).</summary>
     [MeshShared]
