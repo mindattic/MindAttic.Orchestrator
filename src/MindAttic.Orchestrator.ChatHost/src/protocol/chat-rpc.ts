@@ -169,3 +169,11 @@ export interface FlowReport {
 export interface FlowReported {
   readonly intervalMs: number;
 }
+
+/** `chathost.drain` (M.ORCH-T3714): how long to wait for no turn running and no message held. */
+export const chatHostDrainParams = z.object({
+  timeoutMs: z.number().int().min(0).max(86_400_000),
+});
+export type ChatHostDrainParams = z.infer<typeof chatHostDrainParams>;
+/** drained: ChatHost stops right after answering; otherwise it keeps running and says what was still busy. */
+export type ChatHostDrained = { readonly drained: true } | { readonly drained: false; readonly turnsRunning: number; readonly heldMessages: number };

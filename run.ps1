@@ -101,6 +101,13 @@
     How many earlier builds to keep under <Release folder>\MindAttic.Orchestrator\Previous. Defaults to the Vault setting
     keepPreviousBuilds (2 when it has none).
 
+.PARAMETER ChatHostDrainMinutes
+    How long a deploy that replaces ChatHost waits for the running one to finish its turns (no turn running, no message held)
+    before it gives up and leaves it running on the old build (M.ORCH-T3714). Default 10.
+
+.PARAMETER ForceChatHost
+    Stop a ChatHost still busy after -ChatHostDrainMinutes anyway; its running turns end there.
+
 .PARAMETER Staged
     A build the mesh deploy channel delivered (<Gateway data>\mesh-deploy\<app>-<commit>, M.ORCH-T3703) is installed as it is
     instead of building the commit here (M.ORCH-T3799). The folder is laid out as the install is: the dashboard and daemon exes
@@ -139,6 +146,8 @@ param(
     [switch]$LauncherOnly,
     [switch]$UiOnly,
     [ValidateRange(0, 20)][int]$KeepPreviousBuilds = 2,
+    [ValidateRange(0, 1440)][int]$ChatHostDrainMinutes = 10,
+    [switch]$ForceChatHost,
     [switch]$Republish,
     [switch]$Launch,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$AppArgs = @()
@@ -843,6 +852,7 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
         return
     }
     $stage = "$To.staging"
+    $script:packagedDeployed = $false
     try {
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
         if ($ExeOnly) {
@@ -869,7 +879,7 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
                     Stop-From $procName $To; Start-Sleep -Milliseconds 300
                 }
             }
-            try { Copy-Published $From $To }
+            try { Copy-Published $From $To; $script:packagedDeployed = $true }
             finally { if ($wasRunning -and (Test-Path -LiteralPath $installed)) { Start-Process -FilePath $installed -WorkingDirectory $To | Out-Null } }
             # ChatHost's exe is a copy of node.exe and carries its version, not vN.
             $version = if ($ExeOnly) { '' } else { " (v$((Get-Item -LiteralPath $installed).VersionInfo.FileMajorPart))" }
@@ -877,6 +887,96 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
         }
     } catch { Write-Host "Installing $Name FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# A redeploy never kills a busy ChatHost (M.ORCH-T3714). Its exe was renamed aside, so the ChatHost running from <install>\ChatHost
+# serves the old build until it exits: it is asked chathost.drain (session.hello with the token from chathost.token beside
+# chathost.json), which answers drained and stops once no turn is running and no message is held, or answers what is still busy
+# after -ChatHostDrainMinutes. Drained, the new exe is started hidden and restores the open chats, each resuming its Claude
+# session by id. Still busy, or not answering (as a ChatHost from before chathost.drain), it is left running and says so; the new
+# build starts when it next exits, since UiHost starts a missing ChatHost. -ForceChatHost stops it then with host.shutdown,
+# forced after 10 seconds. Only that folder's ChatHost is touched. The token is never logged.
+function Restart-ChatHost {
+    $running = @(Get-Process -Name 'MindAttic.Orchestrator.ChatHost*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($chatHostOut + '\', [System.StringComparison]::OrdinalIgnoreCase) })
+    if (-not $running.Count) { return }
+    $discoveryDir = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator'
+    $timeoutMs = [int64]$ChatHostDrainMinutes * 60000
+    Write-Host "Waiting up to $ChatHostDrainMinutes min for ChatHost $(($running | ForEach-Object { $_.Id }) -join ', ') to finish its turns..." -ForegroundColor Cyan
+    $drained = $false
+    $shutDown = $false
+    $busy = $null
+    $ws = $null
+    try {
+        $info = Get-Content -LiteralPath (Join-Path $discoveryDir 'chathost.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+        if (-not ($running | Where-Object { $_.Id -eq $info.pid })) { throw "chathost.json names pid $($info.pid), not one of them" }
+        $token = [System.IO.File]::ReadAllText((Join-Path $discoveryDir 'chathost.token'))
+        $cts = New-Object System.Threading.CancellationTokenSource ([TimeSpan]::FromMilliseconds($timeoutMs + 30000))
+        $ws = New-Object System.Net.WebSockets.ClientWebSocket
+        $ws.ConnectAsync([Uri]"ws://127.0.0.1:$($info.port)$($info.path)", $cts.Token).GetAwaiter().GetResult()
+        $send = {
+            param($frame)
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes(($frame | ConvertTo-Json -Compress -Depth 4))
+            $ws.SendAsync((New-Object 'System.ArraySegment[byte]' -ArgumentList @(, $bytes)), 'Text', $true, $cts.Token).GetAwaiter().GetResult()
+        }
+        # The answer to request $id; any notification before it is skipped.
+        $answer = {
+            param($id)
+            while ($true) {
+                $buffer = New-Object byte[] 65536
+                $text = New-Object System.Text.StringBuilder
+                do {
+                    $r = $ws.ReceiveAsync((New-Object 'System.ArraySegment[byte]' -ArgumentList @(, $buffer)), $cts.Token).GetAwaiter().GetResult()
+                    [void]$text.Append([System.Text.Encoding]::UTF8.GetString($buffer, 0, $r.Count))
+                } until ($r.EndOfMessage -or $r.MessageType -eq 'Close')
+                if ($r.MessageType -eq 'Close') { throw 'it closed the connection' }
+                $frame = $text.ToString() | ConvertFrom-Json
+                if ($frame.id -eq $id) {
+                    if ($frame.error) { throw $frame.error.message }
+                    return $frame.result
+                }
+            }
+        }
+        $capabilities = if ($ForceChatHost) { @('shutdown') } else { @() }
+        & $send ([ordered]@{ jsonrpc = '2.0'; id = 1; method = 'session.hello'; params = [ordered]@{
+                    token = $token; protocolVersion = 1; client = 'run.ps1'; clientVersion = '1.0.0'; capabilities = $capabilities } })
+        [void](& $answer 1)
+        & $send ([ordered]@{ jsonrpc = '2.0'; id = 2; method = 'chathost.drain'; params = @{ timeoutMs = $timeoutMs } })
+        $result = & $answer 2
+        if ($result.drained) { $drained = $true }
+        else { $busy = "$($result.turnsRunning) turn(s) still running, $($result.heldMessages) message(s) held" }
+    } catch { $busy = "chathost.drain failed: $($_.Exception.Message)" }
+    if (-not $drained -and $ForceChatHost) {
+        Write-Host "ChatHost did not drain ($busy); -ForceChatHost stops it." -ForegroundColor Yellow
+        try {
+            & $send ([ordered]@{ jsonrpc = '2.0'; id = 3; method = 'host.shutdown'; params = @{ reason = 'redeploy (forced)' } })
+            [void](& $answer 3)
+        } catch { Write-Host "ChatHost's host.shutdown failed ($($_.Exception.Message)); it is stopped instead." -ForegroundColor Yellow }
+        $shutDown = $true
+    }
+    if ($ws) { $ws.Dispose() }
+    if (-not $drained -and -not $shutDown) {
+        Write-Host "ChatHost was NOT replaced: $busy. It keeps running on the old build, and the new one starts when it exits; run with -ForceChatHost to stop it anyway." -ForegroundColor Yellow
+        return
+    }
+    foreach ($p in $running) {
+        if (-not $p.WaitForExit(10000)) {
+            Write-Host "ChatHost $($p.Id) still running after 10 s; stopping it." -ForegroundColor Yellow
+            try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(3000) } catch { }
+        }
+    }
+    Write-Host "The old ChatHost has exited$(if ($drained) { ' with no turn running' })." -ForegroundColor DarkGray
+    if (Test-SessionZero) { Write-Host 'Session 0: ChatHost is left for UiHost to start.' -ForegroundColor DarkGray; return }
+    $installed = Join-Path $chatHostOut $chatHostExe
+    $said = $null
+    if (Test-Path $cliExe) {
+        try { $said = (& $cliExe spawn --no-window -- $installed 2> $null) -join "`n"; if ($LASTEXITCODE -ne 0) { $said = $null } } catch { $said = $null }
+    }
+    if ($null -eq $said) {
+        try { $said = "(pid $((Start-Process -FilePath $installed -WorkingDirectory $chatHostOut -WindowStyle Hidden -PassThru -ErrorAction Stop).Id))" }
+        catch { Write-Host "Starting ChatHost FAILED: $($_.Exception.Message); UiHost starts it again." -ForegroundColor Red; return }
+    }
+    Write-Host "Started $installed $(if ($said -match '\(pid \d+\)') { $Matches[0] }); it restores the open chats, each resuming its session." -ForegroundColor Green
 }
 
 # ── Moving off the old install, C:\Apps\MindAttic.Orchestrator (M.ORCH-T2669) ─
@@ -1186,6 +1286,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         $chatHostBuilt = if ($Staged) { Join-Path $Staged 'ChatHost' } else { Join-Path $script:repo 'src\MindAttic.Orchestrator.ChatHost\dist' }
         Install-Packaged 'The Electron app' $electronBuilt $electronOut $electronExe
         Install-Packaged 'ChatHost' $chatHostBuilt $chatHostOut $chatHostExe -ExeOnly
+        if ($script:packagedDeployed) { Restart-ChatHost }
         Install-Maui
         Install-Tauri
     }

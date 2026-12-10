@@ -1,4 +1,5 @@
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindattic/electron-bridge/node";
@@ -13,6 +14,7 @@ import {
   chatCreateParams,
   chatDequeueParams,
   chatHistoryParams,
+  chatHostDrainParams,
   chatIdParams,
   chatPermissionRespondParams,
   chatQuestionRespondParams,
@@ -24,6 +26,7 @@ import {
   chatSetModelParams,
   chatSubscribeParams,
   chatUnsubscribeParams,
+  type ChatHostDrained,
 } from "./protocol/chat-rpc.js";
 import { SessionManager } from "./sessions/SessionManager.js";
 import { ChatIndex } from "./store/ChatIndex.js";
@@ -136,6 +139,27 @@ host.mapMethod("chat.reopen", async (params) => {
 host.mapMethod("chat.close", (params) => {
   chats.close(parse(chatCloseParams, params));
   return {};
+});
+
+// A redeploy asks before it replaces ChatHost (M.ORCH-T3714): once no turn is running and no message is held, ChatHost answers
+// drained and stops, and the new one restores the open chats, each resuming its Claude session. Still busy at the timeout, it
+// answers what is busy and keeps running.
+const drainPollMs = 500;
+host.mapMethod("chathost.drain", async (params, { signal }): Promise<ChatHostDrained> => {
+  const deadline = Date.now() + parse(chatHostDrainParams, params).timeoutMs;
+  for (;;) {
+    if (stopping) return { drained: true };
+    const { turnsRunning, heldMessages } = chats.flow();
+    if (turnsRunning === 0 && heldMessages === 0) {
+      log.info("ChatHost drained for a redeploy");
+      setImmediate(() => {
+        stop("drained");
+      });
+      return { drained: true };
+    }
+    if (signal.aborted || Date.now() >= deadline) return { drained: false, turnsRunning, heldMessages };
+    await delay(Math.min(drainPollMs, Math.max(0, deadline - Date.now())), undefined, { signal }).catch(() => undefined);
+  }
 });
 
 process.on("SIGINT", () => {

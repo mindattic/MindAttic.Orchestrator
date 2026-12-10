@@ -425,6 +425,9 @@ Built (registered in `main.ts`):
 - `chat.reopen { chatId }` answers `{}` once a closed chat in the chats index is open again, as a restored one is (see
   Resume): no `claude.exe` until a message or control needs one, seqs continuing its transcript, its next query resuming
   its `sdkSessionId`; its `closedAt` goes back to null. A chat already open is left as it is.
+- `chathost.drain { timeoutMs }` (M.ORCH-T3714, what run.ps1 asks before it replaces ChatHost) answers `{ drained: true }`
+  and stops ChatHost as soon as no turn is running and no message is held; still busy at `timeoutMs` it answers
+  `{ drained: false, turnsRunning, heldMessages }` and keeps running. The next ChatHost restores the open chats (see Resume).
 - `chat.rename { chatId, title }` answers `{}` once an open or closed chat is renamed and the chats index holds the new
   title; an open chat sends `title.changed`. `title` is trimmed, 1 to 200 characters.
 
