@@ -19,8 +19,9 @@ public sealed record DeployManifest(string App, string Commit, int Version, IRea
 public sealed record DeployMessage(string Type, DeployManifest? Manifest = null, bool Ok = false, int Exit = 0, string? Reason = null, string? Rid = null);
 
 /// <summary>What a deploy came to: whether the node applied it, the update path's exit code, why not, and whether it went over
-/// the mesh link or today's path (<see cref="DeployChannel.ShipOrFallbackAsync"/>).</summary>
-public sealed record DeployResult(bool Ok, int Exit, string? Reason, bool OverLink = true);
+/// the mesh link or today's path (<see cref="DeployChannel.ShipOrFallbackAsync"/>), and the runtime identifier the node's
+/// <c>ready</c> or <c>refused</c> named (null from an older node, or when it never answered; M.ORCH-T4752).</summary>
+public sealed record DeployResult(bool Ok, int Exit, string? Reason, bool OverLink = true, string? Rid = null);
 
 /// <summary>The deploy channel's numbers, each a bounded setting: the largest build a node takes, and how long its update path may
 /// run before the sender stops waiting for the answer.</summary>
@@ -52,6 +53,11 @@ public static class DeployChannel
 
     /// <summary>The runtime identifier <paramref name="manifest"/>'s build is for.</summary>
     public static string RidOf(DeployManifest manifest) => string.IsNullOrWhiteSpace(manifest.Rid) ? LegacyRid : manifest.Rid.Trim();
+
+    private static readonly Regex RidShape = new("^[a-z0-9]+(-[a-z0-9]+)+$");
+
+    /// <summary>Whether <paramref name="rid"/> is shaped like a runtime identifier (win-x64, linux-arm64), so it can name a folder.</summary>
+    public static bool IsRid(string? rid) => rid is { Length: <= 32 } && RidShape.IsMatch(rid);
 
     /// <summary>Serves the deploy channel on <paramref name="channels"/> for peers <paramref name="allowed"/> lets in: builds are
     /// staged under <paramref name="staging"/> and handed to <paramref name="apply"/>, which returns the update path's exit code.</summary>
@@ -124,14 +130,15 @@ public static class DeployChannel
     {
         await WriteAsync(channel, new DeployMessage("manifest", manifest), cancel);
         var answer = await ReadAsync(channel, options.Files.Stall, cancel);
-        if (answer is not { Type: "ready" }) return new(false, 0, answer?.Reason ?? "the node didn't answer the manifest");
+        if (answer is not { Type: "ready" }) return new(false, 0, answer?.Reason ?? "the node didn't answer the manifest", Rid: answer?.Rid);
         foreach (var file in manifest.Files)
         {
             var sent = await FileTransfer.SendAsync(channel, Path.Combine(folder, file.Path), file.Path, file.Sha256, options.Files, cancel: cancel);
-            if (!sent.Ok) return new(false, 0, $"{file.Path}: {sent.Reason}");
+            if (!sent.Ok) return new(false, 0, $"{file.Path}: {sent.Reason}", Rid: answer.Rid);
         }
         var applied = await ReadAsync(channel, options.ApplyTimeout, cancel);
-        return applied is { Type: "applied" } ? new(applied.Ok, applied.Exit, applied.Reason) : new(false, 0, applied?.Reason ?? "the node ended the channel before applying");
+        return applied is { Type: "applied" } ? new(applied.Ok, applied.Exit, applied.Reason, Rid: answer.Rid)
+            : new(false, 0, applied?.Reason ?? "the node ended the channel before applying", Rid: answer.Rid);
     }
 
     /// <summary>Receives a build on <paramref name="channel"/> into <paramref name="staging"/> and hands it to

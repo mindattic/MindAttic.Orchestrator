@@ -510,7 +510,7 @@ internal static partial class GatewayApp
                 if (GatewayMeshDeploy.Malformed(request) is { } bad) return Results.Text(bad, statusCode: StatusCodes.Status400BadRequest);
                 var result = await deploy(request!, http.RequestAborted).ConfigureAwait(false);
                 g.Log.Write($"mesh deploy of {request!.App} {request.Commit} to {request.Node}: {(result.Ok ? "applied" : result.Reason)}");
-                return Results.Json(new MeshDeployResponse(result.Ok, result.Exit, result.Reason, result.OverLink));
+                return Results.Json(new MeshDeployResponse(result.Ok, result.Exit, result.Reason, result.OverLink, result.Rid));
             }
             catch (Exception ex)
             {

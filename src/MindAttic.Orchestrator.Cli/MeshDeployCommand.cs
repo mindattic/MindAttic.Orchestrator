@@ -75,7 +75,10 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         }
 
         var members = new MeshMembers(config, options.MeshConnectTimeoutSeconds);
-        var plan = MeshDeployPlan.Build(config.Machine, members.List(), DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds, linkOnly);
+        var roster = members.List();
+        var plan = MeshDeployPlan.Build(config.Machine, roster, DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds, linkOnly);
+        var rids = MeshDeployPlan.Rids(roster);
+        var ownRid = MindAttic.Orchestrator.Platform.Os.CurrentRuntimeId;
         foreach (var skip in plan.Skipped) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(skip.Node)}: {Markup.Escape(skip.Reason)}[/]");
         if (plan.Targets.Count == 0) { AnsiConsole.MarkupLine("No other online node to update."); return 0; }
 
@@ -100,9 +103,24 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
                     result = new(false, $"{node}: {app} failed: no mesh link to it");
                 else if (folder is not null)
                 {
-                    var (shipped, error) = gateway is null ? (null, "this machine's gateway isn't running")
-                        : gateway.DeployAsync(node, app, commit, 0, folder, timeout, CancellationToken.None).GetAwaiter().GetResult();
-                    result = MeshDeployPlan.LinkResult(node, app, commit, shipped, error, transport);
+                    var rid = rids.GetValueOrDefault(node);
+                    var (ridFolder, missing) = MeshDeployPlan.FolderFor(rid, app, commit, folder, setup.ReleaseFolder, ownRid);
+                    if (ridFolder is not null)
+                    {
+                        var (shipped, error) = Ship(gateway, node, app, commit, ridFolder, rid, timeout);
+                        // An unreported or stale RID: the node's refusal names what it runs; ship that build once if one was made.
+                        if (shipped is { OverLink: true, Ok: false, Rid: { } told } && !string.Equals(told, rid ?? ownRid, StringComparison.OrdinalIgnoreCase))
+                        {
+                            (ridFolder, missing) = MeshDeployPlan.FolderFor(told, app, commit, folder, setup.ReleaseFolder, ownRid);
+                            if (ridFolder is not null) (shipped, error) = Ship(gateway, node, app, commit, ridFolder, told, timeout);
+                        }
+                        if (missing is null) result = MeshDeployPlan.LinkResult(node, app, commit, shipped, error, transport);
+                    }
+                    if (missing is not null)
+                    {
+                        lock (gate) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape($"{node}: {app} skipped: {missing}")}[/]");
+                        continue;
+                    }
                 }
                 if (result is null)
                 {
@@ -122,6 +140,11 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         });
         return failed == 0 ? 0 : 4;
     }
+
+    private static (MindAttic.Orchestrator.Mesh.Transport.DeployResult? Result, string? Error) Ship(GatewayClient? gateway, string node, string app, string commit,
+        string folder, string? rid, TimeSpan timeout) =>
+        gateway is null ? (null, "this machine's gateway isn't running")
+            : gateway.DeployAsync(node, app, commit, 0, folder, timeout, CancellationToken.None, rid).GetAwaiter().GetResult();
 
     /// <summary>Why <paramref name="commit"/> can't go to the other nodes (they fast-forward to it from origin/main), or null.</summary>
     private static string? OnOrigin(string checkout, string commit)
@@ -255,6 +278,32 @@ internal static class MeshDeployPlan
             else targets.Add(name);
         }
         return new(targets, skipped);
+    }
+
+    /// <summary>Each member's runtime identifier as its heartbeat reports it (M.ORCH-T4751), by the name <see cref="Build"/> targets it
+    /// by; null for a node or schema older than that.</summary>
+    internal static IReadOnlyDictionary<string, string?> Rids(IEnumerable<MeshMembers.Member> members)
+    {
+        var rids = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in members) rids[string.IsNullOrWhiteSpace(m.DisplayName) ? m.Machine : m.DisplayName.Trim()] = string.IsNullOrWhiteSpace(m.RuntimeId) ? null : m.RuntimeId.Trim();
+        return rids;
+    }
+
+    /// <summary>
+    /// The folder holding <paramref name="app"/>'s build of <paramref name="commit"/> for a node that runs <paramref name="rid"/>
+    /// (M.ORCH-T4752, docs/electron/cross-platform.md "Mesh deploy"): the build deployed here, <paramref name="deployed"/>, for this
+    /// machine's own runtime identifier <paramref name="ownRid"/> or an unknown one (as before runtime identifiers were reported);
+    /// otherwise <c>&lt;release folder&gt;\&lt;rid&gt;\&lt;app&gt;</c>, when its <c>.publish.json</c> names that commit, built clean. Null
+    /// with why when no such build was made.
+    /// </summary>
+    internal static (string? Folder, string? Missing) FolderFor(string? rid, string app, string commit, string deployed, string releaseFolder, string ownRid)
+    {
+        if (string.IsNullOrWhiteSpace(rid) || string.Equals(rid, ownRid, StringComparison.OrdinalIgnoreCase)) return (deployed, null);
+        if (!MindAttic.Orchestrator.Mesh.Transport.DeployChannel.IsRid(rid)) return (null, "the runtime identifier it reports isn't one");
+        var folder = Path.Combine(releaseFolder, rid, app);
+        return ReadSidecar(Path.Combine(folder, ".publish.json")) is (string built, false, _) && SameCommit(built, commit)
+            ? (folder, null)
+            : (null, $"it runs {rid} and no clean {rid} build of {Short(commit)} was made ({folder})");
     }
 
     /// <summary>The app's deployed commit and whether it was built dirty, from its <c>.publish.json</c>; or why it can't be read.</summary>

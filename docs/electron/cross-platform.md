@@ -56,7 +56,11 @@ the build. The WPF, WinUI and MAUI frontends stay `-windows`; the frozen WPF app
   the macOS runner (M.ORCH-T3959).
 - **Mesh deploy** (M.ORCH-T3937): each node publishes its OS and CPU with its presence; a release holds one folder per
   runtime identifier, and the deploy channel stages the folder that fits the receiving node. Install and start at logon
-  go through the service-install seam (M.ORCH-T3987).
+  go through the service-install seam (M.ORCH-T3987). The layout (M.ORCH-T4752): this machine's own deployed build,
+  `<release folder>\<app>`, is the build for its own runtime identifier; a build for another is `<release folder>\<rid>\<app>`
+  with its own `.publish.json`. `mesh deploy` ships each node the folder for the runtime identifier its heartbeat reports
+  (or that its refusal names), and skips a node with a line saying so when no clean build of that commit for its runtime
+  identifier was made. A node that reports none gets this machine's build, as before.
 
 ### Every audit row's task
 

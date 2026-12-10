@@ -1158,10 +1158,11 @@ public sealed class GatewayClient : IDisposable
 
     /// <summary>
     /// <c>POST /mesh/deploy</c> on this machine's own gateway (M.ORCH-T3798): ships the build in <paramref name="folder"/> to
-    /// <paramref name="node"/> over its mesh link. The result's <c>OverLink</c> is false when there is no link and nothing was
-    /// sent. An error instead when the gateway didn't run the route at all. Never throws.
+    /// <paramref name="node"/> over its mesh link, as the build for <paramref name="rid"/> (null: this machine's runtime identifier;
+    /// M.ORCH-T4752). The result's <c>OverLink</c> is false when there is no link and nothing was sent, and its <c>Rid</c> is what the
+    /// node said it runs. An error instead when the gateway didn't run the route at all. Never throws.
     /// </summary>
-    public async Task<(Mesh.Transport.DeployResult? Result, string? Error)> DeployAsync(string node, string app, string commit, int version, string folder, TimeSpan timeout, CancellationToken ct)
+    public async Task<(Mesh.Transport.DeployResult? Result, string? Error)> DeployAsync(string node, string app, string commit, int version, string folder, TimeSpan timeout, CancellationToken ct, string? rid = null)
     {
         const string route = "/mesh/deploy";
         if (BaseUrl is null) return (null, $"its gateway URL ({Remote.Url}) isn't an https address");
@@ -1169,7 +1170,7 @@ public sealed class GatewayClient : IDisposable
         if (token is null) return (null, "couldn't get a token from this machine's gateway: " + (mintProblem ?? "no owner key here"));
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + route) { Content = JsonContent.Create(new { node, app, commit, version, folder }) };
+            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + route) { Content = JsonContent.Create(new { node, app, commit, version, folder, rid }) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
             bounded.CancelAfter(timeout);
@@ -1183,7 +1184,8 @@ public sealed class GatewayClient : IDisposable
                     var root = doc.RootElement;
                     if (root.TryGetProperty("ok", out var ok) && root.TryGetProperty("overLink", out var overLink))
                         return (new(ok.GetBoolean(), root.TryGetProperty("exit", out var exit) && exit.TryGetInt32(out var code) ? code : 0,
-                            root.TryGetProperty("reason", out var reason) ? reason.GetString() : null, overLink.GetBoolean()), null);
+                            root.TryGetProperty("reason", out var reason) ? reason.GetString() : null, overLink.GetBoolean(),
+                            root.TryGetProperty("rid", out var told) && told.ValueKind == JsonValueKind.String ? told.GetString() : null), null);
                 }
                 catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }
                 return (null, "this machine's gateway answered without a result");

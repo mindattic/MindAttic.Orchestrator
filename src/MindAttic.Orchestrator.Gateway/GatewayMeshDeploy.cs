@@ -6,21 +6,24 @@ using MindAttic.Orchestrator.Mesh.Transport;
 namespace MindAttic.Orchestrator.Gateway;
 
 /// <summary>What <c>POST /mesh/deploy</c> takes: the node to ship to (its machine name), the core app, the commit and vN of the
-/// build, and the folder on this machine that holds it.</summary>
+/// build, the folder on this machine that holds it, and the runtime identifier that build is for (null: this machine's, M.ORCH-T4752).</summary>
 internal sealed record MeshDeployRequest(
     [property: JsonPropertyName("node")] string? Node,
     [property: JsonPropertyName("app")] string? App,
     [property: JsonPropertyName("commit")] string? Commit,
     [property: JsonPropertyName("version")] int Version,
-    [property: JsonPropertyName("folder")] string? Folder);
+    [property: JsonPropertyName("folder")] string? Folder,
+    [property: JsonPropertyName("rid")] string? Rid = null);
 
 /// <summary>What <c>POST /mesh/deploy</c> answers: a <see cref="DeployResult"/>. <c>overLink</c> false with
-/// <see cref="GatewayMeshDeploy.NoLink"/> as the reason means nothing was shipped, and the caller takes its other path.</summary>
+/// <see cref="GatewayMeshDeploy.NoLink"/> as the reason means nothing was shipped, and the caller takes its other path. <c>rid</c> is the
+/// runtime identifier the node said it runs.</summary>
 internal sealed record MeshDeployResponse(
     [property: JsonPropertyName("ok")] bool Ok,
     [property: JsonPropertyName("exit")] int Exit,
     [property: JsonPropertyName("reason")] string? Reason,
-    [property: JsonPropertyName("overLink")] bool OverLink);
+    [property: JsonPropertyName("overLink")] bool OverLink,
+    [property: JsonPropertyName("rid")] string? Rid = null);
 
 /// <summary>
 /// <c>orchestrator mesh deploy</c>'s way to this node's link manager (M.ORCH-T3798, docs/electron/mesh-transport.md section 9):
@@ -49,7 +52,7 @@ internal static class GatewayMeshDeploy
         var none = new DeployResult(false, 0, NoLink, OverLink: false);
         var member = roster()?.Members.FirstOrDefault(m => string.Equals(m.Machine, request.Node, StringComparison.OrdinalIgnoreCase));
         if (member is null || link(member.NodeId) is not { } peer) return none;
-        var manifest = await Task.Run(() => DeployChannel.Manifest(request.Folder!, request.App!, request.Commit!, request.Version), cancel).ConfigureAwait(false);
+        var manifest = await Task.Run(() => DeployChannel.Manifest(request.Folder!, request.App!, request.Commit!, request.Version, request.Rid), cancel).ConfigureAwait(false);
         return await DeployChannel.ShipOrFallbackAsync(channels, peer, request.Folder!, manifest, options, _ => Task.FromResult(none), cancel).ConfigureAwait(false);
     };
 
@@ -60,6 +63,7 @@ internal static class GatewayMeshDeploy
         if (request.App is not { } app || !MeshBuildReport.CoreApps.Contains(app, StringComparer.Ordinal)) return "app isn't a core app";
         if (request.Commit is not { } commit || !Sha.IsMatch(commit)) return "commit isn't a commit hash";
         if (request.Version < 0) return "version is negative";
+        if (request.Rid is { } rid && !DeployChannel.IsRid(rid)) return "rid isn't a runtime identifier";
         if (request.Folder is not { Length: > 0 } folder || !Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) return "folder isn't a build folder on this machine";
         return null;
     }
