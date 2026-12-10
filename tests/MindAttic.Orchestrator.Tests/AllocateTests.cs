@@ -455,6 +455,9 @@ public sealed class AllocateTests
             Assert.That((Allocate.StillOpen(repo, "A-T2"), Allocate.StillOpen(repo, "a-t1")), Is.EqualTo((false, true)));
 
             var settings = new OrchestratorSettings { WorktreeRoot = Path.Combine(dir, "wt") };
+            var (listed, _) = Allocate.Next(plan, settings, new JsonStore(Path.Combine(dir, "store-read")), ["A"], 1, claim: false, Now, _ => "main",
+                pilotRunning: _ => false);
+            Assert.That(listed.Select(h => h.Item.Id), Is.EqualTo(new[] { "A-T1" }), "without --claim the closed one isn't listed either (M.ORCH-T4676)");
             var (handed, why) = Allocate.Next(plan, settings, store, ["A"], 1, claim: true, Now, _ => "main", pilotRunning: _ => false);
             Assert.That(handed.Select(h => h.Item.Id), Is.EqualTo(new[] { "A-T1" }), "the closed one is passed over for the next");
             Assert.That(Directory.Exists(Path.Combine(dir, "wt")), Is.False, "no worktree for either (M.ORCH-T1122)");

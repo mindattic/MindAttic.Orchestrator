@@ -931,6 +931,12 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             var role = Roles.Of(item.Role);
             if (!roleModels.TryGetValue(role, out var roleModel)) roleModels[role] = roleModel = Roles.ModelOf(store.Db, role);
             var model = ModelChoice.For(item.Ticket, item.Repo, settings, role, roleModel);
+            // The plan's ticket list may be older than a `tickets ticket close` made a second ago: one closed since isn't
+            // handed out to be worked twice (M.ORCH-T489), nor listed as workable without --claim (M.ORCH-T4676).
+            if (!stillOpen(item.RepoPath, item.Id)) { closedSince++; continue; }
+            // Nor one given a 'requires' prerequisite that's still open since (M.ORCH-T2059): the plan's links come from the
+            // daemon's published snapshot, up to a tick and SnapshotFile.MaxAge behind a `tickets ticket link A requires B`.
+            if (openPrerequisites(item.RepoPath, item.Id).Count > 0) { blockedSince++; continue; }
             if (!claim)
             {
                 handed.Add(new Handout(item, null, null, model) { Role = role });
@@ -938,12 +944,6 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
                 committed += item.Estimate?.Fresh ?? 0;
                 continue;
             }
-            // The plan's ticket list may be older than a `tickets ticket close` made a second ago: one closed since isn't
-            // handed out to be worked twice (M.ORCH-T489).
-            if (!stillOpen(item.RepoPath, item.Id)) { closedSince++; continue; }
-            // Nor one given a 'requires' prerequisite that's still open since (M.ORCH-T2059): the plan's links come from the
-            // daemon's published snapshot, up to a tick and SnapshotFile.MaxAge behind a `tickets ticket link A requires B`.
-            if (openPrerequisites(item.RepoPath, item.Id).Count > 0) { blockedSince++; continue; }
             // Worked in the repo's own checkout on main (M.ORCH-T1122): no worktree, no branch.
             var tree = item.RepoPath;
             // The plan was read before the claim: another CLI's `next --claim` may have taken it since. The check and the
