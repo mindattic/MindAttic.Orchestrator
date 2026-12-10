@@ -57,7 +57,7 @@ public static class MeshInstallKey
         }
     }
 
-    /// <summary>Writes the private key, unsealed, to a new file whose ACL lets only this user read it; the caller deletes it
+    /// <summary>Writes the private key, unsealed, to a new file only this user can read; the caller deletes it
     /// when ssh is done. Null when this machine has no install key or it won't unseal (another user's).</summary>
     public static string? UnsealToTempFile()
     {
@@ -65,15 +65,9 @@ public static class MeshInstallKey
         var key = LoginTokens.Dpapi.Unprotect(File.ReadAllBytes(SealedKeyPath), Encoding.UTF8.GetBytes(Entropy));
         if (key is null) return null;
         var path = Path.Combine(Path.GetTempPath(), "mindattic-install-key-" + Guid.NewGuid().ToString("N"));
-        // ssh ignores a key any other account can read, and a mapped or shared temp folder (R:\Temp) grants Authenticated Users.
-        var security = new System.Security.AccessControl.FileSecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
-        security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
-            me.User!,
-            System.Security.AccessControl.FileSystemRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
-        using (var stream = System.IO.FileSystemAclExtensions.Create(new FileInfo(path), FileMode.CreateNew,
-            System.Security.AccessControl.FileSystemRights.FullControl, FileShare.None, 4096, FileOptions.None, security))
+        // ssh ignores a key any other account can read, and a mapped or shared temp folder (R:\Temp) grants Authenticated Users:
+        // a protected ACL on Windows, mode 0600 on Unix (M.ORCH-T3952).
+        using (var stream = MindAttic.Orchestrator.Platform.Files.UserOnlyFile.Create(path))
             stream.Write(key);
         return path;
     }

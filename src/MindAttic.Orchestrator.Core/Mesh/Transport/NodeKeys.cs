@@ -1,8 +1,7 @@
-using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Security.Principal;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Files;
 using MindAttic.Orchestrator.Platform.Secrets;
 
 namespace MindAttic.Orchestrator.Mesh.Transport;
@@ -50,17 +49,14 @@ public static class NodeKeys
     }
 
     /// <summary>Seals <paramref name="key"/>'s private half into <paramref name="file"/> with DPAPI and limits the file to the
-    /// current Windows user. The unsealed bytes are wiped before returning.</summary>
+    /// current user (an ACL on Windows, mode 0600 on Unix, M.ORCH-T3952). The unsealed bytes are wiped before returning.</summary>
     public static void Save(ECDsa key, string file, SecretScope scope = SecretScope.CurrentUser)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        UserOnlyFile.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
         var pkcs8 = key.ExportPkcs8PrivateKey();
         try
         {
-            var temp = file + ".tmp";
-            File.WriteAllBytes(temp, SecretStore.Protector.Protect(pkcs8, entropy, scope));
-            OnlyCurrentUser(temp);
-            File.Move(temp, file, overwrite: true);
+            UserOnlyFile.WriteAllBytes(file, SecretStore.Protector.Protect(pkcs8, entropy, scope));
         }
         finally { CryptographicOperations.ZeroMemory(pkcs8); }
     }
@@ -87,13 +83,5 @@ public static class NodeKeys
         }
         if (bits > 0) text.Append(alphabet[(buffer << (5 - bits)) & 31]);
         return text.ToString();
-    }
-
-    private static void OnlyCurrentUser(string file)
-    {
-        var security = new FileSecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        security.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.FullControl, AccessControlType.Allow));
-        new FileInfo(file).SetAccessControl(security);
     }
 }
