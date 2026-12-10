@@ -1,6 +1,7 @@
 import { EmptyState } from "@mindattic/electron-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { host } from "../host";
+import { CliTable } from "./CliTable";
 import { FlowGraph } from "./FlowGraph";
 import { flowLayout, type FlowHealthSlice } from "./flowLayout";
 import "./flow.css";
@@ -24,8 +25,9 @@ function usePageVisible(): boolean {
 }
 
 /**
- * The Flow area's graph (M.ORCH-T3967) over `flow.topology` and `flow.metrics`. The area isn't kept alive, so it is
- * subscribed to `flow.metrics` (and UiHost samples) only while the Flow tab shows.
+ * The Flow area's graph (M.ORCH-T3967) and its table of open CLIs (M.ORCH-T3981) over `flow.topology` and
+ * `flow.metrics`. The area isn't kept alive, so it is subscribed to `flow.metrics` (and UiHost samples) only while the
+ * Flow tab shows.
  */
 export function FlowArea() {
   const topology = host.useHostState("flow.topology");
@@ -50,15 +52,18 @@ export function FlowArea() {
   const layout = useMemo(() => flowLayout(topology, metrics, health, width), [topology, metrics, health, width]);
 
   return (
-    <div className="orch-flow__frame" ref={frame} data-testid="flow-graph">
-      {layout.columns.length === 0 ? (
-        <EmptyState
-          title={topology ? "Nothing to show" : "Connecting to the backend..."}
-          description={topology ? "No process reports any flow yet." : undefined}
-        />
-      ) : (
-        <FlowGraph layout={layout} animate={visible} />
-      )}
-    </div>
+    <>
+      <div className="orch-flow__frame" ref={frame} data-testid="flow-graph">
+        {layout.columns.length === 0 ? (
+          <EmptyState
+            title={topology ? "Nothing to show" : "Connecting to the backend..."}
+            description={topology ? "No process reports any flow yet." : undefined}
+          />
+        ) : (
+          <FlowGraph layout={layout} animate={visible} />
+        )}
+      </div>
+      <CliTable topology={topology} metrics={metrics} />
+    </>
   );
 }

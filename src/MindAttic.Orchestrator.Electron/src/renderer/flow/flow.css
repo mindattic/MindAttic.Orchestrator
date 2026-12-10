@@ -90,3 +90,23 @@
     animation: none;
   }
 }
+
+/* The open CLIs under the graph (M.ORCH-T3981). */
+.orch-flow__clis {
+  flex: 0 0 40%;
+  min-height: 160px;
+  border-top: 1px solid var(--ma-border);
+}
+
+.orch-flow__cli-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ma-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.orch-flow__cli-link:hover {
+  text-decoration: underline;
+}
