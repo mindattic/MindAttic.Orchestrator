@@ -49,6 +49,9 @@ internal sealed record GatewayOptions
           --mesh-deploy-max-mb <n>        largest build the deploy channel brings here, in MB, 16 to 65536 (default 4096)
           --mesh-deploy-timeout-minutes <n>  a build's install here may take, 5 to 240 (default 30)
           --mesh-forbid-tailscale on|off  this node uses no Tailscale address or name for the mesh (default off)
+          --mesh-db-tunnel-port <n>       the 127.0.0.1 port this node's SQL clients connect to, 0 for off (default 0)
+          --mesh-db-tunnel-host <machine> the machine that serves the db tunnel (default none)
+          --mesh-db-tunnel-target <n>     on that machine, its 127.0.0.1 SQL port, 0 for off (default 0)
           Mesh links run only on a node enrolled in the mesh (orchestrator mesh join).
         With neither --cert-path nor --cert-thumbprint it serves a self-signed dev certificate: clients pin its SHA-256.
         """;
@@ -156,6 +159,12 @@ internal sealed record GatewayOptions
 
     /// <summary>The daemon's <c>MeshForbidTailscale</c> (M.ORCH-T4439); the process holds it in <see cref="MeshOverlayChoice.ForbidTailscale"/>.</summary>
     public bool MeshForbidTailscale { get; init; }
+
+    /// <summary>The db tunnel (M.ORCH-T4512), the daemon's <c>MeshDbTunnel*</c> settings: the loopback port SQL clients here connect to,
+    /// the machine that serves it, and that machine's loopback SQL port; 0 or blank is off.</summary>
+    public int MeshDbTunnelPort { get; init; }
+    public string MeshDbTunnelHost { get; init; } = "";
+    public int MeshDbTunnelTarget { get; init; }
 
     // token's own.
     public string Scope { get; init; } = GatewayScopes.Interact;
@@ -284,6 +293,9 @@ internal sealed record GatewayOptions
                 case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;
                 case "--mesh-lan-discovery" when value is "on" or "off": o = o with { MeshLanDiscovery = value == "on" }; break;
                 case "--mesh-forbid-tailscale" when value is "on" or "off": o = o with { MeshForbidTailscale = value == "on" }; break;
+                case "--mesh-db-tunnel-port" when int.TryParse(value, out var tp) && tp is >= 0 and <= 65535: o = o with { MeshDbTunnelPort = tp }; break;
+                case "--mesh-db-tunnel-host": o = o with { MeshDbTunnelHost = value.Trim() }; break;
+                case "--mesh-db-tunnel-target" when int.TryParse(value, out var tt) && tt is >= 0 and <= 65535: o = o with { MeshDbTunnelTarget = tt }; break;
                 case "--mesh-lan-announce-seconds" when int.TryParse(value, out var la) && la is >= 1 and <= 3600: o = o with { MeshLanAnnounceSeconds = la }; break;
                 case "--mesh-punch-timeout-seconds" when int.TryParse(value, out var pt) && pt is >= 1 and <= 120: o = o with { MeshPunchTimeoutSeconds = pt }; break;
                 case "--mesh-direct-retry-seconds" when int.TryParse(value, out var dr) && dr is >= 5 and <= 3600: o = o with { MeshDirectRetrySeconds = dr }; break;

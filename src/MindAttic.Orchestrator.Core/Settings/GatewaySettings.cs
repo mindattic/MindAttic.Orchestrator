@@ -26,6 +26,15 @@ public sealed record GatewaySettings
     /// <c>--mesh-forbid-tailscale on</c> and holds it in <see cref="Term.MeshOverlayChoice.ForbidTailscale"/>.</summary>
     public bool MeshForbidTailscale { get; init; }
 
+    /// <summary>The loopback port this machine's SQL clients connect to for the db tunnel (M.ORCH-T4512), 0 for off.</summary>
+    public int MeshDbTunnelPort { get; init; }
+
+    /// <summary>The machine that serves the db tunnel, the one whose SQL Server listens on loopback; blank for none.</summary>
+    public string? MeshDbTunnelHost { get; init; }
+
+    /// <summary>On <see cref="MeshDbTunnelHost"/>, its loopback SQL port, the only one the tunnel reaches; 0 for off.</summary>
+    public int MeshDbTunnelTarget { get; init; }
+
     /// <summary>The addresses in <see cref="Bind"/>, trimmed, without blanks.</summary>
     public static IReadOnlyList<string> BindList(string? bind) =>
         (bind ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -129,6 +138,10 @@ public sealed record GatewaySettings
         if (UiFollowPollMs != DefaultUiFollowPollMs)
             args.AddRange(["--ui-follow-poll-ms", Math.Clamp(UiFollowPollMs, MinUiFollowPollMs, MaxUiFollowPollMs).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (MeshForbidTailscale) args.AddRange(["--mesh-forbid-tailscale", "on"]);
+        if (!string.IsNullOrWhiteSpace(MeshDbTunnelHost))
+            args.AddRange(["--mesh-db-tunnel-host", MeshDbTunnelHost.Trim(),
+                "--mesh-db-tunnel-port", Math.Clamp(MeshDbTunnelPort, 0, 65535).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--mesh-db-tunnel-target", Math.Clamp(MeshDbTunnelTarget, 0, 65535).ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         if (MeshLinks is { } l && l != Mesh.Transport.PeerLinkOptions.Default)
         {
             static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);

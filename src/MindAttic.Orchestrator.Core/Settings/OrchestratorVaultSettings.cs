@@ -3768,6 +3768,23 @@ public sealed class OrchestratorGatewayVaultSettings
         Help = "Off by default. On, this machine is to use no Tailscale address or name (100.64.0.0/10, fd7a:115c:a1e0::/48, *.ts.net) for the mesh; the gateway is told so when it starts.")]
     public bool MeshForbidTailscale { get; set; }
 
+    /// <summary>The db tunnel's loopback port here (M.ORCH-T4512); per node, like the rest of these.</summary>
+    [Setting("DB tunnel port", Group = "Gateway", Order = 2,
+        Help = "The port on 127.0.0.1 this machine's SQL clients connect to; the gateway tunnels each connection over the mesh to the DB tunnel host. 0 is off. Nothing listens beyond loopback.")]
+    [SettingRange(0, 65535)]
+    public int MeshDbTunnelPort { get; set; }
+
+    /// <summary>The machine that serves the db tunnel (M.ORCH-T4512).</summary>
+    [Setting("DB tunnel host", Group = "Gateway", Order = 2,
+        Help = "The mesh machine whose SQL Server listens on loopback and serves the DB tunnel to roster members. Blank is off.")]
+    public string? MeshDbTunnelHost { get; set; }
+
+    /// <summary>That machine's loopback SQL port (M.ORCH-T4512).</summary>
+    [Setting("DB tunnel target port", Group = "Gateway", Order = 2,
+        Help = "On the DB tunnel host, the port on 127.0.0.1 SQL Server listens on; the only port the tunnel reaches. 0 is off.")]
+    [SettingRange(0, 65535)]
+    public int MeshDbTunnelTarget { get; set; }
+
     /// <summary>The TCP port the gateway listens on.</summary>
     [Setting("Port", Group = "Gateway", Order = 3)]
     [SettingRange(1, 65535)]
@@ -3835,6 +3852,9 @@ public sealed class OrchestratorGatewayVaultSettings
         MeshOverlay = Term.MeshOverlayChoice.Normalize(g.MeshOverlay) ?? Term.MeshOverlayChoice.Default,
         MeshTransport = Term.MeshTransportChoice.Normalize(g.MeshTransport) ?? Term.MeshTransportChoice.Default,
         MeshForbidTailscale = g.MeshForbidTailscale,
+        MeshDbTunnelPort = g.MeshDbTunnelPort,
+        MeshDbTunnelHost = g.MeshDbTunnelHost,
+        MeshDbTunnelTarget = g.MeshDbTunnelTarget,
         Port = g.Port,
         CertPath = g.CertPath,
         CertThumbprint = g.CertThumbprint,
@@ -3856,6 +3876,9 @@ public sealed class OrchestratorGatewayVaultSettings
         MeshOverlay = Term.MeshOverlayChoice.Normalize(MeshOverlay) ?? g.MeshOverlay,
         MeshTransport = Term.MeshTransportChoice.Normalize(MeshTransport) ?? g.MeshTransport,
         MeshForbidTailscale = MeshForbidTailscale,
+        MeshDbTunnelPort = MeshDbTunnelPort,
+        MeshDbTunnelHost = string.IsNullOrWhiteSpace(MeshDbTunnelHost) ? null : MeshDbTunnelHost.Trim(),
+        MeshDbTunnelTarget = MeshDbTunnelTarget,
         Port = Port,
         CertPath = string.IsNullOrWhiteSpace(CertPath) ? null : CertPath,
         CertThumbprint = string.IsNullOrWhiteSpace(CertThumbprint) ? null : CertThumbprint,

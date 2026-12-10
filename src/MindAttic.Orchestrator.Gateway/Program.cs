@@ -110,6 +110,8 @@ try
     if (meshLinks is not null) capacity.Attach(meshLinks.Manager);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
+    // M.ORCH-T4512: SQL over the mesh: the host named serves db-tunnel to roster members; other nodes listen on loopback for it.
+    await using var dbTunnel = meshLinks is null ? null : GatewayDbTunnel.Start(meshLinks.Manager, options, log.Write);
     // M.ORCH-T4501: while a join code made here is live, joins posted for it to the rendezvous's mailbox are taken and run through the
     // same enrol step as POST /mesh/enrol; each still waits for orchestrator mesh approve.
     using var joinRendezvous = meshLinks is not null && options.MeshTraversal.RendezvousUri is { } joinUri
