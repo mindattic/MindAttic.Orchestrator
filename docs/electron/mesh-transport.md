@@ -482,6 +482,14 @@ by that mesh's roster. Each db-tunnel channel on such a link goes, through Core'
 127.0.0.1:`<port>` and nowhere else. The bytes are never read or logged. Members' Gateways set `MeshDbTunnelHost` to the
 rendezvous and `MeshDbTunnelPort` to the local port their connection string names.
 
+The rendezvous is no roster member, so a member's Gateway reaches it on a link of its own (M.ORCH-T4661): when
+`MeshDbTunnelHost`, read as a rendezvous address at `MeshRendezvousPort`, is the address `MeshRendezvous` names, the
+Gateway learns the rendezvous's NodeId from the certificate it proves on an ordinary HTTPS handshake, dials its
+`/mesh/link` with `WssPeerLink.DialAsync` as that NodeId, and runs `DbTunnel.Listen` on 127.0.0.1:`MeshDbTunnelPort` over
+it. The link is not added to the node's peer links; it is redialled with the mesh's backoff (`MeshLinkRetryMinMs` up to
+`MeshLinkRetryMaxSeconds`) whenever it drops, and the NodeId is learnt again after a failure. While it is down a SQL
+connection to the local port is closed at once.
+
 ## 10. Relation to MindAttic.Mesh and IMeshOverlay (M.ORCH-T3706)
 
 - **Different layers.** MindAttic.Mesh (M.ORCH-T3363) is an IP overlay: a VPN that gives each node an address in
