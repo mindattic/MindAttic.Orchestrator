@@ -479,3 +479,11 @@ the path): `identity` ("Developer ID Application: Name (TEAMID)"), `keyId`, `iss
 `privateKey` (the `.p8` contents). The Developer ID certificate and its private key must already be in a keychain the
 build user can use. Nothing secret is printed or put on a command line: the key goes through a 0600 temp file into a
 `notarytool` keychain profile and is deleted. Not yet run: no Apple credentials exist (M.ORCH-T4006 checks it on a Mac).
+
+## linux-check on linux-arm64 (M.ORCH-T4254)
+
+`tools/linux-check.ps1` and `tools/linux-check.sh` build and start the headless hosts on Linux (M.ORCH-T4252, M.ORCH-T4253). The runtime is a setting:
+
+- `-Rid linux-arm64` publishes every project self-contained for that runtime (`linux-x64`, the default, builds framework-dependent) and prints one `NATIVE <project> <package> no-linux-arm64-asset` line per restored NuGet package that ships native files for some runtime but none for arm64; they are listed under the table in `docs\linux-check-linux-arm64.md`. `-Plan -Rid linux-arm64` prints the plan.
+- `-Ssh <host>` (alias `-Remote`; `-SshUser` and `-SshPort` when your ssh config names none) packs that output and `linux-check.sh` with `tar`, copies them with `scp` to a `mktemp` folder under `/tmp` on the arm64 box (a Raspberry Pi), runs `--run --no-build` there with the same isolated HOME and XDG folders, loopback only, then copies `run.json` to `docs\linux-check-run-linux-arm64.json`, writes `docs\linux-check-run-linux-arm64.md`, and removes the remote folder. The box needs no .NET SDK; nothing is installed.
+- ssh and scp run with `BatchMode=yes` and your own ssh config, keys and agent: no password is asked, stored or put on a command line, and no key is printed. The remote refuses to run unless `uname -m` is aarch64 or arm64.

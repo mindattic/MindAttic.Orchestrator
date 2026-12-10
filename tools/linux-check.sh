@@ -2,14 +2,29 @@
 # Builds the Orchestrator's headless projects for linux-x64 and prints what builds (M.ORCH-T4252);
 # --run then starts each host in an isolated folder and records how far it gets (M.ORCH-T4253).
 # Run inside Linux (WSL Ubuntu) with the .NET SDK installed; tools/linux-check.ps1 runs it there.
-# Usage: linux-check.sh [--run|--plan] [repo-dir] [out-dir]   (out-dir holds each project's build and log; default /tmp/linux-check)
+# Usage: linux-check.sh [--run|--plan] [--rid <rid>] [--no-build] [repo-dir] [out-dir]   (out-dir holds each project's build and log; default /tmp/linux-check)
+# --rid linux-arm64 (M.ORCH-T4254) publishes self-contained for that runtime (linux-x64, the default, builds framework-dependent) and prints one
+# "NATIVE <project> <package> no-<rid>-asset" line per NuGet package that ships native files for some runtime but none for the target;
+# --no-build (for a box with no .NET SDK, e.g. an arm64 Pi) skips every build and runs the self-contained hosts already in out-dir.
 # Build mode prints one "RESULT <project> <ok|FAIL> <errors> <warnings>" line per project and exits 1 when any fails.
 # --run starts each host from the builds in out-dir (building a missing one first) and prints one
 # "HOST <name> <started|not-started> <up-seconds> <exit|running> <listening|-|no> <ok|FAIL|-> <class>" line per host, writes
 # out-dir/run/run.json, and exits 1 when any host failed; --plan lists the hosts and their checks.
 set -u
 mode=build
-case "${1:-}" in --run) mode=run; shift ;; --plan) mode=plan; shift ;; esac
+rid=linux-x64
+nobuild=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --run) mode=run; shift ;;
+        --plan) mode=plan; shift ;;
+        --rid) rid="${2:?--rid needs a runtime identifier}"; shift 2 ;;
+        --no-build) nobuild=1; shift ;;
+        *) break ;;
+    esac
+done
+selfc=0
+{ [ "$rid" != linux-x64 ] || [ "$nobuild" = 1 ]; } && selfc=1
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="${1:-$(cd "$here/.." && pwd)}"
 out="${2:-/tmp/linux-check}"
@@ -29,19 +44,39 @@ PLAN
 
 if [ "$mode" = plan ]; then hosts_plan; exit 0; fi
 
-command -v dotnet >/dev/null || { echo "dotnet is not installed in this Linux; install the .NET SDK first." >&2; exit 2; }
+[ "$nobuild" = 1 ] || command -v dotnet >/dev/null || { echo "dotnet is not installed in this Linux; install the .NET SDK first." >&2; exit 2; }
 mkdir -p "$out"
 
 build_one() {
     local p="$1" name="MindAttic.Orchestrator.$1" log="$out/$1.log" code errors warnings
-    dotnet build "$repo/src/$name/$name.csproj" -c Release -r linux-x64 --self-contained false \
-        -p:EnableWindowsTargeting=true -o "$out/$p" >"$log" 2>&1
+    if [ "$selfc" = 1 ]; then
+        dotnet publish "$repo/src/$name/$name.csproj" -c Release -r "$rid" --self-contained true \
+            -p:EnableWindowsTargeting=true -o "$out/$p" >"$log" 2>&1
+    else
+        dotnet build "$repo/src/$name/$name.csproj" -c Release -r "$rid" --self-contained false \
+            -p:EnableWindowsTargeting=true -o "$out/$p" >"$log" 2>&1
+    fi
     code=$?
     errors=$(grep -c ': error ' "$log")
     warnings=$(grep -c ': warning ' "$log")
     if [ "$code" -eq 0 ]; then state=ok; else state=FAIL; fi
     echo "RESULT $p $state $errors $warnings"
+    [ "$rid" != linux-x64 ] && native_findings "$p" "$repo/src/$name/obj/project.assets.json"
     return "$code"
+}
+
+# Lists each package the project restored that carries native files for some runtime but none for $rid.
+native_findings() {
+    local p="$1" assets="$2" lib pkg dir
+    [ -f "$assets" ] || return 0
+    local cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
+    for lib in $(grep -oE '^ {4}"[A-Za-z0-9._-]+/[0-9][^"]*": \{' "$assets" | sed -E 's/^ +"([^"]+)".*/\1/' | sort -u); do
+        pkg="${lib%%/*}"
+        dir="$cache/$(printf '%s' "$pkg" | tr 'A-Z' 'a-z')/${lib#*/}"
+        [ -d "$dir/runtimes" ] || continue
+        ls -d "$dir"/runtimes/*/native >/dev/null 2>&1 || continue
+        ls -d "$dir"/runtimes/"$rid"*/native >/dev/null 2>&1 || echo "NATIVE $p $pkg no-$rid-asset"
+    done
 }
 
 if [ "$mode" = build ]; then
@@ -107,6 +142,7 @@ record() { # name state up exit listening check error
 
 exe() { echo "$out/$1/MindAttic.Orchestrator.$1.dll"; }
 ensure_built() {
+    [ "$nobuild" = 1 ] && return 0
     [ -f "$(exe "$1")" ] || [ -f "$out/$1/orchestrator.dll" ] || build_one "$1" >/dev/null
 }
 
@@ -158,18 +194,25 @@ check_stays_up() { [ "$1" = probe ] && return 1; kill -0 "$2" 2>/dev/null || { C
 check_exits_zero() { [ "$1" = probe ] && return 1; kill -0 "$2" 2>/dev/null && { CHECK_NOTE="still running after the wait"; return 1; }; return 0; }
 
 ensure_built Gateway; ensure_built UiHost; ensure_built Cli; ensure_built TermHost; ensure_built Rendezvous
-cli="$out/Cli/orchestrator.dll"
+if [ "$selfc" = 1 ]; then
+    launch=()
+    cli="$out/Cli/orchestrator"
+    exe() { echo "$out/$1/MindAttic.Orchestrator.$1"; }
+else
+    launch=(dotnet)
+    cli="$out/Cli/orchestrator.dll"
+fi
 
-run_host UiHost no check_uihost dotnet "$(exe UiHost)"
+run_host UiHost no check_uihost "${launch[@]}" "$(exe UiHost)"
 GW_PORT=$(free_port)
-run_host Gateway no check_gateway dotnet "$(exe Gateway)" --bind 127.0.0.1 --port "$GW_PORT" --data-dir "$root/data/gateway"
-run_host Daemon no check_stays_up dotnet "$cli" daemon
-run_host TermHost yes check_exits_zero dotnet "$(exe TermHost)" --unlisted --id linuxcheck --linger 1 -- /bin/sh -c 'echo linux-check'
-run_host Rendezvous no check_stays_up dotnet "$(exe Rendezvous)" --bind 127.0.0.1 --port "$(free_port)" --echo-port "$(free_port)"
-run_host Cli yes check_exits_zero dotnet "$cli" --version
+run_host Gateway no check_gateway "${launch[@]}" "$(exe Gateway)" --bind 127.0.0.1 --port "$GW_PORT" --data-dir "$root/data/gateway"
+run_host Daemon no check_stays_up "${launch[@]}" "$cli" daemon
+run_host TermHost yes check_exits_zero "${launch[@]}" "$(exe TermHost)" --unlisted --id linuxcheck --linger 1 -- /bin/sh -c 'echo linux-check'
+run_host Rendezvous no check_stays_up "${launch[@]}" "$(exe Rendezvous)" --bind 127.0.0.1 --port "$(free_port)" --echo-port "$(free_port)"
+run_host Cli yes check_exits_zero "${launch[@]}" "$cli" --version
 
 {
-    printf '{"checkedAt":"%s","host":"linux-x64","waitSeconds":%s,"hosts":[' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$wait_s"
+    printf '{"checkedAt":"%s","host":"%s","arch":"%s","waitSeconds":%s,"hosts":[' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rid" "$(uname -m)" "$wait_s"
     first=1; for r in "${results[@]}"; do [ $first = 1 ] || printf ','; first=0; printf '%s' "$r"; done
     printf ']}\n'
 } >"$root/run.json"
