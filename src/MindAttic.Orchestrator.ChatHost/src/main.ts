@@ -93,8 +93,21 @@ function parse<S extends z.ZodType>(schema: S, params: unknown): z.infer<S> {
   return parsed.data;
 }
 
-host.mapMethod("chat.create", (params) => chats.create(parse(chatCreateParams, params)));
-host.mapMethod("chat.send", (params) => chats.send(parse(chatSendParams, params)));
+// Once chathost.drain has found no turn running it refuses anything that would start one (M.ORCH-T4739): the check and the
+// refusal share Node's one thread, so no chat.send can slip in between the drained answer and the shutdown on the next tick.
+let draining = false;
+function refuseWhileDraining(): void {
+  if (draining || stopping) throw new BridgeError("refused", "ChatHost is restarting for an update; send again in a moment.");
+}
+
+host.mapMethod("chat.create", (params) => {
+  refuseWhileDraining();
+  return chats.create(parse(chatCreateParams, params));
+});
+host.mapMethod("chat.send", (params) => {
+  refuseWhileDraining();
+  return chats.send(parse(chatSendParams, params));
+});
 host.mapMethod("chat.dequeue", (params) => {
   chats.dequeue(parse(chatDequeueParams, params));
   return {};
@@ -133,6 +146,7 @@ host.mapMethod("chat.rename", (params) => {
   return {};
 });
 host.mapMethod("chat.reopen", async (params) => {
+  refuseWhileDraining();
   await chats.reopen(parse(chatReopenParams, params));
   return {};
 });
@@ -148,9 +162,10 @@ const drainPollMs = 500;
 host.mapMethod("chathost.drain", async (params, { signal }): Promise<ChatHostDrained> => {
   const deadline = Date.now() + parse(chatHostDrainParams, params).timeoutMs;
   for (;;) {
-    if (stopping) return { drained: true };
+    if (stopping || draining) return { drained: true };
     const { turnsRunning, heldMessages } = chats.flow();
     if (turnsRunning === 0 && heldMessages === 0) {
+      draining = true;
       log.info("ChatHost drained for a redeploy");
       setImmediate(() => {
         stop("drained");
