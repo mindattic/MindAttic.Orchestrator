@@ -7,6 +7,10 @@ namespace MindAttic.Orchestrator.Platform.Services;
 /// </summary>
 public interface IServiceInstaller
 {
+    /// <summary>How <see cref="LogonStart"/> reads back a start of <paramref name="exe"/> with <paramref name="args"/>, to tell
+    /// whether the one installed is already right.</summary>
+    string CommandLine(string exe, IReadOnlyList<string> args);
+
     /// <summary>The command line <paramref name="name"/> starts at logon now, or null when there is none.</summary>
     string? LogonStart(string name);
 
@@ -34,12 +38,13 @@ public static class ServiceInstaller
     /// <summary>The installer for this OS. <see cref="Platform.Supports{T}"/> says whether there is one yet.</summary>
     public static IServiceInstaller Current => Platform.Get<IServiceInstaller>();
 
-    /// <summary>Whether this OS has an installer yet (macOS and Linux get theirs in M.ORCH-T3971 and M.ORCH-T3972).</summary>
+    /// <summary>Whether this OS has an installer yet (macOS gets its own in M.ORCH-T3971).</summary>
     public static bool Available => Platform.Supports<IServiceInstaller>();
 
     internal static void RegisterDefaults()
     {
         if (OperatingSystem.IsWindows()) Platform.Register<IServiceInstaller>(OsKind.Windows, CreateWindows);
+        Platform.Register<IServiceInstaller>(OsKind.Linux, () => new LinuxSystemd());
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]

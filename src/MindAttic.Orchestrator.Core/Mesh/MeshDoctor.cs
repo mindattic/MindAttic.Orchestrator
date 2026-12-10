@@ -75,6 +75,9 @@ public static partial class MeshDoctor
         /// <summary>The OS resolver's IPv4 addresses for a name (none when it can't resolve it).</summary>
         public Func<string, IReadOnlyList<string>> Resolve { get; init; } = ResolveIpv4;
         public bool IsWindows { get; init; } = OperatingSystem.IsWindows();
+        public bool IsLinux { get; init; } = OperatingSystem.IsLinux();
+        /// <summary>Whether this user's systemd units run with nobody logged in (M.ORCH-T3972); null when loginctl can't say.</summary>
+        public Func<bool?> Linger { get; init; } = () => new MindAttic.Orchestrator.Platform.Services.LinuxSystemd().LingerEnabled();
         public Func<bool> SqlListens1433 { get; init; } = Listens1433;
         public Func<bool> TailscaleAdapterExists { get; init; } = () =>
             NetworkInterface.GetAllNetworkInterfaces().Any(n => string.Equals(n.Name, TailscaleAdapter, StringComparison.OrdinalIgnoreCase));
@@ -162,6 +165,7 @@ public static partial class MeshDoctor
             : Firewall(p.SqlListens1433(), p.TailscaleAdapterExists(), p.FirewallRules())));
 
         checks.Add(Guard("clock", () => Clock(p.ClockSkew(config), settings.MeshClockOffsetAlertSeconds)));
+        if (p.IsLinux) checks.Add(Guard("linger", () => Linger(p.Linger())));
         try
         {
             checks.AddRange(MeshUiLatency.Summarize(p.UiLatency()).Select(UiLatency));
@@ -174,6 +178,15 @@ public static partial class MeshDoctor
     }
 
     /// <summary>0 when every check is ok, 1 when any warns, 2 when any fails.</summary>
+    /// <summary>A headless Linux node runs the Daemon and Gateway as systemd user units, which stop at logout unless lingering is on
+    /// (M.ORCH-T3972).</summary>
+    internal static Check Linger(bool? on) => on switch
+    {
+        true => new("linger", Verdict.Ok, "Lingering is on: the Daemon and Gateway units run with nobody logged in."),
+        false => new("linger", Verdict.Warn, "Lingering is off: the Daemon and Gateway stop when this user logs out.", "Run: sudo loginctl enable-linger $USER"),
+        null => new("linger", Verdict.Warn, "Couldn't ask loginctl whether lingering is on.", "Check systemd-logind runs, then: loginctl show-user $USER -p Linger"),
+    };
+
     public static int ExitCode(IEnumerable<Check> checks) => checks.Select(c => (int)c.Verdict).DefaultIfEmpty(0).Max();
 
     /// <summary>The <c>no-tailscale</c> check from this machine's probes: its gateway's links and Flow edges, its peer remotes and

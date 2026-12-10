@@ -413,7 +413,7 @@ public sealed class Installer
             services.RemoveLogonStart(LogonValueName);
             return "left the daemon's logon start to Scheduler";
         }
-        var wanted = WindowsScheduledTasks.CommandLine(exe, [DaemonArg]);
+        var wanted = services.CommandLine(exe, [DaemonArg]);
         if (string.Equals(current, wanted, StringComparison.OrdinalIgnoreCase)) return null;
         services.SetLogonStart(LogonValueName, exe, [DaemonArg]);
         return "starts the daemon at logon (no Scheduler job)";

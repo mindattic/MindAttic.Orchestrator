@@ -45,6 +45,8 @@ public sealed class WindowsScheduledTasks(Func<string, IReadOnlyList<string>, in
     public void DeleteJob(string name) => run("schtasks", DeleteArgs(name));
 
     /// <summary>The Run value's text: the exe quoted, then the arguments (<c>"C:\x\daemon.exe" --daemon</c>).</summary>
+    string IServiceInstaller.CommandLine(string exe, IReadOnlyList<string> args) => CommandLine(exe, args);
+
     public static string CommandLine(string exe, IReadOnlyList<string> args) =>
         args.Count == 0 ? $"\"{exe}\"" : $"\"{exe}\" {string.Join(' ', args)}";
 
