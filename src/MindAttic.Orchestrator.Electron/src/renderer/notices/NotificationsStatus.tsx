@@ -6,6 +6,7 @@ import {
   notificationSnapshot,
   notify,
   recordNotification,
+  subscribeNotifications,
 } from "@mindattic/electron-react/rich";
 import { useEffect, useRef } from "react";
 import { deepLinkUrl } from "../../shared/deeplink";
@@ -44,6 +45,9 @@ function saveShared(known: ReadonlyMap<string, string>): void {
  * The bell's history follows UiHost's shared notifications slice (M.ORCH-T4605), so Electron, Tauri, the WPF shell and the
  * MAUI app show the same unread toasts however long each has been open: every alive shared toast is recorded once (by its
  * id, so the toast() of the same event updates that entry), and one opened or dismissed in any frontend is marked read here.
+ * Every other unread entry is marked read too, whenever the slice or the history changes (M.ORCH-T4656): one saved from an
+ * earlier run, a toast whose shared row went while this window was closed, an in-app stand-in for a desktop notification.
+ * Otherwise each window's bell counts what it alone has seen, and four frontends on one UiHost show four different counts.
  */
 function useSharedToastHistory(): void {
   const slice = host.useHostState("notifications");
@@ -56,7 +60,6 @@ function useSharedToastHistory(): void {
       map,
       slice.toasts.map((t) => t.id),
     );
-    if (add.length === 0 && read.length === 0) return;
     for (const item of slice.toasts) {
       if (!add.includes(item.id)) continue;
       const time = Date.parse(item.row.at);
@@ -77,8 +80,25 @@ function useSharedToastHistory(): void {
       if (entry) markNotificationRead(entry);
       map.delete(id);
     }
-    saveShared(map);
+    if (add.length > 0 || read.length > 0) saveShared(map);
+    settleUnread(map);
   }, [slice]);
+  // Entries restored from the last run arrive after the first slice, so settle again whenever the history changes.
+  useEffect(
+    () =>
+      subscribeNotifications(() => {
+        if (known.current) settleUnread(known.current);
+      }),
+    [],
+  );
+}
+
+/** Marks read every unread history entry that isn't one of the shared toasts still alive (`alive`: toast id to entry id). */
+function settleUnread(alive: ReadonlyMap<string, string>): void {
+  const keep = new Set(alive.values());
+  for (const entry of notificationSnapshot().entries) {
+    if (!entry.read && !keep.has(entry.id)) markNotificationRead(entry.id);
+  }
 }
 
 /** Every `event.toast` as a kit toast (and so in the notification history); Open and Dismiss delete its shared row. */
