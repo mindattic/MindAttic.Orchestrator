@@ -57,6 +57,10 @@ public sealed class WallModel
     /// <summary>The wall slice.</summary>
     public UiSliceValue<WallSlice> Source { get; } = new(OrchestratorStatePaths.Wall, new([]));
 
+    /// <summary>Reads a watched tab that is a chat rather than a terminal (M.ORCH-T4073); the host that talks to ChatHost sets
+    /// it, and without it only terminal tabs get tiles.</summary>
+    public WallChats? Chats { get; set; }
+
     /// <summary>How this process names itself to a host it asks for its screen (the host logs it).</summary>
     public static string ViewerId => TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"wall-{Environment.ProcessId}"));
 
@@ -150,7 +154,7 @@ public sealed class WallModel
         TermScreenText? screen = null;
         try
         {
-            screen = await read(id, ct).ConfigureAwait(false);
+            screen = await read(id, ct).ConfigureAwait(false) ?? (Chats is { } chats ? await chats.ReadAsync(id, ct).ConfigureAwait(false) : null);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
         {

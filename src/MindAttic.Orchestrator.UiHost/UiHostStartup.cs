@@ -78,7 +78,13 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.Orchestrator.Ui.Dashboard.Presence.BroadcastPause.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => ProjectsModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => LayoutModel.For(services.GetRequiredService<DashboardModel>()).Source);
-        builder.Services.AddSingleton<IUiSliceSource>(services => WallModel.For(services.GetRequiredService<DashboardModel>()).Source);
+        builder.Services.AddSingleton<IUiSliceSource>(services =>
+        {
+            var wall = WallModel.For(services.GetRequiredService<DashboardModel>());
+            wall.Chats = new WallChats(services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>(),
+                services.GetRequiredService<Chats.ChatHostLink>().HistoryAsync);
+            return wall.Source;
+        });
         builder.Services.AddSingleton<IUiSliceSource>(services => AuditRunModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => PreferencesModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => WelcomeCommands.For(services.GetRequiredService<DashboardModel>()).Source);

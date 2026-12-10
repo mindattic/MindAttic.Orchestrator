@@ -47,6 +47,14 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
         return result?["messageId"]?.GetValue<string>() ?? "";
     }
 
+    /// <summary>ChatHost's <c>chat.history</c> answer for the chat's newest <paramref name="limit"/> transcript records.</summary>
+    /// <exception cref="InvalidOperationException">ChatHost isn't connected.</exception>
+    public Task<JsonNode?> HistoryAsync(string chatId, int limit, CancellationToken cancel = default)
+    {
+        var connection = current ?? throw new InvalidOperationException("ChatHost isn't connected.");
+        return connection.CallAsync("chat.history", new JsonObject { ["chatId"] = chatId, ["limit"] = limit }, cancel);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var wait = TimeSpan.Zero;
