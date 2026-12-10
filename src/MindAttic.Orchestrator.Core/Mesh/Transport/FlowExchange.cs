@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MindAttic.Orchestrator.Ui.Dashboard.Flow;
@@ -80,6 +81,12 @@ public sealed class FlowExchange(FlowBook book, Action<string>? log = null) : ID
     public const string Route = "/mesh/flow";
 
     private readonly CancellationTokenSource stop = new();
+    private readonly ConcurrentDictionary<string, DateTime> answered = new(StringComparer.Ordinal);
+
+    /// <summary>Whether <paramref name="peerNodeId"/>'s link answered a pull with its summary within <see cref="FlowBook.MarkWindow"/>
+    /// of <paramref name="nowUtc"/>: <see cref="FlowTailscalePull"/> (M.ORCH-T4714) pulls over Tailscale only when it didn't.</summary>
+    public bool LinkAnswered(string peerNodeId, DateTime nowUtc) =>
+        answered.TryGetValue(peerNodeId, out var at) && (nowUtc - at).Duration() <= FlowBook.MarkWindow;
 
     /// <summary><see cref="PeerRpc.Flow"/>'s answer: <paramref name="book"/>'s own summary as sent at <paramref name="nowUtc"/>, or
     /// null when it has none. <paramref name="watch"/>, the caller watches the metrics, is marked in the book first.</summary>
@@ -101,8 +108,13 @@ public sealed class FlowExchange(FlowBook book, Action<string>? log = null) : ID
     public async Task<FlowSummary?> PullAsync(ChannelRegistry channels, IPeerLink link, CancellationToken cancel = default)
     {
         var result = await PeerRpc.CallAsync(channels, link, PeerRpc.Flow, new JsonObject { ["watch"] = book.Watching(DateTime.UtcNow) }, cancel);
-        if (result?.Deserialize<FlowSummary>(CapacityBook.Json) is not { V: FlowSummary.Version } summary || summary.NodeId != link.PeerNodeId) return null;
+        if (result?.Deserialize<FlowSummary>(CapacityBook.Json) is not { V: FlowSummary.Version } summary || summary.NodeId != link.PeerNodeId)
+        {
+            answered.TryRemove(link.PeerNodeId, out _);
+            return null;
+        }
         book.Keep(link.PeerNodeId, summary, DateTime.UtcNow);
+        answered[link.PeerNodeId] = DateTime.UtcNow;
         return summary;
     }
 
@@ -111,7 +123,11 @@ public sealed class FlowExchange(FlowBook book, Action<string>? log = null) : ID
     public void Attach(PeerConnectionManager manager)
     {
         manager.LinkUp += link => _ = TryPullAsync(manager.Channels, link);
-        manager.LinkDown += (link, _) => Try(() => book.Forget(link.PeerNodeId));
+        manager.LinkDown += (link, reason) =>
+        {
+            answered.TryRemove(link.PeerNodeId, out _);
+            Try(() => book.Forget(link.PeerNodeId));
+        };
         _ = RefreshAsync(manager, stop.Token);
     }
 
@@ -134,9 +150,13 @@ public sealed class FlowExchange(FlowBook book, Action<string>? log = null) : ID
     private async Task TryPullAsync(ChannelRegistry channels, IPeerLink link)
     {
         try { await PullAsync(channels, link, stop.Token); }
-        catch (ChannelRefusedException) { }
-        catch (PeerRpcException e) when (e.Code == PeerRpc.MethodNotFound) { }
-        catch (Exception e) when (e is not OperationCanceledException) { log?.Invoke($"flow summary from {Short(link.PeerNodeId)} failed: {e.Message}"); }
+        catch (ChannelRefusedException) { answered.TryRemove(link.PeerNodeId, out _); }
+        catch (PeerRpcException e) when (e.Code == PeerRpc.MethodNotFound) { answered.TryRemove(link.PeerNodeId, out _); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            answered.TryRemove(link.PeerNodeId, out _);
+            log?.Invoke($"flow summary from {Short(link.PeerNodeId)} failed: {e.Message}");
+        }
     }
 
     private void Try(Action action)

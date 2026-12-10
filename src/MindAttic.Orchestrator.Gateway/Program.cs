@@ -111,6 +111,12 @@ try
     // M.ORCH-T4704: each linked peer's Flow summary, pulled over its rpc channel, for the Flow tab's mesh view.
     using var flow = new MindAttic.Orchestrator.Mesh.Transport.FlowExchange(MindAttic.Orchestrator.Mesh.Transport.FlowBook.Default, log.Write);
     if (meshLinks is not null) flow.Attach(meshLinks.Manager);
+    // M.ORCH-T4714: the roster peers those links don't bring, pulled over Tailscale as mesh.transport orders it.
+    var flowRoster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
+    var flowSettings = new MindAttic.Orchestrator.Settings.JsonStore();
+    using var flowTailscale = new MindAttic.Orchestrator.Mesh.Transport.FlowTailscalePull(MindAttic.Orchestrator.Mesh.Transport.FlowBook.Default, flow,
+        () => flowSettings.TryLoadSettings(out var s) ? s : null, () => flowRoster.Roster, nodeId => meshLinks?.Manager.Link(nodeId) is not null, log: log.Write);
+    flowTailscale.Start();
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
     // M.ORCH-T4512: SQL over the mesh: the host named serves db-tunnel to roster members; other nodes listen on loopback for it.
