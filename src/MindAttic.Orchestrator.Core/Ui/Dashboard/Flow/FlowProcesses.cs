@@ -56,7 +56,7 @@ public sealed record FlowProcesses(IReadOnlyList<string> Nodes, IReadOnlyList<Fl
     }
 
     /// <summary>The pid in discovery file <paramref name="name"/>; null when there is no such file or it can't be read.</summary>
-    private static int? DiscoveryPid(string name)
+    public static int? DiscoveryPid(string name)
     {
         try
         {

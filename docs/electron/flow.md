@@ -176,7 +176,7 @@ id (a `mesh` edge's) standing for that machine, `m:<nodeId>`. The topology is pu
 or drops an edge. The sampler's timer ticks every `FlowSampleMs` but samples only while a `/ui` session is subscribed to
 `flow.metrics`; with none the slice keeps its last value. A metrics row has no per-minute error rate (it carries the
 errors since the edge was first counted) and its `queue` is null, since no edge's owner reports one. Nodes carry no RAM or
-CPU. `flow.health` is declared in the contract (M.ORCH-T4702: `status`, and `nodes`, `edges` and `logins` of `{ grade, reason }`) and the Flow graph colours by it, every box and line neutral until UiHost publishes it.
+CPU. `flow.health` is declared in the contract (M.ORCH-T4702: `status`, and `nodes`, `edges` and `logins` of `{ grade, reason }`) and the Flow graph colours by it. UiHost publishes it (M.ORCH-T4715, `Core/Ui/Dashboard/Flow/FlowHealthModel.cs`): `FlowHealth.Grade` of the current `flow.topology` and `flow.metrics`, this machine's memory guard level, each login's 5-hour and weekly use against its cutoffs (the `logins` and `charts` slices), ChatHost's running turns, the stale peers and this UiHost and its ChatHost as expected hosts, on the `Flow*` settings' lines; graded again on each topology or metrics change and once per `FlowSampleMs`, since a restart, a stall and a silent chat grade by time, and published only when a grade or a reason changes.
 
 The processes UiHost counts no edge to are in the topology too (M.ORCH-T4428, `Core/Ui/Dashboard/Flow/FlowProcesses.cs`):
 `uihost` and `chathost` when the pid in their discovery file runs, `gateway` when the pid in `gateway.json` runs, `daemon`

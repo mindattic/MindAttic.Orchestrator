@@ -129,6 +129,16 @@ public static class UiHostStartup
         builder.Services.AddHostedService(services => new FlowSummaryWriter(services.GetRequiredService<FlowTopologyModel>(),
             services.GetRequiredService<FlowMetricsModel>(), Registry(services), FlowNodeId(), FlowBook.Default,
             services.GetRequiredService<FlowPeerWatch>()));
+        builder.Services.AddSingleton(services =>
+        {
+            var store = services.GetRequiredService<JsonStore>();
+            var health = new FlowHealthModel(() => FlowHealthInputsOf(services),
+                () => FlowHealthLimits.Of(store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()));
+            health.Follow(services.GetRequiredService<FlowTopologyModel>(), services.GetRequiredService<FlowMetricsModel>(),
+                Registry(services).Options.RateWindow);
+            return health;
+        });
+        builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<FlowHealthModel>());
         builder.Services.AddHostedService<SliceAdapter>();
         builder.Services.AddSingleton(services => new ChatHostFlow(Registry(services), HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName));
         builder.AddContract<IOrchestratorMethods, OrchestratorMethods>();
@@ -137,6 +147,49 @@ public static class UiHostStartup
 
     /// <summary>This node's id as the Flow slices name it: the mesh's, else the machine name.</summary>
     private static string FlowNodeId() => HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName;
+
+    private static readonly DateTimeOffset UiHostStarted = new(System.Diagnostics.Process.GetCurrentProcess().StartTime);
+
+    /// <summary>What flow.health grades (M.ORCH-T4715): the Flow slices, this machine's memory level, each login's use against
+    /// its cutoffs, ChatHost's running turns, the stale peers, and this UiHost and its ChatHost as expected hosts.</summary>
+    private static FlowHealthInputs FlowHealthInputsOf(IServiceProvider services)
+    {
+        var node = FlowNodeId();
+        var now = DateTimeOffset.UtcNow;
+        var cards = services.GetRequiredService<DashboardModel>().Logins;
+        var charts = cards.Charts.GroupBy(c => c.Email, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var logins = cards.Logins
+            .Where(c => charts.ContainsKey(c.Email))
+            .Select(c => new FlowLoginUse(c.Email, c.FiveHour.Used ?? 0, charts[c.Email].FiveHourCutoffPercent,
+                c.Weekly.Used ?? 0, charts[c.Email].WeeklyCutoffPercent))
+            .ToList();
+        var memory = new Dictionary<string, MindAttic.Orchestrator.Activity.MemoryLevel>(StringComparer.Ordinal);
+        if (MindAttic.Orchestrator.Activity.MemoryGuard.Shared.Last is { } last) memory[$"m:{node}"] = last.Level;
+        return new FlowHealthInputs(
+            services.GetRequiredService<FlowTopologyModel>().Current,
+            services.GetRequiredService<FlowMetricsModel>().Current,
+            [new FlowExpectedHost($"p:{node}:uihost", UiHostStarted), new FlowExpectedHost($"p:{node}:chathost", Started(FlowProcesses.DiscoveryPid("chathost.json")))],
+            memory,
+            logins,
+            services.GetRequiredService<ChatHostFlow>().Latest?.TurnsRunning,
+            now,
+            FlowPeers.Stale(FlowBook.Default.Peers(), now.UtcDateTime));
+    }
+
+    /// <summary>When process <paramref name="pid"/> started; null when there is no pid or it no longer runs.</summary>
+    private static DateTimeOffset? Started(int? pid)
+    {
+        if (pid is not { } id) return null;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(id);
+            return process.HasExited ? null : new DateTimeOffset(process.StartTime);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The registry the Flow slices read: a registered one, else this process's, as <see cref="UiSessionFlow"/> takes it.</summary>
     private static FlowRegistry Registry(IServiceProvider services) => services.GetService<FlowRegistry>() ?? FlowRegistry.Process;
