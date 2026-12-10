@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Setup;
 
@@ -150,7 +151,7 @@ public sealed partial class SingleInstance : IDisposable
         if (bytes.Length > MaxHandOffBytes) return false;
         try
         {
-            using var pipe = new NamedPipeClientStream(".", pipeNamed ? name : PipeName(name), PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeNamed ? name : PipeName(name)), PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(PipeConnectTimeout);
             pipe.Write(bytes);
             pipe.Flush();
@@ -165,7 +166,7 @@ public sealed partial class SingleInstance : IDisposable
         {
             try
             {
-                await using var server = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte,
+                await using var server = new NamedPipeServerStream(IpcPipes.Name(pipeName), PipeDirection.In, 1, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(ct);
                 using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);

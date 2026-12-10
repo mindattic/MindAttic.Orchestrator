@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -437,7 +438,7 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
                   kind = {{Ps(Status.StatusInbox.UsageWritten)}}; v = 1; at = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'); pid = $PID
                   payload = [ordered]@{ path = $file; email = {{Ps(account.Email)}} }
                 } | ConvertTo-Json -Depth 3 -Compress
-                $pipe = New-Object IO.Pipes.NamedPipeClientStream('.', {{Ps(Status.StatusStream.InboxPipeName)}}, [IO.Pipes.PipeDirection]::Out)
+                $pipe = New-Object IO.Pipes.NamedPipeClientStream('.', {{Ps(IpcPipes.Name(Status.StatusStream.InboxPipeName))}}, [IO.Pipes.PipeDirection]::Out)
                 try {
                   $pipe.Connect(50)
                   $bytes = (New-Object Text.UTF8Encoding($false)).GetBytes($line + "`n")

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using MindAttic.Orchestrator.Budget;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Status;
 
@@ -421,7 +422,7 @@ public sealed class StatusStreamServer : IDisposable
                 // The first instance claims the name, so a second daemon (an `orchestrator daemon` beside the logon one) doesn't
                 // split the dashboards between two streams; it serves once the first is gone.
                 var first = Interlocked.CompareExchange(ref instances, 0, 0) == 0 ? PipeOptions.FirstPipeInstance : PipeOptions.None;
-                pipe = new NamedPipeServerStream(PipeName, PipeDirection.Out, NamedPipeServerStream.MaxAllowedServerInstances,
+                pipe = new NamedPipeServerStream(IpcPipes.Name(PipeName), PipeDirection.Out, NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | first);
                 Interlocked.Increment(ref instances);
                 warned = false;
@@ -585,7 +586,7 @@ public static class StatusStreamClient
             var up = false;
             try
             {
-                using var pipe = new NamedPipeClientStream(".", pipeName ?? StatusStream.PipeName, PipeDirection.In, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? StatusStream.PipeName), PipeDirection.In, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.ConnectAsync(2000, ct).ConfigureAwait(false);
                 up = true;
                 wait = TimeSpan.FromSeconds(1);

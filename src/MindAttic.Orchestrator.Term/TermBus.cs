@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Term;
 
@@ -161,7 +162,7 @@ public static class TermBus
     {
         try
         {
-            using var pipe = new NamedPipeClientStream(".", pipeName ?? InboxPipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? InboxPipeName), PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(timeoutMs);
             pipe.Write(Encoding.UTF8.GetBytes(envelope + "\n"));
             pipe.Flush();

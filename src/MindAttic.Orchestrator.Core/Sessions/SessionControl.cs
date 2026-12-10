@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -199,7 +200,7 @@ public sealed class SessionControl(OrchestratorOptions options)
         var payload = submit ? text.TrimEnd('\r', '\n') + "\n" : text;
         try
         {
-            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+            using var client = new NamedPipeClientStream(".", IpcPipes.Name(pipeName), PipeDirection.Out, PipeOptions.Asynchronous);
             await client.ConnectAsync(1000, ct).ConfigureAwait(false);
             await client.WriteAsync(Encoding.UTF8.GetBytes(payload), ct).ConfigureAwait(false);
             await client.FlushAsync(ct).ConfigureAwait(false);

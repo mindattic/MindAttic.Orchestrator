@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Text;
 using MindAttic.Orchestrator.Flow;
 using System.Text.Json;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Status;
 
@@ -87,7 +88,7 @@ public sealed class StatusInbox : IDisposable
                 lock (creating)
                 {
                     var first = instances == 0 ? PipeOptions.FirstPipeInstance : PipeOptions.None;
-                    pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
+                    pipe = new NamedPipeServerStream(IpcPipes.Name(PipeName), PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
                         PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | first);
                     instances++;
                     counted = true;
@@ -143,7 +144,7 @@ public sealed class StatusInbox : IDisposable
         flow ??= AppBusFlow.Counter;
         try
         {
-            using var pipe = new NamedPipeClientStream(".", pipeName ?? StatusStream.InboxPipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? StatusStream.InboxPipeName), PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(timeoutMs);
             var bytes = Encoding.UTF8.GetBytes(StatusStream.Serialize(envelope) + "\n");
             pipe.Write(bytes);

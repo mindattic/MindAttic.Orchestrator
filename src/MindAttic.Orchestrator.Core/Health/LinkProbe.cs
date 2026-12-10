@@ -6,6 +6,7 @@ using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.Tickets;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Health;
 
@@ -250,7 +251,7 @@ public sealed class LinkProbe
         limit.CancelAfter(timeout);
         try
         {
-            using var pipe = new NamedPipeClientStream(".", pipeName ?? StatusStream.PipeName, PipeDirection.In,
+            using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? StatusStream.PipeName), PipeDirection.In,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             try { await pipe.ConnectAsync(limit.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new(null, "the daemon isn't listening"); }

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 using MindAttic.Orchestrator.Term;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Gateway;
 
@@ -290,7 +291,7 @@ internal sealed class MemberAwarePipeConnector(IPipeConnector inner, TermMemberH
     public async Task<Stream> ConnectAsync(TermSessionRecord session, CancellationToken ct)
     {
         if (ledger.Of(session) is not { } host) return await inner.ConnectAsync(session, ct).ConfigureAwait(false);
-        var pipe = new NamedPipeClientStream(".", host.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+        var pipe = new NamedPipeClientStream(".", IpcPipes.Name(host.Pipe), PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

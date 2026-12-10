@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MindAttic.Orchestrator.Platform.Ipc;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -291,7 +292,7 @@ public static class PaneBroker
     public static bool TrySend(PaneRequest request, out string? error, string? pipeName = null, int connectMs = 1000)
     {
         error = null;
-        using var pipe = new NamedPipeClientStream(".", pipeName ?? PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+        using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? PipeName), PipeDirection.InOut, PipeOptions.CurrentUserOnly);
         try { pipe.Connect(connectMs); }
         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException) { return false; }
         try
@@ -318,7 +319,7 @@ public static class PaneBroker
             NamedPipeServerStream? pipe = null;
             try
             {
-                pipe = new NamedPipeServerStream(pipeName ?? PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+                pipe = new NamedPipeServerStream(IpcPipes.Name(pipeName ?? PipeName), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
             }
