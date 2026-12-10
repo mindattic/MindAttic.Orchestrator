@@ -34,6 +34,12 @@ public sealed class PeerChannel : IAsyncDisposable
     /// <summary>The channel's stream, for a kind that carries raw bytes (db-tunnel) after the open and answer.</summary>
     public Stream Stream { get; }
 
+    /// <summary>Counts bytes a raw-byte kind wrote to <see cref="Stream"/> on the channel's flow counter (M.ORCH-T4510).</summary>
+    internal void CountSent(int bytes) => flow?.Sent(bytes);
+
+    /// <summary>Counts bytes a raw-byte kind read from <see cref="Stream"/> on the channel's flow counter (M.ORCH-T4510).</summary>
+    internal void CountReceived(int bytes) => flow?.Received(bytes);
+
     public async ValueTask SendAsync(ReadOnlyMemory<byte> message, CancellationToken cancel = default)
     {
         await sending.WaitAsync(cancel);
