@@ -1,5 +1,6 @@
 import type { ParamsOf, ResultOf, StateOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
+import type { HostShell } from "../hostInfo";
 
 export type LoginCard = StateOf<typeof contract, "logins">["logins"][number];
 export type RepoTile = StateOf<typeof contract, "repos">["repos"][number];
@@ -29,6 +30,8 @@ export interface NewCliForm {
   readonly elevated: boolean;
   /** Another mesh machine's node id to start it on (its gateway starts it, M.ORCH-T4038); absent for this machine. */
   readonly machine?: string;
+  /** A TermHost shell started in place of a provider (M.ORCH-T4663): this machine only, on no login. */
+  readonly shell?: HostShell;
 }
 
 /** The other mesh machines a CLI can start on: the sidebar's online ones that aren't this machine. */
@@ -93,9 +96,13 @@ export interface NewCliPicks {
   readonly kind: CliPageKind;
   readonly elevated: boolean;
   readonly machine?: string;
+  readonly shell?: HostShell;
 }
 
-/** The form for `picks`: the default login, Claude (else the first provider), the provider's first model, and terminal for one that can't open as a chat. */
+/**
+ * The form for `picks`: the default login, Claude (else the first provider), the provider's first model, and terminal for
+ * one that can't open as a chat. A shell opens as a terminal, unelevated, on this machine.
+ */
 export function resolveForm(
   picks: NewCliPicks,
   logins: readonly LoginCard[],
@@ -107,14 +114,15 @@ export function resolveForm(
     provider,
     model: picks.model ?? modelsFor(providers, provider)[0] ?? "",
     repo: picks.repo,
-    kind: supportsChat(provider) ? picks.kind : "terminal",
-    elevated: picks.elevated,
-    ...(picks.machine ? { machine: picks.machine } : {}),
+    kind: supportsChat(provider) && !picks.shell ? picks.kind : "terminal",
+    elevated: picks.elevated && !picks.shell,
+    ...(picks.shell ? { shell: picks.shell } : picks.machine ? { machine: picks.machine } : {}),
   };
 }
 
-/** Why Start can't run with these picks, else undefined. */
+/** Why Start can't run with these picks, else undefined: a shell needs only a repo. */
 export function formProblem(form: NewCliForm, logins: readonly LoginCard[]): string | undefined {
+  if (form.shell) return form.repo.trim() ? undefined : "Pick a repo, or type a folder's full path.";
   if (logins.length === 0) return "No login is signed in on this machine.";
   const login = logins.find((l) => l.email === form.login);
   if (!login) return "Pick a login.";
@@ -126,8 +134,10 @@ export function formProblem(form: NewCliForm, logins: readonly LoginCard[]): str
   return undefined;
 }
 
-/** cmd.cli.new's params for the form: only what differs from the defaults is sent. */
+/** cmd.cli.new's params for the form: only what differs from the defaults is sent; a shell sends its command and name. */
 export function newCliParams(form: NewCliForm): NewCliParams {
+  if (form.shell)
+    return { login: form.login, repo: form.repo.trim(), commandLine: form.shell.command, title: form.shell.name };
   const params: { -readonly [K in keyof NewCliParams]: NewCliParams[K] } = {
     login: form.login,
     repo: form.repo.trim(),

@@ -4,9 +4,11 @@ import { useCallback, useEffect } from "react";
 import { workspaceRootOf, type AdminShell } from "../../shared/adminShell";
 import type { AppBuild } from "../../shared/appBuild";
 import { host } from "../host";
-import type { HostInfo } from "../hostInfo";
+import type { HostInfo, HostShell } from "../hostInfo";
+import type { NewCliParams } from "../dialogs/newCli";
 import { orchestratorNative } from "../native";
 import { carryOut } from "./hostInstruction";
+import { hostShellParams } from "./hostShells";
 import { shownTabId } from "./keymap";
 import { setProviderChoices, type ProviderPick } from "./providers";
 
@@ -58,6 +60,7 @@ interface MenuCalls {
   readonly loadProviders: () => Promise<void>;
   readonly projectSettings: (tabId: string) => Promise<{ opened: boolean; reason?: string } | undefined>;
   readonly root: string | undefined;
+  readonly newCli: (params: NewCliParams) => Promise<boolean>;
 }
 
 let calls: MenuCalls | undefined;
@@ -146,6 +149,18 @@ export async function openAdminShell(exe: AdminShell): Promise<boolean> {
   return !error;
 }
 
+/** Shells > a TermHost shell off Windows (M.ORCH-T4663): cmd.cli.new runs its command in the workspace root, titled its name. */
+export async function openHostShell(shell: HostShell): Promise<boolean> {
+  if (!calls) return notConnected();
+  const error = !calls.root
+    ? "The workspace root isn't known until the project roster is read."
+    : (await calls.newCli(hostShellParams(shell, calls.root)))
+      ? undefined
+      : `${shell.name} didn't start; the log says why.`;
+  if (error) toast({ kind: "warning", title: "Couldn't open the shell", message: error });
+  return !error;
+}
+
 /** Gives the menu's commands the host calls and slices they need; renders nothing (a status item, so it has the host). */
 export function MainMenuHost() {
   const roadmap = host.useHostCall("cmd.roadmap.show");
@@ -158,6 +173,7 @@ export function MainMenuHost() {
   const { call: setDefault } = host.useHostCall("cmd.providers.setDefault");
   const { call: setModel } = host.useHostCall("cmd.providers.setModel");
   const { call: projectSettings } = host.useHostCall("cmd.project.settings");
+  const { call: newCli } = host.useHostCall("cmd.cli.new");
   const loadProviders = useCallback(async () => {
     const answer = await listProviders({});
     if (answer) setProviderChoices(answer);
@@ -197,12 +213,13 @@ export function MainMenuHost() {
         ).then((ok) => ok === true),
       loadProviders,
       projectSettings: (tabId) => projectSettings({ tabId }),
+      newCli: (params) => newCli(params).then((ok) => ok === true),
       root: workspaceRootOf(projects?.projects.filter((p) => !p.notCloned).map((p) => p.path) ?? []),
     };
     calls = own;
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, daemon, saveAll, loadAll, vault, setDefault, setModel, loadProviders, projectSettings, projects]);
+  }, [roadmap, ticketsApp, daemon, saveAll, loadAll, vault, setDefault, setModel, loadProviders, projectSettings, newCli, projects]);
   return null;
 }

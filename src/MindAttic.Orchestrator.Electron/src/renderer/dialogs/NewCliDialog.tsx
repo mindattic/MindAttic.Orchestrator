@@ -2,6 +2,7 @@ import { Button, Checkbox, Combo, FormRow, Modal, Radio, RadioGroup, Select, toa
 import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { host } from "../host";
+import { listedShells } from "../hostInfo";
 import {
   defaultPeerLogin,
   formProblem,
@@ -48,12 +49,14 @@ const noPicks: NewCliPicks = { repo: "", kind: "terminal", elevated: false };
  * WPF's NewCliWindow on the kit: a login (never the API key unless picked), a provider and its model from the Launcher's
  * list, a repo or a folder's full path, chat or terminal for Claude, and elevation; Start runs cmd.cli.new, which starts
  * the CLI headless, and its tab docks once its host registers. Another online mesh machine can be picked: its gateway starts
- * the CLI there, on a login signed in there, and it shows in that machine's sidebar section (M.ORCH-T4038).
+ * the CLI there, on a login signed in there, and it shows in that machine's sidebar section (M.ORCH-T4038). Off Windows a
+ * TermHost shell can be picked in place of a provider, on this machine only (M.ORCH-T4663).
  */
 export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
   const logins = loginChoices(host.useHostState("logins")?.logins ?? []);
   const repos = host.useHostState("repos")?.repos ?? [];
   const peers = peerMachines(host.useHostState("sidebar")?.machines ?? []);
+  const shells = listedShells(host.useHostState("host.info"));
   const providersCall = host.useHostCall("cmd.cli.providers");
   const start = host.useHostCall("cmd.cli.new");
   const providers = providersCall.data ?? [];
@@ -93,7 +96,7 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
         kind: "success",
         message: peer
           ? `Starting ${form.repo.trim()} on ${peer.name}; it shows under ${peer.name} once it's up.`
-          : `Starting ${form.provider} in ${form.repo.trim()}; its tab opens once it's up.`,
+          : `Starting ${form.shell?.name ?? form.provider} in ${form.repo.trim()}; its tab opens once it's up.`,
       });
       onClose();
     } else if (started === false) {
@@ -131,6 +134,7 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
                 setPicks((p) => ({
                   ...p,
                   machine: machine?.nodeId,
+                  shell: machine ? undefined : p.shell,
                   login: machine ? defaultPeerLogin(machine, p.login) : undefined,
                   kind: machine ? "terminal" : p.kind,
                   elevated: machine ? false : p.elevated,
@@ -147,10 +151,20 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
             onValueChange={(login) => { setPicks((p) => ({ ...p, login })); }}
           />
         </FormRow>
+        {shells.length > 0 && !peer && (
+          <FormRow label="Shell" hint={form.shell ? "Runs in the folder in place of a provider's CLI." : undefined}>
+            <Select
+              options={[{ value: "", label: "None: a provider's CLI" }, ...shells.map((s) => ({ value: s.name, label: s.name, description: s.command }))]}
+              value={form.shell?.name ?? ""}
+              onValueChange={(name) => { setPicks((p) => ({ ...p, shell: shells.find((s) => s.name === name) })); }}
+            />
+          </FormRow>
+        )}
         <FormRow label="Provider">
           <Select
             options={providers.map((p) => ({ value: p.key, label: p.name }))}
             value={form.provider}
+            disabled={form.shell !== undefined}
             onValueChange={(provider) => { setPicks((p) => ({ ...p, provider, model: undefined })); }}
           />
         </FormRow>
@@ -158,6 +172,7 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
           <Select
             options={[{ value: "", label: "The provider's default" }, ...models.map((m) => ({ value: m, label: m }))]}
             value={form.model}
+            disabled={form.shell !== undefined}
             onValueChange={(model) => { setPicks((p) => ({ ...p, model })); }}
           />
         </FormRow>
@@ -178,13 +193,13 @@ export function NewCliDialog({ onClose }: { readonly onClose: () => void }) {
             onValueChange={(kind) => { setPicks((p) => ({ ...p, kind: kind as CliPageKind })); }}
           >
             <Radio value="terminal">Terminal</Radio>
-            <Radio value="chat" disabled={!supportsChat(form.provider) || peer !== undefined}>
+            <Radio value="chat" disabled={!supportsChat(form.provider) || peer !== undefined || form.shell !== undefined}>
               Chat
             </Radio>
           </RadioGroup>
         </FormRow>
         <FormRow label="Elevation">
-          <Checkbox checked={form.elevated} disabled={peer !== undefined} onCheckedChange={(elevated) => { setPicks((p) => ({ ...p, elevated })); }}>
+          <Checkbox checked={form.elevated} disabled={peer !== undefined || form.shell !== undefined} onCheckedChange={(elevated) => { setPicks((p) => ({ ...p, elevated })); }}>
             Run as administrator
           </Checkbox>
         </FormRow>

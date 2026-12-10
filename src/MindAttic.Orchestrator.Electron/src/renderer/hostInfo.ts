@@ -27,6 +27,13 @@ export function hostShells(info: Pick<HostInfo, "shells"> | undefined): readonly
   return list ?? [];
 }
 
+/**
+ * The shells the Shells menu and New CLI list (M.ORCH-T4663): only those whose command is a whole Unix path, so only off
+ * Windows, where Windows keeps its admin shells.
+ */
+export const listedShells = (info: Pick<HostInfo, "shells"> | undefined): readonly HostShell[] =>
+  hostShells(info).filter((shell) => shell.command.startsWith("/"));
+
 /** "v884 · Release · node 1a2b" (the node part only when this machine is enrolled in a mesh). */
 export function describeHostInfo(info: HostInfo): string {
   return [info.appVersion, info.build, ...(info.nodeId ? [`node ${info.nodeId}`] : [])].join(" · ");
