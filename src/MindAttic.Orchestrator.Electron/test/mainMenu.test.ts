@@ -1,17 +1,8 @@
-// About's version, the disabled items' reasons and the admin shells (M.ORCH-T3747); the menu bar itself is e2e/mainMenu.spec.ts. Run only when the owner asks: npm test.
+// About's version and the admin shells (M.ORCH-T3747); the menu bar itself is e2e/mainMenu.spec.ts. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adminShellCommand, workspaceRootOf } from "../src/shared/adminShell.ts";
-import { aboutVersion, pendingReasons } from "../src/renderer/app/mainMenu.tsx";
-
-void test("every disabled item's reason names what it waits on", () => {
-  for (const reason of Object.values(pendingReasons)) assert.match(reason, /\.$/);
-  assert.match(pendingReasons.teamWall, /M\.ORCH-T3738/);
-  assert.equal("quickLoadAll" in pendingReasons, false);
-  assert.equal("quickSaveAll" in pendingReasons, false);
-  assert.equal("vault" in pendingReasons, false);
-  assert.equal("projectSettings" in pendingReasons, false);
-});
+import { aboutVersion } from "../src/renderer/app/mainMenu.tsx";
 
 void test("About shows the version and the build as WPF's AboutText", () => {
   assert.equal(aboutVersion({ appVersion: "v884", build: "Release" }), "v884 (Release)");

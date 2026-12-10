@@ -13,14 +13,6 @@ import { shownTabId } from "./keymap";
 import { setProviderChoices, type ProviderPick } from "./providers";
 
 /**
- * Why each menu item WPF's MainMenu has is disabled here: its action needs a page or a host-run command that hasn't
- * come to Electron yet (each names the ticket that brings it).
- */
-export const pendingReasons = {
-  teamWall: "The team wall comes to Electron with M.ORCH-T3738.",
-} as const;
-
-/**
  * Dashboard > About's version line, as WPF's AboutText: this app's own vN and build ("v884 (Release)"), then UiHost's when
  * it differs (M.ORCH-T4566: each is reinstalled only when changed). Unpackaged, the app has no vN of its own, so UiHost's
  * stands in; undefined while neither is known.

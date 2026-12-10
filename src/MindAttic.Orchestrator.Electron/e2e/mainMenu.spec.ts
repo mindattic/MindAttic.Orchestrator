@@ -48,6 +48,7 @@ test("Settings > Model sends a provider's model, and none for (CLI default)", as
 const enabled = {
   Dashboard: [
     "New CLI…",
+    "Team Wall",
     "Inbox",
     "Notifications",
     "Plans",
@@ -65,10 +66,10 @@ const enabled = {
   Shells: ["Command Prompt (Admin)", "PowerShell (Admin)", "Restart Daemon"],
 } as const;
 
-// Team Wall is still pending; Quicksave shown CLI and Project settings need a CLI's page shown, and the
+// Quicksave shown CLI and Project settings need a CLI's page shown, and the
 // fake host's roster has none. Nothing here is clicked: Quick Save All, Quick Load All and the rest act on real CLIs.
 const disabled = {
-  Dashboard: ["Team Wall", "Quicksave shown CLI"],
+  Dashboard: ["Quicksave shown CLI"],
   Settings: ["Project settings"],
 } as const;
 

@@ -18,6 +18,7 @@ import { GuardPanel } from "../selfmanage/GuardPanel";
 import { AgentsPanel } from "../work/AgentsPanel";
 import { AssignedPanel } from "../work/AssignedPanel";
 import { RepoTiles } from "../work/RepoTiles";
+import { TeamWall } from "../wall/TeamWall";
 import "../live/live.css";
 import "../plans/plans.css";
 import "../prompts/prompts.css";
@@ -40,6 +41,7 @@ const panelComponents: Partial<Record<PanelName, ComponentType>> = {
   dashboard: DashboardWindow,
   pacing: PacingPanel,
   guard: GuardPanel,
+  wall: TeamWall,
 };
 
 /** panel/{name}: one of the dashboard's panels. */

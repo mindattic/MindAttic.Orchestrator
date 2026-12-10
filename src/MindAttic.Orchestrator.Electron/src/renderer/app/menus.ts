@@ -25,7 +25,6 @@ import {
   openProjectSettings,
   openTicketsApp,
   openVault,
-  pendingReasons,
   quickLoadAll,
   quickSaveAll,
   restartDaemon,
@@ -235,14 +234,6 @@ const panelItem = (name: PanelName, label: string = panels[name]): MenuItemModel
   label,
 });
 
-/** An item whose action lands with its own ticket; shown disabled, its reason as the tooltip, so the menu reads as WPF's. */
-const pendingItem = (id: string, label: string, toolTip?: string): MenuItemModel => ({
-  id,
-  label,
-  enabled: false,
-  ...(toolTip ? { toolTip } : {}),
-});
-
 const separator: MenuItemModel = { type: "separator" };
 
 const menu = (id: string, label: string, order: number, submenu: readonly MenuItemModel[]): MenuContribution => ({
@@ -255,7 +246,7 @@ const menu = (id: string, label: string, order: number, submenu: readonly MenuIt
 export const menus: readonly MenuContribution[] = [
   menu("orchestrator.dashboard", "Dashboard", 10, [
     { id: "orchestrator.newCli", label: "New CLI…", toolTip: "Start a CLI on any machine, login and repo" },
-    pendingItem("orchestrator.teamWall", "Team Wall", pendingReasons.teamWall),
+    panelItem("wall"),
     panelItem("inbox"),
     panelItem("notifications"),
     panelItem("plans"),
