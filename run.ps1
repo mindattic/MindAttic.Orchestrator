@@ -26,8 +26,9 @@
       - publishes TermHost, Gateway and TermViewer side by side, each into its own <part>\<version>\ folder; nothing stops a
         TermHost, so every hosted CLI survives (M.ORCH-T932, M.ORCH-T1944);
       - publishes UiHost self-contained to <install>\UiHost.staging and swaps it into UiHost\ as the CLI is (M.ORCH-T3712), the
-        one backend the frontends (Electron, the WPF shell, Tauri, MAUI) find beside their own folder; a running UiHost keeps
-        its files (renamed aside) until it exits;
+        one backend the frontends (Electron, the WPF shell, Tauri, MAUI) find beside their own folder; a running UiHost is
+        then restarted on the new build at once (host.shutdown, forced after 10 s, the new exe started hidden; from session 0
+        the next frontend starts it), and the frontends reconnect (M.ORCH-T4711);
       - copies the WPF shell, MindAttic.Orchestrator.WpfShell.exe (self-contained, one file, version vN) with the renderer\ bundle
         its window loads (built from src\MindAttic.Orchestrator.WebView by check-electron.ps1, M.ORCH-T4602), into
         <install>\WpfShell\ beside UiHost\ (M.ORCH-T4535); only when it differs from the installed copy, a running shell keeps its
@@ -604,16 +605,88 @@ function Install-StagedCli {
 }
 
 # UiHost goes into <install>\UiHost\, where every frontend looks beside its own folder (BackendOptions.InstallFolder, the kit's
-# installFolder). A running UiHost holds its files, so Copy-Published renames them aside; it serves on from them until it exits.
+# installFolder). A running UiHost holds its files, so Copy-Published renames them aside, and Restart-UiHost then moves it onto
+# the new build at once (M.ORCH-T4711), before anything later in the deploy can exit.
 function Install-StagedUiHost {
     if (-not $script:uiHostStaged) { return }
+    $installed = $false
     try {
         Copy-Published $uiHostStage $uiHostOut
         Set-FileTouched $uiHostExe
         Write-Host "Deployed $uiHostExe" -ForegroundColor Green
+        $installed = $true
     } catch { Write-Host "Installing UiHost FAILED: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
     Remove-Item -Recurse -Force $uiHostStage -ErrorAction SilentlyContinue
     $script:uiHostStaged = $false
+    if ($installed) { Restart-UiHost }
+}
+
+# A UiHost running from <install>\UiHost (its exe renamed aside or not) would serve the old build until it exited (M.ORCH-T4708), so
+# it is asked to stop with host.shutdown (the kit's PROTOCOL.md sections 3 and 8: session.hello with the token from uihost.token
+# beside its discovery file), forced after 10 seconds, and the installed exe started hidden; it makes its own token and writes a
+# new uihost.json, and the frontends reconnect to it. From session 0 nothing is started: the next frontend starts it. Only that
+# folder's UiHost is touched, never a TermHost. The token is never logged.
+function Restart-UiHost {
+    $running = @(Get-Process -Name 'MindAttic.Orchestrator.UiHost*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($uiHostOut + '\', [System.StringComparison]::OrdinalIgnoreCase) })
+    $discoveryDir = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator'
+    $discovery = Join-Path $discoveryDir 'uihost.json'
+    if ($running.Count) {
+        Write-Host "Restarting UiHost on the new build: stopping $(($running | ForEach-Object { $_.Id }) -join ', ')..." -ForegroundColor Cyan
+        $ws = $null
+        try {
+            $info = Get-Content -LiteralPath $discovery -Raw -ErrorAction Stop | ConvertFrom-Json
+            if (-not ($running | Where-Object { $_.Id -eq $info.pid })) { throw "uihost.json names pid $($info.pid), not one of them" }
+            $token = [System.IO.File]::ReadAllText((Join-Path $discoveryDir 'uihost.token'))
+            $cts = New-Object System.Threading.CancellationTokenSource 5000
+            $ws = New-Object System.Net.WebSockets.ClientWebSocket
+            $ws.ConnectAsync([Uri]"ws://127.0.0.1:$($info.port)$($info.path)", $cts.Token).GetAwaiter().GetResult()
+            $send = {
+                param($frame)
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes(($frame | ConvertTo-Json -Compress -Depth 4))
+                $ws.SendAsync((New-Object 'System.ArraySegment[byte]' -ArgumentList @(, $bytes)), 'Text', $true, $cts.Token).GetAwaiter().GetResult()
+            }
+            $receive = {
+                $buffer = New-Object byte[] 65536
+                $text = New-Object System.Text.StringBuilder
+                do {
+                    $r = $ws.ReceiveAsync((New-Object 'System.ArraySegment[byte]' -ArgumentList @(, $buffer)), $cts.Token).GetAwaiter().GetResult()
+                    [void]$text.Append([System.Text.Encoding]::UTF8.GetString($buffer, 0, $r.Count))
+                } until ($r.EndOfMessage -or $r.MessageType -eq 'Close')
+                $text.ToString()
+            }
+            & $send ([ordered]@{ jsonrpc = '2.0'; id = 1; method = 'session.hello'; params = [ordered]@{
+                        token = $token; protocolVersion = 1; client = 'run.ps1'; clientVersion = '1.0.0'; capabilities = @('shutdown') } })
+            if ((& $receive) -notmatch '"result"') { throw 'session.hello was refused' }
+            & $send ([ordered]@{ jsonrpc = '2.0'; id = 2; method = 'host.shutdown'; params = @{ reason = 'redeploy' } })
+            [void](& $receive)
+            Write-Host "Asked UiHost $($info.pid) to shut down." -ForegroundColor DarkGray
+        } catch { Write-Host "UiHost's host.shutdown failed ($($_.Exception.Message)); it is stopped instead." -ForegroundColor Yellow }
+        finally { if ($ws) { $ws.Dispose() } }
+        foreach ($p in $running) {
+            if (-not $p.WaitForExit(10000)) {
+                Write-Host "UiHost $($p.Id) still running after 10 s; stopping it." -ForegroundColor Yellow
+                try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(3000) } catch { }
+            }
+        }
+        Write-Host 'The old UiHost has exited.' -ForegroundColor DarkGray
+    }
+    if (Test-SessionZero) { Write-Host 'Session 0: UiHost is left for the next frontend to start.' -ForegroundColor DarkGray; return }
+    Remove-Item Env:MINDATTIC_UIHOST_TOKEN, Env:MINDATTIC_UIHOST_PORT -ErrorAction SilentlyContinue
+    try { $p = Start-Process -FilePath $uiHostExe -WindowStyle Hidden -PassThru -ErrorAction Stop }
+    catch { Write-Host "Starting UiHost FAILED: $($_.Exception.Message); a frontend starts it when it opens." -ForegroundColor Red; return }
+    Write-Host "Started $uiHostExe (pid $($p.Id)); waiting for it to answer..." -ForegroundColor DarkGray
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while ([DateTime]::UtcNow -lt $deadline -and -not $p.HasExited) {
+        $info = try { Get-Content -LiteralPath $discovery -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null }
+        if ($info -and $info.pid -eq $p.Id) {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            try { $tcp.Connect('127.0.0.1', [int]$info.port); Write-Host "UiHost $($p.Id) is up on port $($info.port)." -ForegroundColor Green; return }
+            catch { } finally { $tcp.Dispose() }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    Write-Host "UiHost $($p.Id) did not come up within 20 s$(if ($p.HasExited) { ' (it exited)' }); a frontend starts one when it opens." -ForegroundColor Yellow
 }
 
 # The WPF shell (M.ORCH-T4535) into <install>\WpfShell\, so it finds the installed UiHost in ..\UiHost (HostDiscovery): its
