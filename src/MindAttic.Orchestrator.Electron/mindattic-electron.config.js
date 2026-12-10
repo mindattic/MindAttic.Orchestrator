@@ -6,6 +6,11 @@ export default {
     appId: "com.mindattic.orchestrator.electron",
     // M.ORCH-T1888: the Orchestrator's vN, as version.ps1 counts it in the repo root.
     version: { command: "powershell -NoProfile -ExecutionPolicy Bypass -File version.ps1" },
-    config: { productName: "MindAttic Orchestrator", executableName: "MindAttic.Orchestrator.Electron" },
+    config: {
+      productName: "MindAttic Orchestrator",
+      executableName: "MindAttic.Orchestrator.Electron",
+      // The same logo as the WPF shell, UiHost and MAUI (assets/logo.ico); without it the exe shows Electron's default icon.
+      win: { icon: "../../assets/logo.ico" },
+    },
   },
 };
