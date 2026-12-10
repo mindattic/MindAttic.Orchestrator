@@ -26,6 +26,7 @@
     "@mindattic/electron-tokens": "file:kit/mindattic-electron-tokens-1.0.0.tgz",
     "@mindattic/orchestrator-contract": "file:../MindAttic.Orchestrator.Contract",
     "@playwright/test": "1.65.1",
+    "@tanstack/react-virtual": "3.14.34",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
