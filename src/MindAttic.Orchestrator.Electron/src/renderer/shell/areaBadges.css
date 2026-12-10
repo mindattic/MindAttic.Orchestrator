@@ -1,0 +1,25 @@
+/*
+ * The top tabs' badges (M.ORCH-T3980) ride in the area's icon slot. The slot gives up its box and the badge sits on the tab's
+ * top-right corner, so a badge coming or going never moves a tab; anywhere else the area's icon shows (the palette's
+ * "Go to" commands) it is hidden.
+ */
+.orch-area-badge {
+  display: none;
+}
+
+.ma-tab__icon:has(> .orch-area-badge) {
+  display: contents;
+}
+
+.ma-tab .orch-area-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.ma-tab .orch-area-badge .ma-badge {
+  min-height: 14px;
+  padding: 0 var(--ma-space-2);
+}
