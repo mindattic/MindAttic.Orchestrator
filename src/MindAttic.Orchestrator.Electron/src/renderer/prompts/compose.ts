@@ -1,7 +1,5 @@
+import type { ChatAttachment, ChatSendParams } from "../../shared/chat-contract";
 import type { TabsSlice } from "../notices/toastBridge";
-
-/** Why a chosen chat CLI isn't sent to: the renderer has no ChatHost connection to send through yet. */
-export const chatSendMissing = "Chat CLIs aren't sent to from here yet: that waits on chat.send (M.ORCH-T4069)";
 
 /** A CLI the compose box can send to: a terminal or chat tab, named by its repo or title and its login. */
 export interface ComposeTarget {
@@ -29,13 +27,13 @@ export function insertPlaceholders(text: string, start: number, end: number, fir
   return { text: text.slice(0, start) + inserted + text.slice(end), caret: start + inserted.length };
 }
 
-/** The chosen CLIs by kind, in `all`'s order: the terminal ones cmd.prompts.queue queues on, and the chat ones. */
-export function splitTargets(chosen: ReadonlySet<string>, all: readonly ComposeTarget[]): { terminals: string[]; chats: string[] } {
+/** The chosen CLIs by kind, in `all`'s order: the terminal ids cmd.prompts.queue queues on, and the chats chat.send goes to. */
+export function splitTargets(chosen: ReadonlySet<string>, all: readonly ComposeTarget[]): { terminals: string[]; chats: ComposeTarget[] } {
   const picked = all.filter((target) => chosen.has(target.id));
-  return { terminals: picked.filter((t) => t.kind === "terminal").map((t) => t.id), chats: picked.filter((t) => t.kind === "chat").map((t) => t.id) };
+  return { terminals: picked.filter((t) => t.kind === "terminal").map((t) => t.id), chats: picked.filter((t) => t.kind === "chat") };
 }
 
-/** A blob's bytes in base64, as cmd.prompts.queue takes a pasted image. */
+/** A blob's bytes in base64, as cmd.prompts.queue and chat.send take a pasted image. */
 export async function base64Of(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = "";
@@ -43,12 +41,58 @@ export async function base64Of(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
-/** What the box says after a send: how many CLIs it was queued on, or why on none, and the chat CLIs it left out. */
-export function sendResultText(result: { readonly queued: readonly string[]; readonly problems: readonly string[] }, chats: number): string {
-  const parts = result.problems.length > 0 ? [...result.problems] : [`Queued on ${String(result.queued.length)} CLI${result.queued.length === 1 ? "" : "s"}.`];
-  if (chats > 0) parts.push(chatSendMissing);
+/** A pasted image as cmd.prompts.queue takes it: named by its [Image #k] placeholder. */
+export interface PastedImage {
+  readonly name: string;
+  readonly mime: string;
+  readonly dataBase64: string;
+  readonly bytes: number;
+}
+
+/** What chat.send did for one chosen chat CLI: sent, or why not. */
+export interface ChatSendOutcome {
+  readonly id: string;
+  readonly problem: string | null;
+}
+
+/** Sends the draft to every chosen chat CLI through ChatHost's chat.send at once; one refusing doesn't stop the others. */
+export function sendToChats(
+  send: (params: ChatSendParams) => Promise<unknown>,
+  chats: readonly ComposeTarget[],
+  text: string,
+  attachments: readonly ChatAttachment[] | undefined,
+): Promise<ChatSendOutcome[]> {
+  return Promise.all(
+    chats.map((chat) =>
+      send({ chatId: chat.id, text, attachments }).then(
+        () => ({ id: chat.id, problem: null }),
+        (error: unknown) => ({ id: chat.id, problem: `Not sent to ${chat.label}: ${error instanceof Error ? error.message : String(error)}` }),
+      ),
+    ),
+  );
+}
+
+const plural = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+
+/**
+ * What the box says after a send: how many terminal CLIs it was queued on (or why on none) and how many chat CLIs it was
+ * sent to, with why each chat that refused it did.
+ */
+export function sendResultText(
+  queued: { readonly queued: readonly string[]; readonly problems: readonly string[] } | undefined,
+  chats: readonly ChatSendOutcome[],
+): string {
+  const parts: string[] = [];
+  if (queued) parts.push(...(queued.problems.length > 0 ? queued.problems : [`Queued on ${plural(queued.queued.length, "CLI")}.`]));
+  const sent = chats.filter((chat) => chat.problem === null).length;
+  if (sent > 0) parts.push(`Sent to ${plural(sent, "chat")}.`);
+  for (const chat of chats) if (chat.problem !== null) parts.push(chat.problem);
   return parts.join(" ");
 }
+
+/** Whether the draft went anywhere, so the box clears it. */
+export const sentAnywhere = (queued: { readonly queued: readonly string[] } | undefined, chats: readonly ChatSendOutcome[]): boolean =>
+  (queued?.queued.length ?? 0) > 0 || chats.some((chat) => chat.problem === null);
 
 /** Whether the draft is worth sending: any text that isn't whitespace. */
 export const canSend = (text: string): boolean => text.trim().length > 0;

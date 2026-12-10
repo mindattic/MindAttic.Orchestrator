@@ -1,16 +1,18 @@
 // The prompt compose box (M.ORCH-T3735). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { ChatSendParams } from "../src/shared/chat-contract.ts";
 import type { TabsSlice } from "../src/renderer/notices/toastBridge.ts";
 import {
   base64Of,
   canSend,
-  chatSendMissing,
   composeTargets,
   focusesBox,
   insertPlaceholders,
   sendResultText,
   sendsOnKey,
+  sendToChats,
+  sentAnywhere,
   splitTargets,
 } from "../src/renderer/prompts/compose.ts";
 
@@ -54,15 +56,40 @@ void test("Enter sends a non-blank draft and Shift+Enter is a newline", () => {
   assert.equal(canSend("go"), true);
 });
 
-void test("Send queues on the chosen terminal CLIs and says what it did; chat CLIs wait on chat.send", async () => {
+void test("Send queues on the chosen terminal CLIs, sends to the chosen chat CLIs and says what it did", async () => {
   const all = [
-    { id: "term-1", label: "A � x", kind: "terminal" as const },
-    { id: "chat-1", label: "B � x", kind: "chat" as const },
-    { id: "term-2", label: "C � x", kind: "terminal" as const },
+    { id: "term-1", label: "A · x", kind: "terminal" as const },
+    { id: "chat-1", label: "B · x", kind: "chat" as const },
+    { id: "term-2", label: "C · x", kind: "terminal" as const },
   ];
-  assert.deepEqual(splitTargets(new Set(["term-2", "chat-1", "term-1"]), all), { terminals: ["term-1", "term-2"], chats: ["chat-1"] });
-  assert.equal(sendResultText({ queued: ["term-1"], problems: [] }, 0), "Queued on 1 CLI.");
-  assert.equal(sendResultText({ queued: ["term-1", "term-2"], problems: [] }, 1), `Queued on 2 CLIs. ${chatSendMissing}`);
-  assert.equal(sendResultText({ queued: [], problems: ["The prompt is blank."] }, 0), "The prompt is blank.");
+  assert.deepEqual(splitTargets(new Set(["term-2", "chat-1", "term-1"]), all), { terminals: ["term-1", "term-2"], chats: [all[1]] });
+  assert.equal(sendResultText({ queued: ["term-1"], problems: [] }, []), "Queued on 1 CLI.");
+  assert.equal(sendResultText({ queued: ["term-1", "term-2"], problems: [] }, [{ id: "chat-1", problem: null }]), "Queued on 2 CLIs. Sent to 1 chat.");
+  assert.equal(sendResultText({ queued: [], problems: ["The prompt is blank."] }, []), "The prompt is blank.");
+  assert.equal(sendResultText(undefined, [{ id: "c1", problem: null }, { id: "c2", problem: "Not sent to B: gone" }]), "Sent to 1 chat. Not sent to B: gone");
+  assert.equal(sentAnywhere(undefined, [{ id: "c2", problem: "Not sent to B: gone" }]), false);
+  assert.equal(sentAnywhere({ queued: [] }, [{ id: "c1", problem: null }]), true);
   assert.equal(await base64Of(new Blob([new Uint8Array([1, 2, 3])])), "AQID");
+});
+
+void test("chat.send goes to each chosen chat with the text and attachments, and a refusal names its chat", async () => {
+  const chats = [
+    { id: "chat-1", label: "One · x", kind: "chat" as const },
+    { id: "chat-2", label: "Two · x", kind: "chat" as const },
+  ];
+  const attachments = [{ kind: "image" as const, mediaType: "image/png", dataBase64: "AQID" }];
+  const sent: ChatSendParams[] = [];
+  const send = (params: ChatSendParams) => {
+    sent.push(params);
+    return params.chatId === "chat-2" ? Promise.reject(new Error("That chat is closed.")) : Promise.resolve({ messageId: "m1" });
+  };
+  assert.deepEqual(await sendToChats(send, chats, "look [Image #1]", attachments), [
+    { id: "chat-1", problem: null },
+    { id: "chat-2", problem: "Not sent to Two · x: That chat is closed." },
+  ]);
+  assert.deepEqual(sent, [
+    { chatId: "chat-1", text: "look [Image #1]", attachments },
+    { chatId: "chat-2", text: "look [Image #1]", attachments },
+  ]);
+  assert.deepEqual(await sendToChats(send, [], "x", undefined), []);
 });

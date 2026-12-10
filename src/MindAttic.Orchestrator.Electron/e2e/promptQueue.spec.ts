@@ -1,7 +1,37 @@
 // The prompt queue panel reorders, removes and sends next through cmd.prompts.* (M.ORCH-T3734). Run only when the owner
 // asks: npm run test:e2e, after npx mindattic-electron build.
+import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, testWithFakeHost as test } from "@mindattic/electron-testing/playwright";
+import { FakeHost } from "@mindattic/electron-testing";
+import {
+  discoveryFolderIn,
+  expect,
+  testWithFakeHost,
+  writeFakeHostDiscovery,
+} from "@mindattic/electron-testing/playwright";
+
+// A second FakeHost stands in for ChatHost, found through chathost.json and chathost.token as Main finds the real one.
+const test = testWithFakeHost.extend<{ chatHost: FakeHost }>({
+  chatHost: [
+    async ({ appFolders }, use) => {
+      const chatHost = await new FakeHost({
+        token: "chat-token",
+        methods: { "chat.send": () => ({ messageId: "m1" }) },
+      }).start();
+      const scratch = await mkdtemp(join(tmpdir(), "chathost-"));
+      await writeFakeHostDiscovery(scratch, chatHost);
+      const folder = discoveryFolderIn(appFolders, "Orchestrator");
+      await mkdir(folder, { recursive: true });
+      await copyFile(join(scratch, "uihost.json"), join(folder, "chathost.json"));
+      await copyFile(join(scratch, "uihost.token"), join(folder, "chathost.token"));
+      await use(chatHost);
+      await chatHost.stop();
+    },
+    { auto: true },
+  ],
+});
 
 const item = (id: string, text: string, isSending = false) => ({
   id,
@@ -104,14 +134,31 @@ test.describe("composing", () => {
     },
   });
 
-  test("Send queues the draft on the chosen terminal CLI (M.ORCH-T4050)", async ({ window, fakeHost }) => {
+  test("Send queues the draft on the chosen terminal CLI and sends it to the chosen chat (M.ORCH-T4050)", async ({
+    window,
+    fakeHost,
+  }) => {
     const compose = window.getByTestId("prompt-compose");
     await compose.getByRole("checkbox", { name: "MindAttic.Orchestrator · someone@example.com" }).check();
     await compose.getByRole("checkbox", { name: "A chat · someone@example.com (chat)" }).check();
     await compose.getByRole("textbox", { name: "Prompt" }).fill("carry on");
     await compose.getByRole("button", { name: "Send" }).click();
-    expect((await fakeHost.calls.waitFor("cmd.prompts.queue")).params).toEqual({ sessionIds: ["s1"], text: "carry on", images: [] });
-    await expect(compose.getByRole("status")).toContainText("Queued on 1 CLI.");
+    expect((await fakeHost.calls.waitFor("cmd.prompts.queue")).params).toEqual({
+      sessionIds: ["s1"],
+      text: "carry on",
+      images: [],
+    });
+    await expect(compose.getByRole("status")).toContainText("Queued on 1 CLI. Sent to 1 chat.");
+    await expect(compose.getByRole("textbox", { name: "Prompt" })).toHaveValue("");
+  });
+
+  test("Send sends the draft to the chosen chat CLI through chat.send (M.ORCH-T4069)", async ({ window, chatHost }) => {
+    const compose = window.getByTestId("prompt-compose");
+    await compose.getByRole("checkbox", { name: "A chat · someone@example.com (chat)" }).check();
+    await compose.getByRole("textbox", { name: "Prompt" }).fill("hello chat");
+    await compose.getByRole("button", { name: "Send" }).click();
+    expect((await chatHost.calls.waitFor("chat.send")).params).toEqual({ chatId: "c1", text: "hello chat" });
+    await expect(compose.getByRole("status")).toHaveText("Sent to 1 chat.");
     await expect(compose.getByRole("textbox", { name: "Prompt" })).toHaveValue("");
   });
 });

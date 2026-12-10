@@ -1,18 +1,22 @@
 import { Button, Checkbox, TextArea } from "@mindattic/electron-react";
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { attachmentsPayload, imageAttachment } from "../chat/composer/attachments";
+import { chatClient } from "../chat/useTranscript";
 import { host } from "../host";
 import { newlyWaiting } from "../notices/toastBridge";
 import {
   base64Of,
   canSend,
-  chatSendMissing,
   composeTargets,
   focusesBox,
   imagePlaceholder,
   insertPlaceholders,
   sendResultText,
   sendsOnKey,
+  sendToChats,
+  sentAnywhere,
   splitTargets,
+  type PastedImage,
 } from "./compose";
 
 interface DraftImage {
@@ -44,7 +48,8 @@ export interface PromptComposeProps {
  * WPF's compose box (PromptComposeBox, MainWindow.PromptCompose.cs): the draft of the next prompt for one or more CLIs, terminal
  * and chat alike. Enter sends, Shift+Enter is a newline, Alt+V (or a paste holding images and no text) attaches the clipboard's
  * images as [Image #k] placeholders with thumbnails. A chosen CLI (any, with none chosen) that starts waiting focuses the box.
- * Send queues the draft on the chosen terminal CLIs (cmd.prompts.queue, M.ORCH-T4050); chat CLIs wait on chat.send.
+ * Send queues the draft on the chosen terminal CLIs (cmd.prompts.queue, M.ORCH-T4050) and sends it to the chosen chat CLIs
+ * through ChatHost's chat.send, the pasted images as image attachments (M.ORCH-T4069).
  */
 export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   const tabs = host.useHostState("tabs");
@@ -95,23 +100,33 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
   };
   const send = async () => {
     if (sending || !canSend(text)) return;
-    if (chosen.terminals.length === 0) {
-      setMessage(chosen.chats.length > 0 ? chatSendMissing : "Choose a CLI to send it to.");
+    if (chosen.terminals.length === 0 && chosen.chats.length === 0) {
+      setMessage("Choose a CLI to send it to.");
       return;
     }
     setSending(true);
     try {
-      const pasted = await Promise.all(
-        images.map(async (image, i) => ({ name: imagePlaceholder(i + 1), mime: image.blob.type || "image/png", dataBase64: await base64Of(image.blob) })),
+      const pasted: PastedImage[] = await Promise.all(
+        images.map(async (image, i) => ({
+          name: imagePlaceholder(i + 1),
+          mime: image.blob.type || "image/png",
+          dataBase64: await base64Of(image.blob),
+          bytes: image.blob.size,
+        })),
       );
-      const result = await queue.call({ sessionIds: chosen.terminals, text, images: pasted });
-      if (!result) return;
-      if (result.queued.length > 0) {
+      const attachments = attachmentsPayload(pasted.map((image) => imageAttachment(image.name, image.mime, image.dataBase64, image.bytes)));
+      const [queued, chats] = await Promise.all([
+        chosen.terminals.length > 0
+          ? queue.call({ sessionIds: chosen.terminals, text, images: pasted.map(({ name, mime, dataBase64 }) => ({ name, mime, dataBase64 })) })
+          : undefined,
+        sendToChats((params) => chatClient().send(params), chosen.chats, text, attachments),
+      ]);
+      if (sentAnywhere(queued, chats)) {
         for (const image of images) URL.revokeObjectURL(image.url);
         setImages([]);
         setText("");
       }
-      setMessage(sendResultText(result, chosen.chats.length));
+      setMessage(sendResultText(queued, chats));
     } catch (error: unknown) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -169,14 +184,14 @@ export function PromptCompose({ initialTargets = [] }: PromptComposeProps) {
         <Button
           variant="primary"
           disabled={sending || !canSend(text) || targets.size === 0}
-          title="Queue it on the chosen CLIs"
+          title="Send it to the chosen CLIs"
           onClick={() => { void send(); }}
         >
           Send
         </Button>
       </div>
-      {(message || chosen.chats.length > 0) && (
-        <p className="orch-compose__note" role="status">{message || chatSendMissing}</p>
+      {message && (
+        <p className="orch-compose__note" role="status">{message}</p>
       )}
     </section>
   );
