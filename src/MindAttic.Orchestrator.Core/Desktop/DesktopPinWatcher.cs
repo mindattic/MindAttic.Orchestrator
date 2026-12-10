@@ -28,6 +28,7 @@ namespace MindAttic.Orchestrator.Desktop;
 /// <para><b>Failure posture:</b> every step from the raw event onward is wrapped, so a bad window, a denied process handle or a
 /// Windows update breaking the vendored DLL degrades to "this window wasn't moved": logged, never thrown into the dashboard.</para>
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")] // M.ORCH-T4643: Platform.Capabilities says where it exists
 public sealed class DesktopPinWatcher : IDisposable
 {
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;

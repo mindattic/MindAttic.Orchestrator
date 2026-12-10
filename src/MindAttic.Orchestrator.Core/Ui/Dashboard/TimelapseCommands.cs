@@ -60,6 +60,8 @@ public sealed class TimelapseCommands(string root, Func<OrchestratorSettings> se
     /// <summary>Stitches the finished windows, then whether a frame is due: false while the Timelapse setting is off. Never throws.</summary>
     public async Task<bool> DueAsync(CancellationToken ct)
     {
+        // Only where the OS has the capture and GIF stitching (M.ORCH-T4643).
+        if (!MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.Timelapse)) return false;
         var s = settings();
         if (!s.Timelapse) return false;
         await gate.WaitAsync(ct).ConfigureAwait(false);

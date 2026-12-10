@@ -7,6 +7,7 @@ namespace MindAttic.Orchestrator.Sessions;
 /// (Windows' own "busy / fullscreen Direct3D / presentation" state, or a borderless window covering its
 /// whole monitor), and giving focus back to whatever had it after a tab opens.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")] // M.ORCH-T4643: Platform.Capabilities says where it exists
 public static partial class Foreground
 {
     /// <summary>Why now is a bad time to open a window, or null when it's fine.</summary>

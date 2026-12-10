@@ -17,6 +17,7 @@ namespace MindAttic.Orchestrator.Desktop;
 /// own interop (missing export, wrong calling convention, a build it doesn't recognize) degrades to "don't move the
 /// window" rather than a crash or a wrong move — see <c>DesktopPinWatcher</c>'s safety posture.</para>
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")] // M.ORCH-T4643: Platform.Capabilities says where it exists
 public static class VirtualDesktops
 {
     private const string DllName = "VirtualDesktopAccessor.dll";

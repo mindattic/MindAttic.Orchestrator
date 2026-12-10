@@ -15,7 +15,8 @@ public static class TempRootCheck
     public const string Check = "temp:root";
 
     /// <summary>Each scope's registry key under its hive.</summary>
-    private static readonly (string Scope, RegistryKey Hive, string Key)[] Scopes =
+    /// <summary>Built on use, so the type loads off Windows, where there is no registry (M.ORCH-T4643).</summary>
+    private static (string Scope, RegistryKey Hive, string Key)[] Scopes() =>
     [
         ("user", Registry.CurrentUser, "Environment"),
         ("machine", Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
@@ -24,7 +25,7 @@ public static class TempRootCheck
 
     /// <summary>One result per scope, read from the registry now.</summary>
     public static IReadOnlyList<HealthResult> Results(string? root, DateTimeOffset now) =>
-        [.. Scopes.Select(s => Grade(s.Scope, Read(s.Hive, s.Key, out var error), error, root, now))];
+        !OperatingSystem.IsWindows() ? [] : [.. Scopes().Select(s => Grade(s.Scope, Read(s.Hive, s.Key, out var error), error, root, now))];
 
     /// <summary>One scope's result: healthy when <paramref name="temp"/> is under <paramref name="root"/>, degraded otherwise or
     /// when it couldn't be read (<paramref name="error"/>). A scope with no TEMP of its own (null, no error) inherits the

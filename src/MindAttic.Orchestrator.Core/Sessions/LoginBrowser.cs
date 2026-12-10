@@ -121,7 +121,8 @@ public static class LoginBrowser
             ("Brave", "BraveHTML", @"BraveSoftware\Brave-Browser\Application\brave.exe"),
         ];
         string? defaultProgId = null;
-        try
+        // The default browser's UserChoice is a Windows registry key (M.ORCH-T4643).
+        if (OperatingSystem.IsWindows()) try
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice");
             defaultProgId = key?.GetValue("ProgId") as string;
