@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     M.ORCH-T924: the TermHost wire format, shared by the host (MindAttic.Orchestrator.TermHost) and its viewers (the
@@ -6,7 +6,7 @@
     loads Core's Vault, SQL, Serilog and WMI stack and stays small, quick to start and rarely redeployed (spike section 7).
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>MindAttic.Orchestrator.Term</RootNamespace>
     <AssemblyName>MindAttic.Orchestrator.Term</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->

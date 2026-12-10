@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using MindAttic.Orchestrator.Platform.Ipc;
@@ -22,7 +23,7 @@ internal static class HostPipes
 {
     /// <summary>An unelevated host (almost every one) keeps today's pipe exactly (<see cref="CurrentUserPipeFactory"/>); an
     /// elevated one gets <see cref="ElevatedPipeFactory"/>, so the dashboard's own unelevated viewer can still attach.</summary>
-    public static IHostPipeFactory For(bool elevated) => elevated ? new ElevatedPipeFactory() : new CurrentUserPipeFactory();
+    public static IHostPipeFactory For(bool elevated) => elevated && OperatingSystem.IsWindows() ? new ElevatedPipeFactory() : new CurrentUserPipeFactory();
 
     /// <summary>Whether this process runs elevated: its token has the Administrators group enabled, which a UAC-filtered
     /// (unelevated) admin token never has. False when it can't be told.</summary>
@@ -57,6 +58,7 @@ internal sealed class CurrentUserPipeFactory : IHostPipeFactory
 /// <c>CurrentUserOnly</c> client check (pipe owner == its token owner, the user) refuses the pipe too; and the pipe's High
 /// mandatory label blocks a Medium caller's write regardless. See <see cref="ElevatedPipeSecurity"/> for what this grants.
 /// </summary>
+[SupportedOSPlatform("windows")]
 internal sealed class ElevatedPipeFactory : IHostPipeFactory
 {
     private readonly Func<SecurityIdentifier> user;
@@ -94,6 +96,7 @@ internal sealed class ElevatedPipeFactory : IHostPipeFactory
 /// other tab) keeps today's pipe. UAC was never a security boundary between a user's own Medium and High processes, but this
 /// does remove the prompt's friction for whatever already runs as the user, so an elevated tab is only opened on an explicit ask.
 /// </summary>
+[SupportedOSPlatform("windows")]
 internal static class ElevatedPipeSecurity
 {
     /// <summary>The SDDL for a pipe restricted to <paramref name="user"/> with a Medium no-write-up label.</summary>

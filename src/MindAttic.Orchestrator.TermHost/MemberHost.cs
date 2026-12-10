@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
@@ -52,6 +53,7 @@ internal static class MemberHost
 
     /// <summary><paramref name="dacl"/> with an allow ACE for <paramref name="peer"/> (<see cref="PeerProcessRights"/>) at its end
     /// (allow ACEs need no particular order among themselves). A null DACL, which already allows everyone, is left alone.</summary>
+    [SupportedOSPlatform("windows")]
     internal static RawAcl? WithPeer(RawAcl? dacl, SecurityIdentifier peer)
     {
         if (dacl is null) return null;
