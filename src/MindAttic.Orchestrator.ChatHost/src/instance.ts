@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { userOnlyDirMode, userOnlyFileMode } from "./paths.js";
 
-/** The machine's one ChatHost: a lock file holding the owner's pid, taken only while no live process holds it. */
+/**
+ * The machine's one ChatHost: a lock file holding the owner's pid, taken only while no live process holds it, on every OS.
+ * Its folder is the account's alone (0700) and so is the lock (0600) where the OS has file modes.
+ */
 export interface InstanceLock {
   readonly path: string;
   readonly pid: number;
@@ -32,10 +36,12 @@ function readPid(file: string): number | undefined {
  * process that is gone is replaced.
  */
 export function acquire(file: string, pid: number = process.pid): InstanceLock | { heldBy: number } {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true, mode: userOnlyDirMode });
+  if (process.platform !== "win32") fs.chmodSync(dir, userOnlyDirMode);
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const fd = fs.openSync(file, "wx");
+      const fd = fs.openSync(file, "wx", userOnlyFileMode);
       try {
         fs.writeSync(fd, String(pid));
       } finally {
