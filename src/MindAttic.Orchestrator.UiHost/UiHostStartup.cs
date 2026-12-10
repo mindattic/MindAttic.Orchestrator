@@ -109,7 +109,15 @@ public static class UiHostStartup
             NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), link.CreateAsync);
             return link;
         });
-        builder.Services.AddSingleton<Chats.ChatHostStarter>();
+        builder.Services.AddSingleton(services =>
+        {
+            var store = services.GetRequiredService<JsonStore>();
+            return new Chats.ChatHostStarter(services.GetRequiredService<ILogger<Chats.ChatHostStarter>>(), () =>
+            {
+                var settings = store.TryLoadSettings(out var loaded) ? loaded : new OrchestratorSettings();
+                return (TimeSpan.FromSeconds(settings.ChatHostRestartSeconds), TimeSpan.FromSeconds(settings.ChatHostRestartMaxSeconds));
+            });
+        });
         builder.Services.AddHostedService(services => services.GetRequiredService<Chats.ChatHostStarter>());
         builder.Services.AddHostedService(services => services.GetRequiredService<Chats.ChatHostLink>());
         builder.Services.AddSingleton(services =>

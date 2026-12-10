@@ -1692,6 +1692,13 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds a Flow node, edge or login must stay unhealthy before the person gets a notice about it (M.ORCH-T3982).</summary>
     public int FlowNoticeAfterSeconds { get; init; } = 30;
 
+    /// <summary>Seconds UiHost waits after starting ChatHost before it starts one again, the first restart's wait (M.ORCH-T4723).</summary>
+    public int ChatHostRestartSeconds { get; init; } = 30;
+
+    /// <summary>Longest wait in seconds between ChatHost restarts while each one exits soon after starting; a ChatHost that runs longer
+    /// than this resets the wait to <see cref="ChatHostRestartSeconds"/> (M.ORCH-T4723).</summary>
+    public int ChatHostRestartMaxSeconds { get; init; } = 300;
+
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     public int WallReadsPerSecond { get; init; } = 4;
 

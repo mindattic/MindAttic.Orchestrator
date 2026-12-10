@@ -1864,6 +1864,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 3600)]
     public int FlowNoticeAfterSeconds { get; set; } = 30;
 
+    /// <summary>Seconds UiHost waits after starting ChatHost before it starts one again, the first restart's wait (M.ORCH-T4723).</summary>
+    [Setting("ChatHost restart wait (seconds)", Group = "Dashboard", Order = 95,
+        Help = "When ChatHost stops, UiHost starts it again, but never sooner than this after its last start. The wait doubles each time ChatHost stops soon after starting.")]
+    [SettingRange(5, 3600)]
+    public int ChatHostRestartSeconds { get; set; } = 30;
+
+    /// <summary>Longest wait in seconds between ChatHost restarts while each one exits soon after starting (M.ORCH-T4723).</summary>
+    [Setting("ChatHost restart wait, longest (seconds)", Group = "Dashboard", Order = 95,
+        Help = "The longest the restart wait grows to while ChatHost keeps stopping soon after starting. A ChatHost that runs longer than this resets the wait.")]
+    [SettingRange(30, 86400)]
+    public int ChatHostRestartMaxSeconds { get; set; } = 300;
+
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     [Setting("Team wall reads per second", Group = "Dashboard", Order = 97,
         Help = "The most times a second the team wall reads the screen of each terminal tab it is showing. Only the tabs on the wall are read, and a tile is sent again only when its text changed.")]
@@ -3039,6 +3051,8 @@ public sealed class OrchestratorVaultSettings
         FlowLoginMarginPercent = s.FlowLoginMarginPercent,
         FlowHostRestartSeconds = s.FlowHostRestartSeconds,
         FlowNoticeAfterSeconds = s.FlowNoticeAfterSeconds,
+        ChatHostRestartSeconds = s.ChatHostRestartSeconds,
+        ChatHostRestartMaxSeconds = s.ChatHostRestartMaxSeconds,
         WallReadsPerSecond = s.WallReadsPerSecond,
         LeakGrowthMbPerDay = s.LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = s.LeakGrowthHandlesPerDay,
@@ -3524,6 +3538,8 @@ public sealed class OrchestratorVaultSettings
         FlowLoginMarginPercent = Math.Clamp(FlowLoginMarginPercent, 0, 50),
         FlowHostRestartSeconds = Math.Clamp(FlowHostRestartSeconds, 0, 3600),
         FlowNoticeAfterSeconds = Math.Clamp(FlowNoticeAfterSeconds, 0, 3600),
+        ChatHostRestartSeconds = Math.Clamp(ChatHostRestartSeconds, 5, 3600),
+        ChatHostRestartMaxSeconds = Math.Clamp(ChatHostRestartMaxSeconds, 30, 86400),
         WallReadsPerSecond = Math.Clamp(WallReadsPerSecond, 1, 20),
         LeakGrowthMbPerDay = LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = LeakGrowthHandlesPerDay,

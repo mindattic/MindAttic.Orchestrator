@@ -11,17 +11,15 @@ namespace MindAttic.Orchestrator.UiHost.Chats;
 /// again whenever it can't reach one, so a ChatHost that exits later is started again (M.ORCH-T4722). Found from
 /// <see cref="ChatHostLaunches"/> with UiHost's own folder, started with <see cref="Breakaway"/> so it outlives UiHost and the job UiHost
 /// runs in, and never stopped: ChatHost's lock makes a second start exit. Skipped in session 0, where there is no desktop for its chats.
-/// A restart waits <see cref="MinBackoff"/> after the last start, doubling up to <see cref="MaxBackoff"/> while each ChatHost exits within
-/// <see cref="MaxBackoff"/> of being started.
+/// A restart waits the first wait after the last start, doubling up to the longest while each ChatHost exits within the longest of
+/// being started; both come from <paramref name="waits"/>, read at each restart (settings ChatHostRestartSeconds and
+/// ChatHostRestartMaxSeconds, M.ORCH-T4723).
 /// </summary>
-public sealed class ChatHostStarter(ILogger<ChatHostStarter> log) : IHostedService
+public sealed class ChatHostStarter(ILogger<ChatHostStarter> log, Func<(TimeSpan First, TimeSpan Longest)> waits) : IHostedService
 {
-    private static readonly TimeSpan MinBackoff = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(5);
-
     private readonly Lock gate = new();
     private long lastStart;
-    private TimeSpan backoff = MinBackoff;
+    private TimeSpan backoff = TimeSpan.Zero;
     private bool warnedNotFound;
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -46,9 +44,12 @@ public sealed class ChatHostStarter(ILogger<ChatHostStarter> log) : IHostedServi
         {
             if (lastStart != 0)
             {
+                var (first, longest) = waits();
+                if (longest < first) longest = first;
+                if (backoff < first) backoff = first;
                 var since = Stopwatch.GetElapsedTime(lastStart);
                 if (since < backoff) return;
-                backoff = since < MaxBackoff ? TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, MaxBackoff.Ticks)) : MinBackoff;
+                backoff = since < longest ? TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, longest.Ticks)) : first;
             }
 
             var (launch, searched) = ChatHostLaunches.ForThisProcess();

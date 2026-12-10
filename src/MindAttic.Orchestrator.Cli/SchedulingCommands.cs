@@ -434,6 +434,14 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Seconds a Flow node, edge or login must stay unhealthy before the person gets a notice about it, 0 to 3600 (default 30).")]
         public int? FlowNoticeAfterSeconds { get; init; }
 
+        [CommandOption("--chathost-restart <SECONDS>")]
+        [Description("Seconds UiHost waits after starting ChatHost before it starts one again, 5 to 3600 (default 30); doubles while ChatHost keeps stopping soon after starting.")]
+        public int? ChatHostRestartSeconds { get; init; }
+
+        [CommandOption("--chathost-restart-max <SECONDS>")]
+        [Description("Longest wait between ChatHost restarts, 30 to 86400 (default 300).")]
+        public int? ChatHostRestartMaxSeconds { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1309,6 +1317,18 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (flowNoticeAfterSeconds is < 0 or > 3600) { AnsiConsole.MarkupLine("[red]--flow-notice-after is 0 to 3600.[/]"); return 1; }
             s = s with { FlowNoticeAfterSeconds = flowNoticeAfterSeconds };
+            changed = true;
+        }
+        if (settings.ChatHostRestartSeconds is { } chatHostRestartSeconds)
+        {
+            if (chatHostRestartSeconds is < 5 or > 3600) { AnsiConsole.MarkupLine("[red]--chathost-restart is 5 to 3600.[/]"); return 1; }
+            s = s with { ChatHostRestartSeconds = chatHostRestartSeconds };
+            changed = true;
+        }
+        if (settings.ChatHostRestartMaxSeconds is { } chatHostRestartMaxSeconds)
+        {
+            if (chatHostRestartMaxSeconds is < 30 or > 86400) { AnsiConsole.MarkupLine("[red]--chathost-restart-max is 30 to 86400.[/]"); return 1; }
+            s = s with { ChatHostRestartMaxSeconds = chatHostRestartMaxSeconds };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)
