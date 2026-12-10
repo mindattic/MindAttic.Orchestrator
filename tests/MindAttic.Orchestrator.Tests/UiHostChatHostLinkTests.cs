@@ -3,9 +3,13 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging.Abstractions;
+using MindAttic.Orchestrator.Scheduling;
+using MindAttic.Orchestrator.Sessions;
+using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Contract;
 using MindAttic.Orchestrator.Ui.Dashboard.Chats;
 using MindAttic.Orchestrator.UiHost.Chats;
+using MindAttic.Tickets.Log;
 using NUnit.Framework;
 
 namespace MindAttic.Orchestrator.Tests;
@@ -148,6 +152,77 @@ public sealed class UiHostChatHostLinkTests
     {
         var link = new ChatHostLink(new FakeChatHost(), new ChatsModel(), () => Options(), NullLogger<ChatHostLink>.Instance);
         Assert.ThrowsAsync<InvalidOperationException>(() => link.SendAsync("c-1", "hi"));
+    }
+
+    [Test]
+    public async Task Each_listed_chat_is_a_session_of_kind_chat_and_an_idle_one_in_the_repo_is_a_target()
+    {
+        var host = new FakeChatHost();
+        host.SetChats(Chat("c-1"), Chat("c-2", "running"));
+        await using var run = await Run(host);
+        var sessions = new ChatSessions();
+        sessions.Follow(run.Chats.Source);
+        await Until(() => sessions.All.Count == 2);
+
+        Assert.That(sessions.All.Select(s => s.Kind), Is.All.EqualTo(ChatSessions.Kind));
+        Assert.That(sessions.Targets(@"D:\Repo\").Select(s => s.ChatId), Is.EqualTo(new[] { "c-1" }));
+        Assert.That(sessions.Targets(@"D:\Other"), Is.Empty);
+
+        host.Close();
+        await Until(() => !run.Chats.Source.Value.Available);
+        Assert.That(sessions.Targets(@"D:\Repo"), Is.Empty, "no chat is a target while ChatHost is down");
+    }
+
+    [Test]
+    public async Task Dispatch_to_a_chat_sends_the_ticket_prompt_with_chat_send_and_claims_it()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "orch-chat-dispatch-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new JsonStore(Path.Combine(dir, "store"));
+            var host = new FakeChatHost();
+            host.SetChats(Chat("c-1"));
+            await using var run = await Run(host);
+            var sessions = new ChatSessions();
+            sessions.Follow(run.Chats.Source);
+            await Until(() => sessions.Find("c-1") is { Idle: true });
+            var item = new QueueItem("Repo", Path.Combine(dir, "Repo"), new Ticket("R-T1", "2026-12-10", "chore", "open", "a chat ticket", ""), 0, null, false);
+
+            var result = await new ChatDispatch(store, run.Link.SendAsync).DispatchAsync(item, sessions.Find("c-1")!);
+
+            Assert.That(result.Ok, Is.True, result.Message);
+            var send = host.Sent("chat.send").Single();
+            Assert.That(send["chatId"]!.GetValue<string>(), Is.EqualTo("c-1"));
+            Assert.That(send["text"]!.GetValue<string>(), Is.EqualTo(Scheduler.PromptFor(item)));
+            var claim = store.LoadAssignments().Single();
+            Assert.That((claim.TicketId, claim.CliSession, claim.Account), Is.EqualTo(("R-T1", "c-1", "ann@x.com")));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        }
+    }
+
+    [Test]
+    public async Task Dispatch_to_a_chat_without_ChatHost_rolls_its_claim_back()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "orch-chat-dispatch-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new JsonStore(Path.Combine(dir, "store"));
+            var link = new ChatHostLink(new FakeChatHost(), new ChatsModel(), () => Options(), NullLogger<ChatHostLink>.Instance);
+            var chat = new ChatSession("c-1", "ann@x.com", Path.Combine(dir, "Repo"), "Chat c-1", ChatStatus.Idle, null);
+            var item = new QueueItem("Repo", Path.Combine(dir, "Repo"), new Ticket("R-T1", "2026-12-10", "chore", "open", "a chat ticket", ""), 0, null, false);
+
+            var result = await new ChatDispatch(store, link.SendAsync).DispatchAsync(item, chat);
+
+            Assert.That(result.Ok, Is.False);
+            Assert.That(store.LoadAssignments(), Is.Empty);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        }
     }
 
     private static readonly TimeSpan Slack = TimeSpan.FromMilliseconds(20);
