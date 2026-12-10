@@ -27,8 +27,14 @@ public static class AgentGate
         #!/usr/bin/env python3
         # MindAttic.Orchestrator's hook (written by the orchestrator; edits are overwritten). Its body is {module}.
         import os, sys
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import {Path.GetFileNameWithoutExtension(module)}
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import {Path.GetFileNameWithoutExtension(module)}
+        except SystemExit:
+            raise
+        except BaseException as e:
+            sys.stderr.write(os.path.basename(__file__) + " failed open: " + type(e).__name__ + ": " + str(e) + "\n")
+            sys.exit(0)
 
         """.Replace("\r\n", "\n");
 
