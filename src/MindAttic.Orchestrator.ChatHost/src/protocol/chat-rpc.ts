@@ -152,3 +152,20 @@ export interface ChatLaunch {
   readonly billing: string;
   readonly settingSources: readonly string[];
 }
+
+/** UiHost's `flow.report` params: ChatHost's gauges and totals at `atUtc`. */
+export interface FlowReport {
+  readonly chatsOpen: number;
+  readonly turnsRunning: number;
+  readonly heldMessages: number;
+  readonly waitingAsks: number;
+  readonly eventsTotal: number;
+  readonly messagesTotal: number;
+  /** ISO 8601 UTC time of the counts. */
+  readonly atUtc: string;
+}
+
+/** UiHost's `flow.report` result: when to report again. */
+export interface FlowReported {
+  readonly intervalMs: number;
+}

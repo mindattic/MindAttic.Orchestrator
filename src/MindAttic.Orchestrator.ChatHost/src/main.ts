@@ -3,6 +3,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import { createNodeHost, listenNodeHost, type NodeHostListener } from "@mindattic/electron-bridge/node";
 import type { z } from "zod";
+import { FlowReporter } from "./flow.js";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
 import { chatsDir, dataDir, discoveryFileName, lockFile, promptImagesDir } from "./paths.js";
@@ -47,6 +48,7 @@ function stop(reason: string, code = 0): void {
   if (stopping) return;
   stopping = true;
   log.info("ChatHost stopping", { reason });
+  flow.stop();
   const written = chats.closeAll();
   uiHost.close();
   host.shutdown(reason);
@@ -74,6 +76,12 @@ const chats = new SessionManager({
   emit: (event) => {
     host.emit(chatEventName, event);
   },
+});
+
+const flow = new FlowReporter({
+  counts: () => chats.flow(),
+  report: (report) => uiHost.reportFlow(report),
+  log,
 });
 
 function parse<S extends z.ZodType>(schema: S, params: unknown): z.infer<S> {
@@ -160,6 +168,7 @@ chats
       return;
     }
     listener = listening;
+    flow.start();
     log.info("ChatHost listening", { port: listening.port, path: listening.path, discoveryFile: listening.discoveryFile });
   },
   (err: unknown) => {

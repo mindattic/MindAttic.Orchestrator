@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { BridgeClient, BridgeError, webSocketTransport } from "@mindattic/electron-bridge";
-import type { ChatLaunch } from "../protocol/chat-rpc.js";
+import type { ChatLaunch, FlowReport, FlowReported } from "../protocol/chat-rpc.js";
 
 const discoveryFileName = "uihost.json";
 const tokenFileName = "uihost.token";
@@ -32,6 +32,12 @@ export class UiHostClient {
   async launchEnv(login: string, cwd: string): Promise<ChatLaunch> {
     const client = await this.#client();
     return client.call<ChatLaunch>("chat.launchEnv", login === "" ? { cwd } : { login, cwd });
+  }
+
+  /** Hands UiHost ChatHost's flow counts; answers when to report again. */
+  async reportFlow(report: FlowReport): Promise<FlowReported> {
+    const client = await this.#client();
+    return client.call<FlowReported>("flow.report", report);
   }
 
   close(): void {

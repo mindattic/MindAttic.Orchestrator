@@ -37,6 +37,8 @@ export interface ChatSessionOptions {
   readonly launchEnv: LaunchEnvFn;
   /** Handed each of the chat's events as it is appended. */
   readonly onEvent: (event: ChatEvent) => void;
+  /** Called each time a message goes to Claude. */
+  readonly onDelivered?: (() => void) | undefined;
   readonly log: Logger;
 }
 
@@ -127,6 +129,16 @@ export class ChatSession {
       model: this.#model ?? null,
       permissionMode: this.#permissionMode ?? null,
     };
+  }
+
+  /** Whether a turn is running now. */
+  get running(): boolean {
+    return this.#turns > 0;
+  }
+
+  /** The messages held until the running turn ends. */
+  get heldCount(): number {
+    return this.#held.size;
   }
 
   get #state(): ChatState {
@@ -296,6 +308,7 @@ export class ChatSession {
       run.input.push(message);
       if (run.resumes !== null && !run.started) run.unstarted.push(message);
       if (message.uuid !== undefined) this.#normalizer.sent(message.uuid);
+      this.#options.onDelivered?.();
     } catch (err) {
       if (this.#turns > 0) this.#turns--;
       throw err;

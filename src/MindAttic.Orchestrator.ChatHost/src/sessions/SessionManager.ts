@@ -50,6 +50,18 @@ export interface SessionManagerOptions {
 
 const defaultSearchLimit = 20;
 
+/** ChatHost's gauges and totals for its flow report: counts only, never chat text. */
+export interface ChatFlow {
+  readonly chatsOpen: number;
+  readonly turnsRunning: number;
+  readonly heldMessages: number;
+  readonly waitingAsks: number;
+  /** Chat events taken since ChatHost started. */
+  readonly eventsTotal: number;
+  /** Messages sent to Claude since ChatHost started. */
+  readonly messagesTotal: number;
+}
+
 /**
  * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.dequeue`, `chat.interrupt`, `chat.setMode`,
  * `chat.setModel`, `chat.models`, `chat.commands`, `chat.permission.respond`, `chat.question.respond`, `chat.list`, `chat.subscribe`,
@@ -64,6 +76,8 @@ export class SessionManager {
   /** The chats made without a title, which take one from their first message. */
   readonly #untitled = new Set<string>();
   readonly #files: FileSearch;
+  #eventsTotal = 0;
+  #messagesTotal = 0;
 
   constructor(options: SessionManagerOptions) {
     this.#options = options;
@@ -142,6 +156,7 @@ export class SessionManager {
         queryFn,
         launchEnv,
         onEvent: (event) => {
+          this.#eventsTotal++;
           transcripts.append(event);
           if (event.kind === "session.init") {
             index.update(chatId, { sdkSessionId: event.sdkSessionId, model: event.model, permissionMode: event.permissionMode });
@@ -155,6 +170,9 @@ export class SessionManager {
             index.update(chatId, {});
           }
           if (this.#subscribers.has(chatId)) emit(event);
+        },
+        onDelivered: () => {
+          this.#messagesTotal++;
         },
         log,
       }),
@@ -216,6 +234,26 @@ export class SessionManager {
   /** The files under the chat's cwd that match `query`, best first. */
   searchFiles(params: ChatSearchFilesParams): Promise<FileMatch[]> {
     return this.#files.search(this.#chat(params.chatId).info.cwd, params.query, params.limit ?? defaultSearchLimit);
+  }
+
+  /** The counts ChatHost reports to UiHost as its flow. */
+  flow(): ChatFlow {
+    let turnsRunning = 0;
+    let heldMessages = 0;
+    let waitingAsks = 0;
+    for (const chat of this.#chats.values()) {
+      if (chat.running) turnsRunning++;
+      heldMessages += chat.heldCount;
+      waitingAsks += chat.permissions.length + chat.questions.length;
+    }
+    return {
+      chatsOpen: this.#chats.size,
+      turnsRunning,
+      heldMessages,
+      waitingAsks,
+      eventsTotal: this.#eventsTotal,
+      messagesTotal: this.#messagesTotal,
+    };
   }
 
   list(): ChatInfo[] {
