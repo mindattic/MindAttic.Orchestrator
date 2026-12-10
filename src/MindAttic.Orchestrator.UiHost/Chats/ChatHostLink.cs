@@ -25,9 +25,12 @@ public sealed record ChatHostLinkOptions(TimeSpan ReconnectMin, TimeSpan Reconne
 /// the events capability, hands every <c>chat.list</c> to <see cref="ChatsModel.Listed"/> and subscribes to each chat it names,
 /// turns each <c>event.chat.event</c> into <see cref="ChatsModel.Touched"/> and one coalesced re-list, lists again every
 /// <see cref="ChatHostLinkOptions.ListPoll"/>, and on a close or failure calls <see cref="ChatsModel.Lost"/> and reconnects,
-/// waiting <see cref="ChatHostLinkOptions.ReconnectMin"/> and doubling up to <see cref="ChatHostLinkOptions.ReconnectMax"/>.
+/// waiting <see cref="ChatHostLinkOptions.ReconnectMin"/> and doubling up to <see cref="ChatHostLinkOptions.ReconnectMax"/>;
+/// before each wait it calls <paramref name="ensureChatHost"/> (<see cref="ChatHostStarter.EnsureRunning"/>), which starts ChatHost
+/// again when none is running (M.ORCH-T4722).
 /// </summary>
-public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats, Func<ChatHostLinkOptions> options, ILogger<ChatHostLink> log)
+public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats, Func<ChatHostLinkOptions> options, ILogger<ChatHostLink> log,
+    Action? ensureChatHost = null)
     : BackgroundService
 {
     public const int ProtocolVersion = 1;
@@ -92,6 +95,7 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
                 else log.LogDebug(ex, "ChatHost isn't reachable");
             }
             chats.Lost();
+            ensureChatHost?.Invoke();
             var paced = options();
             wait = helloed ? paced.ReconnectMin : TimeSpan.FromTicks(Math.Min(Math.Max(wait.Ticks * 2, paced.ReconnectMin.Ticks), paced.ReconnectMax.Ticks));
             try
