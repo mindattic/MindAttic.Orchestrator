@@ -412,8 +412,8 @@ export default defineContract({
     ),
     'cmd.presence.report': command(
       t.object({
-        shown: t.optional(t.string().describe("The CLI tab on screen; none when no CLI's terminal is shown.")),
-        open: t.array(t.string()).describe('Every CLI tab this window has open.'),
+        shown: t.optional(t.string().describe("The CLI tab or chat on screen (a chat by its chatId); none when neither is shown.")),
+        open: t.array(t.string()).describe('Every CLI tab and chat this window has open, a chat by its chatId.'),
         lastInputAt: t.string().describe("When the person last typed or clicked in the window (ISO 8601 UTC)."),
       }),
       done,
@@ -968,9 +968,9 @@ export default defineContract({
               colour: t.nullable(t.string().describe('#RRGGBB.')),
             }).named('PresenceMarkInfo'),
           ),
-        ).describe('By CLI session id: every other node showing it.'),
+        ).describe('By CLI session id or chatId: every other node showing it.'),
       })
-      .describe("Which other nodes have each CLI on screen; empty outside a mesh (Core's PresenceModel).")
+      .describe("Which other nodes have each CLI or chat on screen, by tab id or chatId; empty outside a mesh (Core's PresenceModel).")
       .named('PresenceSlice'),
     sidebar: t
       .object({

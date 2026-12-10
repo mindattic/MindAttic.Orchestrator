@@ -397,7 +397,7 @@ public sealed record CmdAllocateSetParams(
     [property: JsonPropertyName("sessionIds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? SessionIds = null,
     [property: JsonPropertyName("target"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CmdAllocateSetParamsTarget? Target = null);
 
-/// <param name="Open">Every CLI tab this window has open.</param>
+/// <param name="Open">Every CLI tab and chat this window has open, a chat by its chatId.</param>
 /// <param name="LastInputAt">When the person last typed or clicked in the window (ISO 8601 UTC).</param>
 public sealed record CmdPresenceReportParams(
     [property: JsonPropertyName("open")] IReadOnlyList<string> Open,
@@ -1026,8 +1026,8 @@ public sealed record PresenceMarkInfo(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("colour")] string? Colour);
 
-/// <summary>Which other nodes have each CLI on screen; empty outside a mesh (Core's PresenceModel).</summary>
-/// <param name="Viewers">By CLI session id: every other node showing it.</param>
+/// <summary>Which other nodes have each CLI or chat on screen, by tab id or chatId; empty outside a mesh (Core's PresenceModel).</summary>
+/// <param name="Viewers">By CLI session id or chatId: every other node showing it.</param>
 public sealed record PresenceSlice(
     [property: JsonPropertyName("viewers")] IReadOnlyDictionary<string, IReadOnlyList<PresenceMarkInfo>> Viewers);
 

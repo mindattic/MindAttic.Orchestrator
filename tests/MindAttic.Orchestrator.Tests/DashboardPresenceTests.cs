@@ -55,6 +55,27 @@ public sealed class DashboardPresenceTests
     }
 
     [Test]
+    public async Task A_chat_reported_beside_terminal_tabs_gets_its_marks_by_chat_id()
+    {
+        var dir = temps.New();
+        var model = new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir });
+        var reported = await model.Commands.InvokeAsync(ReportPresenceCommand.Name, new ReportPresenceCommand("chat-7f3a", ["s1", "chat-7f3a"], Now));
+        Assert.That(reported.Ok, Is.True, "a chat id is reported as a tab id is: " + string.Join(" ", reported.Problems));
+
+        var (omni, here) = (new MeshUiReplica(null), new MeshUiReplica(null));
+        Assert.That(new MeshPresence.Publisher(omni, "omni").Publish("chat-7f3a", ["s1", "chat-7f3a"], false, Now, 60), Is.True);
+        var rev = 0L;
+        foreach (var op in omni.Outbox) Push(here, op.Key, op.Value, ref rev);
+        var presence = new PresenceModel(new MeshUiFollower(here, () => new OrchestratorSettings(), stream: false),
+            new JsonStore(Path.Combine(temps.New(), "store")));
+
+        var slice = presence.Snapshot(new("snowcrash", ["omni"], ["omni"], null), Now, m => m.ToUpperInvariant());
+
+        Assert.That(slice.Viewers.Keys, Is.EquivalentTo(new[] { "chat-7f3a" }), "the chat on screen is marked, keyed by its chatId");
+        Assert.That(slice.Viewers["chat-7f3a"].Select(m => (m.Machine, m.Name)), Is.EqualTo(new[] { ("omni", "OMNI") }));
+    }
+
+    [Test]
     public void An_expand_row_keyed_by_email_is_shared_across_nodes()
     {
         var (a, b) = (new MeshUiReplica(null), new MeshUiReplica(null));

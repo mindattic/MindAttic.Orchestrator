@@ -4,7 +4,7 @@ import type { TabsSlice } from "../notices/toastBridge";
 /** How often the window reports what it shows, as WPF's presence timer ticks; a report also renews the row before it expires. */
 export const PRESENCE_REPORT_MS = 5000;
 
-/** What cmd.presence.report carries: the CLI tab on screen, every CLI tab open, and the person's last input. */
+/** What cmd.presence.report carries: the CLI tab on screen, every CLI tab open (a chat's tab by its chatId, as a terminal's), and the person's last input. */
 export interface PresenceReport {
   readonly shown?: string;
   readonly open: string[];

@@ -1986,14 +1986,14 @@
         "properties": {
           "shown": {
             "type": "string",
-            "description": "The CLI tab on screen; none when no CLI's terminal is shown."
+            "description": "The CLI tab or chat on screen (a chat by its chatId); none when neither is shown."
           },
           "open": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Every CLI tab this window has open."
+            "description": "Every CLI tab and chat this window has open, a chat by its chatId."
           },
           "lastInputAt": {
             "type": "string",
@@ -4803,14 +4803,14 @@
               "additionalProperties": false
             }
           },
-          "description": "By CLI session id: every other node showing it."
+          "description": "By CLI session id or chatId: every other node showing it."
         }
       },
       "required": [
         "viewers"
       ],
       "additionalProperties": false,
-      "description": "Which other nodes have each CLI on screen; empty outside a mesh (Core's PresenceModel)."
+      "description": "Which other nodes have each CLI or chat on screen, by tab id or chatId; empty outside a mesh (Core's PresenceModel)."
     },
     "sidebar": {
       "type": "object",
