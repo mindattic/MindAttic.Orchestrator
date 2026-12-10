@@ -37,13 +37,21 @@ export function healthTone(grade: FlowGrade | null | undefined): FlowTone {
   }
 }
 
-/** The graph's sizes in its own pixels: column width and gap, header, box height and gap, the margin round it. */
+/**
+ * The graph's sizes in its own pixels: column width and gap, header, box height and gap, the margin round it, a box's
+ * width bounds and its width per label character, the gap between a column's layers and the padding inside a column.
+ */
 export const FLOW_COLUMN_MIN = 180;
 export const FLOW_COLUMN_GAP = 64;
 export const FLOW_HEADER = 32;
 export const FLOW_BOX_H = 28;
 export const FLOW_BOX_GAP = 10;
 export const FLOW_MARGIN = 12;
+export const FLOW_BOX_MIN = 72;
+export const FLOW_BOX_MAX = 200;
+export const FLOW_CHAR_W = 7;
+export const FLOW_LAYER_GAP = 48;
+export const FLOW_COLUMN_PAD = 10;
 
 /** Line widths: the thinnest (an idle or unmeasured edge), the thickest, and the rate (B/s) that reaches it. */
 export const FLOW_LINE_MIN = 1;
@@ -117,6 +125,28 @@ const rank = (kind: string) => {
   return at < 0 ? kindOrder.length : at;
 };
 
+/** The layer a kind sits in, left to right inside its column (docs/electron/flow.md section 1); a kind not named goes last. */
+const kindLayer: Readonly<Record<string, number>> = {
+  electron: 0,
+  renderer: 1,
+  uihost: 2,
+  chathost: 2,
+  claude: 3,
+  gateway: 3,
+  daemon: 3,
+  termhost: 3,
+  cli: 4,
+  viewers: 4,
+  rendezvous: 0,
+  sql: 0,
+};
+
+const layerOf = (kind: string) => kindLayer[kind] ?? 5;
+
+/** A box's width from its label, between FLOW_BOX_MIN and FLOW_BOX_MAX; a longer label is cut short with an ellipsis. */
+const boxWidth = (label: string) =>
+  Math.min(FLOW_BOX_MAX, Math.max(FLOW_BOX_MIN, label.length * FLOW_CHAR_W + 2 * FLOW_COLUMN_PAD));
+
 const machineLabel = (id: string) => (id.startsWith("m:") ? id.slice(2) : id);
 
 /** A line's width from its rate: log-scaled from FLOW_LINE_MIN at 0 B/s to FLOW_LINE_MAX at FLOW_RATE_CAP and above. */
@@ -145,9 +175,10 @@ export function rateText(bytesPerSecond: number): string {
 }
 
 /**
- * Lays the graph out: a column per machine (sorted by name, the services outside the mesh last), its processes stacked
- * in it as boxes, and a line per edge between the boxes it joins. An edge whose end is a machine (a mesh link) meets that
- * column's header; an edge to a node not drawn is left out. Columns share the width, none narrower than FLOW_COLUMN_MIN.
+ * Lays the graph out: a column per machine (sorted by name, the services outside the mesh last), its processes placed in
+ * it as boxes in layers left to right by kind and stacked within a layer, each box as wide as its label, and a line per
+ * edge between the boxes it joins. An edge whose end is a machine (a mesh link) meets that column's header; an edge to a
+ * node not drawn is left out. A column is as wide as its layers, none narrower than FLOW_COLUMN_MIN.
  */
 export function flowLayout(
   topology: FlowTopologySlice | undefined,
@@ -168,43 +199,54 @@ export function flowLayout(
   if (processes.some((node) => !node.machine)) columnIds.push(SERVICES_COLUMN);
   if (columnIds.length === 0) return { w: Math.max(0, width), h: 0, columns: [], boxes: [], lines: [] };
 
-  const room = width - 2 * FLOW_MARGIN - (columnIds.length - 1) * FLOW_COLUMN_GAP;
-  const columnW = Math.max(FLOW_COLUMN_MIN, room / columnIds.length);
-  const columns: FlowColumn[] = columnIds.map((id, at) => ({
-    id,
-    label: id === SERVICES_COLUMN ? "Services" : (machines.get(id) ?? id),
-    x: FLOW_MARGIN + at * (columnW + FLOW_COLUMN_GAP),
-    w: columnW,
-    tone: id === SERVICES_COLUMN ? "neutral" : nodeTone(id),
-  }));
-
+  const columns: FlowColumn[] = [];
   const boxes: FlowBox[] = [];
+  let x = FLOW_MARGIN;
   let bottom = FLOW_MARGIN + FLOW_HEADER;
-  for (const column of columns) {
+  for (const id of columnIds) {
     const inColumn = processes
-      .filter((node) => (node.machine ?? SERVICES_COLUMN) === column.id)
+      .filter((node) => (node.machine ?? SERVICES_COLUMN) === id)
       .sort((a, b) => rank(a.kind) - rank(b.kind) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
-    let y = FLOW_MARGIN + FLOW_HEADER + FLOW_BOX_GAP;
-    for (const node of inColumn) {
-      boxes.push({
-        id: node.id,
-        column: column.id,
-        kind: node.kind,
-        label: node.label || node.id,
-        x: column.x,
-        y,
-        w: column.w,
-        h: FLOW_BOX_H,
-        tone: nodeTone(node.id),
-      });
-      y += FLOW_BOX_H + FLOW_BOX_GAP;
+    const layers = [...new Set(inColumn.map((node) => layerOf(node.kind)))].sort((a, b) => a - b);
+    let layerX = x + FLOW_COLUMN_PAD;
+    for (const layer of layers) {
+      const inLayer = inColumn.filter((node) => layerOf(node.kind) === layer);
+      let y = FLOW_MARGIN + FLOW_HEADER + FLOW_BOX_GAP;
+      let layerW = 0;
+      for (const node of inLayer) {
+        const label = node.label || node.id;
+        const w = boxWidth(label);
+        boxes.push({
+          id: node.id,
+          column: id,
+          kind: node.kind,
+          label,
+          x: layerX,
+          y,
+          w,
+          h: FLOW_BOX_H,
+          tone: nodeTone(node.id),
+        });
+        layerW = Math.max(layerW, w);
+        y += FLOW_BOX_H + FLOW_BOX_GAP;
+      }
+      bottom = Math.max(bottom, y);
+      layerX += layerW + FLOW_LAYER_GAP;
     }
-    bottom = Math.max(bottom, y);
+    const used = layers.length === 0 ? 0 : layerX - FLOW_LAYER_GAP + FLOW_COLUMN_PAD - x;
+    const w = Math.max(FLOW_COLUMN_MIN, used);
+    columns.push({
+      id,
+      label: id === SERVICES_COLUMN ? "Services" : (machines.get(id) ?? id),
+      x,
+      w,
+      tone: id === SERVICES_COLUMN ? "neutral" : nodeTone(id),
+    });
+    x += w + FLOW_COLUMN_GAP;
   }
 
-  const anchors = new Map<string, { x: number; y: number; w: number; h: number; column: string }>();
-  for (const column of columns)
-    anchors.set(column.id, { x: column.x, y: FLOW_MARGIN, w: column.w, h: FLOW_HEADER, column: column.id });
+  const anchors = new Map<string, { x: number; y: number; w: number; h: number }>();
+  for (const column of columns) anchors.set(column.id, { x: column.x, y: FLOW_MARGIN, w: column.w, h: FLOW_HEADER });
   for (const box of boxes) anchors.set(box.id, box);
 
   const lines: FlowLine[] = [];
@@ -228,7 +270,7 @@ export function flowLayout(
   }
 
   return {
-    w: Math.max(width, columns.length * columnW + (columns.length - 1) * FLOW_COLUMN_GAP + 2 * FLOW_MARGIN),
+    w: Math.max(width, x - FLOW_COLUMN_GAP + FLOW_MARGIN),
     h: bottom + FLOW_MARGIN,
     columns,
     boxes,
@@ -237,19 +279,19 @@ export function flowLayout(
 }
 
 /**
- * A curve between two boxes: from the side of one facing the other to the near side of the other; two boxes in one
- * column are joined by a loop out of their right sides, bowed further the further apart they are.
+ * A curve between two boxes: from the side of one facing the other to the near side of the other; two boxes one above
+ * the other (in one layer) are joined by a loop out of their right sides, bowed further the further apart they are.
  */
 function linePath(
-  from: { x: number; y: number; w: number; h: number; column: string },
-  to: { x: number; y: number; w: number; h: number; column: string },
+  from: { x: number; y: number; w: number; h: number },
+  to: { x: number; y: number; w: number; h: number },
 ): string {
   const fy = from.y + from.h / 2;
   const ty = to.y + to.h / 2;
-  if (from.column === to.column) {
-    const x = from.x + from.w;
-    const bow = Math.min(FLOW_COLUMN_GAP - 8, 16 + Math.abs(ty - fy) / 4);
-    return pathOf([x, fy], [x + bow, fy], [x + bow, ty], [x, ty]);
+  if (from.x < to.x + to.w && to.x < from.x + from.w) {
+    const x = Math.max(from.x + from.w, to.x + to.w);
+    const bow = Math.min(FLOW_LAYER_GAP - 8, 16 + Math.abs(ty - fy) / 4);
+    return pathOf([from.x + from.w, fy], [x + bow, fy], [x + bow, ty], [to.x + to.w, ty]);
   }
   const rightward = from.x < to.x;
   const fx = rightward ? from.x + from.w : from.x;
