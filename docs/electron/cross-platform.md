@@ -4,6 +4,129 @@ What in the Orchestrator only runs on Windows, so the Electron app (feature M.OR
 knows what has to change before a node runs on macOS or Linux. Story M.ORCH-T3841; the plan built from this list is
 M.ORCH-T3910. Nothing here changes code.
 
+## Plan
+
+M.ORCH-T3910. How the rows below become work: the seams and where they live, how the projects target each OS, how each
+OS's build is made and deployed, and which task takes each row.
+
+### Owner decisions
+
+- **First non-Windows node: mindattic-01 (Linux), decided 2026-12-09 (M.ORCH-T4482).** It runs the Rendezvous, so the
+  chain that matters first is the Platform project (M.ORCH-T3936), secrets (M.ORCH-T3951), Core building for Linux
+  (M.ORCH-T3984), Term and TermHost (M.ORCH-T3995), the other hosts (M.ORCH-T3997) and systemd (M.ORCH-T3972).
+- **Still open: where macOS builds are made and signed.** A macOS package can only be built, signed and notarised on a Mac
+  with an Apple Developer ID. The plan assumes a GitHub-hosted macOS runner (M.ORCH-T3999) and the owner's Developer ID
+  (M.ORCH-T3959); neither exists yet.
+
+### Seams
+
+One new project, `src/MindAttic.Orchestrator.Platform` (plain `net10.0`, M.ORCH-T3936), holds every seam's interface,
+its Windows implementation (today's code moved there) and its macOS and Linux implementations. `OsKind` says which OS
+this is, and the `Platform` registry hands out the implementation for it. Core, Term, TermHost and the hosts call the
+interfaces, never the OS APIs.
+
+| Seam | Interface | Folder | Tasks |
+|---|---|---|---|
+| pty | `IPseudoTerminal` | `Pty/` (`Windows/ConPty`, `Unix/UnixPty` over libc `forkpty`) | M.ORCH-T3949, M.ORCH-T3968 |
+| secrets | `ISecretProtector` | `Secrets/` (DPAPI; Keychain; Secret Service or a 0600 key file) | M.ORCH-T3951, M.ORCH-T3969 |
+| user-only files | `UserOnlyFile` | `Files/` (ACLs; `File.SetUnixFileMode` 0600/0700) | M.ORCH-T3952 |
+| paths | `IPlatformPaths` | `Paths/` (folder roots, exe names via one `AppExes.FileName`) | M.ORCH-T3954, M.ORCH-T3970 |
+| process | `IProcessPlatform` | `Processes/` (WMI and Toolhelp; `/proc`; `ps` and `proc_pidinfo`) | M.ORCH-T3953 |
+| ipc | `Ipc/` helpers | Unix socket files with owner, group and mode for the ACL'd pipes | M.ORCH-T3950, M.ORCH-T4633 |
+| machine readings | `IMachineReadings` | `Machine/` (kernel32; `/proc`; `host_statistics64`) | M.ORCH-T3955 |
+| service install | `IServiceInstaller` | `Services/` (Run key and scheduled tasks; launchd; `systemd --user`) | M.ORCH-T3957, M.ORCH-T3971, M.ORCH-T3972 |
+| registry, desktop only | none | stays in its caller, fenced by `OperatingSystem.IsWindows()`, and reported as a capability | M.ORCH-T3956 |
+
+### Targeting
+
+Plain `net10.0` with OS checks, not multi-targeting. The trial build compiled every project under `net10.0`, so the work
+is guarding rows, not forking code; one target keeps one build per runtime identifier (`win-x64`, `linux-x64`,
+`linux-arm64`, `osx-arm64`) instead of a second compile of everything. The platform compatibility analyzer (CA1416) is
+an error in Platform, Core, Term, TermHost, Gateway, UiHost, Daemon, Cli and Rendezvous, so an unguarded Windows call fails
+the build. The WPF, WinUI and MAUI frontends stay `-windows`; the frozen WPF app and TermViewer are Windows-only for good.
+
+### Build and deploy
+
+- **Windows** builds as today on SnowCrash (`run.ps1`).
+- **Linux** host binaries cross-publish on SnowCrash: `dotnet publish -r linux-x64` (and `linux-arm64`) needs no Linux
+  machine, and the pty calls libc through P/Invoke, so no native shim is compiled. The Electron Linux packages (AppImage
+  and deb) build on the Linux CI runner (M.ORCH-T3940, M.ORCH-T3999). `run.ps1`, `release.ps1` and `version.ps1` run under
+  `pwsh` on every OS (M.ORCH-T3973).
+- **macOS** host binaries cross-publish the same way (`-r osx-arm64`), but the app bundle, signing and notarisation need
+  the macOS runner (M.ORCH-T3959).
+- **Mesh deploy** (M.ORCH-T3937): each node publishes its OS and CPU with its presence; a release holds one folder per
+  runtime identifier, and the deploy channel stages the folder that fits the receiving node. Install and start at logon
+  go through the service-install seam (M.ORCH-T3987).
+
+### Every audit row's task
+
+Core:
+
+| Audit rows | Task |
+|---|---|
+| Project: the TFM | M.ORCH-T3984 |
+| Project: `AllowUnsafeBlocks`, `System.Management` | M.ORCH-T3953 |
+| pty: TerminalPanes | M.ORCH-T3953 |
+| pty: TermSendKeys clipboard | M.ORCH-T3956 (ShellApi's clipboard off Windows) |
+| secrets: NodeKeys, MeshCa, MeshInstallKey, LoginTokens `CryptProtectData` | M.ORCH-T3951, M.ORCH-T3969 |
+| secrets: LoginTokens' generated launcher | M.ORCH-T4260 |
+| user-only files: MeshInstallKey, NodeKeys | M.ORCH-T3952 |
+| user-only files: HubPolicy | M.ORCH-T3956 |
+| paths: DiskVolumes, DiskWatch | M.ORCH-T3955 |
+| paths: LocalNuGet (MilestoneAcceptance, MachineSetup), ClaudeExe, TermLauncher, ProcessTree, BackgroundJobs, TestTermHostReaper, HostSessionScanner, BranchQueue, MeshBuildReport, Installer exe names | M.ORCH-T3954 |
+| paths: GatewayTokenReminders | M.ORCH-T3970 (and a note for MindAttic.Psst's window) |
+| paths: AccountDirs `open-login.cmd`, AgentGate's hook | M.ORCH-T4260 |
+| paths: Installer per-user folder | M.ORCH-T3987 |
+| paths: OrchestratorOptions and the other release exe names | M.ORCH-T3956 |
+| paths: ProcessReaper trimming, MemoryGuard; LegacyExeMigration | not needed |
+| process: every WMI row, ProcessTree, ProcessReaper handles and times, the `cmd.exe /c` rows (ReleaseSmoke, DiffReview, BackgroundAgent) | M.ORCH-T3953 |
+| process: HostSessionScanner `CommandLineToArgvW`; MeshDoctor (guarded) | not needed |
+| process: SqlServerKeeper | M.ORCH-T3956 |
+| process: AccountDirs status line and scripts, BranchQueue, WorkspaceBootstrap | M.ORCH-T4260 |
+| process: AccountDirs junctions | M.ORCH-T3970 |
+| ipc: every `Mutex` and plain named-pipe row | not needed (works on Unix as is) |
+| ipc: FallbackViewers events and wait, SingleInstance events | M.ORCH-T3956 (WPF only) |
+| ipc: Installer exit event | M.ORCH-T3987 |
+| ipc: MeshPoker | M.ORCH-T4633 |
+| machine readings: MachineHealth memory and page file, MeshResources, MemoryReclaim, TempRootCheck | M.ORCH-T3955 |
+| machine readings: AgentGate's hook | M.ORCH-T4260 |
+| service install: Installer Run key | M.ORCH-T3957, M.ORCH-T3971, M.ORCH-T3972 |
+| service install: Installer shortcuts, MachineSetup PATH | M.ORCH-T3987 |
+| service install: MachineSetup shims and launcher | M.ORCH-T4260 |
+| service install: schtasks cleanup, LegacyExeMigration, `WM_SETTINGCHANGE`, the kit's settings folders | not needed |
+| registry: LoginBrowser (both rows) | M.ORCH-T3956 (the default handler off Windows) |
+| desktop only: Foreground, SessionControl's Explorer | M.ORCH-T3956 |
+| desktop only: SingleInstance `AllowSetForegroundWindow` | not needed |
+
+Hosts and CLI:
+
+| Audit rows | Task |
+|---|---|
+| Projects: Term and TermHost TFMs | M.ORCH-T3995 |
+| Projects: Gateway, UiHost, Daemon, Cli and Rendezvous TFMs | M.ORCH-T3997 |
+| Projects: the ConPTY package; pty: Native, TermSession, HostOptions shell and command search | M.ORCH-T3949, M.ORCH-T3968 |
+| pty: GatewayMirrorProbe | M.ORCH-T3970 |
+| secrets: TermMemberCredentials | M.ORCH-T3956 (hub members are Windows accounts) |
+| secrets: RendezvousOptions | M.ORCH-T3951, M.ORCH-T3969 |
+| user-only files and ipc: TermPipeAcl, HostPipes (ACL'd pipe and elevation), HostOptions `--peer`, TermSession, Gateway's SID peer, GatewayMemberHosts' pipe | M.ORCH-T3950 |
+| user-only files and ipc: GatewayMemberHosts folder | M.ORCH-T3952 |
+| user-only files and ipc: MemberHost | M.ORCH-T3956 |
+| user-only files and ipc: Registration's account name | M.ORCH-T3983 |
+| user-only files and ipc: the plain pipes and every `Mutex` | not needed |
+| user-only files and ipc: `ui watch`'s event | M.ORCH-T4633 |
+| process: JobObject | M.ORCH-T3949 |
+| process: Breakaway | M.ORCH-T3983 |
+| process: GatewayMemberHosts `CreateProcessWithLogonW` | M.ORCH-T3956 |
+| process: NodeExecCommand, NodeUpdateCommand, NodeCommands (elevation, ssh, remote PowerShell) | M.ORCH-T4634 |
+| process: SoakCommand, TicketsRunner | M.ORCH-T3954 |
+| paths: SetupConfig, TermGateway, TermHostInstalls, TermMemberHosts | M.ORCH-T3954 |
+| paths: TermTailscale | not needed (Tailscale is being retired, M.ORCH-T3710) |
+| paths: DbCutoverCommand, the help texts | M.ORCH-T3970 |
+| paths: NodeCommands folder check and invite file | M.ORCH-T4634 |
+| service install: Rendezvous `UseWindowsService` | M.ORCH-T3972 (`UseSystemd()` beside it) |
+
+The scripts and packaging audit (M.ORCH-T3881) adds its own section; its rows join this table when it lands.
+
 ## How it was found
 
 - **Search.** One ripgrep over every `.cs` and `.csproj` of the project for: `DllImport`, `LibraryImport`,
