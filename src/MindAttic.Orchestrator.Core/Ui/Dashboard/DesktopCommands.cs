@@ -44,7 +44,7 @@ public static class DesktopCommands
     public static bool Pin(PinDesktopCommand p, Func<bool> settingOn)
     {
         // Virtual desktops are Windows' own (M.ORCH-T4643): elsewhere the window is left alone.
-        if (!MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.DesktopPin)) return false;
+        if (!OperatingSystem.IsWindows() || !MindAttic.Orchestrator.Platform.Capabilities.Has(MindAttic.Orchestrator.Platform.Capabilities.DesktopPin)) return false;
         if (Handle(p.Hwnd) is not { } hwnd) return false;
         bool on;
         try { on = p.Mode == Desktop1Mode || settingOn(); }

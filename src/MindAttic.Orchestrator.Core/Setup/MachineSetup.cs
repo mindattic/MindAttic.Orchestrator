@@ -337,12 +337,14 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
     // The raw REG_EXPAND_SZ value: Environment's User Path is expanded and written back as REG_SZ, freezing %VARS% (M.ORCH-T2297).
     private static string ReadUserPath()
     {
+        if (!OperatingSystem.IsWindows()) return "";
         using var key = Registry.CurrentUser.OpenSubKey("Environment");
         return key?.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
     }
 
     private static void WriteUserPath(string value)
     {
+        if (!OperatingSystem.IsWindows()) return;
         using (var key = Registry.CurrentUser.CreateSubKey("Environment"))
             key.SetValue("Path", value, RegistryValueKind.ExpandString);
         SendMessageTimeout(HwndBroadcast, WmSettingChange, IntPtr.Zero, "Environment", SmtoAbortIfHung, 5000, out _);

@@ -137,7 +137,7 @@ public static class LegacyExeMigration
     private static List<Shortcut> FindShortcuts()
     {
         var found = new List<Shortcut>();
-        if (Type.GetTypeFromProgID("WScript.Shell") is not { } shellType) return found;
+        if (!OperatingSystem.IsWindows() || Type.GetTypeFromProgID("WScript.Shell") is not { } shellType) return found;
         dynamic shell = Activator.CreateInstance(shellType)!;
         var places = new (Environment.SpecialFolder Folder, SearchOption Depth)[]
         {
@@ -172,7 +172,7 @@ public static class LegacyExeMigration
     private static List<ScheduledTask> FindTasks()
     {
         var found = new List<ScheduledTask>();
-        if (Type.GetTypeFromProgID("Schedule.Service") is not { } type) return found;
+        if (!OperatingSystem.IsWindows() || Type.GetTypeFromProgID("Schedule.Service") is not { } type) return found;
         dynamic service = Activator.CreateInstance(type)!;
         service.Connect();
         var folders = new Stack<dynamic>();
@@ -196,6 +196,7 @@ public static class LegacyExeMigration
 
     private static void SaveShortcut(RewriteShortcut step)
     {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Shortcuts are Windows-only");
         var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell isn't registered");
         dynamic shell = Activator.CreateInstance(shellType)!;
         dynamic link = shell.CreateShortcut(step.Shortcut.Path);
@@ -206,6 +207,7 @@ public static class LegacyExeMigration
 
     private static void Reregister(ReregisterTask step)
     {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Scheduled tasks are Windows-only");
         var type = Type.GetTypeFromProgID("Schedule.Service") ?? throw new InvalidOperationException("Task Scheduler isn't available");
         dynamic service = Activator.CreateInstance(type)!;
         service.Connect();

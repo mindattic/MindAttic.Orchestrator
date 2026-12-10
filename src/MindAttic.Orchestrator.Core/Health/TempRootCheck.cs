@@ -16,6 +16,7 @@ public static class TempRootCheck
 
     /// <summary>Each scope's registry key under its hive.</summary>
     /// <summary>Built on use, so the type loads off Windows, where there is no registry (M.ORCH-T4643).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static (string Scope, RegistryKey Hive, string Key)[] Scopes() =>
     [
         ("user", Registry.CurrentUser, "Environment"),
@@ -25,7 +26,11 @@ public static class TempRootCheck
 
     /// <summary>One result per scope, read from the registry now.</summary>
     public static IReadOnlyList<HealthResult> Results(string? root, DateTimeOffset now) =>
-        !OperatingSystem.IsWindows() ? [] : [.. Scopes().Select(s => Grade(s.Scope, Read(s.Hive, s.Key, out var error), error, root, now))];
+        !OperatingSystem.IsWindows() ? [] : WindowsResults(root, now);
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static HealthResult[] WindowsResults(string? root, DateTimeOffset now) =>
+        [.. Scopes().Select(s => Grade(s.Scope, Read(s.Hive, s.Key, out var error), error, root, now))];
 
     /// <summary>One scope's result: healthy when <paramref name="temp"/> is under <paramref name="root"/>, degraded otherwise or
     /// when it couldn't be read (<paramref name="error"/>). A scope with no TEMP of its own (null, no error) inherits the
@@ -44,6 +49,7 @@ public static class TempRootCheck
     }
 
     /// <summary>The key's TEMP, unexpanded (a user's %USERPROFILE% isn't this process's), or null when it has none.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static string? Read(RegistryKey hive, string key, out string? error)
     {
         error = null;

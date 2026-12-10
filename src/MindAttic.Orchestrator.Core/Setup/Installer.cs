@@ -357,7 +357,7 @@ public sealed class Installer
             {
                 if (p.Id == Environment.ProcessId || p.MainModule?.FileName is not { } path || !(installed.Any(e => SamePath(path, e)) || IsMovedAside(path))) continue;
                 // Asked to exit first, so it flushes its log (and an older build disposes its tray icon); killed only if it doesn't.
-                if (EventWaitHandle.TryOpenExisting(DashboardExitEvent(p.Id), out var exit))
+                if (OperatingSystem.IsWindows() && EventWaitHandle.TryOpenExisting(DashboardExitEvent(p.Id), out var exit))
                     using (exit) { exit.Set(); p.WaitForExit(5000); }
                 if (!p.HasExited && p.MainWindowHandle != IntPtr.Zero) { p.CloseMainWindow(); p.WaitForExit(5000); }
                 if (!p.HasExited) { p.Kill(); p.WaitForExit(3000); }
@@ -463,8 +463,7 @@ public sealed class Installer
     /// only (re)written when missing, pointing elsewhere or taking their icon from elsewhere.</summary>
     public static string? EnsureShortcuts(string exe)
     {
-        var shellType = Type.GetTypeFromProgID("WScript.Shell");
-        if (shellType is null) return null;
+        if (!OperatingSystem.IsWindows() || Type.GetTypeFromProgID("WScript.Shell") is not { } shellType) return null;
         dynamic shell = Activator.CreateInstance(shellType)!;
         var icon = exe + ",0";
         var target = ShortcutTarget(exe);
