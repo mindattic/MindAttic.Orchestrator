@@ -1320,6 +1320,48 @@ public sealed class GatewayClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// Opens mesh machine <paramref name="machine"/>'s chat <paramref name="chatId"/> over this machine's mesh link (M.ORCH-T4783): a
+    /// WebSocket to this gateway's <c>/mesh/peers/{machine}/chats/{id}/stream</c> with the owner token, over the pinned certificate and
+    /// without permessage-deflate, so the client is <see cref="LocalRemote"/>'s. The caller sends and reads the chat's JSON-RPC
+    /// text messages. Throws an <see cref="HttpRequestException"/> naming what the gateway answered (404 a machine or chat the
+    /// roster or peer refuses, 502 no link, 401 or 403 the token), or an <see cref="InvalidOperationException"/> when it can't be tried.
+    /// Neither the token nor a message is logged or put in the exception.
+    /// </summary>
+    public async Task<ClientWebSocket> OpenPeerChatAsync(string machine, string chatId, CancellationToken ct)
+    {
+        if (linkOnly || linkPeer) throw new InvalidOperationException("A peer's chat opens on this machine's own gateway.");
+        if (BaseUrl is null) throw new InvalidOperationException($"Gateway {Remote.Name}'s URL isn't an https address.");
+        await MintIfDueAsync(ct).ConfigureAwait(false);
+        if (token is null) throw new InvalidOperationException(mintProblem ?? $"Gateway {Remote.Name} has no token this Windows user can open.");
+        var url = new Uri("wss" + BaseUrl["https".Length..] + "/mesh/peers/" + Uri.EscapeDataString(machine) + "/chats/" + Uri.EscapeDataString(chatId) + "/stream");
+        var socket = new ClientWebSocket();
+        try
+        {
+            socket.Options.SetRequestHeader("Authorization", "Bearer " + token);
+            socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(ConnectTimeout);
+            try { await ConnectSocketAsync(socket, url, timeout.Token).ConfigureAwait(false); }
+            catch (WebSocketException ex) when (socket.HttpStatusCode is var status && (int)status >= 400)
+            {
+                throw new HttpRequestException(status switch
+                {
+                    HttpStatusCode.NotFound => $"{machine} doesn't have that chat, or isn't a machine this one may open it on.",
+                    HttpStatusCode.BadGateway => $"There is no mesh link to {machine} right now.",
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "This machine's gateway refused the owner token.",
+                    _ => $"This machine's gateway answered {(int)status} opening {machine}'s chat.",
+                }, ex, status);
+            }
+            return socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Connects <paramref name="socket"/> to <paramref name="url"/> over the pinned certificate. A mesh peer's stream is
     /// counted on its Flow edge as its HTTP calls are (M.ORCH-T4229): the socket connects through a handler of its own with
     /// <see cref="Flow.MeshHttpFlow.Connect"/>, which holds the certificate check there, since a socket given a handler takes
