@@ -16,7 +16,7 @@ public sealed record PtyStartInfo
     public ushort Rows { get; init; } = 30;
 
     /// <summary>Whether the CLI and everything it starts run in a tree that <see cref="IPseudoTerminal.KillTree"/> ends (a
-    /// kill-on-close Job Object on Windows). A tree that can't be made is logged and the CLI starts without it.</summary>
+    /// kill-on-close Job Object on Windows, its process group on Linux and macOS). A tree that can't be made is logged and the CLI starts without it.</summary>
     public bool ContainTree { get; init; } = true;
 
     /// <summary>Where the start's own log lines go (the tree it got, a retry without it, the pid).</summary>
@@ -25,7 +25,7 @@ public sealed record PtyStartInfo
 
 /// <summary>
 /// A CLI running on a pseudoterminal (M.ORCH-T4639; docs/electron/cross-platform.md, section Plan): what TermHost drives, never
-/// the OS's own calls. Windows is ConPTY (<see cref="Windows.ConPty"/>).
+/// the OS's own calls. Windows is ConPTY (<see cref="Windows.ConPty"/>), Linux and macOS openpty (<see cref="Unix.UnixPty"/>, M.ORCH-T3968).
 /// </summary>
 public interface IPseudoTerminal : IDisposable
 {
@@ -75,8 +75,16 @@ public static class PseudoTerminals
     internal static void RegisterDefaults()
     {
         if (OperatingSystem.IsWindows()) Platform.Register<IPseudoTerminalLauncher>(OsKind.Windows, CreateConPty);
+        else
+        {
+            Platform.Register<IPseudoTerminalLauncher>(OsKind.Linux, CreateUnixPty);
+            Platform.Register<IPseudoTerminalLauncher>(OsKind.MacOs, CreateUnixPty);
+        }
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static IPseudoTerminalLauncher CreateConPty() => new Windows.ConPtyLauncher();
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static IPseudoTerminalLauncher CreateUnixPty() => new Unix.UnixPtyLauncher();
 }
