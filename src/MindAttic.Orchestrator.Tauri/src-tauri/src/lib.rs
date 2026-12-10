@@ -4,6 +4,7 @@ use mindattic_tauri_main::{builder, Backend, Options};
 use tauri::Manager;
 
 mod default_ui;
+mod frame;
 mod native;
 mod relay;
 mod term;
@@ -51,6 +52,7 @@ pub fn run() {
             }
             if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() == "main" {
                 tray::install(webview.app_handle());
+                frame::install(&webview.window());
             }
         })
         .invoke_handler(tauri::generate_handler![
