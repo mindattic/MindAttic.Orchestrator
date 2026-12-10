@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { TIMELAPSE_CHECK_MS } from "../../shared/timelapse";
 import { host } from "../host";
+import { hasCapability } from "../hostInfo";
 import { orchestratorNative } from "../native";
 
 /**
@@ -11,6 +12,8 @@ import { orchestratorNative } from "../native";
 export function TimelapseRecorder() {
   const due = host.useHostCall("cmd.timelapse.due");
   const frame = host.useHostCall("cmd.timelapse.frame");
+  // Only where the backend's OS has it (M.ORCH-T4644): elsewhere there is nothing to call.
+  const on = hasCapability(host.useHostState("host.info"), "timelapse");
   const latest = useRef({ due, frame });
 
   useEffect(() => {
@@ -19,7 +22,7 @@ export function TimelapseRecorder() {
 
   useEffect(() => {
     const capture = orchestratorNative()?.captureWindow;
-    if (!capture) return undefined;
+    if (!on || !capture) return undefined;
     let busy = false;
     const tick = async () => {
       if (busy) return;
@@ -39,7 +42,7 @@ export function TimelapseRecorder() {
     return () => {
       window.clearInterval(timer);
     };
-  }, []);
+  }, [on]);
 
   return null;
 }

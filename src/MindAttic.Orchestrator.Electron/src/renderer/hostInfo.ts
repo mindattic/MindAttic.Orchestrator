@@ -4,6 +4,14 @@ import type contract from "@mindattic/orchestrator-contract";
 /** UiHost's `host.info` state, typed by the Orchestrator contract. */
 export type HostInfo = StateOf<typeof contract, "host.info">;
 
+/**
+ * Whether the backend's OS has a Windows-only feature (M.ORCH-T3956, M.ORCH-T4644): `registry`, `virtualDesktops`, `desktopPin`,
+ * `timelapse`, `pagefile` or `windowHygiene`. False until host.info arrives.
+ */
+export function hasCapability(info: Pick<HostInfo, "capabilities"> | undefined, name: string): boolean {
+  return !!info?.capabilities.includes(name);
+}
+
 /** "v884 · Release · node 1a2b" (the node part only when this machine is enrolled in a mesh). */
 export function describeHostInfo(info: HostInfo): string {
   return [info.appVersion, info.build, ...(info.nodeId ? [`node ${info.nodeId}`] : [])].join(" · ");

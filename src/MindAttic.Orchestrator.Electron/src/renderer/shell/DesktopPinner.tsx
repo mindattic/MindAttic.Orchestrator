@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { host } from "../host";
+import { hasCapability } from "../hostInfo";
 import { orchestratorNative } from "../native";
 
 /**
@@ -9,6 +10,8 @@ import { orchestratorNative } from "../native";
  */
 export function DesktopPinner() {
   const pin = host.useHostCall("cmd.desktop.pin");
+  // Only where the backend's OS has it (M.ORCH-T4644): elsewhere there is nothing to call.
+  const on = hasCapability(host.useHostState("host.info"), "desktopPin");
   const latest = useRef(pin);
 
   useEffect(() => {
@@ -17,7 +20,7 @@ export function DesktopPinner() {
 
   useEffect(() => {
     const read = orchestratorNative()?.windowHandle;
-    if (!read) return undefined;
+    if (!on || !read) return undefined;
     const send = () => {
       void read()
         .then((hwnd) => (hwnd ? latest.current.call({ hwnd, mode: "setting" }) : undefined))
@@ -28,7 +31,7 @@ export function DesktopPinner() {
     return () => {
       window.removeEventListener("focus", send);
     };
-  }, []);
+  }, [on]);
 
   return null;
 }

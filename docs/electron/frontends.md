@@ -161,6 +161,12 @@ to hide what the shell lacks; none of them checks which shell it is in.
 A flag is a fact about the shell, not a setting; the person does not change it. A shell that gains a feature turns its
 flag on, and nothing in the pages changes.
 
+**The backend's OS (M.ORCH-T3956, M.ORCH-T4644).** A feature can need both the shell and the OS the backend runs on. UiHost's
+`host.info` carries `capabilities`, the Windows-only features its OS has: `registry`, `virtualDesktops`, `desktopPin`,
+`timelapse`, `pagefile` and `windowHygiene`, all six on Windows and none on macOS or Linux. The renderer shows such a feature
+only when the shell flag is on and `hasCapability(host.info, name)` is true (`src/renderer/hostInfo.ts`); the desktop pinner
+and the timelapse recorder already check both.
+
 ## 4. What the kit must give
 
 The kit (`MindAttic.Components/docs/electron/ARCHITECTURE.md`, section 2) promises that "the React renderer talks only
