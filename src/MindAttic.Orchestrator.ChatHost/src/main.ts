@@ -147,7 +147,8 @@ host.mapMethod("chat.question.respond", (params) => {
   chats.answer(parse(chatQuestionRespondParams, params));
   return {};
 });
-host.mapMethod("chat.list", () => chats.list());
+// A fake ChatHost marks each chat it lists, so the stress harness tells it from a real one by more than the stress- title.
+host.mapMethod("chat.list", () => (fake ? chats.list().map((chat) => ({ ...chat, fake: true as const })) : chats.list()));
 host.mapMethod("chat.subscribe", (params, { sessionId }) => chats.subscribe(parse(chatSubscribeParams, params), sessionId));
 host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
   chats.unsubscribe(parse(chatUnsubscribeParams, params), sessionId);

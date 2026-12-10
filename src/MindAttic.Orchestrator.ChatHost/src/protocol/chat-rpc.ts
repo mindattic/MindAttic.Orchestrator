@@ -142,6 +142,8 @@ export interface ChatInfo {
   readonly sdkSessionId: string | null;
   readonly model: string | null;
   readonly permissionMode: ChatPermissionMode | null;
+  /** Set only by a ChatHost started in fake mode (M.ORCH-T4772): the chat streams scripted text and spends nothing. */
+  readonly fake?: true;
 }
 
 /** UiHost's `chat.launchEnv` result (section 5). `env` holds a credential: never log it. */
