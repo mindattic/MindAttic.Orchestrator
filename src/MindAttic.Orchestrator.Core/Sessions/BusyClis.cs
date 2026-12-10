@@ -25,6 +25,10 @@ public enum CliActivity
 
     /// <summary>On a <c>/goal</c> and left out because the caller asked for that (<see cref="BusyScope.SkipGoal"/>, M.ORCH-T1827).</summary>
     OnGoal,
+
+    /// <summary>Running in its own console window, its parent chain reaching Explorer or Windows Terminal through no Orchestrator
+    /// process (M.ORCH-T4632): a redeploy restarts only Orchestrator processes, so it never blocks one.</summary>
+    OwnWindow,
 }
 
 /// <summary>What a busy check counts (M.ORCH-T1827). The default is the redeploy gate's: hosted CLIs never count, and a claim, a
@@ -68,7 +72,29 @@ public static class BusyClis
 {
     /// <summary>A Claude process found running: its id, when it started (null when unreadable), the Claude CLI above it, if any, and
     /// the live TermHost it runs under, if any (M.ORCH-T928).</summary>
-    public sealed record Proc(int Pid, DateTime? StartedUtc, int? ClaudeParent, int? HostPid = null);
+    public sealed record Proc(int Pid, DateTime? StartedUtc, int? ClaudeParent, int? HostPid = null, string? OwnWindowRoot = null);
+
+    /// <summary>The processes a CLI in its own window runs under (M.ORCH-T4632): the desktop shell, or Windows Terminal.</summary>
+    private static readonly string[] WindowRoots = ["explorer.exe", "WindowsTerminal.exe"];
+
+    /// <summary>The root (Explorer or Windows Terminal) a CLI's parent chain reaches without passing through any Orchestrator
+    /// process, or null (M.ORCH-T4632). Each step up is checked as <see cref="HostAncestor"/> checks it: a parent that started after
+    /// its child, or whose start can't be read, ends the walk with null, so a reused pid or a dead parent is never taken for a
+    /// window of its own, and such a CLI still counts.</summary>
+    public static string? OwnWindowRoot(int pid, IReadOnlyDictionary<int, (int Parent, string Exe)> tree, Func<int, DateTime?>? startOf = null)
+    {
+        var child = pid;
+        foreach (var (ancestor, exe) in ProcessTree.Ancestors(pid, tree))
+        {
+            if (startOf is not null && (startOf(child) is not { } childStart || startOf(ancestor) is not { } parentStart || parentStart > childStart + StartSlack))
+                return null;
+            var name = Path.GetFileName(exe);
+            if (name.StartsWith("MindAttic.Orchestrator", StringComparison.OrdinalIgnoreCase)) return null;
+            if (WindowRoots.Contains(name, StringComparer.OrdinalIgnoreCase)) return name;
+            child = ancestor;
+        }
+        return null;
+    }
 
     /// <summary>The TermHost (its pid) a process runs under: the nearest of <paramref name="hostPids"/> among its ancestors; null when
     /// none (an unhosted CLI, which a redeploy does cut off). With <paramref name="startOf"/> (when a pid's process started, null when
@@ -172,6 +198,12 @@ public static class BusyClis
                 clis.Add(new BusyCli(p.Pid, repo, login, state?.SessionId, CliActivity.Hosted, [$"hosted in TermHost pid {host}, unaffected by deploy"]));
                 continue;
             }
+            // In its own console window it isn't the dashboard's child: a redeploy can't touch it (M.ORCH-T4632).
+            if (!scope.Hosted && p.OwnWindowRoot is { } root)
+            {
+                clis.Add(new BusyCli(p.Pid, repo, login, state?.SessionId, CliActivity.OwnWindow, [$"in its own window (under {root}), unaffected by deploy"]));
+                continue;
+            }
             var why = new List<string>();
             var unknown = false;
             // Its Stop hook marks the turn busy while it decides whether to send it on (M.ORCH-T1036); a mark older than the hook's
@@ -209,7 +241,7 @@ public static class BusyClis
         // It is dropped only when it is provably a hosted CLI's (or the asking one's), which the redeploy doesn't touch: an unreadable
         // state whose session is one of theirs (M.ORCH-T1042: dropped whenever every CLI the scan found was hosted, an unhosted CLI
         // the scan missed let a deploy pass; M.ORCH-T1006). A subagent mark naming no CLI can't be tied to one, so it always counts.
-        var hostedSessions = clis.Where(c => c.Activity is (CliActivity.Self or CliActivity.Hosted or CliActivity.OnGoal) && c.SessionId is { Length: > 0 })
+        var hostedSessions = clis.Where(c => c.Activity is (CliActivity.Self or CliActivity.Hosted or CliActivity.OnGoal or CliActivity.OwnWindow) && c.SessionId is { Length: > 0 })
             .Select(c => c.SessionId!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var s in subagents.Where(s => s.Cli is null))
             clis.Add(new BusyCli(null, "?", s.Login, null, CliActivity.Unknown, [$"subagent {s.Agent} is running, and its mark names no CLI"]));
@@ -294,7 +326,8 @@ public static class BusyClis
                 try { started = p.StartTime.ToUniversalTime(); }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
                 if (started is not null) starts[p.Id] = started;
-                found.Add(new Proc(p.Id, started, ProcessTree.ClaudeAncestor(p.Id, tree), HostAncestor(p.Id, tree, hostPids, StartOf)));
+                found.Add(new Proc(p.Id, started, ProcessTree.ClaudeAncestor(p.Id, tree), HostAncestor(p.Id, tree, hostPids, StartOf),
+                    OwnWindowRoot(p.Id, tree, StartOf)));
             }
         return found;
     }

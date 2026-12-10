@@ -98,6 +98,7 @@ internal sealed class BusyCommand : Command<BusyCommand.Settings>
                         CliActivity.Self => "[grey]this CLI (left out)[/]",
                         CliActivity.Hosted => "[blue]hosted, unaffected by deploy[/]",
                         CliActivity.OnGoal => "[grey]on a /goal (left out)[/]",
+                        CliActivity.OwnWindow => "[blue]own window, unaffected by deploy[/]",
                         _ => "[green]idle[/]",
                     },
                     Markup.Escape(c.Why.Count == 0 ? "done" : string.Join("; ", c.Why)));
