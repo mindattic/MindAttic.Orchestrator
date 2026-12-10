@@ -112,6 +112,7 @@ internal static class CliApp
             // Help goes where every command writes, so a test swapping AnsiConsole.Console sees it too (M.ORCH-T496).
             config.ConfigureConsole(AnsiConsole.Console);
             config.AddCommand<StatusCommand>("status").WithDescription("Every repo: state, live sessions, open tickets, tokens today.");
+            config.AddCommand<DoctorCommand>("doctor").WithDescription("Check this machine's own setup (M.ORCH-T4756): where secrets are kept (DPAPI, the macOS Keychain, the Linux Secret Service, or a warning for Linux's user-only key file with no keyring), proven by sealing and unsealing a throwaway value; never prints a secret. Exit 0 ok or warn, 2 fail; --json. Mesh links: orchestrator mesh doctor.");
             config.AddCommand<StartCommand>("start").WithDescription("Open an agent tab for a repo through the Launcher; --account <email> runs its Claude CLI on that per-CLI login's token pool; --resume <session> reopens a Claude conversation (e.g. one cut off by a crash).");
             config.AddCommand<DockCommand>("dock").WithDescription("Give a hosted CLI (its id, else this CLI's own) its dashboard tab back now, never restarting it (M.ORCH-T1448).");
             config.AddCommand<QuickLoadAllCommand>("quickload-all").WithDescription("Ask the running dashboard to run Quick Load All (every CLI resumes its repo's latest quicksave) and print what it resumed (M.ORCH-T2070, /quickload all).");
