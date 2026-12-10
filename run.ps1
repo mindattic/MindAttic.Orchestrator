@@ -154,6 +154,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# The machine's own OS, CPU and exe suffix (M.ORCH-T3973); Windows PowerShell 5.1 has no $IsWindows.
+$onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
+$osName = if ($onWindows) { 'win' } elseif ((Test-Path -LiteralPath '/System/Library') -and -not (Test-Path -LiteralPath '/proc/version')) { 'osx' } else { 'linux' }
+$cpuName = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) { 'Arm64' { 'arm64' } default { 'x64' } }
+$rid = "$osName-$cpuName"
+$exeSuffix = if ($onWindows) { '.exe' } else { '' }
+$localData = if ($onWindows) { $env:LOCALAPPDATA } elseif ($osName -eq 'osx') { Join-Path $HOME 'Library/Application Support' } elseif ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local/share' }
 $Redeploy = [switch]($Redeploy -or $Republish)
 $RunRelease = [switch]($RunRelease -or $Launch)
 if ($Commit -and $FromHere) { throw '-Commit and -FromHere name different things to build; give one.' }
@@ -192,10 +199,10 @@ $appDir       = Join-Path (Get-MindAtticRelease) 'MindAttic.Orchestrator'
 $stageRoot    = Join-Path (Get-MindAtticTemp) 'MindAttic\Stage'
 $oldAppDir    = 'C:\Apps\MindAttic.Orchestrator'
 $cliOut       = Join-Path $appDir 'Cli'
-$cliExe       = Join-Path $cliOut 'orchestrator.exe'
+$cliExe       = Join-Path $cliOut "orchestrator$exeSuffix"
 $cliStage     = Join-Path $appDir 'Cli.staging'
 $uiHostOut    = Join-Path $appDir 'UiHost'
-$uiHostExe    = Join-Path $uiHostOut 'MindAttic.Orchestrator.UiHost.exe'
+$uiHostExe    = Join-Path $uiHostOut "MindAttic.Orchestrator.UiHost$exeSuffix"
 $uiHostStage  = Join-Path $appDir 'UiHost.staging'
 $wpfShellOut  = Join-Path $appDir 'WpfShell'
 $wpfShellExe  = 'MindAttic.Orchestrator.WpfShell.exe'
@@ -210,7 +217,7 @@ $tauriOut     = Join-Path $appDir 'Tauri'
 $tauriExe     = 'MindAttic.Orchestrator.Tauri.exe'
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
-    $saved = try { Get-Content (Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
+    $saved = try { Get-Content (Join-Path $localData 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
     if ($saved -and $saved.keepPreviousBuilds -is [ValueType] -and [int]$saved.keepPreviousBuilds -ge 0) { $KeepPreviousBuilds = [Math]::Min(20, [int]$saved.keepPreviousBuilds) }
 }
 $deployTree   = Join-Path (Split-Path -Parent (Split-Path -Parent $mainCheckout)) "MindAttic.worktrees\$(Split-Path -Leaf $mainCheckout)\deploy"
@@ -246,6 +253,7 @@ function Write-Launcher {
         Remove-Item -LiteralPath $stale -Force -ErrorAction SilentlyContinue
         Write-Host "Removed the old $stale" -ForegroundColor DarkGray
     }
+    if (-not $onWindows) { return }
     try {
         $shell = New-Object -ComObject WScript.Shell
         foreach ($lnk in @((Join-Path ([Environment]::GetFolderPath('Programs')) 'MindAttic\MindAttic Orchestrator.lnk'),
@@ -638,7 +646,7 @@ function Install-StagedUiHost {
 function Restart-UiHost {
     $running = @(Get-Process -Name 'MindAttic.Orchestrator.UiHost*' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($uiHostOut + '\', [System.StringComparison]::OrdinalIgnoreCase) })
-    $discoveryDir = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator'
+    $discoveryDir = Join-Path $localData 'MindAttic\Orchestrator'
     $discovery = Join-Path $discoveryDir 'uihost.json'
     if ($running.Count) {
         Write-Host "Restarting UiHost on the new build: stopping $(($running | ForEach-Object { $_.Id }) -join ', ')..." -ForegroundColor Cyan
@@ -900,7 +908,7 @@ function Restart-ChatHost {
     $running = @(Get-Process -Name 'MindAttic.Orchestrator.ChatHost*' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($chatHostOut + '\', [System.StringComparison]::OrdinalIgnoreCase) })
     if (-not $running.Count) { return }
-    $discoveryDir = Join-Path $env:LOCALAPPDATA 'MindAttic\Orchestrator'
+    $discoveryDir = Join-Path $localData 'MindAttic\Orchestrator'
     $timeoutMs = [int64]$ChatHostDrainMinutes * 60000
     Write-Host "Waiting up to $ChatHostDrainMinutes min for ChatHost $(($running | ForEach-Object { $_.Id }) -join ', ') to finish its turns..." -ForegroundColor Cyan
     $drained = $false
@@ -1054,6 +1062,7 @@ function Move-OldInstallPointers {
 # 'MindAttic.Orchestrator (Electron) v{N}', replacing only older shortcuts with that label, plus a Start menu shortcut
 # 'MindAttic Orchestrator (Electron)' in Programs\MindAttic beside the dashboard's (Installer.ShortcutPaths).
 function Write-VersionShortcut([string]$exe, [string]$Label = '') {
+    if (-not $onWindows) { return }
     if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { return }
     $n = (Get-Item -LiteralPath $exe).VersionInfo.FileMajorPart
     if ($n -le 0) { return }
@@ -1221,8 +1230,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         Write-Host "Publishing the CLI -> $cliStage" -ForegroundColor Cyan
         # Sibling repos (MindAttic.Helpers) resolve against the workspace, not this deploy worktree (M.ORCH-T1313).
         $workspace = Split-Path -Parent $mainCheckout
-        dotnet publish (Join-Path $cliDir 'MindAttic.Orchestrator.Cli.csproj') --configuration Release --framework net10.0-windows --output $cliStage "-p:MindAtticRoot=$workspace" | Out-Host
-        if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $cliStage 'orchestrator.exe'))) { $script:cliStaged = $true }
+        dotnet publish (Join-Path $cliDir 'MindAttic.Orchestrator.Cli.csproj') --configuration Release --framework $(if ($onWindows) { 'net10.0-windows' } else { 'net10.0' }) --output $cliStage "-p:MindAtticRoot=$workspace" | Out-Host
+        if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $cliStage "orchestrator$exeSuffix"))) { $script:cliStaged = $true }
         else {
             Remove-Item -Recurse -Force $cliStage -ErrorAction SilentlyContinue
             Write-Host 'Publishing the CLI FAILED.' -ForegroundColor Red; $script:failed = $true
@@ -1243,9 +1252,9 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     }
     elseif (Test-Stale $uiHostExe @($uiHostDir, $coreDir, $termDir)) {
         Write-Host "Publishing UiHost (self-contained) -> $uiHostStage" -ForegroundColor Cyan
-        dotnet publish (Join-Path $uiHostDir 'MindAttic.Orchestrator.UiHost.csproj') --configuration Release --runtime win-x64 --self-contained true `
+        dotnet publish (Join-Path $uiHostDir 'MindAttic.Orchestrator.UiHost.csproj') --configuration Release --runtime $rid --self-contained true `
             --output $uiHostStage "-p:MindAtticRoot=$(Split-Path -Parent $mainCheckout)" | Out-Host
-        if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $uiHostStage 'MindAttic.Orchestrator.UiHost.exe'))) { $script:uiHostStaged = $true }
+        if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $uiHostStage "MindAttic.Orchestrator.UiHost$exeSuffix"))) { $script:uiHostStaged = $true }
         else {
             Remove-Item -Recurse -Force $uiHostStage -ErrorAction SilentlyContinue
             Write-Host 'Publishing UiHost FAILED.' -ForegroundColor Red; $script:failed = $true
@@ -1315,9 +1324,9 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         Write-Host 'Installing (stops a running copy and its daemon; the daemon restarts from the new build)...' -ForegroundColor Cyan
         # An old-layout daemon still running from the CLI folder; only it: a CLI call in flight (an /allocate CLI's
         # `orchestrator next --claim`) is left to finish, as a deploy that doesn't republish the CLI must.
-        Get-CimInstance Win32_Process -Filter "Name='orchestrator.exe'" -ErrorAction SilentlyContinue |
+        if ($onWindows) { Get-CimInstance Win32_Process -Filter "Name='orchestrator.exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($cliOut, [System.StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match '\sdaemon\b' } |
-            ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } }
+            ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } } }
         $installArgs = @('--install')
         if ($Force) { $installArgs += '--force' }
         if ($IgnoreBusyClis) { $installArgs += '--ignore-busy' }

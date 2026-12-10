@@ -11,7 +11,7 @@
 #>
 param([string]$Ref = $(if ($env:ORCHESTRATOR_VERSION_REF) { $env:ORCHESTRATOR_VERSION_REF } else { 'HEAD' }))
 $ErrorActionPreference = 'Stop'
-$csproj = Join-Path $PSScriptRoot 'src\MindAttic.Orchestrator.Wpf\MindAttic.Orchestrator.Wpf.csproj'
+$csproj = Join-Path $PSScriptRoot (Join-Path 'src' (Join-Path 'MindAttic.Orchestrator.Wpf' 'MindAttic.Orchestrator.Wpf.csproj'))
 $base = ([xml](Get-Content $csproj)).Project.PropertyGroup.OrchestratorVersionBase | Where-Object { $_ } | Select-Object -First 1
 $count = git -C $PSScriptRoot rev-list --count "$base..$Ref" -- src
 if ($LASTEXITCODE -ne 0) { throw 'git rev-list failed.' }
