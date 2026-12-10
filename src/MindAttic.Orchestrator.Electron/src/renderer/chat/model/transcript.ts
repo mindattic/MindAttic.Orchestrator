@@ -47,6 +47,9 @@ export type TurnBlock =
       /** The tool's input as the request gave it. */
       readonly input: unknown;
       readonly title: string | null;
+      /** The SDK's PermissionUpdate rules Allow always keeps (M.ORCH-T3671); `allowAlways` is false when none may be kept. */
+      readonly suggestions: readonly unknown[];
+      readonly allowAlways: boolean;
       readonly decision: ChatPermissionDecision | null;
     }
   | {
@@ -223,7 +226,17 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
     case "permission.request":
       return updateTurn(t, (blocks) => [
         ...blocks,
-        { type: "permission", id: event.requestId, toolUseId: event.toolUseId, toolName: event.toolName, input: event.input, title: event.title, decision: null },
+        {
+          type: "permission",
+          id: event.requestId,
+          toolUseId: event.toolUseId,
+          toolName: event.toolName,
+          input: event.input,
+          title: event.title,
+          suggestions: event.suggestions,
+          allowAlways: event.allowAlways,
+          decision: null,
+        },
       ]);
     case "permission.resolved":
       return updateBlock(

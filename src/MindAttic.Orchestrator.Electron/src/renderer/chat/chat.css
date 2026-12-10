@@ -606,3 +606,44 @@
   font-size: var(--ma-text-xs);
   cursor: pointer;
 }
+
+/* Permission and question asks (M.ORCH-T3671): a card that waits for the person's answer, focused when it appears. */
+.orch-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-2) var(--ma-space-3);
+  border: 1px solid var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ma-surface);
+}
+
+.orch-ask--waiting {
+  border-color: var(--ma-accent);
+}
+
+.orch-ask:focus-visible,
+.orch-ask--waiting:focus {
+  outline: 2px solid var(--ma-accent);
+  outline-offset: 1px;
+}
+
+.orch-ask__title {
+  display: flex;
+  gap: var(--ma-space-2);
+  align-items: center;
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-ask__icon {
+  flex: none;
+  font-family: var(--ma-font-icon);
+  font-weight: normal;
+  color: var(--ma-muted);
+}
+
+.orch-ask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-2);
+}

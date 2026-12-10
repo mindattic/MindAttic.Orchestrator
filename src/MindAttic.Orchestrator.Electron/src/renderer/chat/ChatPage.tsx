@@ -1,6 +1,6 @@
 import { Button, EmptyState } from "@mindattic/electron-react";
 import { memo, useEffect, useState } from "react";
-import type { ChatPermissionDecision } from "../../shared/chat-contract";
+import { PermissionCard } from "./asks/PermissionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
@@ -93,12 +93,7 @@ const TurnBlockView = memo(function TurnBlockView({ chatId, block }: { readonly 
     case "permission":
       if (block.toolName === "ExitPlanMode")
         return <PlanApproval chatId={chatId} requestId={block.id} input={block.input} decision={block.decision} />;
-      return (
-        <div className="orch-chat__placeholder">
-          Permission for <span className="orch-chat__placeholder-name">{block.title ?? block.toolName}</span>{" "}
-          <span className="orch-chat__meta">{decisionText(block.decision)}</span>
-        </div>
-      );
+      return <PermissionCard chatId={chatId} block={block} />;
     case "question":
       return (
         <div className="orch-chat__placeholder">
@@ -134,17 +129,4 @@ function CopyTurn({ text }: { readonly text: string }) {
       <Button size="sm" variant="tool" label={copied ? "Copied" : "Copy"} onClick={copy} />
     </div>
   );
-}
-
-function decisionText(decision: ChatPermissionDecision | null): string {
-  switch (decision) {
-    case null:
-      return "waiting";
-    case "allow":
-      return "allowed";
-    case "allowAlways":
-      return "always allowed";
-    case "deny":
-      return "denied";
-  }
 }
