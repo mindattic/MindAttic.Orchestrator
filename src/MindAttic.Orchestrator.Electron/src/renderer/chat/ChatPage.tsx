@@ -1,5 +1,5 @@
 import { Button, EmptyState } from "@mindattic/electron-react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { ChatPermissionDecision } from "../../shared/chat-contract";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
@@ -40,7 +40,8 @@ export function ChatPage({ chatId, title, sent }: ChatPageProps) {
   );
 }
 
-function ChatRow({ chatId, item }: { readonly chatId: string; readonly item: TranscriptItem }) {
+/** Memoised (M.ORCH-T4695): the reducer keeps every row it did not touch, so only changed rows render again. */
+const ChatRow = memo(function ChatRow({ chatId, item }: { readonly chatId: string; readonly item: TranscriptItem }) {
   switch (item.kind) {
     case "user":
       return (
@@ -75,9 +76,10 @@ function ChatRow({ chatId, item }: { readonly chatId: string; readonly item: Tra
     case "notice":
       return <div className={`orch-chat__notice orch-chat__notice--${item.tone}`}>{item.text}</div>;
   }
-}
+});
 
-function TurnBlockView({ chatId, block }: { readonly chatId: string; readonly block: TurnBlock }) {
+/** Memoised like ChatRow: a streaming turn renders only the block the delta changed. */
+const TurnBlockView = memo(function TurnBlockView({ chatId, block }: { readonly chatId: string; readonly block: TurnBlock }) {
   switch (block.type) {
     case "text":
       return <StreamingMarkdown text={block.text} />;
@@ -109,7 +111,7 @@ function TurnBlockView({ chatId, block }: { readonly chatId: string; readonly bl
         </div>
       );
   }
-}
+});
 
 /** Copies the turn's answer as markdown (M.ORCH-T3666); hidden while the turn has no text. */
 function CopyTurn({ text }: { readonly text: string }) {

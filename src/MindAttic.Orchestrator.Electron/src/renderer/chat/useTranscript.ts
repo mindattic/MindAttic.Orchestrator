@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import type { ChatTranscriptEvent } from "../../shared/chat-contract";
 import { createChatClient, type ChatClient } from "./client";
-import { emptyTranscript, noteSent, reduceTranscript, type Transcript } from "./model/transcript";
+import { createFrameBatch } from "./frameBatch";
+import { buildTranscript, emptyTranscript, noteSent, type Transcript } from "./model/transcript";
 
 let shared: ChatClient | undefined;
 
@@ -22,7 +24,10 @@ export interface SentMessage {
 /** Which mount of each chat is the live one: a mount that has been replaced leaves the subscription to its successor. */
 const mounts = new Map<string, object>();
 
-/** `chatId`'s transcript, folded from its events from seq 1 on, with `sent`'s text on its card. */
+/**
+ * `chatId`'s transcript, folded from its events from seq 1 on, with `sent`'s text on its card. Events are folded once per
+ * animation frame (M.ORCH-T4695): the replay and each frame's streamed deltas are one pass and one state update.
+ */
 export function useTranscript(chatId: string, sent?: SentMessage): { transcript: Transcript; error: string | null } {
   const [transcript, setTranscript] = useState(() =>
     sent ? noteSent(emptyTranscript, sent.messageId, sent.text) : emptyTranscript,
@@ -33,12 +38,16 @@ export function useTranscript(chatId: string, sent?: SentMessage): { transcript:
     const mount = {};
     mounts.set(chatId, mount);
     const client = chatClient();
+    const batch = createFrameBatch<ChatTranscriptEvent>((events) => {
+      setTranscript((t) => buildTranscript(events, t));
+    });
     client
-      .subscribe(chatId, (event) => { setTranscript((t) => reduceTranscript(t, event)); }, 1)
+      .subscribe(chatId, (event) => { batch.add(event); }, 1)
       .catch((e: unknown) => {
         if (mounts.get(chatId) === mount) setError(e instanceof Error ? e.message : String(e));
       });
     return () => {
+      batch.cancel();
       if (mounts.get(chatId) !== mount) return;
       mounts.delete(chatId);
       void client.unsubscribe(chatId).catch(() => undefined);

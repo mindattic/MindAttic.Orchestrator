@@ -236,13 +236,46 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
   }
 }
 
-/** Folds events in order. */
+/**
+ * Folds events in order in one pass (M.ORCH-T4695): the items array is copied once and changed in place while the events
+ * fold, so a 5,000-message replay costs one array, and every row no event touched keeps its identity.
+ */
 export function buildTranscript(events: readonly ChatTranscriptEvent[], from: Transcript = emptyTranscript): Transcript {
-  return events.reduce(reduceTranscript, from);
+  if (events.length === 0) return from;
+  const items = from.items.slice();
+  owned = items;
+  try {
+    const start: Transcript = { ...from, items };
+    const t = events.reduce(reduceTranscript, start);
+    if (t === start) return from;
+    return ownedChanged ? t : { ...t, items: from.items };
+  } finally {
+    owned = null;
+    ownedChanged = false;
+  }
 }
 
+/** The items array buildTranscript's fold made and may change in place; null outside one. */
+let owned: TranscriptItem[] | null = null;
+/** Whether the fold changed `owned`: when not, the transcript keeps its old array. */
+let ownedChanged = false;
+
 function push(t: Transcript, item: TranscriptItem): Transcript {
+  if (t.items === owned) {
+    owned.push(item);
+    ownedChanged = true;
+    return t;
+  }
   return { ...t, items: [...t.items, item] };
+}
+
+function setItem(t: Transcript, at: number, item: TranscriptItem): Transcript {
+  if (t.items === owned) {
+    owned[at] = item;
+    ownedChanged = true;
+    return t;
+  }
+  return { ...t, items: replaceAt(t.items, at, item) };
 }
 
 function replaceAt<T>(list: readonly T[], at: number, value: T): T[] {
@@ -261,7 +294,7 @@ function updateTurn(t: Transcript, change: (blocks: readonly TurnBlock[]) => rea
   const last = t.items.at(-1);
   if (last?.kind === "assistant") {
     const blocks = change(last.blocks);
-    return blocks === last.blocks ? t : { ...t, items: replaceAt(t.items, t.items.length - 1, { ...last, blocks }) };
+    return blocks === last.blocks ? t : setItem(t, t.items.length - 1, { ...last, blocks });
   }
   const blocks = change([]);
   if (blocks.length === 0) return t;
@@ -277,7 +310,7 @@ function updateBlock(t: Transcript, match: (block: TurnBlock) => boolean, change
     for (let at = item.blocks.length - 1; at >= 0; at--) {
       const block = item.blocks[at];
       if (block === undefined || !match(block)) continue;
-      return { ...t, items: replaceAt(t.items, i, { ...item, blocks: replaceAt(item.blocks, at, change(block)) }) };
+      return setItem(t, i, { ...item, blocks: replaceAt(item.blocks, at, change(block)) });
     }
   }
   return t;
