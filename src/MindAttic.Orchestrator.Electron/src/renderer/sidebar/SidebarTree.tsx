@@ -12,6 +12,7 @@ import { openPeerAddDialog } from "./PeerAddDialog";
 import { LeafRow } from "./rows/LeafRow";
 import { MachineRow } from "./rows/MachineRow";
 import {
+  chatsOfLogin,
   expandedKeysOf,
   expansionChanges,
   localExpandedKeys,
@@ -88,30 +89,37 @@ function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
  * The left tree: machines > logins > CLIs from the sidebar slice. Machine and login expansion is the mesh's (sent with
  * cmd.sidebar.setExpanded, drawn from the slice); the selection follows the routed CLI and is this machine's own. "+ Add"
  * opens Open Project for this machine's login, or the remote Add (cmd.mesh.startOnPeer) for another machine's. Another
- * machine's CLI row opens that CLI as a tab here (cmd.mesh.openPeerTab) and routes to it. A CLI row drags onto another login
- * to move it, a login row within its machine to reorder, and a tab from the strip drops on a login row.
+ * machine's CLI row opens that CLI as a tab here (cmd.mesh.openPeerTab) and routes to it. A chat row (this machine's chats
+ * slice) routes to cli/{chatId}. A CLI row drags onto another login to move it, a login row within its machine to reorder,
+ * and a tab from the strip drops on a login row.
  */
 export function SidebarTree() {
   const slice = host.useHostState("sidebar");
   const agents = host.useHostState("agents");
+  const chats = host.useHostState("chats");
   const setExpanded = host.useHostCall("cmd.sidebar.setExpanded");
   const openPeerTab = host.useHostCall("cmd.mesh.openPeerTab");
   const [localOpen, setLocalOpen] = useState<ReadonlySet<string>>(new Set());
   const route = useRoute();
   const runDrop = useRunDrop();
 
-  const nodes = useMemo(() => sidebarNodes(slice, agents), [slice, agents]);
+  const nodes = useMemo(() => sidebarNodes(slice, agents, chats), [slice, agents, chats]);
   const expandedKeys = useMemo(() => expandedKeysOf(slice, localOpen), [slice, localOpen]);
   const selectedKeys = useMemo(() => {
     const tabId = route.params.tabId;
     if (!tabId || !slice) return new Set<string>();
     const keys = slice.machines.flatMap((machine) =>
-      machine.logins.flatMap((login) =>
-        login.clis.filter((cli) => cli.tabId === tabId).map((cli) => sidebarKeys.cli(machine, cli)),
-      ),
+      machine.logins.flatMap((login) => [
+        ...login.clis.filter((cli) => cli.tabId === tabId).map((cli) => sidebarKeys.cli(machine, cli)),
+        ...(machine.isThis
+          ? chatsOfLogin(login, chats?.chats ?? [])
+              .filter((chat) => chat.chatId === tabId)
+              .map((chat) => sidebarKeys.chat(machine, chat))
+          : []),
+      ]),
     );
     return new Set(keys.slice(0, 1));
-  }, [route.params.tabId, slice]);
+  }, [route.params.tabId, slice, chats]);
 
   const onExpandedChange = (keys: ReadonlySet<string>) => {
     setLocalOpen(localExpandedKeys(keys));
@@ -129,6 +137,7 @@ export function SidebarTree() {
       if (row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
       else void openPeer(row.machine, row.cli);
     }
+    if (row?.kind === "chat") openRoute({ kind: "cli", tabId: row.chat.chatId });
     if (row?.kind === "add" && row.login.canAdd) {
       if (row.machine.isThis) openOpenProjectDialog(row.login.email);
       else openPeerAddDialog(row.machine, row.login);

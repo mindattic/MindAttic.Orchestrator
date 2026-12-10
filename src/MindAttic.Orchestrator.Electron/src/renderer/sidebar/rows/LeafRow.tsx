@@ -2,13 +2,7 @@ import { Badge, confirm } from "@mindattic/electron-react";
 import type { MouseEvent, ReactNode } from "react";
 import { host } from "../../host";
 import { tabStatusKind, tabStatusOf } from "../../theme/variants";
-import {
-  peerCliParams,
-  type Elbow,
-  type SidebarCli,
-  type SidebarMachine,
-  type SidebarRow,
-} from "../sidebarNodes";
+import { peerCliParams, type Elbow, type SidebarCli, type SidebarMachine, type SidebarRow } from "../sidebarNodes";
 import { PresenceMarks } from "./PresenceMarks";
 
 /** The spine connector WPF draws left of each login's child: a tee, or the last child's "L". */
@@ -68,13 +62,13 @@ function PeerStop({ machine, cli }: { readonly machine: SidebarMachine; readonly
   );
 }
 
-/** A CLI's other-node presence marks, from the presence slice. */
-function CliMarks({ cli }: { readonly cli: SidebarCli }) {
+/** A CLI's or chat's other-node presence marks, from the presence slice. */
+function CliMarks({ tabId }: { readonly tabId: string }) {
   const presence = host.useHostState("presence");
-  return <PresenceMarks marks={presence?.viewers[cli.tabId]} />;
+  return <PresenceMarks marks={presence?.viewers[tabId]} />;
 }
 
-/** A login's child: a CLI with its status badge, the General Prompt's place, "+ Add", the Agents node or one agent. */
+/** A login's child: a CLI or chat with its status badge, the General Prompt's place, "+ Add", the Agents node or one agent. */
 export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "machine" | "login" }> }) {
   switch (row.kind) {
     case "cli": {
@@ -86,7 +80,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
       );
       const trailing = (
         <>
-          <CliMarks cli={row.cli} />
+          <CliMarks tabId={row.cli.tabId} />
           {!row.machine.isThis && <PeerStop machine={row.machine} cli={row.cli} />}
         </>
       );
@@ -97,6 +91,29 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
           label={row.cli.title}
           title={row.machine.isThis ? undefined : `Open ${row.cli.title} on ${row.machine.name} here`}
           trailing={trailing}
+        />
+      );
+    }
+    case "chat": {
+      const status = tabStatusOf(row.chat.status);
+      const chatMark = (
+        <span className="orch-sidebar-leaf__glyph" aria-label="Chat">
+          {"\u{1F4AC}"}
+        </span>
+      );
+      return (
+        <Leaf
+          elbow={row.elbow}
+          icon={status ? <Badge kind={tabStatusKind(status)} /> : chatMark}
+          label={row.chat.title}
+          className={row.chat.status === "unavailable" ? "orch-sidebar-row--dim" : undefined}
+          title={row.chat.cwd}
+          trailing={
+            <>
+              {status && chatMark}
+              <CliMarks tabId={row.chat.chatId} />
+            </>
+          }
         />
       );
     }

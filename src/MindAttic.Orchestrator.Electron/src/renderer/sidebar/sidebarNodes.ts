@@ -1,6 +1,7 @@
 import type { StateOf } from "@mindattic/electron-bridge/contract";
 import type { TreeNode } from "@mindattic/electron-react";
 import type contract from "@mindattic/orchestrator-contract";
+import { chatsOn, type ChatRow } from "../dialogs/newCli";
 
 /** UiHost's `sidebar` state: machines > logins > CLIs, this node first (Core's SidebarModel). */
 export type SidebarSlice = StateOf<typeof contract, "sidebar">;
@@ -9,6 +10,7 @@ export type SidebarLogin = SidebarMachine["logins"][number];
 export type SidebarCli = SidebarLogin["clis"][number];
 export type AgentsSlice = StateOf<typeof contract, "agents">;
 export type AgentEntry = AgentsSlice["logins"][number]["agents"][number];
+export type ChatsSlice = StateOf<typeof contract, "chats">;
 
 /**
  * A row's connector on its login's spine, as WPF's LoginTreeChildRow draws it: "tee" for every child but the last, "last"
@@ -28,6 +30,13 @@ export type SidebarRow =
       readonly elbow: Elbow;
     }
   | {
+      readonly kind: "chat";
+      readonly machine: SidebarMachine;
+      readonly login: SidebarLogin;
+      readonly chat: ChatRow;
+      readonly elbow: Elbow;
+    }
+  | {
       readonly kind: "generalPrompt";
       readonly machine: SidebarMachine;
       readonly login: SidebarLogin;
@@ -39,11 +48,12 @@ export type SidebarRow =
 
 export type SidebarNode = TreeNode<SidebarRow>;
 
-/** The node keys: one per machine, login, CLI and leaf; a CLI's key carries its tab id. */
+/** The node keys: one per machine, login, CLI, chat and leaf; a CLI's key carries its tab id, a chat's its chat id. */
 export const sidebarKeys = {
   machine: (machine: SidebarMachine) => `m|${machine.nodeId}`,
   login: (machine: SidebarMachine, login: SidebarLogin) => `l|${machine.nodeId}|${login.email}`,
   cli: (machine: SidebarMachine, cli: SidebarCli) => `c|${machine.nodeId}|${cli.tabId}`,
+  chat: (machine: SidebarMachine, chat: ChatRow) => `h|${machine.nodeId}|${chat.chatId}`,
   generalPrompt: (machine: SidebarMachine, login: SidebarLogin) => `p|${machine.nodeId}|${login.email}`,
   add: (machine: SidebarMachine, login: SidebarLogin) => `a|${machine.nodeId}|${login.email}`,
   agents: (machine: SidebarMachine, login: SidebarLogin) => `g|${machine.nodeId}|${login.email}`,
@@ -62,13 +72,27 @@ export function elbowOf(index: number, count: number): Elbow {
 export const showsGeneralPrompt = (login: SidebarLogin): boolean =>
   login.clis.length === 0 && login.signedInThere && !login.off && !login.locked;
 
-function loginNode(machine: SidebarMachine, login: SidebarLogin, agents: readonly AgentEntry[]): SidebarNode {
+/** The chats of `login` that no CLI of it already lists as a tab, so a chat shows once. */
+export const chatsOfLogin = (login: SidebarLogin, chats: readonly ChatRow[]): ChatRow[] =>
+  chatsOn(chats, login.email).filter((chat) => !login.clis.some((cli) => cli.tabId === chat.chatId));
+
+function loginNode(
+  machine: SidebarMachine,
+  login: SidebarLogin,
+  agents: readonly AgentEntry[],
+  chats: readonly ChatRow[],
+): SidebarNode {
   const spine: { key: string; label: string; disabled?: boolean; row: (elbow: Elbow) => SidebarRow }[] = [
     ...login.clis.map((cli) => ({
       key: sidebarKeys.cli(machine, cli),
       label: cli.title,
       disabled: cli.status === "disabled",
       row: (elbow: Elbow): SidebarRow => ({ kind: "cli", machine, login, cli, elbow }),
+    })),
+    ...chatsOfLogin(login, chats).map((chat) => ({
+      key: sidebarKeys.chat(machine, chat),
+      label: chat.title,
+      row: (elbow: Elbow): SidebarRow => ({ kind: "chat", machine, login, chat, elbow }),
     })),
     ...(showsGeneralPrompt(login)
       ? [
@@ -113,8 +137,11 @@ function loginNode(machine: SidebarMachine, login: SidebarLogin, agents: readonl
   };
 }
 
-/** The tree's nodes: each machine, its logins and under each its CLIs, the General Prompt's place, "+ Add" and its Agents. */
-export function sidebarNodes(slice: SidebarSlice | undefined, agents?: AgentsSlice): SidebarNode[] {
+/**
+ * The tree's nodes: each machine, its logins and under each its CLIs, its chats, the General Prompt's place, "+ Add" and its
+ * Agents. The chats slice is this machine's ChatHost's, so chats list under this machine's logins only.
+ */
+export function sidebarNodes(slice: SidebarSlice | undefined, agents?: AgentsSlice, chats?: ChatsSlice): SidebarNode[] {
   if (!slice) return [];
   const agentsOf = (email: string) =>
     agents?.logins.find((entry) => entry.login.toLowerCase() === email.toLowerCase())?.agents ?? [];
@@ -123,7 +150,11 @@ export function sidebarNodes(slice: SidebarSlice | undefined, agents?: AgentsSli
     label: machine.name,
     data: { kind: "machine", machine },
     // Agents are this node's; another machine's logins list only what its node published.
-    children: machine.logins.map((login) => loginNode(machine, login, machine.isThis ? agentsOf(login.email) : [])),
+    children: machine.logins.map((login) =>
+      machine.isThis
+        ? loginNode(machine, login, agentsOf(login.email), chats?.chats ?? [])
+        : loginNode(machine, login, [], []),
+    ),
   }));
 }
 

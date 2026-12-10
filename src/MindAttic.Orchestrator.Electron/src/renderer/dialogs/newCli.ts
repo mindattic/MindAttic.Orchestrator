@@ -157,9 +157,13 @@ export const newChatWaitMs = 15_000;
 /** The login a chat opened for `login` is listed under: ChatHost's "" for the API key, else the email (M.ORCH-T4059). */
 const chatLoginOf = (login: string): string => (isApiKey(login) ? "" : login.toLowerCase());
 
+/** The chats open on `login`, in the chats slice's order. */
+export const chatsOn = (chats: readonly ChatRow[], login: string): ChatRow[] =>
+  chats.filter((c) => c.login.toLowerCase() === chatLoginOf(login));
+
 /** The ids of the chats open on `login` now: taken before Start, so the one Start opens is the id not among them. */
 export const chatIdsOn = (chats: readonly ChatRow[], login: string): ReadonlySet<string> =>
-  new Set(chats.filter((c) => c.login.toLowerCase() === chatLoginOf(login)).map((c) => c.chatId));
+  new Set(chatsOn(chats, login).map((c) => c.chatId));
 
 /** The chat Start opened on `login`: the first on that login whose id wasn't in `before`, else undefined while none is listed yet. */
 export const newChatOn = (chats: readonly ChatRow[], login: string, before: ReadonlySet<string>): ChatRow | undefined =>

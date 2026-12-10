@@ -57,6 +57,7 @@ export function loginOfRow(row: SidebarRow | undefined): DropLogin | undefined {
   switch (row?.kind) {
     case "login":
     case "cli":
+    case "chat":
     case "generalPrompt":
     case "add":
       return { machine: row.machine, login: row.login };
