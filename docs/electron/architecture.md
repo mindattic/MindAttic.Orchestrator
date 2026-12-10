@@ -234,8 +234,14 @@ and mobile shells answer each, is [frontends.md](frontends.md).
 - **One query per chat.** Each chat is one long-lived SDK `query()` in streaming-input mode fed by an async queue
   (M.ORCH-T3653). Permission asks come through `canUseTool` and wait for `chat.respond`; `AskUserQuestion` likewise.
 - **Same rules.** Folder trust, hooks (pace gate, context gate), the billing line and session registration work exactly
-  as for a WPF-started Claude CLI (M.ORCH-T3662, T3663); turns count toward usage and pacing (T3661). A chat is a tab
-  like any CLI.
+  as for a WPF-started Claude CLI (M.ORCH-T3662, T3663). A chat is a tab like any CLI.
+- **Usage.** A chat's turns count toward its login's usage, pacing, 5-hour and weekly cutoffs and the dashboard's usage
+  bars by the path a terminal CLI's do (M.ORCH-T3661): its claude.exe writes its transcript under the login folder's
+  `projects`, which is linked to `~/.claude/projects` (`AccountDirs.SharedDirectories`) where Core's `TranscriptReader`
+  reads every session's tokens, and the context gate, which runs because the chat loads the `user` setting source,
+  records the login folder as the session's `config_dir` (`ContextCycler.OnOwnLogin`), so `StatusAggregator` and
+  `AccountPacer` put its tokens on that login. ChatHost reports no usage of its own: a second report would count each
+  turn twice. `turn.end`'s usage and cost are for the chat's own view.
 - **Transcripts.** `%LOCALAPPDATA%\MindAttic\Orchestrator\chats\<chatId>.jsonl`, deltas compacted into whole blocks,
   plus `chats\index.json`. They are registered with the resource ledger and pruned with the transcript rules
   (ORCH-LAW-7).

@@ -132,7 +132,7 @@ The first frame from the client, within `UiHelloTimeoutSeconds`:
 `electron` (the renderer's bridge), `tauri` (the Tauri shell's renderer), `maui` (the MAUI app), `chathost` (the Node
 ChatHost) or `test` (a test fixture); a client that sends none has the role `""`. `tauri` and `maui` are frontends with
 `electron`'s rights (M.ORCH-T4163). `host.info` and every `cmd.*` method are open to any role. ChatHost-only methods
-(`chat.launchEnv`, `usage.chatTurn`, `log.write`, as they reach the contract) answer 1006 Forbidden to every role but
+(`chat.launchEnv`, `log.write`, as they reach the contract) answer 1006 Forbidden to every role but
 `chathost`, the three frontends included.
 
 Result: `{ "protocolVersion": 1, "host": "UiHost" | "ChatHost", "hostVersion": "vN", "pid", "capabilities": [...],

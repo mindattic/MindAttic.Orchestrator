@@ -5,7 +5,7 @@ namespace MindAttic.Orchestrator.UiHost;
 /// <summary>
 /// Who may call which UiHost method (M.ORCH-T3801, docs/electron/protocol.md section 2): the role a client declares in the
 /// kit's hello (<c>role</c>, <see cref="HostSession.Role"/>). <c>host.info</c> and <c>cmd.*</c> are open to every caller;
-/// a ChatHost-only method (<c>chat.launchEnv</c>, <c>usage.chatTurn</c>, <c>log.write</c>) calls <see cref="RequireChatHost"/>
+/// a ChatHost-only method (<c>chat.launchEnv</c>, <c>log.write</c>) calls <see cref="RequireChatHost"/>
 /// first, which answers the kit's <see cref="JsonRpcErrorCodes.Forbidden"/> (1006) to anyone else, the frontends included.
 /// </summary>
 internal static class CallerRoles

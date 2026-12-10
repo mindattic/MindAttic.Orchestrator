@@ -132,7 +132,7 @@ directly and needs no public certificate.
 ## 6. Rights (design; role is M.ORCH-T3914)
 
 Today `host.info` and every `cmd.*` method are open to any caller role, and only the ChatHost-only methods
-(`chat.launchEnv`, `usage.chatTurn`, `log.write`) check the role with `RequireChatHost`
+(`chat.launchEnv`, `log.write`) check the role with `RequireChatHost`
 ([protocol.md](protocol.md) section 2). A remote client therefore cannot simply be given a new role string: the default
 for an unnamed role is "allowed". The remote role has to invert that for itself: **an allow-list of methods**, and
 everything not on it answers 1006 Forbidden with `data: { role, allowed }`.
@@ -149,7 +149,7 @@ Role `remote` is refused:
 
 | Refused | Why |
 | --- | --- |
-| `chat.launchEnv`, `usage.chatTurn`, `log.write` | already ChatHost-only; the launch environment holds a login's token |
+| `chat.launchEnv`, `log.write` | already ChatHost-only; the launch environment holds a login's token |
 | any setting that holds a secret, the Vault, the owner key, `signing.key`, member and peer keys | a remote device must never read or write a secret |
 | roster, key and certificate commands: invite, approve, revoke, rotate, `mesh client ...`, `mesh enrol` | a stolen phone must not enrol or revoke anyone |
 | installer, deploy and update commands (`/mesh/deploy`, setup) | they run code on the machine |
