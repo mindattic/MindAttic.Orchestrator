@@ -33,6 +33,15 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
+    // A remote caller (M.ORCH-T4761) is refused any method off CallerRoles.RemoteAllowed before the method runs.
+    private readonly bool remoteChecked = RefuseRemoteCaller(calls);
+
+    private static bool RefuseRemoteCaller(IHostCallContextAccessor calls)
+    {
+        CallerRoles.RefuseRemote(calls);
+        return true;
+    }
+
     private readonly ChatLaunchHandler chatLaunch = new(calls, launchEnv ?? ClaudeLaunchEnv.Default);
 
     private readonly FlowReportHandler flowReport = new(calls, chatHostFlow ?? new ChatHostFlow(FlowRegistry.Process, HostInfoService.LocalNodeId() is { Length: > 0 } id ? id : Environment.MachineName),
