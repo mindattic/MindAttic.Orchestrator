@@ -49,18 +49,25 @@ public static class HostDiscovery
     /// Reads both files. Stale when either is missing or malformed, the host's protocol range excludes this client's, its
     /// process is gone, or the token does not hash to the file's <c>tokenHash</c>.
     /// </summary>
-    public static DiscoveryResult Read(string folder, Func<int, bool>? isAlive = null)
+    public static DiscoveryResult Read(string folder, Func<int, bool>? isAlive = null) =>
+        Read(folder, BackendOptions.DiscoveryFileName, BackendOptions.TokenFileName, isAlive);
+
+    /// <summary>
+    /// <see cref="Read(string, Func{int, bool}?)"/> for another host that writes the same pair of files under its own names,
+    /// as ChatHost writes <c>chathost.json</c> and <c>chathost.token</c> (M.ORCH-T4718).
+    /// </summary>
+    public static DiscoveryResult Read(string folder, string discoveryFile, string tokenFile, Func<int, bool>? isAlive = null)
     {
         static DiscoveryResult Stale(string reason) => new(null, null, reason);
 
         JsonElement file;
         try
         {
-            file = JsonDocument.Parse(File.ReadAllText(System.IO.Path.Combine(folder, BackendOptions.DiscoveryFileName))).RootElement.Clone();
+            file = JsonDocument.Parse(File.ReadAllText(System.IO.Path.Combine(folder, discoveryFile))).RootElement.Clone();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            return Stale($"no readable {BackendOptions.DiscoveryFileName}");
+            return Stale($"no readable {discoveryFile}");
         }
 
         if (file.ValueKind != JsonValueKind.Object
@@ -68,13 +75,13 @@ public static class HostDiscovery
             || !Int(file, "pid", out var pid) || !Int(file, "port", out var port) || port is <= 0 or >= 65536
             || !Text(file, "host", out var host) || !Text(file, "hostVersion", out var hostVersion)
             || !Text(file, "epoch", out var epoch) || !Text(file, "tokenHash", out var tokenHash))
-            return Stale($"{BackendOptions.DiscoveryFileName} is malformed");
+            return Stale($"{discoveryFile} is malformed");
 
         var path = BackendOptions.DefaultSocketPath;
         if (file.TryGetProperty("path", out var pathValue) && pathValue.ValueKind != JsonValueKind.Null)
         {
             if (pathValue.ValueKind != JsonValueKind.String || !pathValue.GetString()!.StartsWith('/'))
-                return Stale($"{BackendOptions.DiscoveryFileName} is malformed");
+                return Stale($"{discoveryFile} is malformed");
             path = pathValue.GetString()!;
         }
 
@@ -86,16 +93,16 @@ public static class HostDiscovery
         string token;
         try
         {
-            token = File.ReadAllText(System.IO.Path.Combine(folder, BackendOptions.TokenFileName));
+            token = File.ReadAllText(System.IO.Path.Combine(folder, tokenFile));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return Stale($"no readable {BackendOptions.TokenFileName}");
+            return Stale($"no readable {tokenFile}");
         }
 
         return HashesEqual(TokenHash(token), tokenHash)
             ? new(new HostEndpoint(host, hostVersion, pid, port, path, epoch, tokenHash), token, null)
-            : Stale($"{BackendOptions.TokenFileName} does not match tokenHash");
+            : Stale($"{tokenFile} does not match tokenHash");
     }
 
     /// <summary>

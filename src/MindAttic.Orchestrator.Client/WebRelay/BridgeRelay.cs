@@ -13,7 +13,7 @@ namespace MindAttic.Orchestrator.Client.WebRelay;
 /// way out, so the page never gets the token, the port or the socket's address. It references no UI: each host passes the
 /// page's calls in and the page's delegates. One connection per page; opening again replaces it.
 /// </summary>
-public sealed class BridgeRelay(RelayHost host) : IDisposable
+public sealed class BridgeRelay : IDisposable
 {
     /// <summary>The largest frame the page may send (the kit's <c>DEFAULT_MAX_FRAME_BYTES</c>); a larger one closes with 1009.</summary>
     public const int MaxFrameBytes = 4 * 1024 * 1024;
@@ -26,20 +26,37 @@ public sealed class BridgeRelay(RelayHost host) : IDisposable
 
     public const string NotRunning = "UiHost is not running yet.";
     public const string NotOpened = "The connection to UiHost could not be opened.";
+    public const string ChatNotOpened = "The connection to ChatHost could not be opened.";
 
+    private readonly Func<CancellationToken, Task<RelayHost.Live>> _target;
+    private readonly string _notOpened;
     private readonly object _gate = new();
     private int _next;
     private Connection? _open;
 
+    /// <summary>The page's Bridge to UiHost.</summary>
+    public BridgeRelay(RelayHost host)
+    {
+        _target = async cancel => await host.RefreshAsync(cancel).ConfigureAwait(false) ?? throw new RelayException(NotRunning);
+        _notOpened = NotOpened;
+    }
+
+    /// <summary>The page's chat connection to ChatHost (M.ORCH-T4718), Electron's <c>backends.chat</c>: the same relay, its token on the hello.</summary>
+    public BridgeRelay(ChatHostFinder chat)
+    {
+        _target = chat.FindOrStartAsync;
+        _notOpened = ChatNotOpened;
+    }
+
     /// <summary>
-    /// Opens the page's connection to the UiHost the discovery files name now and answers its id. The host's text frames go
+    /// Opens the page's connection to the host the discovery files name now and answers its id. The host's text frames go
     /// to <paramref name="onText"/>, the end of the connection, once, to <paramref name="onClosed"/> with its code and reason;
     /// both are called on a background thread, in order. Throws <see cref="RelayException"/> when it can't open.
     /// </summary>
     public async Task<int> OpenAsync(Action<string> onText, Action<int, string> onClosed, CancellationToken cancel = default)
     {
-        var live = await host.RefreshAsync(cancel).ConfigureAwait(false) ?? throw new RelayException(NotRunning);
-        var socket = await Relay.ConnectAsync(live.Endpoint.SocketUri, cancel).ConfigureAwait(false) ?? throw new RelayException(NotOpened);
+        var live = await _target(cancel).ConfigureAwait(false);
+        var socket = await Relay.ConnectAsync(live.Endpoint.SocketUri, cancel).ConfigureAwait(false) ?? throw new RelayException(_notOpened);
         var connection = new Connection(Interlocked.Increment(ref _next), socket, live.Token, onText, onClosed);
         Connection? replaced;
         lock (_gate)
