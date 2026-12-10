@@ -3,6 +3,7 @@ using MindAttic.Orchestrator;
 using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Status;
 using MindAttic.Orchestrator.UiHost;
+using MindAttic.Orchestrator.UiHost.Chats;
 using MindAttic.Orchestrator.UiHost.Term;
 
 // MindAttic.Orchestrator.UiHost.exe (M.ORCH-T3643): the Electron dashboard's headless .NET host, one per machine and Windows
@@ -41,6 +42,7 @@ try
     });
     app.MapElectronHost();
     app.MapTermSocket();
+    app.MapPeerChatSocket();
     await app.RunAsync();
     return 0;
 }

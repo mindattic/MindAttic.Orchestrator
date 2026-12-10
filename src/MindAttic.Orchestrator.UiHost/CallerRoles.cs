@@ -35,7 +35,9 @@ internal static class CallerRoles
     public const string Remote = "remote";
 
     /// <summary>The <c>cmd.*</c> methods a <see cref="Remote"/> caller may call: views and reads that change nothing on this machine
-    /// but the caller's own view. Every other method, one added later included, is refused until it is listed here.</summary>
+    /// but the caller's own view. Every other method, one added later included, is refused until it is listed here. A peer's chat
+    /// (<c>/peer-chat</c>, M.ORCH-T4784) is not here and never goes through a relay: a remote caller must not drive another
+    /// machine's chat through this node.</summary>
     public static readonly IReadOnlySet<string> RemoteAllowed = new HashSet<string>(StringComparer.Ordinal)
     {
         OrchestratorMethodNames.CmdTicketsExpand,
