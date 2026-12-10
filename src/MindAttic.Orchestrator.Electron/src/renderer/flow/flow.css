@@ -6,8 +6,15 @@
   min-height: 0;
 }
 
+.orch-flow__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .orch-flow__frame {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
 }
@@ -148,4 +155,88 @@
 .orch-flow-strip__usage .orch-usage-bar__bar {
   flex: 0 0 80px;
   width: 80px;
+}
+
+/* A box or a line clicked open in the detail drawer (M.ORCH-T3978). */
+.orch-flow__box,
+.orch-flow__line {
+  cursor: pointer;
+}
+
+.orch-flow__box[data-selected] rect {
+  stroke: var(--ma-accent);
+  stroke-width: 2;
+}
+
+.orch-flow__line[data-selected] {
+  stroke: var(--ma-accent);
+  opacity: 1;
+}
+
+.orch-flow-detail {
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+  padding: var(--ma-space-2) var(--ma-space-4);
+  overflow: auto;
+  border-left: 1px solid var(--ma-border);
+  --orch-flow-tone: var(--ma-muted);
+}
+
+.orch-flow-detail[data-tone="good"] {
+  --orch-flow-tone: var(--ma-good);
+}
+
+.orch-flow-detail[data-tone="warn"] {
+  --orch-flow-tone: var(--ma-warn);
+}
+
+.orch-flow-detail[data-tone="bad"] {
+  --orch-flow-tone: var(--ma-bad);
+}
+
+.orch-flow-detail__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-2);
+}
+
+.orch-flow-detail__title {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.orch-flow-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+}
+
+.orch-flow-detail__label {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-xs);
+}
+
+.orch-flow-detail__grade {
+  color: var(--orch-flow-tone);
+  font-weight: 600;
+}
+
+.orch-flow-detail__reason {
+  white-space: pre-wrap;
+}
+
+.orch-flow-detail__muted {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-xs);
+}
+
+.orch-flow-detail__actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--ma-space-2);
 }

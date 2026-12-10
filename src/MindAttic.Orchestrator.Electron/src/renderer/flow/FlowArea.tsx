@@ -2,7 +2,9 @@ import { EmptyState } from "@mindattic/electron-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { host } from "../host";
 import { CliTable } from "./CliTable";
+import { FlowDetail } from "./FlowDetail";
 import { FlowGraph } from "./FlowGraph";
+import { recordSample, type FlowHistory, type FlowSelection } from "./flowHistory";
 import { flowLayout } from "./flowLayout";
 import { ResourceStrip } from "./ResourceStrip";
 import "./flow.css";
@@ -25,7 +27,8 @@ function usePageVisible(): boolean {
 /**
  * The Flow area's resource strip (M.ORCH-T3979), its graph (M.ORCH-T3967) and its table of open CLIs (M.ORCH-T3981) over `flow.topology`,
  * `flow.metrics` and `flow.health` (M.ORCH-T4702; every box and line neutral until UiHost publishes it). The area isn't kept alive, so it is subscribed to `flow.metrics` (and UiHost samples) only while the
- * Flow tab shows.
+ * Flow tab shows. A click on a box or a line opens its detail drawer (M.ORCH-T3978), whose history is kept here from the
+ * `flow.metrics` samples seen while the tab shows.
  */
 export function FlowArea() {
   const topology = host.useHostState("flow.topology");
@@ -34,6 +37,13 @@ export function FlowArea() {
   const visible = usePageVisible();
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [selected, setSelected] = useState<FlowSelection | undefined>(undefined);
+  const [history, setHistory] = useState<FlowHistory>([]);
+  const [sampled, setSampled] = useState(metrics);
+  if (sampled !== metrics) {
+    setSampled(metrics);
+    setHistory(recordSample(history, metrics));
+  }
 
   useEffect(() => {
     const element = frame.current;
@@ -52,14 +62,28 @@ export function FlowArea() {
   return (
     <>
       <ResourceStrip />
-      <div className="orch-flow__frame" ref={frame} data-testid="flow-graph">
-        {layout.columns.length === 0 ? (
-          <EmptyState
-            title={topology ? "Nothing to show" : "Connecting to the backend..."}
-            description={topology ? "No process reports any flow yet." : undefined}
+      <div className="orch-flow__body">
+        <div className="orch-flow__frame" ref={frame} data-testid="flow-graph">
+          {layout.columns.length === 0 ? (
+            <EmptyState
+              title={topology ? "Nothing to show" : "Connecting to the backend..."}
+              description={topology ? "No process reports any flow yet." : undefined}
+            />
+          ) : (
+            <FlowGraph layout={layout} animate={visible} selected={selected} onSelect={setSelected} />
+          )}
+        </div>
+        {selected && (
+          <FlowDetail
+            selection={selected}
+            topology={topology}
+            metrics={metrics}
+            health={health}
+            history={history}
+            onClose={() => {
+              setSelected(undefined);
+            }}
           />
-        ) : (
-          <FlowGraph layout={layout} animate={visible} />
         )}
       </div>
       <CliTable topology={topology} metrics={metrics} />
