@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Win32;
+using MindAttic.Orchestrator.Platform.Scripts;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -44,6 +45,7 @@ public static class LoginBrowser
             var text = Script(browser, account);
             if (!File.Exists(account.LoginOpenerPath) || File.ReadAllText(account.LoginOpenerPath) != text)
                 File.WriteAllText(account.LoginOpenerPath, text, new UTF8Encoding(false));
+            GeneratedScripts.Current.MakeRunnable(account.LoginOpenerPath);
             return account.LoginOpenerPath;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -59,10 +61,7 @@ public static class LoginBrowser
     /// and it remembers that account's claude.ai session for the next sign-in (M.ORCH-T1834).
     /// </summary>
     public static string Script(Browser browser, AccountDir account) =>
-        "@echo off\r\n" +
-        $"rem Written by MindAttic.Orchestrator for {Cmd(account.Email)}'s own sign-in (M.ORCH-T610); edits are overwritten.\r\n" +
-        $"start \"\" \"{browser.Exe}\" --user-data-dir=\"{account.BrowserProfileDirectory}\" --no-first-run --no-default-browser-check " +
-        "--new-window %1\r\n";
+        GeneratedScripts.Current.LoginOpener(account.Email, browser.Exe, account.BrowserProfileDirectory);
 
     /// <summary>
     /// Opens claude.ai in <paramref name="account"/>'s own browser profile (M.ORCH-T1835): the profile its sign-ins use, which
@@ -101,9 +100,6 @@ public static class LoginBrowser
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
     }
-
-    /// <summary>Text safe inside a cmd comment line.</summary>
-    private static string Cmd(string text) => text.Replace("%", "%%").Replace("\r", "").Replace("\n", "");
 
     private static Browser? FindInstalled()
     {

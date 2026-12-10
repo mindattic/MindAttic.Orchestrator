@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Platform.Ipc;
+using MindAttic.Orchestrator.Platform.Scripts;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -43,7 +44,7 @@ public sealed record AccountDir(string Email, string Directory)
     public string StatuslinePath => Path.Combine(Directory, AccountDirs.StatuslineName);
 
     /// <summary>The script <c>claude auth login</c> opens this account's sign-in through (<c>BROWSER</c>, M.ORCH-T610).</summary>
-    public string LoginOpenerPath => Path.Combine(Directory, "open-login.cmd");
+    public string LoginOpenerPath => Path.Combine(Directory, GeneratedScripts.Current.LoginOpenerName);
 
     /// <summary>The account's own browser profile its sign-in opens in, apart from whoever the default browser is signed in as.</summary>
     public string BrowserProfileDirectory => Path.Combine(Directory, "login-browser");
@@ -101,7 +102,7 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
     public const string EnvVar = "CLAUDE_CONFIG_DIR";
 
     /// <summary>The file name of the statusline script each account's folder carries.</summary>
-    public const string StatuslineName = "statusline.ps1";
+    public static string StatuslineName => GeneratedScripts.Current.StatuslineName;
 
     private static string UserProfile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -250,6 +251,7 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
         }
         var shared = WriteSettings(account);
         WriteIfChanged(account.StatuslinePath, StatuslineScript(account, shared));
+        GeneratedScripts.Current.MakeRunnable(account.StatuslinePath);
         if (!File.Exists(account.ConfigPath) && SeedConfig() is { } seed)
         {
             WriteIfChanged(account.ConfigPath, seed);
@@ -275,6 +277,7 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
                 var before = File.Exists(account.SettingsPath) ? File.ReadAllText(account.SettingsPath) : null;
                 var shared = WriteSettings(account);
                 WriteIfChanged(account.StatuslinePath, StatuslineScript(account, shared));
+                GeneratedScripts.Current.MakeRunnable(account.StatuslinePath);
                 if (File.ReadAllText(account.SettingsPath) != before) updated.Add(account.Email);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed.Add($"{account.Email} ({ex.Message})"); }
@@ -302,7 +305,7 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
         var own = new JsonObject
         {
             ["type"] = "command",
-            ["command"] = $"powershell -NoProfile -ExecutionPolicy Bypass -File \"{account.StatuslinePath.Replace('\\', '/')}\"",
+            ["command"] = GeneratedScripts.Current.StatuslineCommand(account.StatuslinePath),
         };
         if (statusLine?["refreshInterval"] is JsonNode refresh) own["refreshInterval"] = refresh.DeepClone();
         settings["statusLine"] = own;
@@ -411,88 +414,13 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
     /// the rest of the status to the shared statusline without <c>rate_limits</c>, which would otherwise be written as the
     /// global login's meter, and tags the line with the account.
     /// </summary>
-    internal static string StatuslineScript(AccountDir account, string? sharedCommand) => $$"""
-        # Written by MindAttic.Orchestrator for {{account.Email}}'s own Claude login (M.ORCH-T559); edits are overwritten.
-        $raw = [Console]::In.ReadToEnd()
-        try { $j = $raw | ConvertFrom-Json } catch { $j = $null }
-        $file = {{Ps(account.UsagePath)}}
-        if ($j -and $j.rate_limits) {
-          try {
-            $new = $j.rate_limits.five_hour
-            $stale = $false
-            if ($new -and $null -ne $new.resets_at -and [double]$new.resets_at -le [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) { $stale = $true }
-            if (-not $stale -and $new -and $null -ne $new.used_percentage -and (Test-Path -LiteralPath $file)) {
-              try {
-                $old = (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).rate_limits.five_hour
-                $stale = $old -and "$($old.resets_at)" -eq "$($new.resets_at)" -and [double]$new.used_percentage -le [double]$old.used_percentage
-              } catch { }
-            }
-            if (-not $stale) {
-              $usage = [ordered]@{ rate_limits = $j.rate_limits; at = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Depth 5 -Compress
-              [IO.File]::WriteAllText("$file.$PID.tmp", $usage)
-              Move-Item -LiteralPath "$file.$PID.tmp" -Destination $file -Force
-              # Said on the daemon's status inbox at once (M.ORCH-T892), so dashboards get the reading now rather than at its
-              # slow look at the file. Best effort: anything that fails is skipped within ~50ms.
-              try {
-                $line = [ordered]@{
-                  kind = {{Ps(Status.StatusInbox.UsageWritten)}}; v = 1; at = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'); pid = $PID
-                  payload = [ordered]@{ path = $file; email = {{Ps(account.Email)}} }
-                } | ConvertTo-Json -Depth 3 -Compress
-                $pipe = New-Object IO.Pipes.NamedPipeClientStream('.', {{Ps(IpcPipes.Name(Status.StatusStream.InboxPipeName))}}, [IO.Pipes.PipeDirection]::Out)
-                try {
-                  $pipe.Connect(50)
-                  $bytes = (New-Object Text.UTF8Encoding($false)).GetBytes($line + "`n")
-                  $pipe.Write($bytes, 0, $bytes.Length)
-                  $pipe.Flush()
-                } finally { $pipe.Dispose() }
-              } catch { }
-            }
-          } catch { }
-          try { $j.PSObject.Properties.Remove('rate_limits'); $raw = $j | ConvertTo-Json -Depth 20 -Compress } catch { }
-        }
-        $shared = {{Ps(sharedCommand ?? "")}}
-        $out = ''
-        if ($shared) {
-          try {
-            $psi = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', ('/d /s /c "' + $shared + '"')
-            $psi.UseShellExecute = $false
-            $psi.RedirectStandardInput = $true
-            $psi.RedirectStandardOutput = $true
-            $p = [Diagnostics.Process]::Start($psi)
-            $p.StandardInput.Write($raw)
-            $p.StandardInput.Close()
-            $out = $p.StandardOutput.ReadToEnd().TrimEnd()
-            [void]$p.WaitForExit(10000)
-          } catch { }
-        }
-        # The login's name (M.ORCH-T614), read each time so a rename shows at once: its mindattic-account.json's alias while
-        # that's for this email, else the email's part before the @.
-        $name = {{Ps(LoginLook.DefaultAlias(account.Email) ?? account.Email)}}
-        try {
-          $look = Get-Content -LiteralPath {{Ps(Path.Combine(account.Directory, LoginLook.FileName))}} -Raw -ErrorAction Stop | ConvertFrom-Json
-          $for = "$($look.email)".Trim()
-          if ((-not $for -or $for -eq {{Ps(account.Email)}}) -and "$($look.alias)".Trim()) { $name = "$($look.alias)".Trim() }
-        } catch { }
-        $tag = "$([char]27)[2m[$name]$([char]27)[0m"
-        if ($out) {
-          $lines = $out -split "`r?`n"
-          $lines[0] = $lines[0] + '  ' + $tag
-          $lines | ForEach-Object { Write-Output $_ }
-        } else { Write-Output $tag }
-        """.Replace("\r\n", "\n");
+    internal static string StatuslineScript(AccountDir account, string? sharedCommand) =>
+        GeneratedScripts.Current.Statusline(new StatuslineInputs(account.Email, account.UsagePath, Status.StatusInbox.UsageWritten,
+            IpcPipes.Name(Status.StatusStream.InboxPipeName), LoginLook.DefaultAlias(account.Email) ?? account.Email,
+            Path.Combine(account.Directory, LoginLook.FileName), sharedCommand));
 
     /// <summary>A PowerShell single-quoted string of <paramref name="text"/>.</summary>
-    internal static string Ps(string text)
-    {
-        // PowerShell treats U+2018-U+201B as single-quote delimiters too; doubling any of them stays inside the string.
-        var sb = new StringBuilder("'");
-        foreach (var c in text)
-        {
-            sb.Append(c);
-            if (c == (char)0x27 || (c >= (char)0x2018 && c <= (char)0x201B)) sb.Append(c);
-        }
-        return sb.Append((char)0x27).ToString();
-    }
+    internal static string Ps(string text) => WindowsScripts.Ps(text);
 
     private static void WriteIfChanged(string path, string text)
     {
@@ -530,37 +458,10 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
             }
             info.Delete();
         }
-        if (!OperatingSystem.IsWindows())
-        {
-            try { System.IO.Directory.CreateSymbolicLink(link, target); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { lines.Add($"couldn't link {link} to {target}: {ex.Message}"); }
-            return;
-        }
-        var psi = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        if (!TryMklinkArguments(link, target, out var cmdLine))
-        {
-            lines.Add($"couldn't link {link} to {target}: the path has a character cmd.exe can't take safely.");
-            return;
-        }
-        psi.Arguments = cmdLine;
-        try
-        {
-            using var p = Process.Start(psi)!;
-            var error = p.StandardError.ReadToEnd();
-            p.StandardOutput.ReadToEnd();
-            p.WaitForExit();
-            if (p.ExitCode != 0) lines.Add($"couldn't link {link} to {target}: {error.Trim()}");
-        }
-        catch (System.ComponentModel.Win32Exception ex) { lines.Add($"couldn't link {link} to {target}: {ex.Message}"); }
+        if (GeneratedScripts.Current.LinkFolder(link, target) is { } why) lines.Add($"couldn't link {link} to {target}: {why}");
     }
 
-    /// <summary>The cmd.exe command line for <c>mklink /J</c>, with both paths quoted so &amp; ^ | ( ) in a folder name stay data. False
-    /// when a path holds a quote, % or ! (cmd expands those even inside quotes).</summary>
-    internal static bool TryMklinkArguments(string link, string target, out string arguments)
-    {
-        arguments = "";
-        foreach (var c in link + target) if (c is '"' or '%' or '!' or '\r' or '\n') return false;
-        arguments = $"/d /c \"mklink /J \"{link}\" \"{target}\"\"";
-        return true;
-    }
+    /// <summary>The cmd.exe command line for <c>mklink /J</c> (<see cref="WindowsScripts.TryMklinkArguments"/>).</summary>
+    internal static bool TryMklinkArguments(string link, string target, out string arguments) =>
+        WindowsScripts.TryMklinkArguments(link, target, out arguments);
 }
