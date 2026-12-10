@@ -27,6 +27,12 @@ export type ChatEventBody =
       readonly permissionMode: string;
       readonly cwd: string;
     }
+  /** A query started to resume the chat's Claude session did; its `session.init` follows. */
+  | { readonly kind: "session.resumed"; readonly sdkSessionId: string }
+  /** The chat's Claude session could not be resumed, so the messages sent go to a fresh one, whose `session.init` follows. */
+  | { readonly kind: "session.resumeFailed"; readonly reason: string }
+  /** The chat's title, after `chat.rename` or taken from its first message. */
+  | { readonly kind: "title.changed"; readonly title: string }
   /** `userMessageId` is the `chat.send` message the turn answers; null when Claude Code started the turn itself. */
   | { readonly kind: "turn.start"; readonly turnId: string; readonly userMessageId: string | null }
   | { readonly kind: "text.delta"; readonly blockId: string; readonly text: string; readonly parentToolUseId: string | null }

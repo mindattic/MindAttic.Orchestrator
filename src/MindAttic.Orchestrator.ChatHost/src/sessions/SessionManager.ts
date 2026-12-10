@@ -11,7 +11,10 @@ import type {
   ChatHistoryParams,
   ChatIdParams,
   ChatInfo,
+  ChatLaunch,
   ChatPermissionRespondParams,
+  ChatRenameParams,
+  ChatReopenParams,
   ChatSearchFilesParams,
   ChatSendParams,
   ChatSent,
@@ -20,11 +23,12 @@ import type {
   ChatSubscribeParams,
   ChatUnsubscribeParams,
 } from "../protocol/chat-rpc.js";
-import type { ChatIndex } from "../store/ChatIndex.js";
+import type { ChatIndex, ChatIndexEntry } from "../store/ChatIndex.js";
 import type { TranscriptStore } from "../store/TranscriptStore.js";
 import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
+import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
   readonly queryFn: QueryFn;
@@ -48,13 +52,16 @@ const defaultSearchLimit = 20;
 /**
  * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.dequeue`, `chat.interrupt`, `chat.setMode`,
  * `chat.setModel`, `chat.models`, `chat.commands`, `chat.permission.respond`, `chat.list`, `chat.subscribe`,
- * `chat.unsubscribe`, `chat.history`, `chat.searchFiles` and `chat.close`. A chat's events are written to its transcript and sent while a
- * client session is subscribed to it.
+ * `chat.unsubscribe`, `chat.history`, `chat.searchFiles`, `chat.rename`, `chat.reopen` and `chat.close`. A chat's events are written to
+ * its transcript and sent while a client session is subscribed to it. The chats left open when ChatHost stopped come back with
+ * `restore`, and start no claude.exe until a message or a control needs one; their next query resumes their Claude session.
  */
 export class SessionManager {
   readonly #options: SessionManagerOptions;
   readonly #chats = new Map<string, ChatSession>();
   readonly #subscribers = new Map<string, Set<string>>();
+  /** The chats made without a title, which take one from their first message. */
+  readonly #untitled = new Set<string>();
   readonly #files: FileSearch;
 
   constructor(options: SessionManagerOptions) {
@@ -63,12 +70,12 @@ export class SessionManager {
   }
 
   async create(params: ChatCreateParams): Promise<ChatCreated> {
-    const { queryFn, launchEnv, log, emit, transcripts, index } = this.#options;
+    const { launchEnv, log, index } = this.#options;
     const launch = await launchEnv(params.login, params.cwd);
     const chatId = randomUUID();
     const cwd = launch.cwd || params.cwd;
     const title = params.title ?? (path.basename(cwd) || cwd);
-    index.add({
+    const entry = {
       chatId,
       login: params.login,
       cwd,
@@ -76,16 +83,60 @@ export class SessionManager {
       sdkSessionId: null,
       model: params.model ?? null,
       permissionMode: params.permissionMode ?? null,
-    });
+    };
+    index.add(entry);
+    if (params.title === undefined) this.#untitled.add(chatId);
+    this.#open(entry, launch, 1);
+    log.info("Chat created", { chatId, login: params.login, cwd, billing: launch.billing });
+    return { chatId };
+  }
+
+  /** Brings back every chat left open when ChatHost last stopped, each continuing its transcript's seqs. */
+  async restore(): Promise<void> {
+    const open = this.#options.index.list().filter((entry) => entry.closedAt === null && !this.#chats.has(entry.chatId));
+    await Promise.all(open.map((entry) => this.#restore(entry)));
+    if (open.length > 0) this.#options.log.info("Chats restored", { count: open.length });
+  }
+
+  /** Brings a closed chat back; its next message resumes its Claude session. A chat already open is left as it is. */
+  async reopen(params: ChatReopenParams): Promise<void> {
+    if (this.#chats.has(params.chatId)) return;
+    const entry = this.#options.index.get(params.chatId);
+    if (entry === undefined) throw new BridgeError("notFound", `No chat ${params.chatId} is known.`);
+    await this.#restore(entry);
+    this.#options.index.update(params.chatId, { closedAt: null });
+    this.#options.log.info("Chat reopened", { chatId: params.chatId });
+  }
+
+  /** Renames a chat, open or closed. */
+  rename(params: ChatRenameParams): void {
+    const { chatId, title } = params;
+    const chat = this.#chats.get(chatId);
+    if (chat === undefined && this.#options.index.get(chatId) === undefined) throw new BridgeError("notFound", `No chat ${chatId} is known.`);
+    this.#untitled.delete(chatId);
+    chat?.rename(title);
+    this.#options.index.update(chatId, { title });
+  }
+
+  async #restore(entry: ChatIndexEntry): Promise<void> {
+    const firstSeq = nextSeqAfter(await this.#options.transcripts.read(entry.chatId));
+    if (!this.#chats.has(entry.chatId)) this.#open(entry, undefined, firstSeq);
+  }
+
+  #open(entry: Omit<ChatIndexEntry, "createdAt" | "updatedAt" | "closedAt">, launch: ChatLaunch | undefined, firstSeq: number): void {
+    const { queryFn, launchEnv, log, emit, transcripts, index } = this.#options;
+    const { chatId } = entry;
     this.#chats.set(
       chatId,
       new ChatSession({
         chatId,
-        login: params.login,
-        cwd,
-        title,
-        model: params.model,
-        permissionMode: params.permissionMode,
+        login: entry.login,
+        cwd: entry.cwd,
+        title: entry.title,
+        model: entry.model ?? undefined,
+        permissionMode: keptPermissionMode(entry.permissionMode),
+        sdkSessionId: entry.sdkSessionId,
+        firstSeq,
         launch,
         queryFn,
         launchEnv,
@@ -97,6 +148,8 @@ export class SessionManager {
             index.update(chatId, { permissionMode: event.permissionMode });
           } else if (event.kind === "model.changed") {
             index.update(chatId, { model: event.model });
+          } else if (event.kind === "session.resumeFailed") {
+            index.update(chatId, { sdkSessionId: null });
           } else if (event.kind === "turn.end") {
             index.update(chatId, {});
           }
@@ -105,8 +158,6 @@ export class SessionManager {
         log,
       }),
     );
-    log.info("Chat created", { chatId, login: params.login, cwd, billing: launch.billing });
-    return { chatId };
   }
 
   async send(params: ChatSendParams): Promise<ChatSent> {
@@ -114,6 +165,10 @@ export class SessionManager {
     const { imagesDir, imageMaxBytes = defaultImageMaxBytes } = this.#options;
     const attachments = params.attachments ?? [];
     const content = await userContent(params.text, attachments, { cwd: chat.info.cwd, imagesDir, imageMaxBytes });
+    if (this.#untitled.has(params.chatId)) {
+      const title = titleFromMessage(params.text);
+      if (title !== null) this.rename({ chatId: params.chatId, title });
+    }
     return { messageId: await chat.send({ content, text: params.text, attachmentCount: attachments.length }) };
   }
 
@@ -200,6 +255,7 @@ export class SessionManager {
     this.#chat(params.chatId).close();
     this.#chats.delete(params.chatId);
     this.#subscribers.delete(params.chatId);
+    this.#untitled.delete(params.chatId);
     void this.#options.transcripts.close(params.chatId);
     this.#options.index.update(params.chatId, { closedAt: new Date().toISOString() });
     this.#options.log.info("Chat closed", { chatId: params.chatId });

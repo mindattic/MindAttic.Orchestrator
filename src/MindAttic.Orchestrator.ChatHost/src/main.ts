@@ -14,6 +14,8 @@ import {
   chatHistoryParams,
   chatIdParams,
   chatPermissionRespondParams,
+  chatRenameParams,
+  chatReopenParams,
   chatSearchFilesParams,
   chatSendParams,
   chatSetModeParams,
@@ -110,6 +112,14 @@ host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
 });
 host.mapMethod("chat.history", (params) => chats.history(parse(chatHistoryParams, params)));
 host.mapMethod("chat.searchFiles", (params) => chats.searchFiles(parse(chatSearchFilesParams, params)));
+host.mapMethod("chat.rename", (params) => {
+  chats.rename(parse(chatRenameParams, params));
+  return {};
+});
+host.mapMethod("chat.reopen", async (params) => {
+  await chats.reopen(parse(chatReopenParams, params));
+  return {};
+});
 host.mapMethod("chat.close", (params) => {
   chats.close(parse(chatCloseParams, params));
   return {};
@@ -132,7 +142,13 @@ process.on("unhandledRejection", (reason) => {
   log.error("Unhandled rejection", { reason });
 });
 
-listenNodeHost(host, { folder: dir, fileName: discoveryFileName }).then(
+chats
+  .restore()
+  .catch((err: unknown) => {
+    log.error("The chats left open could not be restored", { error: err });
+  })
+  .then(() => listenNodeHost(host, { folder: dir, fileName: discoveryFileName }))
+  .then(
   (listening) => {
     if (stopping) {
       void listening.stop();

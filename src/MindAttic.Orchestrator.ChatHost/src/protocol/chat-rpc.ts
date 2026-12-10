@@ -109,6 +109,18 @@ export const chatCloseParams = z.object({
 });
 export type ChatCloseParams = z.infer<typeof chatCloseParams>;
 
+/** `chat.reopen`: brings a closed chat back; its next message resumes its Claude session. */
+export const chatReopenParams = z.object({
+  chatId: z.string().min(1),
+});
+export type ChatReopenParams = z.infer<typeof chatReopenParams>;
+
+export const chatRenameParams = z.object({
+  chatId: z.string().min(1),
+  title: z.string().trim().min(1).max(200),
+});
+export type ChatRenameParams = z.infer<typeof chatRenameParams>;
+
 export interface ChatInfo {
   readonly chatId: string;
   readonly login: string;

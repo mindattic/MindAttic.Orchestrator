@@ -26,8 +26,12 @@ export interface ChatSessionOptions {
   readonly title: string;
   readonly model?: string | undefined;
   readonly permissionMode?: ChatPermissionMode | undefined;
-  /** The launch `chat.create` fetched, used by the first query; a restarted query asks again. */
-  readonly launch: ChatLaunch;
+  /** The launch `chat.create` fetched, used by the first query; a restarted query asks again, as does a restored chat's first. */
+  readonly launch?: ChatLaunch | undefined;
+  /** The Claude session a restored chat's first query resumes. */
+  readonly sdkSessionId?: string | null | undefined;
+  /** The seq a restored chat's next event gets; the ones before are in its transcript. */
+  readonly firstSeq?: number | undefined;
   readonly queryFn: QueryFn;
   readonly launchEnv: LaunchEnvFn;
   /** Handed each of the chat's events as it is appended. */
@@ -42,6 +46,12 @@ interface Run {
   readonly allowsBypass: boolean;
   /** Ended to be replaced, not because Claude Code stopped. */
   retired: boolean;
+  /** The Claude session it was started to resume; null for a fresh one. */
+  readonly resumes: string | null;
+  /** Whether Claude Code has said the session started. */
+  started: boolean;
+  /** The messages put on it before it started, sent again to a fresh query when it cannot resume. */
+  readonly unstarted: SDKUserMessage[];
 }
 
 /** A message for `chat.send`: what goes to Claude, and what the person sees of it while it is held. */
@@ -72,6 +82,7 @@ export class ChatSession {
   readonly events: ChatEventLog;
   readonly #held = new HeldMessages<SDKUserMessage>();
   readonly #permissions: Permissions;
+  #title: string;
   #model: string | undefined;
   #permissionMode: ChatPermissionMode | undefined;
   #launch: ChatLaunch | undefined;
@@ -82,20 +93,22 @@ export class ChatSession {
 
   constructor(options: ChatSessionOptions) {
     this.#options = options;
-    this.events = new ChatEventLog(options.chatId, options.onEvent);
+    this.events = new ChatEventLog(options.chatId, options.onEvent, options.firstSeq);
     this.#permissions = new Permissions((body) => this.events.append(body));
     this.#launch = options.launch;
+    this.#sdkSessionId = options.sdkSessionId ?? null;
+    this.#title = options.title;
     this.#model = options.model;
     this.#permissionMode = options.permissionMode;
   }
 
   get info(): ChatInfo {
-    const { chatId, login, cwd, title } = this.#options;
+    const { chatId, login, cwd } = this.#options;
     return {
       chatId,
       login,
       cwd,
-      title,
+      title: this.#title,
       state: this.#state,
       sdkSessionId: this.#sdkSessionId,
       model: this.#model ?? null,
@@ -128,6 +141,13 @@ export class ChatSession {
     }
     await this.#deliver(user);
     return messageId;
+  }
+
+  /** Gives the chat a new title. */
+  rename(title: string): void {
+    if (title === this.#title) return;
+    this.#title = title;
+    this.events.append({ kind: "title.changed", title });
   }
 
   /** Drops a held message before it goes to Claude; false when it is not held. */
@@ -242,6 +262,7 @@ export class ChatSession {
     try {
       const run = await this.#ensure();
       run.input.push(message);
+      if (run.resumes !== null && !run.started) run.unstarted.push(message);
       if (message.uuid !== undefined) this.#normalizer.sent(message.uuid);
     } catch (err) {
       if (this.#turns > 0) this.#turns--;
@@ -300,19 +321,50 @@ export class ChatSession {
       options.permissionMode = permissionMode;
       if (permissionMode === "bypassPermissions") options.allowDangerouslySkipPermissions = true;
     }
-    if (this.#sdkSessionId !== null) options.resume = this.#sdkSessionId;
+    const resumes = this.#sdkSessionId;
+    if (resumes !== null) options.resume = resumes;
     const input = new InputQueue<SDKUserMessage>();
-    return { input, query: queryFn({ prompt: input, options }), allowsBypass: options.allowDangerouslySkipPermissions === true, retired: false };
+    return {
+      input,
+      query: queryFn({ prompt: input, options }),
+      allowsBypass: options.allowDangerouslySkipPermissions === true,
+      retired: false,
+      resumes,
+      started: false,
+      unstarted: [],
+    };
   }
 
   #ended(message: string): void {
     for (const body of this.#normalizer.ended(message)) this.events.append(body);
   }
 
+  /**
+   * A query started to resume a session ended before Claude Code said it started: the session is dropped, the chat says
+   * so with `session.resumeFailed`, and the messages put on it go to a fresh query.
+   */
+  #resumeFailed(run: Run, reason: string): void {
+    const { chatId, log } = this.#options;
+    log.warn("A chat's Claude session could not be resumed; it starts fresh", { chatId, sdkSessionId: run.resumes, reason });
+    if (this.#sdkSessionId === run.resumes) this.#sdkSessionId = null;
+    this.#normalizer.ended(reason);
+    this.events.append({ kind: "session.resumeFailed", reason });
+  }
+
+  #cannotResume(run: Run): boolean {
+    return run.resumes !== null && !run.started && !this.#closed && !run.retired;
+  }
+
   async #pump(starting: Promise<Run>, run: Run): Promise<void> {
     const { chatId, log } = this.#options;
+    let failed = false;
     try {
       for await (const message of run.query) {
+        if (message.type === "system" && message.subtype === "init" && !run.started) {
+          run.started = true;
+          run.unstarted.length = 0;
+          if (run.resumes !== null) this.events.append({ kind: "session.resumed", sdkSessionId: message.session_id });
+        }
         if ("session_id" in message && typeof message.session_id === "string" && message.session_id !== "") {
           this.#sdkSessionId = message.session_id;
         }
@@ -322,19 +374,41 @@ export class ChatSession {
           this.#drain();
         }
       }
-      if (!this.#closed && !run.retired) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
-      this.#ended("The chat's Claude session ended before it answered.");
+      if (this.#cannotResume(run)) {
+        failed = true;
+        this.#resumeFailed(run, "The Claude session ended before it started.");
+      } else {
+        if (!this.#closed && !run.retired) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
+        this.#ended("The chat's Claude session ended before it answered.");
+      }
     } catch (err) {
-      if (!this.#closed && !run.retired) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
-      this.#ended(redact(err instanceof Error ? err.message : String(err)));
+      const reason = redact(err instanceof Error ? err.message : String(err));
+      if (this.#cannotResume(run)) {
+        failed = true;
+        this.#resumeFailed(run, reason);
+      } else {
+        if (!this.#closed && !run.retired) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
+        this.#ended(reason);
+      }
     } finally {
       this.#end(run);
       if (this.#run === starting) {
         this.#permissions.denyAll("The chat's Claude session ended, so the tool was not run.");
         this.#run = undefined;
         this.#turns = 0;
+        if (failed) this.#resend(run.unstarted);
         this.#drain();
       }
+    }
+  }
+
+  /** Puts the messages a query that could not resume took on a fresh one, in order, before any held message. */
+  #resend(messages: readonly SDKUserMessage[]): void {
+    for (const message of messages) {
+      this.#deliver(message).catch((err: unknown) => {
+        this.#options.log.warn("A chat message could not be sent to a fresh session", { chatId: this.#options.chatId, error: err });
+        this.events.append({ kind: "error", message: redact(err instanceof Error ? err.message : String(err)), retryable: true });
+      });
     }
   }
 }
