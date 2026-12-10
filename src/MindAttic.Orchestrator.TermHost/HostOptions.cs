@@ -23,7 +23,8 @@ namespace MindAttic.Orchestrator.TermHost;
 /// in that folder (the member's own, which the host's user reads), nothing is announced on the bus (the peer's bus pipe is its
 /// user's alone), and <c>--env</c> values have <c>%VARIABLES%</c> expanded from this account's own environment.</item>
 /// <item>After <c>--</c>: the CLI, as arguments, or as one whole command line when it is a single argument with a space in it
-/// (a PaneRequest's ProcessCommandLine). With none, <c>pwsh</c>, else <c>powershell.exe</c> when pwsh isn't installed.</item>
+/// (a PaneRequest's ProcessCommandLine). With none, <c>pwsh</c>, else <c>powershell.exe</c> when pwsh isn't installed; off Windows
+/// the first of <see cref="TermShells"/> (M.ORCH-T4660).</item>
 /// </list>
 /// </summary>
 internal sealed record HostOptions
@@ -175,7 +176,8 @@ internal sealed record HostOptions
     /// argument for a .cmd or .bat can't be passed through cmd.exe safely (<see cref="Native.CmdQuote"/>).</summary>
     public string CommandLine(Func<string, string?> findOnPath)
     {
-        if (Command.Count == 0) return findOnPath("pwsh") is not null ? "pwsh" : "powershell.exe";
+        if (Command.Count == 0)
+            return OperatingSystem.IsWindows() ? findOnPath("pwsh") is not null ? "pwsh" : "powershell.exe" : TermShells.UnixDefault(TermShells.Current);
         // One argument with a space in it that names no file is a whole command line, run as it is.
         if (Command.Count == 1 && Command[0].IndexOfAny([' ', '\t']) >= 0 && !File.Exists(Command[0])) return Command[0];
         var line = string.Join(' ', Command.Select(Native.Quote));
