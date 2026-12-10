@@ -461,3 +461,17 @@ of their own: what they need is in Core and Term.
   TermHost/HostLog.cs:10; Gateway/GatewayApp.cs:319; Cli/PaceWatchCommand.cs:67.
 - `Registry.` inside another name: Gateway/GatewayOptions.cs:154 (`RendezvousRegistry.MaxCandidates`).
 - Term/AppExes.cs:32 trims a trailing `.exe` from a process name: portable.
+
+### macOS signing and notarisation (M.ORCH-T3959)
+
+`MINDATTIC_MAC_SIGN=1 npm run dist:mac` (or `npm run dist:mac:signed`) on a Mac runs `tools/mac-sign.ps1` from
+electron-builder's `afterSign` hook (`mac-after-sign.cjs`): it signs UiHost, ChatHost and every other nested Mach-O file
+and bundle inside-out, then the app (hardened runtime, timestamp, `build/entitlements.mac.plist`), notarises it with
+`notarytool submit --wait`, staples it and checks `spctl -a -vv`, all before the dmg and zip are packed. Without the
+variable the build stays unsigned. It stops at once off macOS or when a Vault field is missing.
+
+The Vault entry is `~/Library/Application Support/MindAttic/Apple/signing.json` (`MINDATTIC_APPLE_SIGNING_JSON` overrides
+the path): `identity` ("Developer ID Application: Name (TEAMID)"), `keyId`, `issuerId` (App Store Connect API key) and
+`privateKey` (the `.p8` contents). The Developer ID certificate and its private key must already be in a keychain the
+build user can use. Nothing secret is printed or put on a command line: the key goes through a 0600 temp file into a
+`notarytool` keychain profile and is deleted. Not yet run: no Apple credentials exist (M.ORCH-T4006 checks it on a Mac).

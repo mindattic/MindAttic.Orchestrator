@@ -91,3 +91,9 @@ MS-110 Orchestrator 3.0: the right agent on the right model, across repos), is i
 - 2026-12-09 — the owner's goal of 2026-12-08, the mesh with Tailscale absent, joins §4 as epic M.ORCH-T4343 at
   priority 1900 and SPEC.md as E25; the migration in docs/electron/mesh-transport.md §12 now ends with Tailscale
   forbidden, not kept as a fallback (M.ORCH-T4447).
+
+## macOS release steps (M.ORCH-T3959)
+
+On a Mac with `pwsh`, Node and the Developer ID certificate in a keychain, and the Apple entry in the Vault store
+(`~/Library/Application Support/MindAttic/Apple/signing.json`: `identity`, `keyId`, `issuerId`, `privateKey`):
+`cd src/MindAttic.Orchestrator.Electron; npm run dist:mac:signed`. Details in `docs/electron/cross-platform.md`.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- M.ORCH-T3959: entitlements for the hardened runtime that notarisation requires. -->
+<plist version="1.0">
+<dict>
+  <!-- Electron's V8 and the .NET runtime in UiHost compile code at run time. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <!-- ChatHost (Node) and UiHost (single-file .NET) load native libraries signed with a different team id. -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+</dict>
+</plist>

@@ -13,6 +13,8 @@ export default {
       win: { icon: "../../assets/icons/electron.ico" },
       // M.ORCH-T3940: orchestrator:// on macOS (CFBundleURLTypes) and Linux (x-scheme-handler/orchestrator in the .desktop).
       protocols: [{ name: "MindAttic Orchestrator", schemes: ["orchestrator"] }],
+      // M.ORCH-T3959: with MINDATTIC_MAC_SIGN=1 the hook signs, notarises and staples the .app before the dmg and zip are packed (tools/mac-sign.ps1).
+      afterSign: "./mac-after-sign.cjs",
       // npm run dist:mac on a Mac; nothing here cross-builds macOS from Windows.
       mac: {
         target: [

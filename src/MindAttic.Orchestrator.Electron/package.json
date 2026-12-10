@@ -10,6 +10,7 @@
     "build": "npm run gen:contract && mindattic-electron build",
     "release": "npm run gen:contract && mindattic-electron release",
     "dist:mac": "npm run build && electron-builder --mac --config electron-builder.config.js",
+    "dist:mac:signed": "MINDATTIC_MAC_SIGN=1 npm run dist:mac",
     "dist:linux": "npm run build && electron-builder --linux --config electron-builder.config.js",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
