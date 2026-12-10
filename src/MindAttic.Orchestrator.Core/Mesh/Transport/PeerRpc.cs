@@ -29,6 +29,10 @@ public static class PeerRpc
     /// <c>{ peerKey }</c>, the key it minted for the caller, or <c>{ error }</c>. The link's own NodeId says who asks.</summary>
     public const string Join = "join";
 
+    /// <summary>The node's Flow summary (M.ORCH-T4704): its <see cref="Ui.Dashboard.Flow.FlowSummary"/> as
+    /// <see cref="FlowExchange.Answer"/> gives it, ids and counts only, or null when UiHost hasn't written one.</summary>
+    public const string Flow = "flow";
+
     /// <summary>A member reached as <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses, in
     /// <see cref="MeshDoctor.HealthOver"/>'s order: <paramref name="link"/> when the setting includes the MindAttic transport, then,
     /// when it includes Tailscale too and the link failed, <paramref name="tailscale"/>, whose failure then names the link's too.

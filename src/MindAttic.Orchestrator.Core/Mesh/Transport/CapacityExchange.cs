@@ -64,13 +64,15 @@ public sealed class CapacityBook(string dir)
         lock (gate) Write(PeersFile, change(Peers()));
     }
 
-    private static T? Read<T>(string file) where T : class
+    internal static T? Read<T>(string file) where T : class
     {
         try { return File.Exists(file) ? JsonSerializer.Deserialize<T>(File.ReadAllText(file), Json) : null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    private void Write<T>(string file, T value)
+    private void Write<T>(string file, T value) => Write(dir, file, value);
+
+    internal static void Write<T>(string dir, string file, T value)
     {
         Directory.CreateDirectory(dir);
         var temp = $"{file}.{Environment.ProcessId}.{Environment.CurrentManagedThreadId}.tmp";

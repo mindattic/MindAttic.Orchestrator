@@ -108,6 +108,9 @@ try
     // M.ORCH-T3800: this node's capacity, as the daemon last measured it, published to its peers over those links.
     using var capacity = new MindAttic.Orchestrator.Mesh.Transport.CapacityExchange(MindAttic.Orchestrator.Mesh.Transport.CapacityBook.Default, log.Write);
     if (meshLinks is not null) capacity.Attach(meshLinks.Manager);
+    // M.ORCH-T4704: each linked peer's Flow summary, pulled over its rpc channel, for the Flow tab's mesh view.
+    using var flow = new MindAttic.Orchestrator.Mesh.Transport.FlowExchange(MindAttic.Orchestrator.Mesh.Transport.FlowBook.Default, log.Write);
+    if (meshLinks is not null) flow.Attach(meshLinks.Manager);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
     // M.ORCH-T4512: SQL over the mesh: the host named serves db-tunnel to roster members; other nodes listen on loopback for it.
