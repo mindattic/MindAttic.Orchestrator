@@ -38,6 +38,7 @@ public sealed record AccountProfile(string Account, string? Email, string? Org, 
             "claude_enterprise" => "Enterprise",
             "claude_max" => "Max",
             "claude_pro" => "Pro",
+            "claude_ultra" => "Ultra",
             null => null,
             _ => organizationType.Replace("claude_", "", StringComparison.Ordinal),
         };
@@ -45,6 +46,7 @@ public sealed record AccountProfile(string Account, string? Email, string? Org, 
             : rateLimitTier.Contains("max_20x", StringComparison.Ordinal) ? "Ultra"
             : rateLimitTier.Contains("max_5x", StringComparison.Ordinal) ? "Max"
             : null;
+        if (kind == "Ultra") return "Ultra";
         if (kind == "Max" && tier is not null) return tier;
         return kind is null ? tier : tier is null ? kind : $"{kind} · {tier}";
     }

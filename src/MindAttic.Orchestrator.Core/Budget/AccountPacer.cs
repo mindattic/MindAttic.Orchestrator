@@ -16,6 +16,10 @@ public sealed record AccountPace(string Email, string Directory, string? Account
 
     /// <summary>In a mesh, this login's cluster total and each machine's share of it (M.ORCH-T2572); null outside one.</summary>
     public Orchestrator.Mesh.MeshPace.ClusterUsage? Cluster { get; init; }
+
+    /// <summary>The login has no 5-hour window (Ultra, <see cref="AccountPacer.HasNoFiveHourWindow"/>): nothing may act on its
+    /// 5-hour reading or trend (owner 2026-12-08).</summary>
+    public bool NoFiveHourWindow { get; init; }
 }
 
 /// <summary>
@@ -138,12 +142,27 @@ public sealed class AccountPacer
     };
 
     /// <summary>Whether <paramref name="plan"/> has no 5-hour window (a solo Ultra account), as the dashboard reads it.</summary>
-    internal static bool HasNoFiveHourWindow(string? plan) => plan == "Ultra";
+    /// The one place this rule is decided (owner 2026-12-08: an Ultra login is never stopped by a 5-hour window); the hooks'
+    /// no_five_hour_window() reads the plan the same way.
+    public static bool HasNoFiveHourWindow(string? plan) => string.Equals(plan, "Ultra", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a login has a 5-hour window, on positive evidence only (owner 2026-12-09, M.ORCH-T4556): Claude's own meter
     /// reported one in <paramref name="latest"/>, its newest reading, and the plan isn't one without. No reading, or one with no
     /// 5-hour window, is none, so no learned 5-hour limit, pace, cool-off, hold or stop applies.</summary>
     public static bool HasFiveHourWindow(string? plan, ReportedUsage? latest) => latest?.FiveHour is not null && !HasNoFiveHourWindow(plan);
+
+    /// <summary>Claude's meter for a login on <paramref name="plan"/>, its 5-hour reading dropped when the plan has no 5-hour
+    /// window, so a reader (the rebalancer's "low" test, the cutoff alerts, the login picker's headroom) can't act on one.</summary>
+    public static ReportedUsage? ForPlan(ReportedUsage? usage, string? plan) =>
+        usage is not null && HasNoFiveHourWindow(plan) ? usage with { FiveHour = null } : usage;
+
+    /// <summary>A pace stopped by a 5-hour window (or by no named window) with the stop lifted, for a login that has no 5-hour
+    /// window (owner 2026-12-08, hard rule): a weekly stop stands.</summary>
+    internal static Pace LiftFiveHourStop(Pace pace) =>
+        pace is { Stop: true } && pace.Governing != "weekly"
+            ? pace with { Stop = false, Governing = null, ResetUtc = null, HoldUsedPercent = null, AgentDelaySeconds = 0,
+                Note = "No 5-hour window on this plan (Ultra): only the week is paced.", AgentNote = "" }
+            : pace;
 
     private readonly Dictionary<string, State> states = new(StringComparer.OrdinalIgnoreCase);
 
@@ -291,16 +310,23 @@ public sealed class AccountPacer
         // No 5-hour window: no 5-hour trend, so no cool-off, abort, alert or chart reads one (M.ORCH-T4556).
         var utilization = noFiveHour ? null : UtilizationSeries.Build(samples, budget, settings.PaceTargetPercent,
             now, settings.PaceExponent, settings.UtilizationMinSpacingSeconds);
-        pace = Pacer.UnderTarget(pace, utilization, settings.MaxSubagents);
+        // No 5-hour window (Ultra): no 5-hour trend raises or cools anything (owner 2026-12-08).
+        pace = Pacer.UnderTarget(pace, noFiveHour ? null : utilization, settings.MaxSubagents);
         // Split across many CLIs whose live trend together crossed the pace line: new subagents start slower until it bends back (M.ORCH-T785).
-        pace = Pacer.CoolOff(pace, utilization, Math.Max(active, pace.SubagentsByCli.Count), settings);
+        pace = Pacer.CoolOff(pace, noFiveHour ? null : utilization, Math.Max(active, pace.SubagentsByCli.Count), settings);
         // Under the pace guards' start line on both windows, none of the above holds anything: full speed (M.ORCH-T1592).
         pace = Pacer.Dormant(pace, paceBudget, settings, active);
         // No 5-hour window to spread its spend (a solo Ultra account, M.ORCH-T1885): its week is paced along a straight line to
         // its own weekly cutoff instead (M.ORCH-T4540), as a 5-hour window is paced to its 5-hour cutoff.
+        // Hard rule (owner 2026-12-08): a login with no 5-hour window (Ultra) is never stopped, held or capped by a 5-hour
+        // window, whatever a 5-hour reading, a learned block limit or a latch says. Only its week can stop it.
         if (noFiveHour)
+        {
             pace = Pacer.WeeklyPace(pace, WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now),
                 state.Writer.AgentDelay(now), settings.MaxSubagents, settings);
+            pace = LiftFiveHourStop(pace);
+        }
+        var fiveHourPercent = noFiveHour ? null : ReportedUsage.Usable(reported?.FiveHour, now)?.Percent;
         // A login with no limit learned yet is Unpaced with SubagentAllowance null, which otherwise falls back (Allocate.More)
         // to MaxConcurrentSessions minus every busy ticket across the whole workspace, leaving a fresh account no room of its
         // own (M.ORCH-T660). Its room is its own: the session setting, bounded by MaxSubagents, counted against its own marks.
@@ -312,7 +338,7 @@ public sealed class AccountPacer
         pace = Pacer.WeeklySessions(pace, weekly, active);
         pace = Pacer.WeeklyWindDown(pace, weekly, active, settings);
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
-        pace = Pacer.CapByStopHeadroom(pace, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(settings), settings);
+        pace = Pacer.CapByStopHeadroom(pace, fiveHourPercent, Pacer.StopPercent(settings), settings);
         // The cluster's allowance split between the machines running this login by demand, the same on every peer; or, with the
         // shared database unreadable, this machine's slice of it and a stop short of each cutoff (M.ORCH-T2571).
         var demand = subagents + active;
@@ -322,7 +348,7 @@ public sealed class AccountPacer
             (pace, cluster) = Orchestrator.Mesh.MeshPace.Online(pace, mesh, subagents, demand);
         else if (mesh is not null)
         {
-            pace = Orchestrator.Mesh.MeshPace.Offline(pace, mesh.MachinesLastSeen, ReportedUsage.Usable(reported?.FiveHour, now)?.Percent,
+            pace = Orchestrator.Mesh.MeshPace.Offline(pace, mesh.MachinesLastSeen, fiveHourPercent,
                 Pacer.StopPercent(settings), ReportedUsage.Usable(reported?.Week, now)?.Percent, settings.WeeklyStopPercent,
                 fiveMargin, weekMargin);
             cluster = new(false, pace.RecentPerHour / 60, subagents, pace.SubagentAllowance, []);
@@ -351,7 +377,7 @@ public sealed class AccountPacer
         }
         // The weekly chart (M.ORCH-T1403): the same samples the 5-hour chart reads, against the login's own weekly stop.
         var weeklyUtilization = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
-        return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization, Cluster = cluster };
+        return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization, Cluster = cluster, NoFiveHourWindow = noFiveHour };
     }
 
     /// <summary>The offline margins on a login's 5-hour and weekly windows (M.ORCH-T2636, <see cref="Orchestrator.Mesh.MeshPace.Margin"/>):

@@ -196,6 +196,10 @@ public sealed record Snapshot(DateTime TakenUtc, IReadOnlyList<RepoStatus> Repos
     /// <summary>This 5-hour window's utilization against its pace, for the dashboard's graph; null without a real limit.</summary>
     public Budget.Utilization? Utilization { get; init; }
 
+    /// <summary>The global login has no 5-hour window (Ultra, <see cref="Budget.AccountPacer.HasNoFiveHourWindow"/>): nothing
+    /// may act on its 5-hour reading or trend (owner 2026-12-08).</summary>
+    public bool NoFiveHourWindow { get; init; }
+
     /// <summary>The current week's utilization against its pace, for the dashboard's weekly graph (M.ORCH-T1403); null without
     /// a weekly reset known yet.</summary>
     public Budget.Utilization? WeeklyUtilization { get; init; }

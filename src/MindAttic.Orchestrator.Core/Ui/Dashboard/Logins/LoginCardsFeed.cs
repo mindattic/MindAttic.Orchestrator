@@ -172,7 +172,7 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
             var row = LoginCardsModel.RowFor(read.Rows, tab.Email, current);
             var cutoffEmail = row?.Email ?? tab.Email;
             var plan = row?.Plan ?? (cutoffEmail is { } pe && read.Plans.TryGetValue(pe, out var p) ? p : null);
-            var hasFiveHour = !tab.IsApiKey && plan != "Ultra";
+            var hasFiveHour = !tab.IsApiKey && !AccountPacer.HasNoFiveHourWindow(plan);
             var fiveHourUsed = SnapshotFiveHourOf(scoped.Budget, row?.FiveHourUsedAt(nowUtc));
             var weekUsed = scoped.Budget?.WeeklyPercent ?? row?.WeekUsedAt(nowUtc);
             var fiveHourReset = scoped.Budget?.CurrentBlock?.EndUtc ?? row?.FiveHourResetAt(nowUtc);

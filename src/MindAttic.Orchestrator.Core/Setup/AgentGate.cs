@@ -169,7 +169,39 @@ public static class AgentGate
                     time.sleep(0.05)
             raise PermissionError(str(path))
         RL_STATUS = CLAUDE_HOME / "rl-status.json"
+        _no_five = []
+        def no_five_hour_window():
+            # Hard rule (owner 2026-12-08): an Ultra login has no 5-hour window, so no gate here ever stops, holds or refuses it
+            # for one, whatever rl-status, Claude's meter or a latch says, daemon up or down; only its week can. The plan is
+            # read as AccountProfile.PlanOf reads it: organizationType claude_ultra, or a Max organization (or none named)
+            # whose rate-limit tier is max_20x. Read once per hook run: .claude.json can run to megabytes.
+            if not _no_five:
+                ultra = False
+                try:
+                    config = claude_config()
+                    oauth = config.get("oauthAccount") if isinstance(config, dict) else None
+                    if isinstance(oauth, dict):
+                        kind = oauth.get("organizationType") if isinstance(oauth.get("organizationType"), str) else ""
+                        tier = oauth.get("userRateLimitTier") or oauth.get("organizationRateLimitTier")
+                        tier = tier if isinstance(tier, str) else ""
+                        ultra = kind == "claude_ultra" or (kind in ("", "claude_max") and "max_20x" in tier)
+                except Exception:
+                    ultra = False
+                _no_five.append(ultra)
+            return _no_five[0]
+        def without_five_hour_stop(s):
+            # The status with any stop that isn't the week's taken out, for a login with no 5-hour window (the hard rule above).
+            if not isinstance(s, dict) or not no_five_hour_window():
+                return s
+            s = dict(s)
+            if s.get("stop") and s.get("stop_window") != "weekly":
+                for key in ("stop", "stop_note", "stop_until", "stop_window"):
+                    s.pop(key, None)
+            s.pop("stop_percent", None)
+            return s
         def rl_status():
+            return without_five_hour_stop(rl_status_raw())
+        def rl_status_raw():
             # The orchestrator's pace status (M.ORCH-T526): its rl-status row in the database (needs orch_rows), or
             # rl-status.json, the same status exported for readers outside the orchestrator (and all a daemon from before the
             # move writes), whichever was written later. A database held by a write isn't waited on long: the file stands in.
@@ -361,6 +393,9 @@ public static class AgentGate
                             return every
                         change_hook_mark("{{StopLatchStateName}}", LATCH, move)
                 if l and float(l["until"]) > time.time():
+                    # No 5-hour window (Ultra, the hard rule): only a weekly latch holds it.
+                    if no_five_hour_window() and (by == "claude" or (by == "orchestrator" and l.get("window") != "weekly")):
+                        return None
                     return l
             except Exception:
                 pass
@@ -502,6 +537,8 @@ public static class AgentGate
             # The 5 hours stop at five_hour_stop_percent() (the login's cutoff), the week at week_stop_percent() (the weekly
             # reserve, M.ORCH-T609).
             windows = (("five_hour", "claude", "5-hour"), ("seven_day", "claude-week", "weekly"))
+            if no_five_hour_window():
+                windows = windows[1:]  # Ultra: Claude's 5-hour reading never stops it (the hard rule)
             line = lambda key: week_stop_percent() if key == "seven_day" else five_hour_stop_percent()
             try:
                 usage = claude_usage()

@@ -89,7 +89,16 @@ public sealed class AccountRebalancer(AccountMove mover, LoginPicker? picker = n
     internal Func<string> FallbackMode { get; init; } = () => mover.Billing.Mode(out _);
 
     /// <summary>Claude's meter for a login (null: the global one) (seam).</summary>
-    internal Func<AccountDir?, DateTime, ReportedUsage?> Usage { get; init; } = (a, now) => ReportedUsage.Load(now, a?.UsagePath);
+    /// A login with no 5-hour window (Ultra) reads with no 5-hour window: it's never "low" on one, never moved off for one and
+    /// never alerted for one (owner 2026-12-08).
+    internal Func<AccountDir?, DateTime, ReportedUsage?> Usage { get; init; } = (a, now) =>
+        AccountPacer.ForPlan(ReportedUsage.Load(now, a?.UsagePath), a is not null ? a.SignedInPlan : PlanAt(mover.Dirs.HomeConfigPath));
+
+    private static string? PlanAt(string configPath)
+    {
+        try { return AccountProfile.Read(configPath)?.Plan; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
+    }
 
     /// <summary>A login's recorded meter readings, each with its CLIs' spend up to then (null: the global login's) (seam).</summary>
     internal Func<AccountDir?, IReadOnlyList<UsageSample>> Samples { get; init; } = a => a is not null

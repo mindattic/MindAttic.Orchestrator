@@ -266,13 +266,13 @@ public sealed class AgentAborter(JsonStore store, string globalMarksDirectory, s
     private readonly Dictionary<string, DateTime> coolingSince = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SubagentActivityReader> readers = new(StringComparer.OrdinalIgnoreCase);
 
-    private List<(string Key, string? Email, string Marks, Pace? Pace, Utilization? Window, BudgetStatus? Budget)> Logins(Snapshot snapshot)
+    private List<(string Key, string? Email, string Marks, Pace? Pace, Utilization? Window, BudgetStatus? Budget, bool NoFiveHour)> Logins(Snapshot snapshot)
     {
-        var logins = new List<(string Key, string? Email, string Marks, Pace? Pace, Utilization? Window, BudgetStatus? Budget)>
+        var logins = new List<(string Key, string? Email, string Marks, Pace? Pace, Utilization? Window, BudgetStatus? Budget, bool NoFiveHour)>
         {
-            (GlobalKey, null, globalMarksDirectory, snapshot.Pace, snapshot.Utilization, snapshot.Budget),
+            (GlobalKey, null, globalMarksDirectory, snapshot.Pace, snapshot.Utilization, snapshot.Budget, snapshot.NoFiveHourWindow),
         };
-        logins.AddRange(snapshot.Accounts.Select(a => (a.Email, (string?)a.Email, Path.Combine(a.Directory, "session-context"), (Pace?)a.Pace, a.Utilization, (BudgetStatus?)a.Budget)));
+        logins.AddRange(snapshot.Accounts.Select(a => (a.Email, (string?)a.Email, Path.Combine(a.Directory, "session-context"), (Pace?)a.Pace, a.Utilization, (BudgetStatus?)a.Budget, a.NoFiveHourWindow)));
         return logins;
     }
 
@@ -338,7 +338,8 @@ public sealed class AgentAborter(JsonStore store, string globalMarksDirectory, s
             var cycler = new ContextCycler(login.Marks) { ProjectsDir = projectsDirectory };
             var alive = cycler.AliveSubagents(nowUtc);
             AgentAbort.Prune(login.Marks, alive.Select(a => a.Agent).ToHashSet(StringComparer.Ordinal), nowUtc);
-            if (!settings.AgentAbort || !AgentAbort.Applies(login.Pace)) { coolingSince.Remove(login.Key); continue; }
+            // A login with no 5-hour window (Ultra, owner 2026-12-08): its 5-hour trend and projection never abort anything.
+            if (!settings.AgentAbort || login.NoFiveHour || !AgentAbort.Applies(login.Pace)) { coolingSince.Remove(login.Key); continue; }
             if (!coolingSince.TryGetValue(login.Key, out var since)) coolingSince[login.Key] = since = nowUtc;
             var after = TimeSpan.FromMinutes(Math.Clamp(settings.AgentAbortAfterMinutes, 0, 60));
             if (!AgentAbort.Due(login.Pace, login.Window, since, after, nowUtc) || alive.Count == 0) continue;

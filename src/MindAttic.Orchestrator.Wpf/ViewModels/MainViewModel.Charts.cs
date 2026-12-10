@@ -23,7 +23,7 @@ public sealed partial class MainViewModel
     internal string? OwnPlan => OwnRow?.Plan ?? (CutoffEmail is { } email && Root.loginPlans.TryGetValue(email, out var plan) ? plan : null);
 
     /// <summary>Whether this login has a 5-hour window at all: every plan but a solo Ultra account. True while the plan isn't known.</summary>
-    internal bool HasFiveHourWindow => OwnPlan != "Ultra";
+    internal bool HasFiveHourWindow => !AccountPacer.HasNoFiveHourWindow(OwnPlan);
 
     /// <summary>Whether this plan's own weekly chart shows: a solo Ultra account only, whose cutoff to preview is the week,
     /// not a 5-hour window it doesn't have.</summary>
