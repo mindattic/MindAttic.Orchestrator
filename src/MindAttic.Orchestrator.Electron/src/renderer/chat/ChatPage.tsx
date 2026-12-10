@@ -1,6 +1,7 @@
 import { Button, EmptyState } from "@mindattic/electron-react";
 import { memo, useEffect, useState } from "react";
 import { PermissionCard } from "./asks/PermissionCard";
+import { QuestionCard } from "./asks/QuestionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
@@ -100,14 +101,7 @@ const TurnBlockView = memo(function TurnBlockView({ chatId, block }: { readonly 
         return <PlanApproval chatId={chatId} requestId={block.id} input={block.input} decision={block.decision} />;
       return <PermissionCard chatId={chatId} block={block} />;
     case "question":
-      return (
-        <div className="orch-chat__placeholder">
-          {block.questions.map((q) => q.header || q.question).join(" · ")}{" "}
-          <span className="orch-chat__meta">
-            {block.answers === undefined ? "waiting for an answer" : block.answers === null ? "cancelled" : "answered"}
-          </span>
-        </div>
-      );
+      return <QuestionCard chatId={chatId} block={block} />;
   }
 });
 

@@ -647,3 +647,70 @@
   flex-wrap: wrap;
   gap: var(--ma-space-2);
 }
+
+/* Question cards (M.ORCH-T3672): a card per question, its options as buttons with their descriptions beneath. */
+.orch-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-2);
+  border: 1px solid var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+}
+
+.orch-question--active {
+  border-color: var(--ma-accent);
+}
+
+.orch-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-2);
+  align-items: center;
+}
+
+.orch-question__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+}
+
+.orch-question__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--ma-space-1) var(--ma-space-2);
+  border: 1px solid var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.orch-question__option:hover:not(:disabled) {
+  border-color: var(--ma-accent);
+}
+
+.orch-question__option--picked {
+  border-color: var(--ma-accent);
+  background: color-mix(in srgb, var(--ma-accent) 15%, transparent);
+}
+
+.orch-question__description {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-xs);
+}
+
+.orch-question__answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  margin: 0;
+}
+
+.orch-question__answers dd {
+  margin: 0 0 0 var(--ma-space-3);
+}
