@@ -1,6 +1,8 @@
 using System.Text.Json;
+#if WINDOWS
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+#endif
 using MindAttic.Orchestrator.Mesh;
 using MindAttic.Orchestrator.Mesh.Transport;
 using MindAttic.Orchestrator.Sessions;
@@ -215,6 +217,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
             AnsiConsole.MarkupLine($"[red]Couldn't make the output folder:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
+#if WINDOWS
         Bgra32 a, b;
         try { (a, b) = (Decode(mine.Png), Decode(peer.Png)); }
         catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException or InvalidOperationException)
@@ -222,15 +225,22 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
             AnsiConsole.MarkupLine($"[red]A capture isn't a PNG this machine can read:[/] {Markup.Escape(ex.Message)}");
             return 2;
         }
+#endif
         var herePath = Path.Combine(dir, FileName(here) + ".png");
         var peerPath = Path.Combine(dir, FileName(remote.Name) + ".png");
         if (string.Equals(herePath, peerPath, StringComparison.OrdinalIgnoreCase)) peerPath = Path.Combine(dir, FileName(remote.Name) + "-peer.png");
-        var comparePath = Path.Combine(dir, "compare.png");
         await File.WriteAllBytesAsync(herePath, mine.Png);
         await File.WriteAllBytesAsync(peerPath, peer.Png);
+#if WINDOWS
+        string? comparePath = Path.Combine(dir, "compare.png");
         await File.WriteAllBytesAsync(comparePath, Encode(MeshCompare.SideBySide(a, b, Gap, GapColour)));
 
         var score = MeshCompare.MeanDifference(a, mine.Sidebar ?? MeshCompare.Whole(a), b, peer.Sidebar ?? MeshCompare.Whole(b));
+#else
+        // Composing and scoring the captures needs WPF imaging, which only the Windows build carries (M.ORCH-T4664).
+        string? comparePath = null;
+        double? score = null;
+#endif
         var region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "whole window (a sidebar wasn't reported)";
         var differences = MeshCompare.DiffState(mineDump.Rows, peerDump.Rows);
         IReadOnlyList<StateDifference> liveHere = mineLive is null ? [] : MeshCompare.DiffLive(mineDump, mineLive);
@@ -259,10 +269,11 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         }
         Console.Out.WriteLine(herePath);
         Console.Out.WriteLine(peerPath);
-        Console.Out.WriteLine(comparePath);
+        if (comparePath is not null) Console.Out.WriteLine(comparePath);
         Console.Out.WriteLine(PathLine(path));
         Console.Out.WriteLine(ViaLine(remote.Name, via));
-        Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
+        if (comparePath is null) Console.Out.WriteLine("No side-by-side PNG or pixel difference: composing the captures needs Windows, so only the two captures were saved.");
+        else Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
         if (differences.Count == 0) Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
         else Print("Shared UI state", differences, here, remote.Name);
         if (mineLive is not null && peerLive is not null)
@@ -309,6 +320,7 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
 
     private static string FileName(string name) => string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
+#if WINDOWS
     private static Bgra32 Decode(byte[] png)
     {
         using var stream = new MemoryStream(png);
@@ -328,4 +340,5 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         encoder.Save(stream);
         return stream.ToArray();
     }
+#endif
 }

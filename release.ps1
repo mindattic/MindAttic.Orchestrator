@@ -75,7 +75,7 @@ $daemonExe = Join-Path $daemonStage 'MindAttic.Orchestrator.Daemon.exe'
 if (-not (Test-Path $daemonExe)) { throw 'Publishing the daemon produced no MindAttic.Orchestrator.Daemon.exe.' }
 Copy-Item $daemonExe $app -Force
 Remove-Item -Recurse -Force $daemonStage
-Invoke-Publish 'MindAttic.Orchestrator.Cli' (Join-Path $app 'Cli') @("-p:MindAtticRoot=$workspace", '/p:DebugType=None')
+Invoke-Publish 'MindAttic.Orchestrator.Cli' (Join-Path $app 'Cli') @('--framework', 'net10.0-windows', "-p:MindAtticRoot=$workspace", '/p:DebugType=None')
 # The WPF shell in WpfShell\ beside UiHost\, the backend it finds in ..\UiHost, as run.ps1 installs them (M.ORCH-T3712, M.ORCH-T4535).
 Invoke-Publish 'MindAttic.Orchestrator.UiHost' (Join-Path $app 'UiHost') @('--runtime', 'win-x64', '--self-contained', 'true', "-p:OrchestratorVersion=$orchestratorVersion.0.0",
     "-p:MindAtticRoot=$workspace", '/p:DebugType=None')

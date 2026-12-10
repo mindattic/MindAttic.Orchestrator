@@ -2,7 +2,9 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- net10.0-windows is the build run.ps1 and release.ps1 install; net10.0 publishes for linux-x64 and osx-arm64, where mesh compare
+         saves the two captures but can't compose them (M.ORCH-T4664). -->
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
     <RootNamespace>MindAttic.Orchestrator.Cli</RootNamespace>
     <AssemblyName>orchestrator</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->
@@ -20,7 +22,7 @@
 
   <ItemGroup>
     <!-- WPF's imaging only (no windows): mesh compare reads the dashboards' PNGs and writes the side-by-side one (M.ORCH-T2792). -->
-    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
     <PackageReference Include="Spectre.Console" Version="0.49.1" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.49.1" />
   </ItemGroup>
