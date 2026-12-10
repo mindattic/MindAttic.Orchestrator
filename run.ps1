@@ -1176,9 +1176,24 @@ function Install-UnixDesktop {
 # -Uninstall (macOS and Linux): stops what runs from the install, then removes it, its login start and its menu entry.
 function Remove-UnixInstall {
     if ($onWindows) { Write-Host '-Uninstall is for macOS and Linux; nothing was removed.' -ForegroundColor DarkGray; return }
-    $paths = @($appDir) + $(if ($osName -eq 'osx') { @($launchAgentPlist) } else { @($desktopEntry, $autostartEntry) })
+    # The Daemon's and any other host's own login start, as MacLaunchd and LinuxSystemd name them (M.ORCH-T4760):
+    # ~/Library/LaunchAgents/com.mindattic.orchestrator.*.plist, or mindattic.orchestrator.*.service/.timer in the systemd user folder.
+    $hostStarts = @(if ($osName -eq 'osx') {
+            Get-ChildItem -LiteralPath (Join-Path $HOME 'Library/LaunchAgents') -Filter 'com.mindattic.orchestrator.*.plist' -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -ne $launchAgentPlist } | ForEach-Object { $_.FullName }
+        } else {
+            $unitDir = Join-Path $(if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }) 'systemd/user'
+            Get-ChildItem -LiteralPath $unitDir -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -like 'mindattic.orchestrator.*.service' -or $_.Name -like 'mindattic.orchestrator.*.timer' } | ForEach-Object { $_.FullName }
+        })
+    $paths = @($appDir) + $(if ($osName -eq 'osx') { @($launchAgentPlist) } else { @($desktopEntry, $autostartEntry) }) + $hostStarts
     if ($DryRun) { foreach ($p in $paths) { Write-Host "  would remove $p" -ForegroundColor Yellow }; return }
     if ($osName -eq 'osx' -and (Test-Path -LiteralPath $launchAgentPlist)) { & launchctl bootout "gui/$(& id -u)/$launchAgentLabel" 2>$null }
+    foreach ($s in $hostStarts) {
+        $name = Split-Path -Leaf $s
+        if ($osName -eq 'osx') { & launchctl bootout "gui/$(& id -u)/$([IO.Path]::GetFileNameWithoutExtension($name))" 2>$null }
+        elseif (Get-Command systemctl -ErrorAction SilentlyContinue) { & systemctl --user disable --now $name 2>$null }
+    }
     $inside = $appDir.TrimEnd($sep) + $sep
     foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($inside, [System.StringComparison]::Ordinal) })) {
         try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(3000) } catch { }
@@ -1189,6 +1204,7 @@ function Remove-UnixInstall {
         catch { Write-Host "Couldn't remove $p : $($_.Exception.Message)" -ForegroundColor Yellow }
     }
     if ($osName -ne 'osx' -and (Get-Command update-desktop-database -ErrorAction SilentlyContinue)) { & update-desktop-database (Split-Path -Parent $desktopEntry) 2>$null }
+    if ($osName -ne 'osx' -and $hostStarts.Count -and (Get-Command systemctl -ErrorAction SilentlyContinue)) { & systemctl --user daemon-reload 2>$null }
 }
 
 # ── Previous builds, a silent safety net (M.ORCH-T2757) ─────────────────────
