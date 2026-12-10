@@ -157,6 +157,9 @@ $ErrorActionPreference = 'Stop'
 # The machine's own OS, CPU and exe suffix (M.ORCH-T3973); Windows PowerShell 5.1 has no $IsWindows.
 $onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
 $osName = if ($onWindows) { 'win' } elseif ((Test-Path -LiteralPath '/System/Library') -and -not (Test-Path -LiteralPath '/proc/version')) { 'osx' } else { 'linux' }
+# ORCH_FAKE_OS=linux|osx|win (M.ORCH-T4749): a dry run on any machine takes the named OS's branches. Only for -DryRun: the paths stay the real machine's.
+if ($DryRun -and $env:ORCH_FAKE_OS -in 'win', 'osx', 'linux') { $osName = $env:ORCH_FAKE_OS; $onWindows = $osName -eq 'win'; Write-Host "ORCH_FAKE_OS: pretending to be $osName." -ForegroundColor DarkYellow }
+$sep = [IO.Path]::DirectorySeparatorChar
 $cpuName = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) { 'Arm64' { 'arm64' } default { 'x64' } }
 $rid = "$osName-$cpuName"
 $exeSuffix = if ($onWindows) { '.exe' } else { '' }
@@ -207,14 +210,14 @@ $uiHostStage  = Join-Path $appDir 'UiHost.staging'
 $wpfShellOut  = Join-Path $appDir 'WpfShell'
 $wpfShellExe  = 'MindAttic.Orchestrator.WpfShell.exe'
 $electronOut  = Join-Path $appDir 'Electron'
-$electronExe  = 'MindAttic.Orchestrator.Electron.exe'
+$electronExe  = "MindAttic.Orchestrator.Electron$exeSuffix"
 $chatHostOut  = Join-Path $appDir 'ChatHost'
-$chatHostExe  = 'MindAttic.Orchestrator.ChatHost.exe'
+$chatHostExe  = "MindAttic.Orchestrator.ChatHost$exeSuffix"
 $mauiOut      = Join-Path $appDir 'Maui'
 $mauiExe      = 'MindAttic.Orchestrator.Maui.exe'
 $mauiStage    = Join-Path $stageRoot 'Maui.publish'
 $tauriOut     = Join-Path $appDir 'Tauri'
-$tauriExe     = 'MindAttic.Orchestrator.Tauri.exe'
+$tauriExe     = "MindAttic.Orchestrator.Tauri$exeSuffix"
 $previousRoot = Join-Path $appDir 'Previous'
 if (-not $PSBoundParameters.ContainsKey('KeepPreviousBuilds')) {
     $saved = try { Get-Content (Join-Path $localData 'MindAttic\Orchestrator\settings.json') -Raw -EA Stop | ConvertFrom-Json } catch { $null }
@@ -645,7 +648,7 @@ function Install-StagedUiHost {
 # folder's UiHost is touched, never a TermHost. The token is never logged.
 function Restart-UiHost {
     $running = @(Get-Process -Name 'MindAttic.Orchestrator.UiHost*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($uiHostOut + '\', [System.StringComparison]::OrdinalIgnoreCase) })
+        Where-Object { $_.Path -and $_.Path.StartsWith($uiHostOut + $sep, [System.StringComparison]::OrdinalIgnoreCase) })
     $discoveryDir = Join-Path $localData 'MindAttic\Orchestrator'
     $discovery = Join-Path $discoveryDir 'uihost.json'
     if ($running.Count) {
@@ -906,7 +909,7 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
 # forced after 10 seconds. Only that folder's ChatHost is touched. The token is never logged.
 function Restart-ChatHost {
     $running = @(Get-Process -Name 'MindAttic.Orchestrator.ChatHost*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($chatHostOut + '\', [System.StringComparison]::OrdinalIgnoreCase) })
+        Where-Object { $_.Path -and $_.Path.StartsWith($chatHostOut + $sep, [System.StringComparison]::OrdinalIgnoreCase) })
     if (-not $running.Count) { return }
     $discoveryDir = Join-Path $localData 'MindAttic\Orchestrator'
     $timeoutMs = [int64]$ChatHostDrainMinutes * 60000
@@ -1168,12 +1171,15 @@ function Remove-OldPreviousBuilds([int]$Keep = $KeepPreviousBuilds, [string]$Roo
 # -UiOnly's Release deploy carries the installed daemon exe, so --install's daemon copy changes nothing.
 function Invoke-PreBuild([string]$Config, [string]$Out) {
     if ($Staged) { Test-StagedBuild } else { Initialize-BuildTree }
+    if (-not $Staged -and -not $onWindows) { Write-Host 'Not Windows: the WPF freeze and WPF shell checks are skipped.' -ForegroundColor DarkGray }
     if (-not $Staged) {  # the WPF freeze (AGENTS.md, M.ORCH-T3862): no new .cs or .xaml in the three WPF projects
+      if ($onWindows) {
         & (Join-Path $PSScriptRoot 'tools\check-wpf-freeze.ps1') -Repo $script:repo
         if ($LASTEXITCODE -ne 0) { throw 'The WPF freeze check failed.' }
         # The WPF shell is a thin frontend (AGENTS.md, M.ORCH-T4534): no reference to Wpf, Term.Wpf, Core, Daemon, Gateway or Term
         & (Join-Path $PSScriptRoot 'tools\check-wpfshell.ps1') -Repo $script:repo
         if ($LASTEXITCODE -ne 0) { throw 'The WPF shell check failed.' }
+      }
         # The Electron app and ChatHost: npm ci --offline, typecheck, lint and package with the kit's scripts (M.ORCH-T3712)
         if ($Config -eq 'Release' -and -not $UiOnly) {
             & (Join-Path $PSScriptRoot 'tools\check-electron.ps1') -Repo $script:repo -Workspace (Split-Path -Parent $mainCheckout) -Package
@@ -1182,7 +1188,7 @@ function Invoke-PreBuild([string]$Config, [string]$Out) {
     }
     $target = $Out -replace '\.staging$', ''
     $running = @(Get-Process -ErrorAction SilentlyContinue |
-        Where-Object { try { $_.Path -and $_.Path.StartsWith($target + '\', [StringComparison]::OrdinalIgnoreCase) } catch { $false } })
+        Where-Object { try { $_.Path -and $_.Path.StartsWith($target + $sep, [StringComparison]::OrdinalIgnoreCase) } catch { $false } })
     if ($running.Count -and -not (Test-ClisIdle)) { Exit-Refused }
     $installedDaemon = Join-Path $appDir 'MindAttic.Orchestrator.Daemon.exe'
     if ($UiOnly -and $Config -eq 'Release' -and (Test-Path $installedDaemon)) { Copy-Item -LiteralPath $installedDaemon -Destination $Out -Force }
@@ -1288,7 +1294,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
     if (-not $UiOnly) {
         # A mesh deploy ships the sender's install folder, where the shell is in WpfShell\ (M.ORCH-T4568).
         $stagedShell = if ($Staged) { Join-Path $Staged 'WpfShell' } else { $null }
-        if ($stagedShell -and (Test-Path -LiteralPath (Join-Path $stagedShell $wpfShellExe))) { Install-WpfShell $stagedShell }
+        if (-not $onWindows) { Write-Host 'Not Windows: the WPF shell is not installed.' -ForegroundColor DarkGray }
+        elseif ($stagedShell -and (Test-Path -LiteralPath (Join-Path $stagedShell $wpfShellExe))) { Install-WpfShell $stagedShell }
         else { Install-WpfShell $Out -RequireRenderer:(-not $Staged) }
         # check-electron.ps1 -Package's output in the build tree (M.ORCH-T3712), or a staged build's Electron\ and ChatHost\
         $electronBuilt = if ($Staged) { Join-Path $Staged 'Electron' } else { Join-Path $script:repo 'artifacts\Release\MindAttic.Orchestrator.Electron' }
@@ -1296,7 +1303,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         Install-Packaged 'The Electron app' $electronBuilt $electronOut $electronExe
         Install-Packaged 'ChatHost' $chatHostBuilt $chatHostOut $chatHostExe -ExeOnly
         if ($script:packagedDeployed) { Restart-ChatHost }
-        Install-Maui
+        if ($onWindows) { Install-Maui } else { Write-Host 'Not Windows: the MAUI app is not installed.' -ForegroundColor DarkGray }
         Install-Tauri
     }
 
@@ -1327,6 +1334,8 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         if ($onWindows) { Get-CimInstance Win32_Process -Filter "Name='orchestrator.exe'" -ErrorAction SilentlyContinue |
             Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($cliOut, [System.StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match '\sdaemon\b' } |
             ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } } }
+        if (-not $onWindows) { Write-Host 'Not Windows: the installer (--install), the old-install move and its pointers are skipped.' -ForegroundColor DarkGray }
+        else {
         $installArgs = @('--install')
         if ($Force) { $installArgs += '--force' }
         if ($IgnoreBusyClis) { $installArgs += '--ignore-busy' }
@@ -1357,6 +1366,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
             }
         }
         else { Write-Host 'Install FAILED; see its log, %APPDATA%\MindAttic\Logging\MindAttic.Orchestrator\MindAttic.Log.db (MindAttic.Log.Reader opens it).' -ForegroundColor Red; $script:failed = $true }
+        }
     } elseif (-not $script:failed) {
         Write-Host 'MindAttic.Orchestrator is up to date.' -ForegroundColor DarkGray
     }
@@ -1402,14 +1412,14 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 # Debug: the dashboard and daemon framework-dependent. Release: each a self-contained single file, the daemon beside the dashboard
 # where --install looks for it (Installer.InstallDaemonCopy, M.ORCH-T1944). -UiOnly builds the dashboard alone. The WPF shell
 # (M.ORCH-T4534) is built beside them and installed into WpfShell\ (M.ORCH-T4535).
-$projects = @(Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj')
-if (-not $UiOnly) { $projects += Join-Path $wpfShellDir 'MindAttic.Orchestrator.WpfShell.csproj' }
+$projects = @(if ($onWindows) { Join-Path $wpfDir 'MindAttic.Orchestrator.Wpf.csproj' })
+if (-not $UiOnly -and $onWindows) { $projects += Join-Path $wpfShellDir 'MindAttic.Orchestrator.WpfShell.csproj' }
 if (-not $UiOnly) { $projects += Join-Path $daemonDir 'MindAttic.Orchestrator.Daemon.csproj' }
 # -Staged: nothing is built; the delivered dashboard and daemon exes are the Release build (its parts install from their folders).
 $plan = if ($Staged) { @{ Kind = 'outscript'; Param = 'Out'; Script = { param($Out) Get-ChildItem -LiteralPath $script:Staged -File | Copy-Item -Destination $Out -Force } } }
         else { @{ Kind = 'dotnet'; Projects = $projects } }
 $Override = @{
-    Exe       = 'MindAttic.Orchestrator.Wpf.exe'
+    Exe       = if ($onWindows) { 'MindAttic.Orchestrator.Wpf.exe' } else { "MindAttic.Orchestrator.UiHost$exeSuffix" }
     InstallFolder = $appDir   # the menu names the real install, not the Temp stage it installs from (M.ORCH-T2706)
     Plan      = $plan
     PreBuild  = { param($Config, $Out) Invoke-PreBuild $Config $Out }
