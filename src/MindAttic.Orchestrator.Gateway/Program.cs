@@ -202,6 +202,8 @@ try
     {
         var roster = new MindAttic.Orchestrator.Mesh.Transport.RosterStore(MindAttic.Orchestrator.Mesh.Transport.RosterStore.DefaultFile);
         GatewayTermChannel.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses);
+        // M.ORCH-T4735: and to its chats over their links' chat-session channels, through the same rules as /chats/{id}/stream.
+        GatewayChatChannel.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses);
         // M.ORCH-T4459: and call the routes a peer key may call over their links' gateway channels, replayed on loopback as that peer.
         GatewayPeerHttp.Register(meshLinks.Manager.Channels, services, node => roster.Roster?.Member(node)?.Machine, roster.Refuses,
             options.ListenAddresses().FirstOrDefault(System.Net.IPAddress.IsLoopback) ?? System.Net.IPAddress.Loopback, options.Port, pin);

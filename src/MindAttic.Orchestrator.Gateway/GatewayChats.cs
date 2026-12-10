@@ -56,6 +56,8 @@ internal static partial class GatewayApp
 
     private static void MapChats(WebApplication app, GatewayServices g)
     {
+        MapChatStream(app, g);
+
         app.MapGet("/chats", async (HttpContext http) =>
         {
             try
