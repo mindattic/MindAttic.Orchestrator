@@ -766,10 +766,10 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
         if ((Test-Path -LiteralPath $installed) -and (Get-TreeHash $From) -eq (Get-TreeHash $To)) {
             Write-Host "$Name is unchanged." -ForegroundColor DarkGray
         } else {
-            $name = [IO.Path]::GetFileNameWithoutExtension($Exe)
-            $wasRunning = -not $ExeOnly -and @(Get-Process -Name $name -ErrorAction SilentlyContinue |
+            $procName = [IO.Path]::GetFileNameWithoutExtension($Exe)
+            $wasRunning = -not $ExeOnly -and @(Get-Process -Name $procName -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -and $_.Path.StartsWith($To, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
-            if ($wasRunning) { Write-Host "Stopping the running $Name to replace it..." -ForegroundColor DarkGray; Stop-From $name $To }
+            if ($wasRunning) { Write-Host "Stopping the running $Name to replace it..." -ForegroundColor DarkGray; Stop-From $procName $To }
             Copy-Published $From $To
             if ($wasRunning) { Start-Process -FilePath $installed -WorkingDirectory $To | Out-Null }
             # ChatHost's exe is a copy of node.exe and carries its version, not vN.
