@@ -193,8 +193,12 @@ The Gateway's edges are in both slices (M.ORCH-T4430, `Core/Ui/Dashboard/Flow/Ga
 edge per channel kind on it. Byte rates are the Gateway's own, over the time since it was last asked; message rates are
 worked out in UiHost from its totals, so the first sample's are 0. The topology is published again when a link or channel
 came or went or a link changed path; with no subscriber it keeps the Gateway's last answer, and a sample the Gateway does
-not answer drops its edges. Still to come: the daemon's edges (`bus`, `sql`, `cli` and `viewer` from `TermFlow`, `mesh`
-over Tailscale), which the daemon reports nowhere a second process can read yet.
+not answer drops its edges. The daemon's edges (`bus`, `sql`, `cli` and `viewer` from `TermFlow`, `mesh` over Tailscale)
+come over the app bus (M.ORCH-T4487, `Core/Ui/Dashboard/Flow/DaemonFlow.cs`): each sample writes a `flow-ask` to the
+daemon's inbox, the hub samples its registry and answers with a `flow-report` on the status stream (every edge's id parts
+and metrics, not kept), which UiHost's dashboard model hands to `DaemonFlow`; the last answer is added to both slices, an
+edge counted twice keeping UiHost's own row, and dropped after three samples with no answer. Both pipes are the current
+user's own, so no listener was added.
 
 Reused, not repeated: Flow reads these slices as they are and never copies their fields into the `flow.*` slices.
 

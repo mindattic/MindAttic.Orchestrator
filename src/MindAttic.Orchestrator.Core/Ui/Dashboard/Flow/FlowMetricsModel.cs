@@ -9,13 +9,17 @@ namespace MindAttic.Orchestrator.Ui.Dashboard.Flow;
 /// <see cref="FlowOptions.RateWindow"/>; it samples nothing while <paramref name="watched"/> says no client is subscribed, and
 /// the totals go on counting, so the first rate after a subscribe is right. Each sample also asks this machine's Gateway for
 /// the edges it counts (<see cref="GatewayFlow"/>, M.ORCH-T4430: <paramref name="gateway"/>, <see cref="GatewayFlow.Process"/>
-/// when null), which has one <see cref="FlowOptions.RateWindow"/> to answer; an edge both count keeps the registry's row. No
+/// when null), which has one <see cref="FlowOptions.RateWindow"/> to answer, and asks the daemon for the edges it counts
+/// (<see cref="DaemonFlow"/>, M.ORCH-T4487: <paramref name="daemon"/>, <see cref="DaemonFlow.Process"/> when null), whose last
+/// answer is added; an edge both count keeps the registry's row, then the Gateway's. No
 /// edge's owner reports a queue yet, so every queue is null: unknown, not zero.
 /// </summary>
-public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, TimeProvider? clock = null, GatewayFlow? gateway = null) : IUiSliceSource
+public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, TimeProvider? clock = null, GatewayFlow? gateway = null,
+    DaemonFlow? daemon = null) : IUiSliceSource
 {
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly GatewayFlow gateway = gateway ?? GatewayFlow.Process;
+    private readonly DaemonFlow daemon = daemon ?? DaemonFlow.Process;
     private volatile FlowMetricsSlice current = new(null, new Dictionary<string, FlowEdgeMetrics>());
 
     /// <summary>The last sample; no edges before the first.</summary>
@@ -34,15 +38,17 @@ public sealed class FlowMetricsModel(FlowRegistry registry, Func<bool> watched, 
         if (!watched()) return false;
 
         registry.Sample();
+        daemon.Read(registry.Options.RateWindow);
         gateway.Read(registry.Options.RateWindow);
-        var edges = registry.Counters.ToDictionary(c => c.Id.Value, Of, StringComparer.Ordinal);
-        foreach (var row in gateway.Rows) edges.TryAdd(row.Id.Value, row.Metrics);
+        var edges = registry.Counters.ToDictionary(c => c.Id.Value, Metrics, StringComparer.Ordinal);
+        foreach (var row in gateway.Rows.Concat(daemon.Rows)) edges.TryAdd(row.Id.Value, row.Metrics);
         current = new(clock.GetUtcNow().UtcDateTime.ToString("O"), edges);
         Changed?.Invoke();
         return true;
     }
 
-    private static FlowEdgeMetrics Of(FlowCounter counter)
+    /// <summary>One counter's row as the slice shows it.</summary>
+    public static FlowEdgeMetrics Metrics(FlowCounter counter)
     {
         var totals = counter.Totals;
         var rate = counter.Rate;

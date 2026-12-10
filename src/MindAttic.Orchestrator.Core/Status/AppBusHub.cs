@@ -473,6 +473,11 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                 case AppBus.Health:
                     TakeHealth(envelope);
                     return;
+                case Ui.Dashboard.Flow.DaemonFlow.AskKind:
+                    // UiHost watches the Flow slices (M.ORCH-T4487): this daemon's counters, sampled now, to every subscriber, not kept.
+                    stream.Publish(StatusEnvelope.Of(Ui.Dashboard.Flow.DaemonFlow.ReportKind, Ui.Dashboard.Flow.DaemonFlow.Answer(TermFlow.Registry),
+                        Ui.Dashboard.Flow.DaemonFlow.Version));
+                    return;
                 case Term.MeshPokeBus.UiKind:
                     // A peer wrote the shared UI state (M.ORCH-T3021): the latest hint kept for dashboards that connect after it.
                     stream.Publish(envelope, Term.MeshPokeBus.UiKind);

@@ -123,12 +123,14 @@ public sealed class DashboardModel : IUiSliceSource
 
     /// <summary>What the model does with each kind of the daemon's stream: a status message's meter readings are laid over the login
     /// cards (<see cref="Dashboard.Logins.LoginCardsFeed.ApplyStatus"/>, M.ORCH-T4051), and a peer's <c>mesh-ui</c> hint catches
-    /// <see cref="MeshUi"/>'s replica up at once rather than at <see cref="MeshFeed"/>'s next read (M.ORCH-T4097), as WPF's window does.</summary>
+    /// <see cref="MeshUi"/>'s replica up at once rather than at <see cref="MeshFeed"/>'s next read (M.ORCH-T4097), as WPF's window does,
+    /// and the daemon's Flow counters go to <see cref="Flow.DaemonFlow.Process"/> (M.ORCH-T4487).</summary>
     public StatusBus Bus => LazyInitializer.EnsureInitialized(ref bus, () =>
     {
         var made = new StatusBus();
         foreach (var kind in (string[])[StatusMessage.State, StatusMessage.Usage, StatusMessage.Snapshot, StatusMessage.Heartbeat])
             made.On<StatusMessage>(kind, (e, m) => LoginsFeed.ApplyStatus(StatusMessage.From(e, m)), StatusMessage.Version);
+        made.On<Flow.DaemonFlow.Report>(Flow.DaemonFlow.ReportKind, (_, report) => Flow.DaemonFlow.Process.Take(report), Flow.DaemonFlow.Version);
         return made.On<Term.MeshPokeEvent>(Term.MeshPokeBus.UiKind, (_, hint) => MeshUi.Hinted(hint.Rev, hint.Epoch), Term.MeshPokeBus.Version);
     });
 
