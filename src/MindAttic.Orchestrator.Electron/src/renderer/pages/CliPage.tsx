@@ -1,5 +1,6 @@
 import { EmptyState } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
+import { ChatPage } from "../chat/ChatPage";
 import { host } from "../host";
 import { TerminalPage } from "../terminal/TerminalPage";
 
@@ -11,6 +12,7 @@ export function CliPage({ params }: PageProps) {
   const tab = login?.tabs.find((entry) => entry.id === tabId);
   if (!tabs) return <EmptyState title="MindAttic Orchestrator" description="Connecting to the backend..." />;
   if (tab?.kind === "terminal") return <TerminalPage key={tab.id} sessionId={tab.id} title={tab.title} login={login?.login ?? ""} />;
+  if (tab?.kind === "chat") return <ChatPage key={tab.id} chatId={tab.id} title={tab.title} />;
   return tab && login ? (
     <EmptyState title={tab.title} description={[login.login, tab.repo, tab.status].filter(Boolean).join(" · ")} />
   ) : (

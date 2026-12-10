@@ -1,5 +1,6 @@
 import type { AreaConfig } from "@mindattic/electron-shell";
 import { routePatterns } from "../../shared/deeplink";
+import { ChatPicker } from "../chat/ChatPicker";
 import { CliPage } from "../pages/CliPage";
 import { FlowPage } from "../pages/FlowPage";
 import { HomePage } from "../pages/HomePage";
@@ -18,6 +19,7 @@ export const codePages: AreaPages = [
   { id: "cli", title: "CLI", path: routePatterns.cli, sidebar: false, component: withLoginTabs(CliPage) },
   { id: "panel", title: "Panel", path: routePatterns.panel, sidebar: false, component: PanelPage },
   { id: "variants", title: "Variants", path: "/variants", component: VariantsPage },
+  { id: "chat", title: "Chat", path: "/chat", component: ChatPicker },
 ];
 
 /** The Tickets area's pages, under /tickets. */

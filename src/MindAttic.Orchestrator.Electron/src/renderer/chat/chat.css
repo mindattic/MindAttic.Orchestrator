@@ -1,0 +1,149 @@
+/* The chat page (M.ORCH-T4691): a centred reading column over a virtual list. */
+.orch-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.orch-chat__header {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--ma-space-3);
+  padding: var(--ma-space-2) var(--ma-space-4);
+  background: var(--ma-chrome);
+}
+
+.orch-chat__title {
+  font-weight: var(--ma-font-weight-semibold);
+}
+
+.orch-chat__meta {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-chat__list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.orch-chat__scroller {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.orch-chat__rows {
+  position: relative;
+  width: 100%;
+}
+
+.orch-chat__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.orch-chat__column {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--ma-space-2) var(--ma-space-4);
+}
+
+.orch-chat__user {
+  padding: var(--ma-space-3);
+  border: 1px solid var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ma-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orch-chat__turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+}
+
+.orch-chat__text {
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orch-chat__thinking {
+  color: var(--ma-muted);
+}
+
+.orch-chat__thinking > summary {
+  cursor: pointer;
+  font-size: var(--ma-text-sm);
+}
+
+.orch-chat__thinking-text {
+  padding-left: var(--ma-space-3);
+  border-left: 2px solid var(--ma-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orch-chat__placeholder {
+  padding: var(--ma-space-1) var(--ma-space-2);
+  border: 1px dashed var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-chat__placeholder-name {
+  font-family: var(--ma-font-mono);
+}
+
+.orch-chat__footer {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-xs);
+}
+
+.orch-chat__notice {
+  font-size: var(--ma-text-sm);
+}
+
+.orch-chat__notice--error {
+  color: var(--ma-bad);
+}
+
+.orch-chat__notice--info {
+  color: var(--ma-muted);
+}
+
+.orch-chat__latest {
+  position: absolute;
+  bottom: var(--ma-space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--ma-space-1) var(--ma-space-3);
+  border: none;
+  border-radius: 999px;
+  background: var(--ma-accent);
+  color: var(--ma-on-accent);
+  box-shadow: var(--ma-shadow-lg);
+  cursor: pointer;
+}
+
+.orch-chat-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--ma-space-6) var(--ma-space-4);
+}
+
+.orch-chat-picker__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ma-space-3);
+}
