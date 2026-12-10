@@ -79,6 +79,22 @@ public sealed class StressOptions
     /// <summary>The discovery file of the UiHost load starts its fake CLIs on. %VAR% is expanded.</summary>
     public string UiHostFile { get; set; } = @"%LOCALAPPDATA%\MindAttic\Orchestrator\uihost.json";
 
+    /// <summary>The fake chats one load opens on a fake ChatHost; 0 opens none and starts no ChatHost.</summary>
+    public int Chats { get; set; }
+
+    /// <summary>Turns a minute the chat driver sends each idle fake chat.</summary>
+    public double ChatTurnsPerMinute { get; set; } = 6;
+
+    /// <summary>The ChatHost exe load starts with --fake. %VAR% is expanded.</summary>
+    public string ChatHostExe { get; set; } = @"%MINDATTIC_RELEASE%MindAttic.Orchestrator\ChatHost\MindAttic.Orchestrator.ChatHost.exe";
+
+    /// <summary>The fake ChatHost's discovery file, in the stress folder and never the real ChatHost's. %VAR% is expanded.</summary>
+    public string ChatHostFile { get; set; } = @"%LOCALAPPDATA%\MindAttic\Orchestrator\stress\chathost.json";
+
+    /// <summary>The fake engine's pace: milliseconds between its deltas and characters in each.</summary>
+    public int FakeChatDeltaMs { get; set; } = 30;
+    public int FakeChatChunkChars { get; set; } = 24;
+
     public List<ScenarioOptions> Scenarios { get; set; } =
     [
         new() { Name = "idle", CliCounts = [0], BytesPerSecondPerCli = 0 },
@@ -132,6 +148,12 @@ public sealed class StressOptions
         ("--clis <n>", "fake CLIs load starts (the largest CLI count)"),
         ("--stop", "load closes every stress-N tab in place of starting any"),
         ("--uihost-file <file>", "the discovery file of the UiHost load uses"),
+        ("--chats <n>", "fake chats load opens on a fake ChatHost (0, none)"),
+        ("--chat-turns-per-minute <n>", "turns a minute sent to each idle fake chat"),
+        ("--chat-host-exe <path>", "the ChatHost exe load starts with --fake"),
+        ("--chat-host-file <file>", @"the fake ChatHost's discovery file, in a stress\ folder"),
+        ("--fake-chat-delta-ms <n>", "milliseconds between a fake chat's deltas"),
+        ("--fake-chat-chunk-chars <n>", "characters in a fake chat's delta"),
         ("--fake-cli-writes-per-second <n>", "times a second a fake CLI writes"),
         ("--fake-cli-line-bytes <n>", "bytes in a fake CLI's line"),
         ("--settle-seconds <n>", "seconds under load before measuring"),
@@ -244,6 +266,12 @@ public sealed class StressOptions
                 case "--startup-timeout-seconds": ok = Number(value, out var startup); if (ok) StartupTimeoutSeconds = startup; break;
                 case "--results-root": ResultsRoot = value; break;
                 case "--uihost-file": UiHostFile = value; break;
+                case "--chats": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var chats); if (ok) Chats = chats; break;
+                case "--chat-turns-per-minute": ok = Number(value, out var turns); if (ok) ChatTurnsPerMinute = turns; break;
+                case "--chat-host-exe": ChatHostExe = value; break;
+                case "--chat-host-file": ChatHostFile = value; break;
+                case "--fake-chat-delta-ms": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var deltaMs); if (ok) FakeChatDeltaMs = deltaMs; break;
+                case "--fake-chat-chunk-chars": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var chunk); if (ok) FakeChatChunkChars = chunk; break;
                 default:
                     var frontend = name.EndsWith("-exe", StringComparison.Ordinal)
                         ? Frontends.FirstOrDefault(f => string.Equals(f.Name, name[2..^4], StringComparison.OrdinalIgnoreCase))
@@ -264,6 +292,13 @@ public sealed class StressOptions
         else if (Frontends.Any(f => f.Name.Length == 0 || f.Exe.Length == 0)) error = "every frontend needs a name and an exe";
         else if (Frontends.Any(f => !Drive.Frontends.IsEngine(f.Engine))) error = $"a frontend's engine is {Drive.Frontends.Electron} or {Drive.Frontends.WebView2}";
         else if (UiHostFile.Length == 0) error = "uiHostFile is empty";
+        else if (Chats < 0) error = "chats is below 0";
+        else if (ChatTurnsPerMinute <= 0) error = "chatTurnsPerMinute must be above 0";
+        else if (ChatHostExe.Length == 0) error = "chatHostExe is empty";
+        else if (ChatHostFile.Length == 0) error = "chatHostFile is empty";
+        else if (!string.Equals(Path.GetFileName(Path.GetDirectoryName(ChatHostFilePath())), "stress", StringComparison.OrdinalIgnoreCase))
+            error = @"chatHostFile must be in a stress\ folder, never the real ChatHost's";
+        else if (FakeChatDeltaMs < 1 || FakeChatChunkChars < 1) error = "fakeChatDeltaMs and fakeChatChunkChars must be at least 1";
         else if (DriveTimeoutSeconds <= 0) error = "driveTimeoutSeconds must be above 0";
         else if (StartupTimeoutSeconds <= 0) error = "startupTimeoutSeconds must be above 0";
         else if (Hosts.Any(h => h.Name.Length == 0 || h.Image.Length == 0)) error = "every host needs a name and an image";
@@ -292,6 +327,10 @@ public sealed class StressOptions
     public long BytesOf(ScenarioOptions scenario) => scenario.BytesPerSecondPerCli ?? BytesPerSecondPerCli;
 
     public string UiHostFilePath() => Path.GetFullPath(Environment.ExpandEnvironmentVariables(UiHostFile));
+
+    public string ChatHostFilePath() => Path.GetFullPath(Environment.ExpandEnvironmentVariables(ChatHostFile));
+
+    public string ChatHostExePath() => Environment.ExpandEnvironmentVariables(ChatHostExe);
 
     public static string ExePath(FrontendOptions frontend) => Environment.ExpandEnvironmentVariables(frontend.Exe);
 

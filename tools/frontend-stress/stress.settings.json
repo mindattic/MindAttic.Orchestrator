@@ -20,6 +20,17 @@
   // The discovery file of the UiHost load starts its fake CLIs on and closes them on; each call waits driveTimeoutSeconds.
   "uiHostFile": "%LOCALAPPDATA%\\MindAttic\\Orchestrator\\uihost.json",
 
+  // load with chats above 0 starts chatHostExe --fake unless one is running, opens that many stress-chat-N chats on it
+  // and leaves a chat driver sending each idle one chatTurnsPerMinute turns a minute; load --stop closes them and drains
+  // that ChatHost. chatHostFile is the fake ChatHost's discovery file, in a stress\ folder and never the real one's. The
+  // fake engine streams a delta every fakeChatDeltaMs of fakeChatChunkChars characters.
+  "chats": 0,
+  "chatTurnsPerMinute": 6,
+  "chatHostExe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\ChatHost\\MindAttic.Orchestrator.ChatHost.exe",
+  "chatHostFile": "%LOCALAPPDATA%\\MindAttic\\Orchestrator\\stress\\chathost.json",
+  "fakeChatDeltaMs": 30,
+  "fakeChatChunkChars": 24,
+
   // The hosts every frontend shares, by process image; they are sampled apart from the frontends. A host that runs under
   // another program's exe also names a part of its command line: { "name": "chathost", "image": "node.exe", "commandLine": "ChatHost" }.
   // A frontend may name its WebView2 "userDataFolder", so its WebView2 processes are found by it too.

@@ -6,21 +6,31 @@ namespace MindAttic.Orchestrator.FrontendStress.Verbs;
 
 /// <summary>Starts the fake CLIs of --clis through UiHost's cmd.cli.new, each a raw command line under a TermHost on no
 /// login in a tab named stress-N, and with --stop closes every such tab and nothing else, so a crashed run leaves nothing
-/// (M.ORCH-T4305).</summary>
+/// (M.ORCH-T4305). With chats above 0 it also opens fake chats on a fake ChatHost, and --stop closes them and drains that
+/// ChatHost (M.ORCH-T4777); each part has its own errors, so a missing UiHost does not keep the chats from loading.</summary>
 public sealed class LoadVerb : IVerb
 {
     internal const string TabsPath = "tabs";
 
     public string Name => "load";
-    public string Summary => "start the fake CLIs on UiHost, or with --stop close them";
+    public string Summary => "start the fake CLIs on UiHost and fake chats on a fake ChatHost, or with --stop close them";
 
     public int Run(StressOptions options, TextWriter output)
     {
+        var clis = Part(() => RunAsync(options, output), output);
+        var chats = options.Stop ? Part(() => ChatLoad.StopAsync(options, output), output)
+            : options.Chats > 0 ? Part(() => ChatLoad.StartAsync(options, output), output)
+            : 0;
+        return Math.Max(clis, chats);
+    }
+
+    static int Part(Func<Task<int>> part, TextWriter output)
+    {
         try
         {
-            return RunAsync(options, output).GetAwaiter().GetResult();
+            return part().GetAwaiter().GetResult();
         }
-        catch (IOException e)
+        catch (Exception e) when (ChatLoad.IsGone(e))
         {
             output.WriteLine($"load: {e.Message}");
             return 1;

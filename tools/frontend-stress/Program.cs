@@ -7,7 +7,7 @@ IVerb[] verbs =
 [
     new PlanVerb(), new LoadVerb(), new SampleVerb(), new MeasureVerb(),
     new RunVerb(), new SoakVerb(), new MeshLatencyVerb(), new ReportVerb(),
-    new FakeCli(),
+    new FakeCli(), new ChatDriver(),
 ];
 
 var output = Console.Out;
