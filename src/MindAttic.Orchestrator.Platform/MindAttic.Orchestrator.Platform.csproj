@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    M.ORCH-T3936: the platform seams (docs/electron/cross-platform.md, section Plan). Plain net10.0, not -windows: each seam's
+    interface lives here with its Windows, macOS and Linux implementations, and Platform hands out the one for this OS. Core, Term
+    and the hosts call the interfaces, never the OS APIs. Dependency-free, like Term, so TermHost stays small.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MindAttic.Orchestrator.Platform</RootNamespace>
+    <AssemblyName>MindAttic.Orchestrator.Platform</AssemblyName>
+    <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->
+    <Version>1.0.0</Version>
+    <!-- An unguarded Windows-only call (CA1416, reachable on every platform) fails the build here. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CA1416</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MindAttic.Orchestrator.Platform.Tests" />
+  </ItemGroup>
+
+</Project>

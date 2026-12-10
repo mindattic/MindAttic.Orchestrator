@@ -17,4 +17,9 @@
     <InternalsVisibleTo Include="MindAttic.Orchestrator.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- M.ORCH-T3936: the platform seams; dependency-free like Term, so TermHost stays small. -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.Platform\MindAttic.Orchestrator.Platform.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -2,6 +2,7 @@
   <Project Path="src/MindAttic.Orchestrator.Core/MindAttic.Orchestrator.Core.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Cli/MindAttic.Orchestrator.Cli.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Wpf/MindAttic.Orchestrator.Wpf.csproj" />
+  <Project Path="src/MindAttic.Orchestrator.Platform/MindAttic.Orchestrator.Platform.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Term/MindAttic.Orchestrator.Term.csproj" />
   <Project Path="src/MindAttic.Orchestrator.TermHost/MindAttic.Orchestrator.TermHost.csproj" />
   <Project Path="src/MindAttic.Orchestrator.Term.Wpf/MindAttic.Orchestrator.Term.Wpf.csproj" />
@@ -19,4 +20,5 @@
   <Project Path="tools/frontend-stress/MindAttic.Orchestrator.FrontendStress.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Tests/MindAttic.Orchestrator.Tests.csproj" />
   <Project Path="tests/MindAttic.Orchestrator.Blazor.Tests/MindAttic.Orchestrator.Blazor.Tests.csproj" />
+  <Project Path="tests/MindAttic.Orchestrator.Platform.Tests/MindAttic.Orchestrator.Platform.Tests.csproj" />
 </Solution>

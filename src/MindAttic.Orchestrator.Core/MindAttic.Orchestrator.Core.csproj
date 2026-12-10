@@ -28,6 +28,8 @@
        M.ORCH-T925: so do the session registry and the term-session bus records TermLauncher returns. -->
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.Orchestrator.Term\MindAttic.Orchestrator.Term.csproj" />
+    <!-- M.ORCH-T3936: the platform seams (docs/electron/cross-platform.md, section Plan). -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.Platform\MindAttic.Orchestrator.Platform.csproj" />
   </ItemGroup>
 
   <ItemGroup>
