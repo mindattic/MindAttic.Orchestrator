@@ -21,17 +21,35 @@ export interface ComposerKeyState {
   readonly disabledReason: string | null;
   /** The text Up brings back into an empty composer, or null when there is none. */
   readonly lastMessage: string | null;
+  /** The @ file or slash command popup is open with this many rows (M.ORCH-T3675); 0 or absent when it is closed. */
+  readonly popupRows?: number;
 }
 
 /**
  * What a key does in the composer: `send` the draft, `interrupt` the running turn, `recall` the last message,
  * `cycleMode` (Shift+Tab steps the permission mode as in Claude Code, M.ORCH-T3676), `block` (swallow the key, e.g.
- * Enter on an empty draft) or `default` (let the textarea have it, Shift+Enter's newline included).
+ * Enter on an empty draft) or `default` (let the textarea have it, Shift+Enter's newline included). While a popup is
+ * open (M.ORCH-T3675) Up and Down move its highlight (`popupUp`, `popupDown`), Enter and Tab pick the row (`popupPick`)
+ * and Esc closes only the popup (`popupClose`), never interrupting the turn.
  */
-export type ComposerKeyAction = "send" | "interrupt" | "recall" | "cycleMode" | "block" | "default";
+export type ComposerKeyAction =
+  | "send"
+  | "interrupt"
+  | "recall"
+  | "cycleMode"
+  | "popupUp"
+  | "popupDown"
+  | "popupPick"
+  | "popupClose"
+  | "block"
+  | "default";
 
 export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): ComposerKeyAction {
   if (key.isComposing) return "default";
+  if (state.popupRows !== undefined && state.popupRows > 0) {
+    const popup = popupKeyAction(key);
+    if (popup) return popup;
+  }
   switch (key.key) {
     case "Enter":
       if (key.shiftKey || key.altKey || key.ctrlKey || key.metaKey) return "default";
@@ -46,6 +64,23 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
         : "default";
     default:
       return "default";
+  }
+}
+
+function popupKeyAction(key: ComposerKey): ComposerKeyAction | null {
+  const modified = key.shiftKey || key.altKey || key.ctrlKey || key.metaKey;
+  switch (key.key) {
+    case "ArrowUp":
+      return modified ? null : "popupUp";
+    case "ArrowDown":
+      return modified ? null : "popupDown";
+    case "Enter":
+    case "Tab":
+      return modified ? null : "popupPick";
+    case "Escape":
+      return "popupClose";
+    default:
+      return null;
   }
 }
 
