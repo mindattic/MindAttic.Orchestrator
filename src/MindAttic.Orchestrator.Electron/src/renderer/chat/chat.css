@@ -560,3 +560,49 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+
+/* Edit, MultiEdit, Write and NotebookEdit cards (M.ORCH-T3669): the file's path, the change's size and its diff or text. */
+.orch-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  min-width: 0;
+}
+
+.orch-file__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ma-space-2);
+  font-size: var(--ma-text-xs);
+}
+
+.orch-file__path {
+  font-family: var(--ma-font-mono);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.orch-file__counts {
+  font-family: var(--ma-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.orch-file__added {
+  color: var(--ma-good);
+}
+
+.orch-file__removed {
+  color: var(--ma-bad);
+}
+
+.orch-file .ma-md__pre {
+  max-height: 480px;
+  overflow: auto;
+}
+
+.orch-file__content > summary {
+  color: var(--ma-muted);
+  font-size: var(--ma-text-xs);
+  cursor: pointer;
+}

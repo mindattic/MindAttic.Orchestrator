@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { ToolBlock } from "../model/transcript";
 import { AnsiOutput, BashBody } from "./BashTool";
 import { PromptBody, TodoBody } from "./bodies";
+import { FileBody } from "./FileTool";
 import { GenericTool } from "./GenericTool";
 import { PlanBody } from "./PlanTool";
 import { mcpName, toolSummary } from "./summaries";
@@ -26,10 +27,10 @@ function view(name: string, icon: string, Body: ComponentType<ToolBodyProps> | n
 
 const views: Readonly<Record<string, ToolView>> = {
   Read: view("Read", "", null),
-  Write: view("Write", "", GenericTool),
-  Edit: view("Edit", "", GenericTool),
-  MultiEdit: view("MultiEdit", "", GenericTool),
-  NotebookEdit: view("NotebookEdit", "", GenericTool),
+  Write: view("Write", "", FileBody),
+  Edit: view("Edit", "", FileBody),
+  MultiEdit: view("MultiEdit", "", FileBody),
+  NotebookEdit: view("NotebookEdit", "", FileBody),
   Grep: view("Grep", "", null),
   Glob: view("Glob", "", null),
   Bash: { ...view("Bash", "", BashBody), Output: AnsiOutput },
