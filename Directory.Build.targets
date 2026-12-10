@@ -1,0 +1,13 @@
+<Project>
+  <!-- M.ORCH-T4673: self-contained publishes bundle the newest runtime patch the SDK knows, and SnowCrash's SDK stops at 10.0.15,
+       inside GHSA-rqwp-67g9-2w53 (ASP.NET Core DoS, fixed in 10.0.16). Before the SDK picks its runtime packs, raise any net10.0
+       framework's patch below 10.0.16 to 10.0.16, so every self-contained host ships the fixed runtime whatever SDK builds it; an SDK
+       that already knows 10.0.16 or later is left as it is. Remove once the build machines' SDK knows 10.0.16. -->
+  <Target Name="MindAtticPinRuntimePatch" BeforeTargets="ProcessFrameworkReferences">
+    <ItemGroup>
+      <KnownFrameworkReference Update="@(KnownFrameworkReference)"
+                               Condition="'%(KnownFrameworkReference.TargetFramework)' == 'net10.0' And '%(KnownFrameworkReference.LatestRuntimeFrameworkVersion)' != '' And $([MSBuild]::VersionLessThan('%(KnownFrameworkReference.LatestRuntimeFrameworkVersion)', '10.0.16'))"
+                               LatestRuntimeFrameworkVersion="10.0.16" />
+    </ItemGroup>
+  </Target>
+</Project>
