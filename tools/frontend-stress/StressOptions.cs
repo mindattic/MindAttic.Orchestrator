@@ -39,6 +39,8 @@ public sealed class ThresholdOptions
     public double LeakMbPerHour { get; set; } = 20;
     public double EchoMs { get; set; } = 50;
     public double StallMs { get; set; } = 250;
+    /// <summary>A frame gap or long task over this many milliseconds is counted.</summary>
+    public double FrameMs { get; set; } = 50;
 }
 
 /// <summary>Every count and threshold of the harness (M.ORCH-T4180): the defaults here, then stress.settings.json, then the
@@ -88,6 +90,8 @@ public sealed class StressOptions
     public double SampleSeconds { get; set; } = 1;
     public int Repeats { get; set; } = 3;
     public double SoakHours { get; set; } = 8;
+    /// <summary>Seconds between the tab switches the tab switch probe sends.</summary>
+    public double TabSwitchSeconds { get; set; } = 1;
     public ThresholdOptions Thresholds { get; set; } = new();
 
     /// <summary>How long a started frontend has to open its debugging port, and each DevTools command to answer.</summary>
@@ -135,6 +139,8 @@ public sealed class StressOptions
         ("--leak-mb-per-hour <n>", "memory growth that fails a run"),
         ("--echo-ms <n>", "input-to-echo p95 that fails a run"),
         ("--stall-ms <n>", "time without an answer that counts as a stall"),
+        ("--frame-ms <n>", "frame gap or long task that is counted"),
+        ("--tab-switch-seconds <n>", "seconds between the probe's tab switches"),
         ("--drive-timeout-seconds <n>", "seconds for a frontend's debugging port, and each command on it"),
         ("--startup-timeout-seconds <n>", "seconds one start has to paint and show its first stress-N tab"),
         ("--results-root <dir>", @"where results\<utc>\<frontend>\ goes"),
@@ -225,6 +231,8 @@ public sealed class StressOptions
                 case "--leak-mb-per-hour": ok = Number(value, out var leak); if (ok) Thresholds.LeakMbPerHour = leak; break;
                 case "--echo-ms": ok = Number(value, out var echo); if (ok) Thresholds.EchoMs = echo; break;
                 case "--stall-ms": ok = Number(value, out var stall); if (ok) Thresholds.StallMs = stall; break;
+                case "--frame-ms": ok = Number(value, out var frame); if (ok) Thresholds.FrameMs = frame; break;
+                case "--tab-switch-seconds": ok = Number(value, out var tabSwitch); if (ok) TabSwitchSeconds = tabSwitch; break;
                 case "--drive-timeout-seconds": ok = Number(value, out var drive); if (ok) DriveTimeoutSeconds = drive; break;
                 case "--startup-timeout-seconds": ok = Number(value, out var startup); if (ok) StartupTimeoutSeconds = startup; break;
                 case "--results-root": ResultsRoot = value; break;
@@ -265,7 +273,8 @@ public sealed class StressOptions
         else if (SampleSeconds > MeasureSeconds) error = "sampleSeconds is longer than measureSeconds";
         else if (Repeats < 1) error = "repeats must be at least 1";
         else if (SoakHours <= 0) error = "soakHours must be above 0";
-        else if (Thresholds.LeakMbPerHour <= 0 || Thresholds.EchoMs <= 0 || Thresholds.StallMs <= 0) error = "every threshold must be above 0";
+        else if (TabSwitchSeconds <= 0) error = "tabSwitchSeconds must be above 0";
+        else if (Thresholds.LeakMbPerHour <= 0 || Thresholds.EchoMs <= 0 || Thresholds.StallMs <= 0 || Thresholds.FrameMs <= 0) error = "every threshold must be above 0";
         return error.Length == 0;
     }
 

@@ -50,12 +50,16 @@
   "repeats": 3,
   "soakHours": 8,
 
+  // The stall and tab switch probes: a frame gap or long task over thresholds.frameMs is counted, and a shortcut is sent every tabSwitchSeconds.
+  "tabSwitchSeconds": 1,
+
   // A run fails past any of these: memory growing faster than leakMbPerHour, input-to-echo p95 over echoMs, or the
   // frontend going stallMs without answering.
   "thresholds": {
     "leakMbPerHour": 20,
     "echoMs": 50,
-    "stallMs": 250
+    "stallMs": 250,
+    "frameMs": 50
   },
 
   // Results go in <resultsRoot>\results\<utc>\<frontend>\. Empty: the workspace temp root (%MINDATTIC_TEMP%Temp, else
