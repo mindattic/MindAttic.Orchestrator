@@ -29,7 +29,7 @@ Naming: dashboard actions are `cmd.<area>.<verb>` (section 5), ChatHost methods 
 dashboard's slices (section 4), events named without the `event.` prefix (`toast`, `notify`, `focusTab`, `sound`). Each
 method, slice and event is added to `contract.ts` by the task that implements it. Declared so far: every `cmd.*` method
 of section 5, the `host.info` state path `{ machine, nodeId, appVersion: "vN", build: "Debug" | "Release",
-uptimeSeconds }`, the `dashboard` state path (`DashboardSlice { meshUiOffline }`: the model's own state), the `tabs`
+uptimeSeconds, capabilities }` (`capabilities`: the Windows-only features this OS has, M.ORCH-T3956), the `dashboard` state path (`DashboardSlice { meshUiOffline }`: the model's own state), the `tabs`
 state path (`TabsSlice`: every login's tabs in order and the moves in flight), `hostStats` (`HostStatsSlice`: this
 machine's drives and RAM, the memory guard's `MemoryState`, the disk floor's `DiskHold`, the /allocate switch, connected
 members, every mesh node's `NodeHostStats` and `daemonRunning`, whether this machine's daemon holds its mutex, null

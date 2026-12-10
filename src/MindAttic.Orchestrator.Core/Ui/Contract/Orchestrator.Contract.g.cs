@@ -522,12 +522,14 @@ public enum BuildKind
 }
 
 /// <param name="AppVersion">vN, the whole-number Orchestrator version.</param>
+/// <param name="Capabilities">The Windows-only features this OS has (Platform.Capabilities): registry, virtualDesktops, desktopPin, timelapse, pagefile, windowHygiene.</param>
 public sealed record HostInfo(
     [property: JsonPropertyName("machine")] string Machine,
     [property: JsonPropertyName("nodeId")] string NodeId,
     [property: JsonPropertyName("appVersion")] string AppVersion,
     [property: JsonPropertyName("build")] BuildKind Build,
-    [property: JsonPropertyName("uptimeSeconds")] long UptimeSeconds);
+    [property: JsonPropertyName("uptimeSeconds")] long UptimeSeconds,
+    [property: JsonPropertyName("capabilities")] IReadOnlyList<string> Capabilities);
 
 /// <param name="Id">m:&lt;nodeId&gt; a machine, p:&lt;nodeId&gt;:&lt;process&gt;[:&lt;sub&gt;] a process on one, x:&lt;name&gt; a service outside the mesh.</param>
 /// <param name="Kind">machine, renderer, uihost, chathost, gateway, daemon, termhost, cli, viewers, claude, rendezvous, sql.</param>

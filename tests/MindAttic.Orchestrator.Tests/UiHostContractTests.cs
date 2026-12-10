@@ -43,7 +43,7 @@ public sealed class UiHostContractTests
             Assert.That(info.UptimeSeconds, Is.GreaterThanOrEqualTo(0));
             Assert.That(info, Is.EqualTo(host.Service<IElectronState>().Get<HostInfo>(OrchestratorStatePaths.HostInfo)));
             Assert.That(JsonSerializer.SerializeToNode(info, HostJson.Options)!.AsObject().Select(p => p.Key),
-                Is.EquivalentTo(new[] { "machine", "nodeId", "appVersion", "build", "uptimeSeconds" }));
+                Is.EquivalentTo(new[] { "machine", "nodeId", "appVersion", "build", "uptimeSeconds", "capabilities" }));
         });
     }
 
@@ -51,12 +51,25 @@ public sealed class UiHostContractTests
     public void Host_info_counts_uptime_from_the_host_start_and_names_the_version_by_its_major()
     {
         var start = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
-        var info = HostInfoService.Build("node-1", new Version(836, 0, 0, 0), start, start.AddMinutes(2));
+        var info = HostInfoService.Build("node-1", new Version(836, 0, 0, 0), start, start.AddMinutes(2), MindAttic.Orchestrator.Platform.OsKind.Windows);
         Assert.Multiple(() =>
         {
             Assert.That(info.NodeId, Is.EqualTo("node-1"));
             Assert.That(info.AppVersion, Is.EqualTo("v836"));
             Assert.That(info.UptimeSeconds, Is.EqualTo(120));
+        });
+    }
+
+    [Test]
+    public void Host_info_lists_every_capability_on_windows_and_none_of_the_windows_only_ones_on_linux()
+    {
+        var start = new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
+        var windows = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Windows);
+        var linux = HostInfoService.Build("node-1", null, start, start, MindAttic.Orchestrator.Platform.OsKind.Linux);
+        Assert.Multiple(() =>
+        {
+            Assert.That(windows.Capabilities, Is.EquivalentTo(new[] { "registry", "virtualDesktops", "desktopPin", "timelapse", "pagefile", "windowHygiene" }));
+            Assert.That(linux.Capabilities, Is.Empty);
         });
     }
 

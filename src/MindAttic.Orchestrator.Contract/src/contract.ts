@@ -550,6 +550,7 @@ export default defineContract({
       appVersion: t.string().describe('vN, the whole-number Orchestrator version.'),
       build: t.enum(['Debug', 'Release']).named('BuildKind'),
       uptimeSeconds: t.integer(),
+      capabilities: t.array(t.string()).describe('The Windows-only features this OS has (Platform.Capabilities): registry, virtualDesktops, desktopPin, timelapse, pagefile, windowHygiene.'),
     }).named('HostInfo'),
     'flow.topology': t
       .object({

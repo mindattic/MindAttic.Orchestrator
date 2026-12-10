@@ -2558,6 +2558,13 @@
         },
         "uptimeSeconds": {
           "type": "integer"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The Windows-only features this OS has (Platform.Capabilities): registry, virtualDesktops, desktopPin, timelapse, pagefile, windowHygiene."
         }
       },
       "required": [
@@ -2565,7 +2572,8 @@
         "nodeId",
         "appVersion",
         "build",
-        "uptimeSeconds"
+        "uptimeSeconds",
+        "capabilities"
       ],
       "additionalProperties": false
     },
