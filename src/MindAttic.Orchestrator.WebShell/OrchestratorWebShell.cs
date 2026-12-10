@@ -68,7 +68,7 @@ public static class OrchestratorWebShell
         ArgumentNullException.ThrowIfNull(options);
 
         var bridge = new BridgeRelay(options.RelayHost);
-        var chat = new BridgeRelay(new ChatHostFinder(options.RelayHost));
+        var chat = new BridgeRelay(new ChatHostFinder());
         var term = new TermRelay(options.RelayHost);
         RegisterBridge(host, BridgeStream, bridge);
         RegisterBridge(host, ChatStream, chat);

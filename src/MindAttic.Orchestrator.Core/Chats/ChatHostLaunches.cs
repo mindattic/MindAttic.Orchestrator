@@ -1,14 +1,19 @@
+using MindAttic.Orchestrator.Platform.Paths;
+
 namespace MindAttic.Orchestrator.Chats;
 
 /// <summary>
 /// Where ChatHost is started from, as Electron's <c>main/chatHost.ts</c> looks (M.ORCH-T4718): the one copy UiHost's start
-/// (M.ORCH-T4720) and Client's <c>ChatHostFinder</c> both use. Plain BCL, so the Client project links this file rather than
-/// referencing Core.
+/// (M.ORCH-T4720) and Client's <c>ChatHostFinder</c> both use. BCL and Platform only, so the Client project links this file
+/// rather than referencing Core.
 /// </summary>
 public static class ChatHostLaunches
 {
     public const string DiscoveryFileName = "chathost.json";
     public const string TokenFileName = "chathost.token";
+    /// <summary>Where ChatHost writes its discovery and token files: <see cref="IPlatformPaths.DataFolder"/>, as ChatHost's
+    /// <c>paths.ts</c> and Electron main's <c>dataFolder()</c> (M.ORCH-T4753).</summary>
+    public static string DiscoveryFolder => PlatformPaths.Current.DataFolder;
     public const string ExeEnvVar = "MINDATTIC_CHATHOST_EXE";
     /// <summary>ChatHost's single executable; no <c>.exe</c> off Windows (M.ORCH-T4001).</summary>
     public static readonly string ExeName = OperatingSystem.IsWindows() ? "MindAttic.Orchestrator.ChatHost.exe" : "MindAttic.Orchestrator.ChatHost";

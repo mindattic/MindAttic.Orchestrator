@@ -23,4 +23,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- M.ORCH-T4753: IPlatformPaths.DataFolder, where ChatHost writes chathost.json. -->
+    <ProjectReference Include="..\MindAttic.Orchestrator.Platform\MindAttic.Orchestrator.Platform.csproj" />
+  </ItemGroup>
+
 </Project>

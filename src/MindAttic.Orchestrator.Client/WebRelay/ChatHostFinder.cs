@@ -6,12 +6,12 @@ namespace MindAttic.Orchestrator.Client.WebRelay;
 
 /// <summary>
 /// The ChatHost a page's chat relay connects to (M.ORCH-T4718), found and started as Electron's <c>main/chatHost.ts</c> does:
-/// per connect, a live one from <c>chathost.json</c> and <c>chathost.token</c> in UiHost's discovery folder, else one started
+/// per connect, a live one from <c>chathost.json</c> and <c>chathost.token</c> in <see cref="ChatHostLaunches.DiscoveryFolder"/>, else one started
 /// detached and waited for. ChatHost makes its own token and its lock makes a second start exit, so it outlives the window
 /// and is never stopped here. The token is read only by the relays in this assembly; it is not logged and never handed to
 /// the page.
 /// </summary>
-public sealed class ChatHostFinder(RelayHost host)
+public sealed class ChatHostFinder
 {
     public const string DiscoveryFileName = ChatHostLaunches.DiscoveryFileName;
     public const string TokenFileName = ChatHostLaunches.TokenFileName;
@@ -46,7 +46,7 @@ public sealed class ChatHostFinder(RelayHost host)
 
     private RelayHost.Live? Find()
     {
-        var found = HostDiscovery.Read(host.DiscoveryFolder, DiscoveryFileName, TokenFileName);
+        var found = HostDiscovery.Read(ChatHostLaunches.DiscoveryFolder, DiscoveryFileName, TokenFileName);
         return found.Ok ? new RelayHost.Live(found.Endpoint!, found.Token!) : null;
     }
 

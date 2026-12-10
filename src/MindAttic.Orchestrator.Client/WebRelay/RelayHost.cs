@@ -18,9 +18,6 @@ public sealed class RelayHost(BackendOptions options, ILogger<RelayHost> logger)
 
     internal sealed record Live(HostEndpoint Endpoint, string Token);
 
-    /// <summary>Where UiHost's discovery files are, and ChatHost's beside them.</summary>
-    internal string DiscoveryFolder => options.DiscoveryFolder;
-
     /// <summary>The host held now, as last read.</summary>
     public HostEndpoint? Endpoint => _held?.Endpoint;
 

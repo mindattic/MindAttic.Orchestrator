@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MindAttic.Orchestrator.Chats;
 using MindAttic.Orchestrator.Flow;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Setup;
@@ -16,8 +17,8 @@ public sealed record FlowProcesses(IReadOnlyList<string> Nodes, IReadOnlyList<Fl
 {
     public static FlowProcesses None { get; } = new([], []);
 
-    /// <summary><c>%LOCALAPPDATA%\MindAttic\Orchestrator</c>, where UiHost and ChatHost write their discovery files
-    /// (docs/electron/architecture.md section 3).</summary>
+    /// <summary><c>%LOCALAPPDATA%\MindAttic\Orchestrator</c>, where UiHost writes its discovery file (docs/electron/architecture.md
+    /// section 3); ChatHost's is in <see cref="ChatHostLaunches.DiscoveryFolder"/>, the same folder on Windows.</summary>
     public static string DiscoveryDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Orchestrator");
 
@@ -60,7 +61,8 @@ public sealed record FlowProcesses(IReadOnlyList<string> Nodes, IReadOnlyList<Fl
     {
         try
         {
-            var path = Path.Combine(DiscoveryDirectory, name);
+            var folder = name == ChatHostLaunches.DiscoveryFileName ? ChatHostLaunches.DiscoveryFolder : DiscoveryDirectory;
+            var path = Path.Combine(folder, name);
             if (!File.Exists(path)) return null;
             using var file = JsonDocument.Parse(File.ReadAllText(path));
             return file.RootElement.ValueKind == JsonValueKind.Object && file.RootElement.TryGetProperty("pid", out var pid) && pid.TryGetInt32(out var value)
