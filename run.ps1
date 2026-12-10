@@ -122,6 +122,12 @@
 .PARAMETER Launch
     The old launcher's spelling of -RunRelease.
 
+.PARAMETER Uninstall
+    macOS and Linux only (M.ORCH-T3987): stops what runs from the install, removes the install folder, the login start
+    (~/Library/LaunchAgents/com.mindattic.orchestrator.electron.plist, or ~/.config/autostart/mindattic-orchestrator.desktop)
+    and the Linux menu entry (~/.local/share/applications/mindattic-orchestrator.desktop). With -DryRun it only prints them.
+    On Windows it does nothing.
+
 .EXAMPLE
     .\run.ps1                              the menu
     .\run.ps1 -Redeploy                    build and install, open nothing (what /deploy runs)
@@ -150,6 +156,7 @@ param(
     [switch]$ForceChatHost,
     [switch]$Republish,
     [switch]$Launch,
+    [switch]$Uninstall,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$AppArgs = @()
 )
 
@@ -195,10 +202,21 @@ function Get-MainCheckout {
     return $PSScriptRoot
 }
 
+# Off Windows, with no Release folder chosen, the app goes where release.ps1's install.ps1 puts it (M.ORCH-T3987): on macOS
+# /Applications when this user can write it, else ~/Applications; on Linux ~/.local/share/MindAttic. Windows: the Release folder.
+function Get-AppsRoot {
+    $release = Get-MindAtticRelease
+    if ($onWindows -or $release -ne (Join-Path (Get-MindAtticTemp) 'Apps')) { return $release }
+    if ($osName -ne 'osx') { return Join-Path $localData 'MindAttic' }
+    $probe = Join-Path '/Applications' ".mindattic-write-$PID"
+    try { [IO.File]::WriteAllText($probe, ''); Remove-Item -LiteralPath $probe -Force; return '/Applications' }
+    catch { return Join-Path $HOME 'Applications' }
+}
+
 $mainCheckout = Get-MainCheckout
 # The one install (M.ORCH-T2669): <Release folder>\MindAttic.Orchestrator. The Release build is staged in the Temp folder
 # (deploy-lib's deploy folder for it), never under the Release folder, so there is no second copy of the app.
-$appDir       = Join-Path (Get-MindAtticRelease) 'MindAttic.Orchestrator'
+$appDir       = Join-Path (Get-AppsRoot) 'MindAttic.Orchestrator'
 $stageRoot    = Join-Path (Get-MindAtticTemp) 'MindAttic\Stage'
 $oldAppDir    = 'C:\Apps\MindAttic.Orchestrator'
 $cliOut       = Join-Path $appDir 'Cli'
@@ -1092,6 +1110,87 @@ function Write-VersionShortcut([string]$exe, [string]$Label = '') {
     }
 }
 
+# ── macOS and Linux: the menu entry and the start at login (M.ORCH-T3987) ────
+# macOS: the Electron .app stays in <install>/Electron under /Applications or ~/Applications, where Launchpad and Spotlight find
+# it; a LaunchAgent with RunAtLoad opens it at login. launchd reads ~/Library/LaunchAgents at login, so a deploy doesn't load
+# it and opens nothing. Linux: a .desktop entry in ~/.local/share/applications (orchestrator:// as its MimeType) and one in
+# ~/.config/autostart.
+$launchAgentLabel = 'com.mindattic.orchestrator.electron'
+$launchAgentPlist = Join-Path $HOME "Library/LaunchAgents/$launchAgentLabel.plist"
+$desktopEntry     = Join-Path $localData 'applications/mindattic-orchestrator.desktop'
+$autostartEntry   = Join-Path $(if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }) 'autostart/mindattic-orchestrator.desktop'
+
+# What starts the installed Electron app: `open -a` on its .app bundle on macOS, else its exe; empty when it isn't installed.
+function Get-ElectronLaunch {
+    if ($osName -eq 'osx') {
+        $bundle = Get-ChildItem -LiteralPath $electronOut -Directory -Filter '*.app' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($bundle) { return @('/usr/bin/open', '-a', $bundle.FullName) }
+    }
+    $exe = Join-Path $electronOut $electronExe
+    if (Test-Path -LiteralPath $exe) { return @($exe) }
+    return @()
+}
+
+function Write-UnixFile([string]$Path, [string[]]$Lines) {
+    New-Item -ItemType Directory -Force (Split-Path -Parent $Path) | Out-Null
+    [IO.File]::WriteAllText($Path, (($Lines -join "`n") + "`n"))
+}
+
+function Install-UnixDesktop {
+    $launch = @(Get-ElectronLaunch)
+    if (-not $launch.Count) { Write-Host "The Electron app isn't in $electronOut; no menu entry or login start." -ForegroundColor DarkGray; return }
+    try {
+        if ($osName -eq 'osx') {
+            Write-UnixFile $launchAgentPlist (@(
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+                '<plist version="1.0">'
+                '<dict>'
+                '  <key>Label</key>'
+                "  <string>$launchAgentLabel</string>"
+                '  <key>ProgramArguments</key>'
+                '  <array>') + @($launch | ForEach-Object { "    <string>$([Security.SecurityElement]::Escape($_))</string>" }) + @(
+                '  </array>'
+                '  <key>RunAtLoad</key>'
+                '  <true/>'
+                '</dict>'
+                '</plist>'))
+            Write-Host "Login start: $launchAgentPlist opens $($launch[-1]) at login." -ForegroundColor Green
+            return
+        }
+        $exec = '"' + ($launch[0] -replace '([\\"`$])', '\$1') + '"'
+        $icon = Join-Path $appDir 'electron.png'
+        $repoIcon = Join-Path $script:repo 'assets/icons/electron.png'
+        if (Test-Path -LiteralPath $repoIcon) { Copy-Item -LiteralPath $repoIcon -Destination $icon -Force }
+        $common = @('[Desktop Entry]', 'Type=Application', 'Name=MindAttic Orchestrator', 'Comment=The MindAttic Orchestrator dashboard', 'Terminal=false', 'Categories=Development;')
+        if (Test-Path -LiteralPath $icon) { $common += "Icon=$icon" }
+        Write-UnixFile $desktopEntry ($common + @("Exec=$exec %u", 'MimeType=x-scheme-handler/orchestrator;'))
+        Write-UnixFile $autostartEntry ($common + @("Exec=$exec", 'X-GNOME-Autostart-enabled=true'))
+        $applications = Split-Path -Parent $desktopEntry
+        if (Get-Command update-desktop-database -ErrorAction SilentlyContinue) { & update-desktop-database $applications 2>$null }
+        if (Get-Command xdg-mime -ErrorAction SilentlyContinue) { & xdg-mime default (Split-Path -Leaf $desktopEntry) x-scheme-handler/orchestrator 2>$null }
+        Write-Host "Menu entry: $desktopEntry (opens orchestrator:// links); login start: $autostartEntry" -ForegroundColor Green
+    } catch { Write-Host "Couldn't write the menu entry or login start: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
+# -Uninstall (macOS and Linux): stops what runs from the install, then removes it, its login start and its menu entry.
+function Remove-UnixInstall {
+    if ($onWindows) { Write-Host '-Uninstall is for macOS and Linux; nothing was removed.' -ForegroundColor DarkGray; return }
+    $paths = @($appDir) + $(if ($osName -eq 'osx') { @($launchAgentPlist) } else { @($desktopEntry, $autostartEntry) })
+    if ($DryRun) { foreach ($p in $paths) { Write-Host "  would remove $p" -ForegroundColor Yellow }; return }
+    if ($osName -eq 'osx' -and (Test-Path -LiteralPath $launchAgentPlist)) { & launchctl bootout "gui/$(& id -u)/$launchAgentLabel" 2>$null }
+    $inside = $appDir.TrimEnd($sep) + $sep
+    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($inside, [System.StringComparison]::Ordinal) })) {
+        try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(3000) } catch { }
+    }
+    foreach ($p in $paths) {
+        if (-not (Test-Path -LiteralPath $p)) { continue }
+        try { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop; Write-Host "Removed $p" -ForegroundColor Green }
+        catch { Write-Host "Couldn't remove $p : $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+    if ($osName -ne 'osx' -and (Get-Command update-desktop-database -ErrorAction SilentlyContinue)) { & update-desktop-database (Split-Path -Parent $desktopEntry) 2>$null }
+}
+
 # ── Previous builds, a silent safety net (M.ORCH-T2757) ─────────────────────
 # Before a deploy replaces the dashboard, daemon or CLI, the installed build is copied whole into
 # <install>\Previous\<yyyyMMddHHmmss>-v<N>-<commit>\ (the install folder's own files, its .publish.json among them, and Cli\),
@@ -1305,6 +1404,7 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
         if ($script:packagedDeployed) { Restart-ChatHost }
         if ($onWindows) { Install-Maui } else { Write-Host 'Not Windows: the MAUI app is not installed.' -ForegroundColor DarkGray }
         Install-Tauri
+        if (-not $onWindows) { Install-UnixDesktop }
     }
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
@@ -1426,6 +1526,8 @@ $Override = @{
     PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }
 }
 
+if ($Uninstall) { Remove-UnixInstall; return }
+
 if ($DryRun -and $Redeploy -and -not $UiOnly) {
     if (-not $Staged) { Write-Host "  would check and package the Electron app and ChatHost (tools\check-electron.ps1 -Package) in $repo" -ForegroundColor Yellow }
     Write-Host "  would publish UiHost self-contained -> $uiHostOut" -ForegroundColor Yellow
@@ -1441,6 +1543,8 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
         Write-Host "  would build the Tauri app (npm run app:release, when cargo is installed) and install it -> $(Join-Path $tauriOut $tauriExe)" -ForegroundColor Yellow
     }
     Write-Host "  would write the shortcuts 'MindAttic.Orchestrator (Electron) v{N}' and '(WPF) v{N}' on the desktop and 'MindAttic Orchestrator (Electron)' and '(WPF)' in the Start menu's MindAttic folder" -ForegroundColor Yellow
+    if ($osName -eq 'osx') { Write-Host "  would install into $appDir and write the login start $launchAgentPlist (RunAtLoad, opens the Electron app)" -ForegroundColor Yellow }
+    elseif (-not $onWindows) { Write-Host "  would install into $appDir and write the menu entry $desktopEntry (orchestrator:// MimeType) and the login start $autostartEntry" -ForegroundColor Yellow }
 }
 
 Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.Orchestrator' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `
