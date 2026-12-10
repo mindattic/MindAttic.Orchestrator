@@ -15,17 +15,24 @@ namespace MindAttic.Orchestrator.Term;
 /// <para>The peer's side checks the other way round: <see cref="ServerProcessId"/> names the process serving the pipe it opened,
 /// which must be the TermHost it started, so a pipe of the same name squatted by anyone else is refused.</para>
 /// Nothing here touches any pipe but the one a caller creates or opened.
+/// <para>Windows only (M.ORCH-T4641): a host under a member's own account rests on Windows accounts and pipe DACLs, so off
+/// Windows <see cref="Unsupported"/> is the refusal every entry point gives, and <see cref="ServerProcessId"/> says nothing,
+/// which its callers already read as a pipe not to trust.</para>
 /// </summary>
 public static class TermPipeAcl
 {
     /// <summary>What the peer is given: read and write the pipe, nothing more.</summary>
     public const PipeAccessRights PeerRights = PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize;
 
+    /// <summary>Why a member host can't run here: anywhere but Windows.</summary>
+    public const string Unsupported = "A host under a member's own account (--peer-sid) needs Windows accounts; it isn't supported on this OS.";
+
     /// <summary>The SID of the user this process runs as.</summary>
     public static SecurityIdentifier CurrentUser
     {
         get
         {
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(Unsupported);
             using var identity = WindowsIdentity.GetCurrent();
             return identity.User ?? throw new InvalidOperationException("This process's user has no SID.");
         }
@@ -35,6 +42,7 @@ public static class TermPipeAcl
     /// group (Everyone, Users, Authenticated Users...) rather than an account.</summary>
     public static SecurityIdentifier? ParseSid(string? text)
     {
+        if (!OperatingSystem.IsWindows()) return null;
         if (string.IsNullOrWhiteSpace(text) || !text.Trim().StartsWith("S-", StringComparison.OrdinalIgnoreCase)) return null;
         try
         {
@@ -59,12 +67,13 @@ public static class TermPipeAcl
     /// host's accept loop makes them (asynchronous, byte mode, any number of instances; the first with
     /// <see cref="PipeOptions.FirstPipeInstance"/>, so a name someone else already serves fails instead of being shared).</summary>
     public static NamedPipeServerStream CreateServer(string pipeName, SecurityIdentifier peer, bool firstInstance) =>
-        NamedPipeServerStreamAcl.Create(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+        !OperatingSystem.IsWindows() ? throw new PlatformNotSupportedException(Unsupported) : NamedPipeServerStreamAcl.Create(pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | (firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None), 0, 0, For(CurrentUser, peer));
 
     /// <summary>The pid of the process serving the pipe <paramref name="pipe"/> is connected to; null when Windows won't say.</summary>
     public static int? ServerProcessId(PipeStream pipe)
     {
+        if (!OperatingSystem.IsWindows()) return null;
         try { return GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var pid) ? (int)pid : null; }
         catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException) { return null; }
     }

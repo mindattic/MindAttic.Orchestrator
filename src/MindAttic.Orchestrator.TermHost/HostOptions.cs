@@ -108,6 +108,7 @@ internal sealed record HostOptions
                 case "--repo" when hasValue: repo = args[++i]; break;
                 case "--peer-sid" when hasValue:
                     // An account's SID only: never a group (Everyone, Users...) that would open the pipe to many.
+                    if (!OperatingSystem.IsWindows()) { error = TermPipeAcl.Unsupported; return null; }
                     if (TermPipeAcl.ParseSid(args[++i]) is not { } sid) { error = $"--peer-sid wants an account's SID, not '{args[i]}'."; return null; }
                     peerSid = sid.Value;
                     break;
