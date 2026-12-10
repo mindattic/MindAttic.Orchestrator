@@ -336,6 +336,7 @@ internal static class MemberTemp
         Path.Combine(root, "members", TermProtocol.Sanitize(TermMemberHosts.UserPart(account).ToLowerInvariant()));
 
     /// <summary>The folder's DACL: protected, inherited by everything made in it.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static DirectorySecurity Acl(SecurityIdentifier hostUser, SecurityIdentifier member)
     {
         var security = new DirectorySecurity();
@@ -353,6 +354,7 @@ internal static class MemberTemp
     /// <summary>Makes <paramref name="dir"/> and sets its <see cref="Acl"/> for <paramref name="account"/>; why it couldn't, or null.</summary>
     public static string? Prepare(string account, string dir)
     {
+        if (!OperatingSystem.IsWindows()) return TermPipeAcl.Unsupported;
         try
         {
             var (domain, user) = LogonRunAs.Split(account);

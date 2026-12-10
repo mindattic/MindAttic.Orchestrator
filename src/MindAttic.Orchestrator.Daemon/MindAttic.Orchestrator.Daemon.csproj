@@ -7,7 +7,7 @@
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>MindAttic.Orchestrator.Daemon</RootNamespace>
     <AssemblyName>MindAttic.Orchestrator.Daemon</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->

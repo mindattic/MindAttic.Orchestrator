@@ -67,7 +67,7 @@ try
     var memberHosts = new TermMemberHosts(options.DataDir, startWait: StartWait);
     var members = new MemberSessionLauncher(LogonRunAs.Instance, CredentialManagerMemberCredentials.Instance, memberHosts,
         termHostExe: GatewayTermHost.Find, workspaceRoot: () => TicketsRunner.WorkspaceRoot, registryRoot: () => TermMemberHosts.DefaultRegistryRoot,
-        peerSid: () => TermPipeAcl.CurrentUser.Value, startWait: StartWait);
+        peerSid: () => OperatingSystem.IsWindows() ? TermPipeAcl.CurrentUser.Value : string.Empty, startWait: StartWait);
     // M.ORCH-T2832: orchestrator mesh mirror-check's echo-shell probes, reaped past --mirror-probe-max-minutes.
     using var mirrorProbes = new TermHostMirrorProbes(GatewayTermHost.Find, TimeSpan.FromMinutes(options.MirrorProbeMaxMinutes), log);
     // M.ORCH-T3044: GET /mesh/ui/stream's rows, from orchestrator ui follow, restarted after an exit.

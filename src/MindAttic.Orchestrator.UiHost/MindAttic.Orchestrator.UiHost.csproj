@@ -9,7 +9,7 @@
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>MindAttic.Orchestrator.UiHost</RootNamespace>
     <AssemblyName>MindAttic.Orchestrator.UiHost</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only. M.ORCH-T1888: the Orchestrator's vN, counted from OrchestratorVersionBase as in
