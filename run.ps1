@@ -769,9 +769,19 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
             $procName = [IO.Path]::GetFileNameWithoutExtension($Exe)
             $wasRunning = -not $ExeOnly -and @(Get-Process -Name $procName -ErrorAction SilentlyContinue |
                 Where-Object { $_.Path -and $_.Path.StartsWith($To, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
-            if ($wasRunning) { Write-Host "Stopping the running $Name to replace it..." -ForegroundColor DarkGray; Stop-From $procName $To }
-            Copy-Published $From $To
-            if ($wasRunning) { Start-Process -FilePath $installed -WorkingDirectory $To | Out-Null }
+            if ($wasRunning) {
+                Write-Host "Stopping the running $Name to replace it..." -ForegroundColor DarkGray
+                Stop-From $procName $To
+                # Electron runs several processes and they go one by one: wait until none from this folder is left, or the copy
+                # finds the exe still locked (M.ORCH-T4666's first live run).
+                $until = (Get-Date).AddSeconds(20)
+                while ((Get-Date) -lt $until -and @(Get-Process -Name $procName -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Path -and $_.Path.StartsWith($To, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) {
+                    Stop-From $procName $To; Start-Sleep -Milliseconds 300
+                }
+            }
+            try { Copy-Published $From $To }
+            finally { if ($wasRunning -and (Test-Path -LiteralPath $installed)) { Start-Process -FilePath $installed -WorkingDirectory $To | Out-Null } }
             # ChatHost's exe is a copy of node.exe and carries its version, not vN.
             $version = if ($ExeOnly) { '' } else { " (v$((Get-Item -LiteralPath $installed).VersionInfo.FileMajorPart))" }
             Write-Host "Deployed $installed$version" -ForegroundColor Green
