@@ -11,6 +11,28 @@ export default {
       executableName: "MindAttic.Orchestrator.Electron",
       // The logo stamped with the Electron badge (tools/make-icons.ps1, M.ORCH-T4651); without it the exe shows Electron's default icon.
       win: { icon: "../../assets/icons/electron.ico" },
+      // M.ORCH-T3940: orchestrator:// on macOS (CFBundleURLTypes) and Linux (x-scheme-handler/orchestrator in the .desktop).
+      protocols: [{ name: "MindAttic Orchestrator", schemes: ["orchestrator"] }],
+      // npm run dist:mac on a Mac; nothing here cross-builds macOS from Windows.
+      mac: {
+        target: [
+          { target: "dmg", arch: ["arm64", "x64"] },
+          { target: "zip", arch: ["arm64", "x64"] },
+        ],
+        category: "public.app-category.developer-tools",
+        icon: "../../assets/icons/electron.icns",
+      },
+      // npm run dist:linux on Linux.
+      linux: {
+        target: [
+          { target: "AppImage", arch: ["x64"] },
+          { target: "deb", arch: ["x64"] },
+        ],
+        category: "Development",
+        maintainer: "MindAttic",
+        synopsis: "MindAttic Orchestrator",
+        icon: "../../assets/icons/electron.png",
+      },
     },
   },
 };
