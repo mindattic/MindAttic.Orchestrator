@@ -34,6 +34,9 @@ public sealed class OrchestratorWebShellOptions
 /// page's hello. Frames <c>{ opened: id }</c> first, then <c>{ text }</c>, and last <c>{ closed: [code, reason] }</c>; the page
 /// sends with <c>bridge_send { id, text }</c> and closes with <c>bridge_close { id, code?, reason? }</c>. The stream's own
 /// acknowledgements are the relay's, so there is no bridge_ack.</item>
+/// <item>stream <c>chat</c>: ChatHost's socket through a second <see cref="BridgeRelay"/> over <see cref="ChatHostFinder"/>,
+/// which finds or starts ChatHost and adds its token to the hello (M.ORCH-T4719); the same frames as <c>bridge</c>, sent with
+/// <c>chat_send</c> and closed with <c>chat_close</c>.</item>
 /// <item>stream <c>term</c> with <c>{ name, params }</c>: a <c>/term</c> stream through <see cref="TermRelay"/>. Frames
 /// <c>{ opened: id }</c>, then <c>{ bytes }</c> (output in base64) or <c>{ text }</c>, and last <c>{ closed: [code, reason] }</c>;
 /// the page sends <c>term_input { id, bytes }</c> (base64), <c>term_send { id, text }</c> and <c>term_close { id }</c>.</item>
@@ -48,6 +51,7 @@ public sealed class OrchestratorWebShellOptions
 public static class OrchestratorWebShell
 {
     public const string BridgeStream = "bridge";
+    public const string ChatStream = "chat";
     public const string TermStream = "term";
 
     private const string NoSuchConnection = "That connection is not open.";
@@ -64,8 +68,10 @@ public static class OrchestratorWebShell
         ArgumentNullException.ThrowIfNull(options);
 
         var bridge = new BridgeRelay(options.RelayHost);
+        var chat = new BridgeRelay(new ChatHostFinder(options.RelayHost));
         var term = new TermRelay(options.RelayHost);
-        RegisterBridge(host, bridge);
+        RegisterBridge(host, BridgeStream, bridge);
+        RegisterBridge(host, ChatStream, chat);
         RegisterTerm(host, term);
 
         var platform = options.Platform;
@@ -110,16 +116,16 @@ public static class OrchestratorWebShell
         core.WebMessageReceived += drops.OnWebMessage;
         host.Register("dropped_paths", drops.TakeAsync);
 
-        return new Registration(bridge, term, () =>
+        return new Registration(bridge, chat, term, () =>
         {
             core.PermissionRequested -= GrantClipboardRead;
             core.WebMessageReceived -= drops.OnWebMessage;
         });
     }
 
-    private static void RegisterBridge(WebShellHost host, BridgeRelay bridge)
+    private static void RegisterBridge(WebShellHost host, string name, BridgeRelay bridge)
     {
-        host.RegisterStream(BridgeStream, async stream =>
+        host.RegisterStream(name, async stream =>
         {
             var pump = new RelayStream();
             var id = await Opened(() => bridge.OpenAsync(text => pump.Post(new { text }, 1), pump.Closed, stream.Over)).ConfigureAwait(false);
@@ -127,12 +133,12 @@ public static class OrchestratorWebShell
             await stream.SendAsync(new { opened = id }).ConfigureAwait(false);
             await pump.PumpAsync(stream, taken => bridge.Ack(id, taken)).ConfigureAwait(false);
         });
-        host.Register("bridge_send", args =>
+        host.Register(name + "_send", args =>
         {
             bridge.Send(IdOf(args), Args.Text(args, "text") ?? throw new WebShellRefusal("A frame needs its text."));
             return null;
         });
-        host.Register("bridge_close", args =>
+        host.Register(name + "_close", args =>
         {
             bridge.Close(IdOf(args), Args.Int(args, "code"), Args.Text(args, "reason"));
             return null;
@@ -197,11 +203,12 @@ public static class OrchestratorWebShell
 
     private static int IdOf(JsonElement? args) => Args.Int(args, "id") ?? throw new WebShellRefusal(NoSuchConnection);
 
-    private sealed class Registration(BridgeRelay bridge, TermRelay term, Action detach) : IDisposable
+    private sealed class Registration(BridgeRelay bridge, BridgeRelay chat, TermRelay term, Action detach) : IDisposable
     {
         public void Dispose()
         {
             bridge.Dispose();
+            chat.Dispose();
             term.Dispose();
             try { detach(); }
             catch (InvalidOperationException) { /* The CoreWebView2 is gone with its window. */ }
