@@ -39,7 +39,8 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
 
     private void OnRowChanged(object? sender, MeshUiReplica.Change change)
     {
-        if (change.Key.StartsWith(MeshUiKeys.Sidebar, StringComparison.Ordinal)) model.Scheduler.Post(Build);
+        if (change.Key.StartsWith(MeshUiKeys.Sidebar, StringComparison.Ordinal) || change.Key.StartsWith(MeshUiKeys.Chats, StringComparison.Ordinal))
+            model.Scheduler.Post(Build);
     }
 
     /// <summary>Puts this machine's section into <see cref="DashboardModel.Sidebar"/> from the cards and tabs as they are now.</summary>
@@ -58,13 +59,15 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
             var mesh = model.MeshFeed.Last;
             if (mesh is not null) machine = mesh.Machine;
             var expansion = model.MeshExpansion;
-            if (expansion is not null && Interlocked.Exchange(ref expansionFollowed, 1) == 0) model.MeshUi.Replica.Changed += OnRowChanged;
+            if ((expansion is not null || mesh is not null) && Interlocked.Exchange(ref expansionFollowed, 1) == 0) model.MeshUi.Replica.Changed += OnRowChanged;
+            IReadOnlyList<MeshChats.Entry> peerChats = mesh is null ? [] : MeshChats.Others(model.MeshUi.Replica.Rows, machine, mesh.Members);
             string? TitleOf(string login) => model.Logins.Logins.FirstOrDefault(c => c.Email.Equals(login, StringComparison.OrdinalIgnoreCase))?.DisplayName;
             var colour = mesh is null ? null
                 : MeshNodeColours.Assign(mesh.Members.Append(machine).Concat(mesh.Rows.Select(r => r.Machine)), mesh.NodeColours).GetValueOrDefault(machine);
             IReadOnlyList<SidebarMachine> remotes = mesh is null ? []
                 : [.. SidebarModel.Read(mesh.Sidebar(name), TitleOf, expansion).Select(m => SidebarModel.Remote(m, TitleOf, expansion,
-                    model.MeshFeed.Said, SidebarRules.Mirror(mesh.ReadUtc, DateTime.UtcNow, mesh.MirrorStaleSeconds)))];
+                    model.MeshFeed.Said, SidebarRules.Mirror(mesh.ReadUtc, DateTime.UtcNow, mesh.MirrorStaleSeconds),
+                    peerChats.FirstOrDefault(e => e.Machine.Equals(m.Machine, StringComparison.OrdinalIgnoreCase))?.Chats))];
             lock (model.Sidebar) model.Sidebar.Update(SidebarModel.Here(machine, name, colour, tabs, cards, expansion), remotes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

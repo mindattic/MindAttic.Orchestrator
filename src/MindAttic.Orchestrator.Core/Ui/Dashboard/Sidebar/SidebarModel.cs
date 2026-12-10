@@ -110,9 +110,11 @@ public sealed class SidebarModel : IUiSliceSource
 
     /// <summary>Another machine's section: each login by the name its node published (else <paramref name="tabTitleOf"/>'s), with its
     /// CLIs as that machine's tree names them, its status icons, bars and "+ Add" by its node's rules (M.ORCH-T3556), and the last
-    /// remote start's or stop's answer from <paramref name="said"/> (by <see cref="SidebarRules.SaidKey"/>).</summary>
+    /// remote start's or stop's answer from <paramref name="said"/> (by <see cref="SidebarRules.SaidKey"/>). While it is online, each
+    /// login's chats from <paramref name="chats"/> (that machine's <c>chats/</c> row, M.ORCH-T4730) follow its terminal CLIs as
+    /// chat rows; a chat whose login the machine doesn't list is left out.</summary>
     public static SidebarMachine Remote(RemoteMachine machine, Func<string, string?> tabTitleOf, MeshNodeExpansion? expansion = null,
-        IReadOnlyDictionary<string, string>? said = null, string? mirror = null) =>
+        IReadOnlyDictionary<string, string>? said = null, string? mirror = null, IReadOnlyList<MeshChats.Chat>? chats = null) =>
         new(machine.Name, machine.Machine, false, machine.Online, [.. machine.Logins.Select(l =>
             {
                 var name = SidebarRules.LoginName(l.Login, l.Published, l.Login.Length == 0 ? null : tabTitleOf(l.Login));
@@ -121,11 +123,24 @@ public sealed class SidebarModel : IUiSliceSource
                     SidebarRules.AddOpacity(canAdd) < 1, SidebarRules.IsLocked(l.Status), SidebarRules.IsOff(l.Status),
                     expansion?.IsExpanded(machine.Machine, l.Login) ?? true,
                     [.. l.Sessions.Select(s => new SidebarCli(s.Key, SidebarRules.DropMachinePrefix(s.TabLabel, machine.Name)!,
-                        SidebarRules.CliStatus(s.ShownActivity), TabKind.Terminal))],
+                        SidebarRules.CliStatus(s.ShownActivity), TabKind.Terminal)),
+                     .. machine.Online && chats is not null
+                        ? MeshChats.On(chats, l.Login).Where(c => !l.Sessions.Any(s => s.Key == c.ChatId))
+                            .Select(c => new SidebarCli(c.ChatId, c.Title, ChatState(c.Status), TabKind.Chat))
+                        : []],
                     SidebarRules.StatusWord(l.Login, l.Status, name),
                     said is not null && said.TryGetValue(SidebarRules.SaidKey(machine.Machine, l.Login), out var line) ? line : null);
             })],
             machine.Problem, machine.Note, machine.Colour, expansion?.IsNodeExpanded(machine.Machine) ?? true, mirror);
+
+    /// <summary>A chat's status as a sidebar row's: unavailable (ChatHost down there) shows as disabled.</summary>
+    private static TabState ChatState(global::MindAttic.Orchestrator.Ui.Contract.ChatStatus status) => status switch
+    {
+        global::MindAttic.Orchestrator.Ui.Contract.ChatStatus.Busy => TabState.Busy,
+        global::MindAttic.Orchestrator.Ui.Contract.ChatStatus.Asking => TabState.Asking,
+        global::MindAttic.Orchestrator.Ui.Contract.ChatStatus.Unavailable => TabState.Disabled,
+        _ => TabState.Idle,
+    };
 
     /// <summary>This machine's own section: each login of its tab strip (<paramref name="tabs"/>, in order) and then any other card,
     /// laid out by the order people moved them into (<see cref="SidebarRules.ArrangeLogins"/>, M.ORCH-T4081), with its tabs and its card's sign-in, lock and off state; the API key's login never draws bars.</summary>

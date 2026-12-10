@@ -40,6 +40,29 @@ public static class MeshChats
         catch (JsonException) { return null; }
     }
 
+    /// <summary>Every other node's chats in <paramref name="rows"/> (a replica's, M.ORCH-T4730): not <paramref name="self"/> and,
+    /// when <paramref name="members"/> is given, still in the mesh; in machine order. Whether that machine is online is the
+    /// sidebar's own rule, as for its terminal CLIs.</summary>
+    public static IReadOnlyList<Entry> Others(IReadOnlyDictionary<string, MeshUiState.Row> rows, string? self, IEnumerable<string>? members = null)
+    {
+        var inMesh = members?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. rows.Values
+            .Where(r => !r.Deleted && r.Key.StartsWith(MeshUiKeys.Chats, StringComparison.Ordinal))
+            .Select(r => Parse(r.Key[MeshUiKeys.Chats.Length..], r.Value))
+            .OfType<Entry>()
+            .Where(e => !string.Equals(e.Machine, self, StringComparison.OrdinalIgnoreCase) && (inMesh is null || inMesh.Contains(e.Machine)))
+            .OrderBy(e => e.Machine, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// The chats of <paramref name="chats"/> that belong under <paramref name="login"/>: ChatHost's global login "" is the API
+    /// key's, as the renderer's <c>chatsOn</c> matches it.</summary>
+    public static IEnumerable<Chat> On(IEnumerable<Chat> chats, string login)
+    {
+        var key = Billing.ApiKeyPerson.Is(login) ? "" : login;
+        return chats.Where(c => string.Equals(c.Login, key, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// Publishes <paramref name="source"/>'s chats now and on each change, when this machine is in a mesh
     /// (<see cref="MeshConfig.Load"/>), through <paramref name="ui"/>'s replica, then ticks it; the writes run on the thread pool,
