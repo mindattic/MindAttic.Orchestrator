@@ -186,6 +186,8 @@ try
         MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),
         // M.ORCH-T3880: this machine's dashboard attaches to a peer's session over that peer's link.
         PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
+        // M.ORCH-T4732: and opens a peer's chat over that peer's link.
+        PeerChat = meshLinks is null ? null : GatewayPeerChatStream.For(meshLinks.Manager),
         // M.ORCH-T4084: orchestrator mesh handshake and doctor on this machine ask a peer's gateway health over that peer's link.
         PeerRpc = meshLinks is null ? null : GatewayPeerRpc.For(meshLinks.Manager),
         // M.ORCH-T4243: orchestrator mesh join on this machine asks a peer to admit it over that peer's link.

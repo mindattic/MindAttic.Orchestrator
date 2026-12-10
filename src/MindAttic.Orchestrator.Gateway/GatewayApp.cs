@@ -93,6 +93,11 @@ internal sealed class GatewayServices
     /// whether only to watch; null when the roster names no such machine. None by default, and then it answers 404.</summary>
     public Func<string, string, bool, CancellationToken, Task<Stream?>>? PeerStream { get; init; }
 
+    /// <summary>Opens a peer's chat over its mesh link for <c>GET /mesh/peers/{machine}/chats/{id}/stream</c> (M.ORCH-T4732,
+    /// <see cref="GatewayPeerChatStream.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager)"/>): the machine and the chat;
+    /// null when the roster names no such machine. None by default, and then it answers 404.</summary>
+    public Func<string, string, CancellationToken, Task<MindAttic.Orchestrator.Mesh.Transport.PeerChannel?>>? PeerChat { get; init; }
+
     /// <summary>Calls a method of a peer's rpc channel over its mesh link for <c>GET /mesh/peers/{machine}/health</c> (M.ORCH-T4084,
     /// <see cref="GatewayPeerRpc.For(MindAttic.Orchestrator.Mesh.Transport.PeerConnectionManager)"/>): the machine and the method, to
     /// whether the roster names the machine and the call's result. None by default, and then it answers 404.</summary>
@@ -539,6 +544,28 @@ internal static partial class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, $"streaming {TermProtocol.Sanitize(machine)}'s session {TermProtocol.Sanitize(id)} failed; contained");
+                if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            }
+        });
+
+        // And to a peer's chat over its mesh link (M.ORCH-T4732): the same rules, only from loopback and only the owner's own token.
+        app.Map(GatewayPeerChatStream.Route, async (HttpContext http, string machine, string id) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) { http.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+                if (Authenticate(http, g) is not { } who)
+                {
+                    AuditRefusal(g, id, RemoteOf(http), TokenRefusal(http));
+                    http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return;
+                }
+                if (!CanProbe(g, who) || who.Peer is not null) { http.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
+                await GatewayPeerChatStream.ServeAsync(http, g, machine, id).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"relaying {TermProtocol.Sanitize(machine)}'s chat {TermProtocol.Sanitize(id)} failed; contained");
                 if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status500InternalServerError;
             }
         });

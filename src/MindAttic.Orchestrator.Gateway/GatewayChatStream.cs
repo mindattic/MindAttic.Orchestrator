@@ -294,7 +294,7 @@ internal static partial class GatewayApp
     }
 
     /// <summary>A chat stream's viewer on a WebSocket; a frame over <see cref="MaxChatFrame"/> bytes ends it.</summary>
-    private sealed class WebSocketChatViewer(WebSocket socket) : IChatStreamViewer
+    internal sealed class WebSocketChatViewer(WebSocket socket) : IChatStreamViewer
     {
         private readonly SemaphoreSlim sending = new(1, 1);
 
