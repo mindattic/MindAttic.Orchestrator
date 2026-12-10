@@ -36,9 +36,11 @@ $osName = if ($onWindows) { 'win' } elseif ((Test-Path -LiteralPath '/System/Lib
 $cpuName = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) { 'Arm64' { 'arm64' } default { 'x64' } }
 $rid = if ($onWindows) { 'win-x64' } else { "$osName-$cpuName" }
 $exeSuffix = if ($onWindows) { '.exe' } else { '' }
+# A path written with Windows separators, turned to this OS's (M.ORCH-T4759); on Windows it is returned unchanged.
+function ConvertTo-OsPath([string]$Path) { if ($onWindows) { $Path } else { $Path.Replace('\', [IO.Path]::DirectorySeparatorChar) } }
 $tarExe = if ($onWindows) { Join-Path $env:SystemRoot 'System32\tar.exe' } else { 'tar' }
 
-$out = Join-Path $PSScriptRoot 'artifacts\release'
+$out = Join-Path $PSScriptRoot (ConvertTo-OsPath 'artifacts\release')
 $stage = Join-Path $out 'stage'
 # Only what's on origin/main ships, never this checkout's uncommitted work: an export of it (git archive), not a worktree.
 $source = Join-Path $out 'source'
@@ -63,7 +65,7 @@ $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
 
 function Invoke-Publish([string]$Project, [string]$Output, [string[]]$Extra = @()) {
     Write-Host "Publishing $Project -> $Output" -ForegroundColor Cyan
-    dotnet publish (Join-Path $src "$Project\$Project.csproj") --configuration Release --output $Output @Extra | Out-Host
+    dotnet publish (Join-Path $src (ConvertTo-OsPath "$Project\$Project.csproj")) --configuration Release --output $Output @Extra | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Publishing $Project failed." }
 }
 
@@ -93,7 +95,7 @@ Invoke-Publish 'MindAttic.Orchestrator.UiHost' (Join-Path $app 'UiHost') @('--ru
 # artifacts\Release and versions it with this checkout's version.ps1, counted to the shipped commit. It also builds the WebView2
 # renderer bundle the WPF shell's publish copies to renderer\ (M.ORCH-T4602), so it runs before that publish.
 $env:ORCHESTRATOR_VERSION_REF = $commit
-try { & (Join-Path $PSScriptRoot 'tools\check-electron.ps1') -Repo $source -Workspace $workspace -Package }
+try { & (Join-Path $PSScriptRoot (ConvertTo-OsPath 'tools\check-electron.ps1')) -Repo $source -Workspace $workspace -Package }
 finally { Remove-Item Env:ORCHESTRATOR_VERSION_REF -ErrorAction SilentlyContinue }
 if ($LASTEXITCODE -ne 0) { throw 'Packaging the Electron app and ChatHost failed.' }
 if ($onWindows) {
@@ -103,21 +105,21 @@ if ($onWindows) {
         '/p:IncludeNativeLibrariesForSelfExtract=true', '/p:EnableCompressionInSingleFile=true', '/p:DebugType=None')
     Get-ChildItem $shell -File | Where-Object Name -notin 'MindAttic.Orchestrator.WpfShell.exe', 'WebView2Loader.dll' | Remove-Item -Force
     Get-ChildItem $shell -Directory | Where-Object Name -ne 'renderer' | Remove-Item -Recurse -Force
-    if (-not (Test-Path (Join-Path $shell 'renderer\index.html'))) { throw "Publishing the WPF shell left no $shell\renderer\index.html." }
+    if (-not (Test-Path (Join-Path $shell (ConvertTo-OsPath 'renderer\index.html')))) { throw "Publishing the WPF shell left no $shell\renderer\index.html." }
 } else { Write-Host "Skipping the WPF shell: Windows only." -ForegroundColor DarkYellow }
-$electron = Join-Path $PSScriptRoot 'artifacts\Release\MindAttic.Orchestrator.Electron'
+$electron = Join-Path $PSScriptRoot (ConvertTo-OsPath 'artifacts\Release\MindAttic.Orchestrator.Electron')
 if (-not (Test-Path (Join-Path $electron "MindAttic.Orchestrator.Electron$exeSuffix"))) { throw "Packaging produced no $electron\MindAttic.Orchestrator.Electron$exeSuffix." }
 Copy-Item -LiteralPath $electron -Destination (Join-Path $app 'Electron') -Recurse
 New-Item -ItemType Directory -Force (Join-Path $app 'ChatHost') | Out-Null
-Copy-Item -LiteralPath (Join-Path $src "MindAttic.Orchestrator.ChatHost\dist\MindAttic.Orchestrator.ChatHost$exeSuffix") -Destination (Join-Path $app 'ChatHost')
+Copy-Item -LiteralPath (Join-Path $src (ConvertTo-OsPath "MindAttic.Orchestrator.ChatHost\dist\MindAttic.Orchestrator.ChatHost$exeSuffix")) -Destination (Join-Path $app 'ChatHost')
 foreach ($part in 'TermHost', 'Gateway', 'TermViewer') {
     $project = "MindAttic.Orchestrator.$part"
-    $version = ([xml](Get-Content (Join-Path $src "$project\$project.csproj"))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+    $version = ([xml](Get-Content (Join-Path $src (ConvertTo-OsPath "$project\$project.csproj")))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
     if (-not $version) { $version = '1.0.0' }
     Invoke-Publish $project (Join-Path $app "$part\$version-$stamp") @('/p:DebugType=None')
 }
 
-$toolStore = Join-Path $(if ($onWindows) { $env:USERPROFILE } else { $HOME }) '.dotnet\tools\.store\mindattic.tickets.cli'
+$toolStore = Join-Path $(if ($onWindows) { $env:USERPROFILE } else { $HOME }) (ConvertTo-OsPath '.dotnet\tools\.store\mindattic.tickets.cli')
 $tickets = Get-ChildItem $toolStore -Recurse -Filter 'tickets.dll' -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if (-not $tickets) { throw "No installed tickets tool under $toolStore." }
 Write-Host "Copying the tickets tool from $($tickets.DirectoryName)" -ForegroundColor Cyan
