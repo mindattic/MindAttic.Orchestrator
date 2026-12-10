@@ -30,6 +30,17 @@ public sealed class ClaudeFolderTrustTests
         config["projects"]?[key]?["hasTrustDialogAccepted"]?.GetValue<bool>();
 
     [Test]
+    public void A_chats_folder_is_trusted_in_its_logins_claude_json_before_it_starts()
+    {
+        File.WriteAllText(ConfigPath, """{ "projects": {} }""");
+        var launch = new ClaudeLaunch("claude.exe", Checkout, new Dictionary<string, string?> { ["CLAUDE_CONFIG_DIR"] = dir }, ClaudeLaunchEnv.Token, ClaudeLaunchEnv.SettingSources);
+
+        Assert.That(ClaudeFolderTrust.BeforeStart(launch, Workspace), Is.True);
+
+        Assert.That(TrustOf(Config(), Checkout.Replace('\\', '/')), Is.True);
+    }
+
+    [Test]
     public void A_checkout_inside_the_workspace_is_trusted_under_its_forward_slash_key()
     {
         File.WriteAllText(ConfigPath, """{ "numStartups": 3, "projects": {} }""");

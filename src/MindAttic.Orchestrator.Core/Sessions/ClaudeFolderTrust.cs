@@ -29,6 +29,26 @@ public static class ClaudeFolderTrust
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException) { }
     }
 
+    /// <summary>Records trust for a chat's folder before its claude.exe starts (M.ORCH-T3662), in the <c>.claude.json</c> of the
+    /// login <paramref name="launch"/> runs on (its <c>CLAUDE_CONFIG_DIR</c>), as <see cref="BeforeStart(TermLaunchSpec)"/> does for a
+    /// pane. Never throws.</summary>
+    public static void BeforeStart(ClaudeLaunch launch) => BeforeStart(launch, Term.SetupConfig.Current.Workspace);
+
+    /// <summary><see cref="BeforeStart(ClaudeLaunch)"/> against <paramref name="workspaceRoot"/>; true when the file changed.</summary>
+    internal static bool BeforeStart(ClaudeLaunch launch, string workspaceRoot)
+    {
+        try
+        {
+            if (launch.Cwd is not { Length: > 0 } folder) return false;
+            launch.Env.TryGetValue(AccountDirs.EnvVar, out var configDir);
+            return Record(ConfigPathFor(configDir), folder, workspaceRoot);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The <c>.claude.json</c> a CLI on <paramref name="configDir"/> reads: that folder's, else the caller's
     /// <c>CLAUDE_CONFIG_DIR</c>'s (which the CLI inherits), else <c>~/.claude.json</c>.</summary>
     internal static string ConfigPathFor(string? configDir)

@@ -64,11 +64,21 @@ export interface ChatMessage {
 
 const settingSources: readonly SettingSource[] = ["user", "project", "local"];
 
-/** The process environment with the launch's variables on top; null removes one. */
-function launchEnvironment(launch: ChatLaunch): Record<string, string | undefined> {
+/** The variable naming the chat a claude.exe runs for, so the Orchestrator's hooks can tell it from a pane's CLI. */
+export const chatIdVariable = "MINDATTIC_CHAT_ID";
+/** The variable saying what kind of session a claude.exe is; a chat's is `chat`. */
+export const sessionKindVariable = "MINDATTIC_SESSION_KIND";
+
+/** The process environment with the launch's variables on top (null removes one), marked as chat `chatId`'s. */
+function launchEnvironment(launch: ChatLaunch, chatId: string): Record<string, string | undefined> {
   const removed = new Set(Object.keys(launch.env).filter((name) => launch.env[name] === null));
   const set = Object.entries(launch.env).filter((entry): entry is [string, string] => entry[1] !== null);
-  return Object.fromEntries([...Object.entries(process.env).filter(([name]) => !removed.has(name)), ...set]);
+  return Object.fromEntries([
+    ...Object.entries(process.env).filter(([name]) => !removed.has(name)),
+    ...set,
+    [chatIdVariable, chatId],
+    [sessionKindVariable, "chat"],
+  ]);
 }
 
 /**
@@ -324,7 +334,7 @@ export class ChatSession {
   }
 
   async #open(): Promise<Run> {
-    const { login, cwd, queryFn, launchEnv } = this.#options;
+    const { chatId, login, cwd, queryFn, launchEnv } = this.#options;
     const model = this.#model;
     const permissionMode = this.#permissionMode;
     const launch = this.#launch ?? (await launchEnv(login, cwd));
@@ -332,7 +342,7 @@ export class ChatSession {
     const sources = launch.settingSources.filter((s): s is SettingSource => (settingSources as readonly string[]).includes(s));
     const options: Options = {
       cwd: launch.cwd || cwd,
-      env: launchEnvironment(launch),
+      env: launchEnvironment(launch, chatId),
       pathToClaudeCodeExecutable: launch.claudeExe,
       settingSources: sources.length > 0 ? sources : [...settingSources],
       includePartialMessages: true,
