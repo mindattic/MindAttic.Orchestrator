@@ -9,6 +9,7 @@ import { carryOutInstruction, HOST_INSTRUCTION_CHANNEL, type HostActions } from 
 import { TERM_PATH, TERM_STREAM, termFirstFrame } from "../shared/termWire";
 import { CAPTURE_WINDOW_CHANNEL, framePng } from "../shared/timelapse";
 import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle";
+import { chatHostEndpoint } from "./chatHost";
 import { installTray } from "./tray";
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
@@ -43,6 +44,9 @@ void createApp({
     // not retry a failed first start), so Electron started alone never connected.
     discoveryTimeoutMs: 90_000,
   },
+  // M.ORCH-T4680: ChatHost, found from its chathost.json beside uihost.json or started detached; the renderer reaches it
+  // with bridgeFor("chat").
+  backends: { chat: { endpoint: chatHostEndpoint(discoveryFolder("Orchestrator")) } },
   // M.ORCH-T4042: each terminal page's /term socket, opened by Main with the launch token (the kit's stream relay).
   streams: { [TERM_STREAM]: { path: TERM_PATH, firstFrame: termFirstFrame } },
 }).then((app) => {
