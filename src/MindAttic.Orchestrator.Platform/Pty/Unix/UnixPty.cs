@@ -144,7 +144,7 @@ public sealed class UnixPty : IPseudoTerminal
     }
 
     /// <summary>A null-terminated array of UTF-8 strings; each string goes on <paramref name="owned"/> to be freed.</summary>
-    private static IntPtr StringArray(IReadOnlyList<string> items, List<IntPtr> owned)
+    internal static IntPtr StringArray(IReadOnlyList<string> items, List<IntPtr> owned)
     {
         var array = Marshal.AllocHGlobal(IntPtr.Size * (items.Count + 1));
         for (var i = 0; i < items.Count; i++)
@@ -228,7 +228,7 @@ public sealed class UnixPty : IPseudoTerminal
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct WinSize { public ushort Rows, Columns, XPixels, YPixels; }
+    internal struct WinSize { public ushort Rows, Columns, XPixels, YPixels; }
 
     /// <summary>One end of the pty as a blocking stream on its descriptor. The master reads EIO once every slave is closed
     /// (Linux), which ends the stream like an end of file.</summary>
@@ -297,7 +297,7 @@ public sealed class UnixPty : IPseudoTerminal
     }
 
     /// <summary>libc. The numbers that differ between Linux and macOS are picked at run time.</summary>
-    private static unsafe class Native
+    internal static unsafe class Native
     {
         private const string Libc = "libc";
 

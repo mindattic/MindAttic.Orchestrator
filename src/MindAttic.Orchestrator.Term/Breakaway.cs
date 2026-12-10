@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Processes.Unix;
 
 namespace MindAttic.Orchestrator.Term;
 
@@ -32,6 +33,9 @@ public readonly record struct BreakawayStart(int Pid, bool BrokeAway);
 /// way instead, inside the job: better up and owned than not started. Outside any job the flag does nothing.</para>
 /// Handles are not inherited, so the started process holds none of the caller's pipes (a script capturing the caller's output
 /// doesn't wait on it). Builds, tests and a CLI's own tool children never come through here: they stay contained.
+/// <para>On Linux and macOS (M.ORCH-T4659) there is no job: the process is started in a session of its own instead
+/// (<see cref="UnixDetached"/>), as <c>/bin/sh -c 'exec &lt;command line&gt;'</c> so its pid is the program's, with its streams on
+/// <c>/dev/null</c>, and command lines are quoted for sh.</para>
 /// </summary>
 public static class Breakaway
 {
@@ -49,8 +53,10 @@ public static class Breakaway
         IEnumerable<KeyValuePair<string, string?>>? environment = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(commandLine);
-        var block = environment is null ? null : EnvironmentBlock(environment);
         var directory = string.IsNullOrEmpty(workingDirectory) ? null : workingDirectory;
+        if (!OperatingSystem.IsWindows())
+            return new(UnixDetached.Start("exec " + commandLine, directory, environment), BrokeAway: true);
+        var block = environment is null ? null : EnvironmentBlock(environment);
         return Start(console, flags =>
         {
             var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>() };
@@ -101,21 +107,39 @@ public static class Breakaway
 
     /// <summary>The command line <c>Process.Start</c> would build for <paramref name="psi"/>: the file quoted, then its
     /// <c>ArgumentList</c> each quoted, or its <c>Arguments</c> as written.</summary>
-    internal static string CommandLine(ProcessStartInfo psi)
+    internal static string CommandLine(ProcessStartInfo psi) => CommandLine(psi, posix: !OperatingSystem.IsWindows());
+
+    /// <summary><see cref="CommandLine(ProcessStartInfo)"/> quoted for sh (<paramref name="posix"/>) or for Windows.</summary>
+    internal static string CommandLine(ProcessStartInfo psi, bool posix)
     {
         if (string.IsNullOrWhiteSpace(psi.FileName)) throw new InvalidOperationException("No file to start.");
-        if (psi.ArgumentList.Count > 0) return CommandLine(psi.FileName, psi.ArgumentList);
+        if (psi.ArgumentList.Count > 0) return CommandLine(psi.FileName, psi.ArgumentList, posix);
         // Always in quotes, as Process.Start writes it: a path with a space is one word, and a bare name is still searched for.
-        var file = psi.FileName.Contains('"') ? psi.FileName : '"' + psi.FileName + '"';
+        var file = posix ? PosixQuote(psi.FileName) : psi.FileName.Contains('"') ? psi.FileName : '"' + psi.FileName + '"';
         return string.IsNullOrEmpty(psi.Arguments) ? file : file + " " + psi.Arguments;
     }
 
-    /// <summary><paramref name="file"/> and <paramref name="arguments"/> as one command line, each quoted for <c>CommandLineToArgvW</c>.</summary>
-    public static string CommandLine(string file, IEnumerable<string> arguments) =>
-        string.Join(' ', new[] { file }.Concat(arguments).Select(Quote));
+    /// <summary><paramref name="file"/> and <paramref name="arguments"/> as one command line, each quoted for <c>CommandLineToArgvW</c>
+    /// on Windows, for sh elsewhere.</summary>
+    public static string CommandLine(string file, IEnumerable<string> arguments) => CommandLine(file, arguments, posix: !OperatingSystem.IsWindows());
+
+    /// <summary><paramref name="file"/> and <paramref name="arguments"/> as one command line quoted for sh (<paramref name="posix"/>) or
+    /// for Windows.</summary>
+    internal static string CommandLine(string file, IEnumerable<string> arguments, bool posix) =>
+        string.Join(' ', new[] { file }.Concat(arguments).Select(posix ? PosixQuote : (Func<string, string>)WindowsQuote));
+
+    /// <summary><paramref name="arg"/> as one word: <see cref="WindowsQuote"/> on Windows, <see cref="PosixQuote"/> elsewhere.</summary>
+    public static string Quote(string arg) => OperatingSystem.IsWindows() ? WindowsQuote(arg) : PosixQuote(arg);
+
+    /// <summary>sh's quoting: <paramref name="arg"/> as it is when it holds only characters sh takes literally, else in single
+    /// quotes, each <c>'</c> in it written <c>'\''</c>.</summary>
+    public static string PosixQuote(string arg) =>
+        arg.Length > 0 && arg.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.' or '/' or ':' or ',' or '+' or '=' or '@' or '%')
+            ? arg
+            : "'" + arg.Replace("'", "'\\''") + "'";
 
     /// <summary>Windows' argv quoting: what <c>CommandLineToArgvW</c> reads back as <paramref name="arg"/>.</summary>
-    public static string Quote(string arg)
+    public static string WindowsQuote(string arg)
     {
         if (arg.Length > 0 && arg.IndexOfAny([' ', '\t', '\n', '\v', '"']) < 0) return arg;
         var quoted = new StringBuilder("\"");

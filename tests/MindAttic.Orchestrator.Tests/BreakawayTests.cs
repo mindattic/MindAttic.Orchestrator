@@ -92,6 +92,43 @@ public sealed class BreakawayTests
     }
 
     [Test]
+    public void Off_Windows_an_argument_is_quoted_as_sh_reads_it()
+    {
+        Assert.That(Breakaway.PosixQuote("plain"), Is.EqualTo("plain"));
+        Assert.That(Breakaway.PosixQuote("/opt/mind-attic/TermHost.dll"), Is.EqualTo("/opt/mind-attic/TermHost.dll"));
+        Assert.That(Breakaway.PosixQuote("--key=a,b:c@d%e+f"), Is.EqualTo("--key=a,b:c@d%e+f"));
+        Assert.That(Breakaway.PosixQuote(""), Is.EqualTo("''"));
+        Assert.That(Breakaway.PosixQuote("a b"), Is.EqualTo("'a b'"));
+        Assert.That(Breakaway.PosixQuote("it's"), Is.EqualTo(@"'it'\''s'"));
+        Assert.That(Breakaway.PosixQuote("$HOME `x` \"q\" \\ *;&|"), Is.EqualTo("'$HOME `x` \"q\" \\ *;&|'"));
+        Assert.That(Breakaway.PosixQuote("~/x"), Is.EqualTo("'~/x'"));
+    }
+
+    [Test]
+    public void Off_Windows_a_start_info_becomes_a_command_line_for_sh()
+    {
+        var psi = new ProcessStartInfo("/Applications/Mind Attic/TermHost") { UseShellExecute = false };
+        psi.ArgumentList.Add("--start");
+        psi.ArgumentList.Add("My Repo");
+        psi.ArgumentList.Add("it's");
+        Assert.That(Breakaway.CommandLine(psi, posix: true), Is.EqualTo(@"'/Applications/Mind Attic/TermHost' --start 'My Repo' 'it'\''s'"));
+        Assert.That(Breakaway.CommandLine("/usr/bin/dotnet", ["TermHost.dll", "--pipe", "a b"], posix: true),
+            Is.EqualTo("/usr/bin/dotnet TermHost.dll --pipe 'a b'"));
+
+        Assert.That(Breakaway.CommandLine(new ProcessStartInfo("/usr/bin/env", "-i sh") { UseShellExecute = false }, posix: true), Is.EqualTo("/usr/bin/env -i sh"));
+        Assert.That(Breakaway.CommandLine(new ProcessStartInfo("/opt/my app") { UseShellExecute = false }, posix: true), Is.EqualTo("'/opt/my app'"));
+    }
+
+    [Test]
+    public void On_Windows_the_explicit_quoting_matches_the_default()
+    {
+        var psi = new ProcessStartInfo(@"C:\Apps\Mind Attic\Dashboard.exe") { UseShellExecute = false };
+        psi.ArgumentList.Add("My Repo");
+        Assert.That(Breakaway.CommandLine(psi, posix: false), Is.EqualTo(Breakaway.CommandLine(psi)));
+        Assert.That(Breakaway.WindowsQuote("a b"), Is.EqualTo(Breakaway.Quote("a b")));
+    }
+
+    [Test]
     public void A_shell_start_or_redirected_streams_are_refused_before_anything_starts()
     {
         Assert.Throws<NotSupportedException>(() => Breakaway.Start(new ProcessStartInfo("notepad.exe") { UseShellExecute = true })); // window-hygiene: safe, refused before anything starts
