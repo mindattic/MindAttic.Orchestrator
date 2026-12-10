@@ -23,6 +23,12 @@ internal static class MemberHost
     public static bool GrantPeer(SecurityIdentifier peer, out string? why)
     {
         why = null;
+        // A process DACL is Windows' own; hub members are Windows accounts (M.ORCH-T4646).
+        if (!OperatingSystem.IsWindows())
+        {
+            why = "a process DACL exists only on Windows";
+            return false;
+        }
         try
         {
             var self = GetCurrentProcess();

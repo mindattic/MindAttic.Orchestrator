@@ -32,6 +32,8 @@ public static class DashboardPresence
         }
         catch (UnauthorizedAccessException) { return true; }
         catch (Exception ex) when (ex is IOException or WaitHandleCannotBeOpenedException or ArgumentException) { }
+        // Named events are Windows' own (M.ORCH-T4646): elsewhere the mutex alone says it.
+        if (!OperatingSystem.IsWindows()) return false;
         try
         {
             if (!EventWaitHandle.TryOpenExisting(SingleInstance.ShowEvent(name), out var show)) return false;
@@ -63,6 +65,7 @@ public static class DashboardPresence
         {
             if (!Mutex.TryOpenExisting(SingleInstance.MutexName(name), out var mutex)) return false;
             mutex.Dispose();
+            if (!OperatingSystem.IsWindows()) return true; // no named events elsewhere (M.ORCH-T4646): the mutex alone says it
             if (!EventWaitHandle.TryOpenExisting(SingleInstance.ShowEvent(name), out var show)) return false;
             show.Dispose();
             return true;
@@ -271,6 +274,8 @@ public sealed class FallbackViewers
     /// whether it was cancelled. The processes are looked up again only once one has gone.</summary>
     private bool WaitForDashboardExit(CancellationToken cancel)
     {
+        // A process handle is a wait handle only on Windows (M.ORCH-T4646): elsewhere look again every pass.
+        if (!OperatingSystem.IsWindows()) return cancel.WaitHandle.WaitOne(Every);
         if (dashboards.Count == 0 || dashboards.Any(Exited)) FindDashboards();
         var handles = new List<WaitHandle> { cancel.WaitHandle };
         foreach (var p in dashboards.Take(63))

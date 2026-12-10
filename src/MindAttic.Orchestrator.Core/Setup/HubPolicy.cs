@@ -26,6 +26,8 @@ public sealed class LocalWindowsAccounts : IWindowsAccounts
     /// <summary>True when <paramref name="account"/> (<c>DOMAIN\name</c>, <c>.\name</c> or a bare name) resolves to a SID on this machine.</summary>
     public bool Exists(string account)
     {
+        // Hub members are Windows accounts (M.ORCH-T4646): elsewhere none resolves.
+        if (!OperatingSystem.IsWindows()) return false;
         try
         {
             var name = account.Trim();

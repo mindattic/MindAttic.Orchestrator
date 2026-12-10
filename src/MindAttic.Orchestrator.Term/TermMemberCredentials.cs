@@ -52,6 +52,8 @@ public sealed class CredentialManagerMemberCredentials : IMemberCredentials
     /// <inheritdoc/>
     public bool Has(string account)
     {
+        // Credential Manager is Windows' own; hub members are Windows accounts (M.ORCH-T4646).
+        if (!OperatingSystem.IsWindows()) return false;
         if (!CredReadW(TargetOf(account), CRED_TYPE_GENERIC, 0, out var credential)) return false;
         Wipe(credential);
         CredFree(credential);
@@ -61,6 +63,7 @@ public sealed class CredentialManagerMemberCredentials : IMemberCredentials
     /// <inheritdoc/>
     public void Save(string account, ReadOnlySpan<char> password)
     {
+        if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("Credential Manager exists only on Windows.");
         if (password.IsEmpty) throw new InvalidOperationException("An empty password isn't stored.");
         if (password.Length > MaxPasswordChars) throw new InvalidOperationException($"A password is at most {MaxPasswordChars} characters here.");
         var bytes = password.Length * 2;
@@ -92,6 +95,7 @@ public sealed class CredentialManagerMemberCredentials : IMemberCredentials
     /// <inheritdoc/>
     public bool Forget(string account)
     {
+        if (!OperatingSystem.IsWindows()) return false;
         if (CredDeleteW(TargetOf(account), CRED_TYPE_GENERIC, 0)) return true;
         var error = Marshal.GetLastWin32Error();
         return error == ERROR_NOT_FOUND ? false : throw new InvalidOperationException($"Credential Manager refused it: {new Win32Exception(error).Message}");
@@ -100,6 +104,7 @@ public sealed class CredentialManagerMemberCredentials : IMemberCredentials
     /// <inheritdoc/>
     public T Use<T>(string account, Func<IntPtr, T> use)
     {
+        if (!OperatingSystem.IsWindows()) throw new KeyNotFoundException($"No password is stored for {account.Trim()}: Credential Manager exists only on Windows.");
         if (!CredReadW(TargetOf(account), CRED_TYPE_GENERIC, 0, out var credential))
             throw new KeyNotFoundException($"No password is stored for {account.Trim()}.");
         IntPtr copy = IntPtr.Zero;

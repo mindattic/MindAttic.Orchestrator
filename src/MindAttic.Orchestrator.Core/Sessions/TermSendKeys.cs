@@ -112,7 +112,8 @@ public static partial class TermSendKeys
     /// <paramref name="replay"/> tries one that didn't through the clipboard and Alt+V.</summary>
     public static Task SendAsync(string sessionId, string text, IReadOnlyList<string?> imagePaths, TimeSpan chipTimeout, bool replay) =>
         SendAsync(ct => ConnectPipeAsync(TermProtocol.PipeName(sessionId), ct), text,
-            new ImageSend(imagePaths, chipTimeout, replay ? SetClipboardImageAsync : null));
+            // The clipboard image goes through Windows PowerShell's WinForms (M.ORCH-T4646): elsewhere the path stays as text.
+            new ImageSend(imagePaths, chipTimeout, replay && OperatingSystem.IsWindows() ? SetClipboardImageAsync : null));
 
     /// <summary>The images of one send: their cache files in order (null for one that's missing), how long each chip may take, and
     /// what puts an image file on the clipboard (null: no Alt+V fallback).</summary>

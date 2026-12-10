@@ -52,6 +52,8 @@ internal sealed class LogonRunAs : IRunAs
 
     public RunAsResult Start(string account, IMemberCredentials credentials, string application, string commandLine, string workingDirectory)
     {
+        // Hub members are Windows accounts, and the Secondary Logon service is Windows' own (M.ORCH-T4646).
+        if (!OperatingSystem.IsWindows()) return RunAsResult.Fail("Starting a member's host under their own account needs Windows.");
         var (domain, user) = Split(account);
         try
         {
@@ -109,7 +111,7 @@ internal sealed class LogonRunAs : IRunAs
     private static extern bool CloseHandle(IntPtr handle);
 
     /// <summary>Ends the process <paramref name="handle"/> is on; false when Windows refuses.</summary>
-    internal static bool Terminate(SafeProcessHandle handle) => !handle.IsInvalid && !handle.IsClosed && TerminateProcess(handle, 1);
+    internal static bool Terminate(SafeProcessHandle handle) => OperatingSystem.IsWindows() && !handle.IsInvalid && !handle.IsClosed && TerminateProcess(handle, 1);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

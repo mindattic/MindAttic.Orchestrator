@@ -246,10 +246,14 @@ public sealed class SessionControl(OrchestratorOptions options)
         return await SendAsync(pipeName, "", submit: true, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opens <paramref name="directory"/> in Explorer; nothing when it doesn't exist.</summary>
+    /// <summary>Opens <paramref name="directory"/> in Explorer (elsewhere the desktop's file manager, through <c>open</c> or
+    /// <c>xdg-open</c>, M.ORCH-T4646); nothing when it doesn't exist.</summary>
     public static void OpenFolder(string directory)
     {
-        if (Directory.Exists(directory))
+        if (!Directory.Exists(directory)) return;
+        if (OperatingSystem.IsWindows())
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = false })?.Dispose();
+        else
+            Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true })?.Dispose();
     }
 }

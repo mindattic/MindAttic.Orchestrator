@@ -49,7 +49,7 @@ public sealed record OrchestratorOptions
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "MindAttic.Orchestrator", "transcripts.cache.json");
 
     /// <summary>The deployed Tickets Desktop (see MindAttic.Tickets/run.ps1), where a ticket id the dashboard lists opens (M.ORCH-T500).</summary>
-    public string TicketsDesktopExe { get; init; } = Term.SetupConfig.Current.ReleaseExe("MindAttic.Tickets", "MindAttic.Tickets.Desktop.exe");
+    public string TicketsDesktopExe { get; init; } = Term.SetupConfig.Current.ReleaseExe("MindAttic.Tickets", Platform.Paths.PlatformPaths.Current.ExeName("MindAttic.Tickets.Desktop"));
 
     /// <summary>A transcript written this recently means the agent is mid-turn.</summary>
     public TimeSpan WorkingWindow { get; init; } = TimeSpan.FromMinutes(2);

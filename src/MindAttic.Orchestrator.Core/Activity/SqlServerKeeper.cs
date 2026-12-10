@@ -63,6 +63,8 @@ public sealed class SqlServerKeeper
 
     private static string? ReadStateFromSc()
     {
+        // sc.exe and the Windows service are Windows' own; elsewhere SQL Server is a container or remote (M.ORCH-T4646).
+        if (!OperatingSystem.IsWindows()) return null;
         string text;
         try { text = Sc($"query {ServiceName}"); }
         catch (InvalidOperationException) { return null; } // 1060: no such service here

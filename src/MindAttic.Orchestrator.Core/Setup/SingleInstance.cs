@@ -36,7 +36,8 @@ public sealed partial class SingleInstance : IDisposable
     {
         this.mutex = mutex;
         owner = Thread.CurrentThread;
-        show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent(name));
+        // Named events are Windows' own (M.ORCH-T4646): elsewhere a later launch comes through the hand-off pipe alone.
+        show = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent(name)) : new EventWaitHandle(false, EventResetMode.AutoReset);
         // Listening from the start: a hand-off that arrives while the window is still opening waits for OnShowRequested.
         _ = ListenAsync(PipeName(name), stop.Token);
     }
@@ -115,6 +116,7 @@ public sealed partial class SingleInstance : IDisposable
     /// running, or it couldn't be reached.</summary>
     public static bool TryHandOff(string name, IReadOnlyList<string> args)
     {
+        if (!OperatingSystem.IsWindows()) return args.Count > 0 && TrySend(name, args);
         if (args.Count == 0 || !EventWaitHandle.TryOpenExisting(ShowEvent(name), out var show)) return false;
         using (show) return TrySend(name, args);
     }
@@ -124,13 +126,15 @@ public sealed partial class SingleInstance : IDisposable
     /// session 0, asking the dashboard to capture itself).</summary>
     public static bool TryHandOff(string name, IReadOnlyList<string> args, int sessionId)
     {
-        if (sessionId == CurrentSessionId()) return TryHandOff(name, args);
+        if (!OperatingSystem.IsWindows() || sessionId == CurrentSessionId()) return TryHandOff(name, args);
         if (args.Count == 0 || !EventWaitHandle.TryOpenExisting(InSession(ShowEvent(name), sessionId), out var show)) return false;
         using (show) return TrySend(PipeName(name, sessionId), args, pipeNamed: true);
     }
 
     private static bool SignalShow(string name, IReadOnlyList<string> args)
     {
+        // An empty hand-off is a plain "come forward" (Deliver runs the handler with no arguments).
+        if (!OperatingSystem.IsWindows()) return TrySend(name, args);
         if (!EventWaitHandle.TryOpenExisting(ShowEvent(name), out var show)) return false;
         // This launch has the foreground right (the user just started it); hand it on so the running dashboard can take it.
         if (OperatingSystem.IsWindows()) AllowSetForegroundWindow(AsfwAny);
