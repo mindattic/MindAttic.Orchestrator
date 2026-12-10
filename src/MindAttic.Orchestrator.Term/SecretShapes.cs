@@ -75,6 +75,21 @@ public static class SecretShapes
         catch (RegexMatchTimeoutException) { return ActivityMask; }
     }
 
+    /// <summary>The log shapes (M.ORCH-T3716): <see cref="Assigned"/> then the tokens, without <see cref="LongRun"/>, so the ids,
+    /// hashes and paths a log line is read for stay readable.</summary>
+    public static string LogPattern { get; } = string.Join("|", new[] { Assigned }.Concat(Tokens));
+
+    private static readonly Regex LogShapes = new(LogPattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(200));
+
+    /// <summary><paramref name="text"/> with every log shape replaced by <see cref="ActivityMask"/> (a name before an assigned value
+    /// is kept: <c>token=***</c>). On a regex timeout the whole text is masked rather than risk one.</summary>
+    public static string MaskLog(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        try { return LogShapes.Replace(text, m => m.Groups[1].Value + ActivityMask); }
+        catch (RegexMatchTimeoutException) { return ActivityMask; }
+    }
+
     /// <summary><paramref name="value"/> as a Python string literal (double-quoted, backslashes and quotes escaped), for pasting
     /// a pattern into a generated hook script.</summary>
     public static string PythonLiteral(string value)

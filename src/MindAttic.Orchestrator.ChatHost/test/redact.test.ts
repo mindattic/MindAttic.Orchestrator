@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { redact, redactValue } from "../src/redact.js";
 
 describe("redact", () => {
@@ -34,5 +35,20 @@ describe("redact", () => {
   it("redacts every string inside a value", () => {
     const value = redactValue({ a: ["token=abcdefghijklmnopqrstuv"], n: 3, e: new Error("ghp_" + "c".repeat(36)) });
     expect(value).toMatchObject({ a: ["token=***"], n: 3, e: { message: "***" } });
+  });
+});
+
+// M.ORCH-T3716: the shared corpus OrchestratorLog's test reads too; ChatHost's sink writes only what redact returns.
+interface CorpusCase { name: string; prefix: string; unit: string; count: number; line: string }
+const corpus = (
+  JSON.parse(readFileSync(new URL("../../../tests/redaction-corpus.json", import.meta.url), "utf8")) as { cases: CorpusCase[] }
+).cases;
+
+describe("the redaction corpus", () => {
+  it.each(corpus.map((c) => [c.name, c] as const))("keeps %s out of the log", (_name, c) => {
+    const secret = c.prefix + c.unit.repeat(c.count);
+    const line = c.line.replace("{secret}", secret);
+    expect(redact(line)).not.toContain(secret);
+    expect(JSON.stringify(redactValue({ line, list: [line], error: new Error(line) }))).not.toContain(secret);
   });
 });

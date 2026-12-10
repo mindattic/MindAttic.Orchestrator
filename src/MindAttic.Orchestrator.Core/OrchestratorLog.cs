@@ -51,8 +51,11 @@ public static class OrchestratorLog
         try
         {
             migrate();
+            // M.ORCH-T3716: every entry passes RedactingLogSink before the sink, so no secret reaches the database.
+            var inner = sink(new LoggerConfiguration().MinimumLevel.Information()).CreateLogger();
             // Fully qualified: inside MindAttic.Orchestrator, a bare "Log" means the MindAttic.Log namespace.
-            Serilog.Log.Logger = sink(new LoggerConfiguration().MinimumLevel.Information().Enrich.WithProperty("Component", component)).CreateLogger();
+            Serilog.Log.Logger = new LoggerConfiguration().MinimumLevel.Information().Enrich.WithProperty("Component", component)
+                .WriteTo.Sink(new RedactingLogSink(inner)).CreateLogger();
             return Available = true;
         }
         catch (Exception ex) when (CantLog(ex))

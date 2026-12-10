@@ -1,0 +1,20 @@
+{
+  "about": "M.ORCH-T3716: the shared redaction corpus. Each case's secret is prefix + unit repeated count times (built at test time, so no secret-shaped string sits in the repo); its line is what gets logged, with {secret} replaced. None of these is a real credential. Every sink's test asserts the built secret never comes out.",
+  "cases": [
+    { "name": "Anthropic key in prose", "prefix": "sk-ant-api03-", "unit": "Ab3x", "count": 8, "line": "Calling the API with {secret} now" },
+    { "name": "OpenAI project key", "prefix": "sk-proj-", "unit": "Q7wE", "count": 8, "line": "OPENAI key {secret}" },
+    { "name": "GitHub token", "prefix": "ghp_", "unit": "R2dK", "count": 9, "line": "git push https://{secret}@github.com/x/y.git" },
+    { "name": "GitHub fine-grained token", "prefix": "github_pat_", "unit": "K9m_", "count": 12, "line": "using {secret}" },
+    { "name": "AWS access key id", "prefix": "AKIA", "unit": "Q7W3", "count": 4, "line": "aws id {secret} in env" },
+    { "name": "JWT", "prefix": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.", "unit": "c2ln", "count": 5, "line": "id_token {secret}" },
+    { "name": "Slack token", "prefix": "xoxb-", "unit": "7a2-", "count": 4, "line": "slack {secret} posted" },
+    { "name": "Google API key", "prefix": "AIza", "unit": "Sy7b", "count": 9, "line": "maps key {secret}" },
+    { "name": "Stripe key", "prefix": "sk_live_", "unit": "Ab9", "count": 7, "line": "charge with {secret}" },
+    { "name": "Bearer header", "prefix": "", "unit": "aZ3.k", "count": 5, "line": "Authorization: Bearer {secret}" },
+    { "name": "Password assignment", "prefix": "", "unit": "Hu7pQ", "count": 4, "line": "password: {secret}" },
+    { "name": "OAuth client secret in JSON", "prefix": "GOCSPX-", "unit": "Lm4n", "count": 6, "line": "{\"client_secret\": \"{secret}\"}" },
+    { "name": "OAuth refresh token in a query", "prefix": "", "unit": "Rt8w", "count": 6, "line": "POST https://auth.example/cb?grant_type=refresh&refresh_token={secret}" },
+    { "name": "OAuth access token in JSON", "prefix": "", "unit": "Ac5Tz", "count": 5, "line": "{\"access_token\":\"{secret}\",\"expires_in\":3600}" },
+    { "name": "API key env assignment", "prefix": "", "unit": "Ke6yV", "count": 4, "line": "set ANTHROPIC_API_KEY={secret}" }
+  ]
+}
