@@ -16,9 +16,6 @@ export interface SavedSession {
 /** The storage key of this machine's saved session. */
 export const SESSION_KEY = "orch.session";
 
-/** Why the last run's tabs aren't offered back after a crash and a saved state isn't resumed at start yet (M.ORCH-T4085). */
-export const SESSION_RESTORE_TIP = "Reopening the last run's tabs at start waits on Core (M.ORCH-T4085)";
-
 /** The saved session read back, or undefined when there is none or it isn't one. */
 export function parseSession(text: string | null): SavedSession | undefined {
   if (!text) return undefined;

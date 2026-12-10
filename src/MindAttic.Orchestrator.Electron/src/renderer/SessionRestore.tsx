@@ -1,4 +1,3 @@
-import { toast } from "@mindattic/electron-react";
 import { currentLocation, formatLocation, navigateTo } from "@mindattic/electron-shell";
 import { useEffect, useRef } from "react";
 import { host } from "./host";
@@ -7,26 +6,20 @@ import {
   isStartPage,
   parseSession,
   SESSION_KEY,
-  SESSION_RESTORE_TIP,
   sessionOf,
   shownPath,
   startPath,
   type SavedSession,
 } from "./restore";
 
-/** Set while a run is open, cleared when it closes: still set at start means the last run didn't close. */
-const OPEN_KEY = "orch.session.open";
-
 interface Start {
   /** This is the main window (it started on no route of its own); only it saves the session. */
   readonly main: boolean;
   /** The saved page it went to, checked again once the tabs slice is in. */
   readonly restored?: SavedSession;
-  /** The last run didn't close. */
-  readonly unclean: boolean;
 }
 
-let start: Start = { main: false, unclean: false };
+let start: Start = { main: false };
 
 function read(key: string): string | null {
   try {
@@ -53,18 +46,14 @@ export function beginSessionRestore() {
   const saved = parseSession(read(SESSION_KEY));
   const path = startPath(saved, hash);
   if (path) navigateTo(path, { replace: true });
-  start = { main, unclean: read(OPEN_KEY) === "true", ...(path && saved ? { restored: saved } : {}) };
-  write(OPEN_KEY, "true");
-  globalThis.addEventListener("beforeunload", () => {
-    write(OPEN_KEY, undefined);
-  });
+  start = { main, ...(path && saved ? { restored: saved } : {}) };
 }
 
 /**
  * Keeps the main window's page saved on this machine as it changes, and once the tabs slice is in moves a restored CLI page
  * whose CLI is gone to its login's page. A window still on its start page once the sessions and tabs slices are in opens
- * on the tab the host kept as on screen (M.ORCH-T4349); a page it was asked for stands. After a run that didn't close, says
- * why its tabs aren't offered back yet.
+ * on the tab the host kept as on screen (M.ORCH-T4349); a page it was asked for stands. The
+ * tabs of a run that didn't close are reopened by UiHost itself at start (M.ORCH-T4085), so nothing here offers them.
  */
 export function SessionRestore() {
   const tabs = host.useHostState("tabs");
@@ -75,7 +64,6 @@ export function SessionRestore() {
 
   useEffect(() => {
     if (!start.main) return;
-    if (start.unclean) toast({ kind: "info", message: SESSION_RESTORE_TIP });
     const save = () => {
       const session = sessionOf(formatLocation(currentLocation()), tabsRef.current);
       if (session) write(SESSION_KEY, JSON.stringify(session));
