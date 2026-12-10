@@ -94,6 +94,39 @@ export function shownStart(
   return to ? { done: true, to } : { done: false };
 }
 
+/**
+ * The page UiHost keeps as this machine's (the sessions slice's `page`, M.ORCH-T4668) read back, or undefined when there is
+ * none (an older UiHost, or none reported yet) or its path isn't a route.
+ */
+export function sharedPage(
+  page: { readonly path?: unknown; readonly login?: unknown } | undefined,
+): SavedSession | undefined {
+  if (typeof page?.path !== "string" || !parseRoute(page.path)) return undefined;
+  return typeof page.login === "string" && page.login ? { path: page.path, login: page.login } : { path: page.path };
+}
+
+/**
+ * Where the main window goes at start for this machine's shared page (M.ORCH-T4669), so every frontend on one UiHost opens on
+ * the same page. Like shownStart it acts only while the window is still on its start page or the page its own storage gave
+ * it; a CLI page waits until its tab is open, going meanwhile to the shown tab once that one is. With no shared page it is
+ * shownStart.
+ */
+export function pageStart(
+  here: string,
+  restored: string | undefined,
+  page: SavedSession | undefined,
+  shown: string | null | undefined,
+  tabs: TabsSlice,
+): { readonly done: boolean; readonly to?: string } {
+  if (!page) return shownStart(here, restored, shown, tabs);
+  if (!isStartPage(here) && (restored === undefined || pageKey(here) !== pageKey(restored))) return { done: true };
+  const route = parseRoute(page.path);
+  if (route?.kind === "cli" && !tabs.logins.some((entry) => entry.tabs.some((tab) => tab.id === route.tabId))) {
+    return shownStart(here, restored, shown, tabs);
+  }
+  return pageKey(here) === pageKey(page.path) ? { done: true } : { done: true, to: page.path };
+}
+
 /** The page of the tab the host kept as on screen (the sessions slice's `shown`, M.ORCH-T4349); undefined once it is closed. */
 export function shownPath(shown: string | null | undefined, tabs: TabsSlice): string | undefined {
   if (!shown || !tabs.logins.some((entry) => entry.tabs.some((tab) => tab.id === shown))) return undefined;

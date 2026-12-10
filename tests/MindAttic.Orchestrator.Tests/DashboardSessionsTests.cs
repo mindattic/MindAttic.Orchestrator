@@ -117,6 +117,26 @@ public sealed class DashboardSessionsTests
     }
 
     [Test]
+    public void The_main_windows_page_is_kept_once_and_a_blank_one_is_ignored()
+    {
+        var model = new SessionsModel();
+        var changes = 0;
+        model.PageChanged += () => changes++;
+
+        model.KeepPage(new SessionPage("/code/cli/abc", " "));
+        model.KeepPage(new SessionPage("/code/cli/abc"));
+        model.KeepPage(new SessionPage(" ", "ann@x"));
+        model.KeepPage(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Page, Is.EqualTo(new SessionPage("/code/cli/abc")), "a blank login is none");
+            Assert.That(model.Slice().Page, Is.EqualTo(model.Page));
+            Assert.That(changes, Is.EqualTo(1), "the same page again, or a blank one, changes nothing");
+        });
+    }
+
+    [Test]
     public void The_modes_quick_save_wound_down_are_kept_until_allocate_is_on_again()
     {
         var model = new SessionsModel();

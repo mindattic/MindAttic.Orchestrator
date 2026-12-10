@@ -130,6 +130,29 @@ public sealed class UiHostContractTests
         });
     }
 
+    [Test]
+    public async Task The_main_windows_page_round_trips_over_ui_into_the_sessions_slice()
+    {
+        await using var host = await UiHostTestHost.StartAsync(temps);
+        using var socket = await UiHostTestHost.HelloAsync(host);
+
+        await ElectronTestHost.SendAsync(socket, $$$"""{"jsonrpc":"2.0","id":3,"method":"{{{OrchestratorMethodNames.CmdSessionsPage}}}","params":{"path":"/code/cli/abc","login":"ann@x"}}""");
+        var reply = await UiHostTestHost.ReceiveAsync(socket, frame => (int?)frame["id"] == 3);
+        Assert.That((bool?)reply["result"], Is.True, reply.ToJsonString());
+
+        await ElectronTestHost.SendAsync(socket, """{"jsonrpc":"2.0","id":4,"method":"state.subscribe","params":{"paths":["sessions"]}}""");
+        var snapshot = await UiHostTestHost.ReceiveAsync(socket, frame => (string?)frame["method"] == "state.snapshot");
+        var value = snapshot["params"]!["value"]!;
+        var slice = value.Deserialize<SessionsSlice>(HostJson.Options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((string?)snapshot["params"]!["path"], Is.EqualTo(OrchestratorStatePaths.Sessions));
+            Assert.That(slice?.Page, Is.EqualTo(new SessionPage("/code/cli/abc", "ann@x")));
+            Assert.That(value.AsObject().Select(p => p.Key), Is.EquivalentTo(new[] { "saving", "loading", "shown", "chosen", "page" }));
+        });
+    }
+
     [TearDown]
     public void TearDown() => temps.DeleteAll();
 }

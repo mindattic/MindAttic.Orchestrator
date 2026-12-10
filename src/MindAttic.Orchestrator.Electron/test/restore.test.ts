@@ -1,7 +1,15 @@
 // The page and selected CLI restored at start on this machine (M.ORCH-T3752). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cliFallback, parseSession, sessionOf, shownStart, startPath } from "../src/renderer/restore.ts";
+import {
+  cliFallback,
+  pageStart,
+  parseSession,
+  sessionOf,
+  sharedPage,
+  shownStart,
+  startPath,
+} from "../src/renderer/restore.ts";
 import type { TabEntry, TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
 
 const tab = (id: string): TabEntry => ({
@@ -65,4 +73,37 @@ void test("the shown tab wins over the start page and the restored page, waiting
   assert.deepEqual(shownStart("/", undefined, null, open), { done: false });
   assert.deepEqual(shownStart("/tickets", "/flow", "abc", open), { done: true });
   assert.deepEqual(shownStart("/flow", undefined, "abc", open), { done: true });
+});
+
+void test("UiHost's kept page reads back only when it is a route; an older UiHost's missing page is none", () => {
+  assert.deepEqual(sharedPage({ path: "/code/cli/abc", login: "ann@x" }), { path: "/code/cli/abc", login: "ann@x" });
+  assert.deepEqual(sharedPage({ path: "/tickets", login: "" }), { path: "/tickets" });
+  assert.equal(sharedPage({ path: "/nowhere/at/all" }), undefined);
+  assert.equal(sharedPage({ login: "ann@x" }), undefined);
+  assert.equal(sharedPage(undefined), undefined);
+});
+
+void test("the shared page wins over the start and restored pages; a CLI page waits for its tab; any other page stands", () => {
+  const open = tabs({ "ann@x": ["abc", "def"] });
+  assert.deepEqual(pageStart("/", undefined, { path: "/flow" }, "abc", open), { done: true, to: "/flow" });
+  assert.deepEqual(pageStart("/code/cli/abc", "/code/cli/abc", { path: "/flow" }, null, open), {
+    done: true,
+    to: "/flow",
+  });
+  assert.deepEqual(pageStart("/flow", "/flow", { path: "/flow" }, "abc", open), { done: true });
+  assert.deepEqual(pageStart("/tickets", undefined, { path: "/flow" }, "abc", open), { done: true });
+  const cli = { path: "/code/cli/def", login: "ann@x" };
+  assert.deepEqual(pageStart("/", undefined, cli, "abc", open), { done: true, to: "/code/cli/def" });
+  assert.deepEqual(pageStart("/", undefined, cli, null, tabs({})), { done: false });
+  assert.deepEqual(pageStart("/", undefined, cli, "abc", tabs({ "ann@x": ["abc"] })), {
+    done: true,
+    to: "/code/cli/abc",
+  });
+});
+
+void test("with no shared page (an older UiHost, or none kept yet) the start decision is the shown tab's, as before", () => {
+  const open = tabs({ "ann@x": ["abc"] });
+  assert.deepEqual(pageStart("/flow", "/flow", undefined, "abc", open), shownStart("/flow", "/flow", "abc", open));
+  assert.deepEqual(pageStart("/", undefined, undefined, null, open), { done: false });
+  assert.deepEqual(pageStart("/tickets", "/flow", undefined, "abc", open), { done: true });
 });
