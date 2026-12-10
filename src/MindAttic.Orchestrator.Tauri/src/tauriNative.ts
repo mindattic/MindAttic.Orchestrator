@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { AppBuild } from "../../MindAttic.Orchestrator.Electron/src/shared/appBuild";
 import type {
   NativeCapabilities,
   OrchestratorNative,
@@ -26,6 +27,8 @@ export async function tauriNative(captureLost: (remaining: OrchestratorNative) =
     }),
     // M.ORCH-T4173: the tray's daemon line and tooltip follow hostStats.daemonRunning (src-tauri/src/tray.rs).
     trayDaemon: (daemonRunning) => invoke<void>("tray_daemon", { daemonRunning }),
+    // M.ORCH-T4621: the title bar and About show this build's own vN, stamped by scripts/version.mjs.
+    appBuild: () => invoke<AppBuild>("app_build"),
   };
   if (!can.timelapse) return calls;
   return {

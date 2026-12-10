@@ -110,6 +110,22 @@ pub fn native_capabilities() -> Value {
     json!({ "hostInstructions": on, "desktopPin": on, "timelapse": on, "adminShell": on })
 }
 
+/// This app's own vN and build for Dashboard > About, in the page's AppBuild shape (M.ORCH-T4621): `version` "v1191" from the
+/// package version version.mjs stamps as N.0.0 (left out at the config's 1.0.0), `build` from the profile.
+#[tauri::command]
+pub fn app_build(app: tauri::AppHandle) -> Value {
+    app_build_of(app.package_info().version.major, cfg!(debug_assertions))
+}
+
+fn app_build_of(major: u64, debug: bool) -> Value {
+    let build = if debug { "Debug" } else { "Release" };
+    if major > 1 {
+        json!({ "version": format!("v{major}"), "build": build })
+    } else {
+        json!({ "build": build })
+    }
+}
+
 /// The orchestrator:// link this start's command line holds, handed out once (M.ORCH-T4171), as Electron's
 /// takeDeepLink: the page routes it, and a later start's link reaches the page as the kit's second-instance event.
 #[tauri::command]

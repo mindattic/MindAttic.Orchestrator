@@ -56,6 +56,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             native::native_capabilities,
             native::launch_link,
+            native::app_build,
             tray::tray_daemon,
             native::carry_out,
             native::open_admin_shell,
