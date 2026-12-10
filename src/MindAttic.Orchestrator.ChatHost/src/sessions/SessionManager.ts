@@ -13,6 +13,7 @@ import type {
   ChatInfo,
   ChatLaunch,
   ChatPermissionRespondParams,
+  ChatQuestionRespondParams,
   ChatRenameParams,
   ChatReopenParams,
   ChatSearchFilesParams,
@@ -51,7 +52,7 @@ const defaultSearchLimit = 20;
 
 /**
  * ChatHost's open chats, by id: `chat.create`, `chat.send`, `chat.dequeue`, `chat.interrupt`, `chat.setMode`,
- * `chat.setModel`, `chat.models`, `chat.commands`, `chat.permission.respond`, `chat.list`, `chat.subscribe`,
+ * `chat.setModel`, `chat.models`, `chat.commands`, `chat.permission.respond`, `chat.question.respond`, `chat.list`, `chat.subscribe`,
  * `chat.unsubscribe`, `chat.history`, `chat.searchFiles`, `chat.rename`, `chat.reopen` and `chat.close`. A chat's events are written to
  * its transcript and sent while a client session is subscribed to it. The chats left open when ChatHost stopped come back with
  * `restore`, and start no claude.exe until a message or a control needs one; their next query resumes their Claude session.
@@ -205,6 +206,13 @@ export class SessionManager {
     }
   }
 
+  answer(params: ChatQuestionRespondParams): void {
+    const { chatId, requestId, answers, other } = params;
+    if (!this.#chat(chatId).answer(requestId, { answers, other })) {
+      throw new BridgeError("notFound", `No question request ${requestId} is waiting in chat ${chatId}.`);
+    }
+  }
+
   /** The files under the chat's cwd that match `query`, best first. */
   searchFiles(params: ChatSearchFilesParams): Promise<FileMatch[]> {
     return this.#files.search(this.#chat(params.chatId).info.cwd, params.query, params.limit ?? defaultSearchLimit);
@@ -217,7 +225,7 @@ export class SessionManager {
   /**
    * Subscribes the client session `sessionId` to a chat. Answers the events it already has from `fromSeq`: the ones
    * older than those held in memory from its transcript, then the rest from memory, taken in the same tick the
-   * subscription starts so live events follow with no gap or duplicate, and the permission requests still waiting.
+   * subscription starts so live events follow with no gap or duplicate, and the permission and question requests still waiting.
    */
   async subscribe(params: ChatSubscribeParams, sessionId: string): Promise<ChatSubscribed> {
     const { fromSeq } = params;
@@ -235,6 +243,7 @@ export class SessionManager {
       events: fromSeq === undefined ? [] : [...older, ...events.from(fromSeq)],
       nextSeq: events.nextSeq,
       permissions: chat.permissions,
+      questions: chat.questions,
     };
   }
 

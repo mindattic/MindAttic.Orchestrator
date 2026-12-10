@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { Options, Query, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
+import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
 import { ChatEventLog } from "../events/ChatEvent.js";
 import { Normalizer } from "../events/normalize.js";
 import type { Logger } from "../log.js";
-import type { ChatCommand, ChatEvent, ChatModel, ChatPermissionRequest } from "../protocol/chat-events.js";
+import type { ChatCommand, ChatEvent, ChatModel, ChatPermissionRequest, ChatQuestionRequest } from "../protocol/chat-events.js";
 import type { ChatInfo, ChatLaunch, ChatPermissionMode, ChatState } from "../protocol/chat-rpc.js";
 import { redact } from "../redact.js";
 import type { UserContent } from "./Attachments.js";
 import { HeldMessages, InputQueue } from "./InputQueue.js";
 import { Permissions, type PermissionAnswer } from "./Permissions.js";
+import { askUserQuestionTool, Questions, type QuestionAnswer } from "./Questions.js";
 
 /** What a chat needs of the SDK's Query: its messages, its controls, and ending its claude.exe. */
 export type ChatQuery = AsyncIterable<SDKMessage> &
@@ -82,6 +83,7 @@ export class ChatSession {
   readonly events: ChatEventLog;
   readonly #held = new HeldMessages<SDKUserMessage>();
   readonly #permissions: Permissions;
+  readonly #questions: Questions;
   #title: string;
   #model: string | undefined;
   #permissionMode: ChatPermissionMode | undefined;
@@ -95,6 +97,7 @@ export class ChatSession {
     this.#options = options;
     this.events = new ChatEventLog(options.chatId, options.onEvent, options.firstSeq);
     this.#permissions = new Permissions((body) => this.events.append(body));
+    this.#questions = new Questions((body) => this.events.append(body));
     this.#launch = options.launch;
     this.#sdkSessionId = options.sdkSessionId ?? null;
     this.#title = options.title;
@@ -117,7 +120,7 @@ export class ChatSession {
   }
 
   get #state(): ChatState {
-    if (this.#permissions.pending.length > 0) return "waiting";
+    if (this.#permissions.pending.length > 0 || this.#questions.pending.length > 0) return "waiting";
     return this.#turns > 0 ? "running" : "idle";
   }
 
@@ -167,12 +170,31 @@ export class ChatSession {
     return this.#permissions.respond(requestId, answer);
   }
 
+  /** The AskUserQuestion requests waiting for an answer, oldest first. */
+  get questions(): ChatQuestionRequest[] {
+    return this.#questions.pending;
+  }
+
+  /** Answers an AskUserQuestion request; false when it is not waiting. */
+  answer(requestId: string, answer: QuestionAnswer): boolean {
+    return this.#questions.respond(requestId, answer);
+  }
+
+  /** Claude Code's `canUseTool`: AskUserQuestion goes to the person as questions, every other tool as a permission request. */
+  readonly #canUseTool: CanUseTool = (toolName, input, options) =>
+    toolName === askUserQuestionTool ? this.#questions.ask(input, options) : this.#permissions.ask(toolName, input, options);
+
+  #denyAll(message: string): void {
+    this.#permissions.denyAll(message);
+    this.#questions.denyAll(message);
+  }
+
   /**
-   * Stops the running turn, denying the permission requests it waits on; it ends with its result as usual, and the next
+   * Stops the running turn, denying the permission and question requests it waits on; it ends with its result as usual, and the next
    * held message follows.
    */
   async interrupt(): Promise<void> {
-    this.#permissions.denyAll("The person interrupted the chat, so the tool was not run.");
+    this.#denyAll("The person interrupted the chat, so the tool was not run.");
     const current = await this.#current();
     await current?.run.query.interrupt();
   }
@@ -225,7 +247,7 @@ export class ChatSession {
     if (this.#closed) return;
     this.#closed = true;
     this.#launch = undefined;
-    this.#permissions.denyAll("The chat was closed, so the tool was not run.");
+    this.#denyAll("The chat was closed, so the tool was not run.");
     void this.#run?.then(
       (run) => {
         this.#end(run);
@@ -314,7 +336,7 @@ export class ChatSession {
       pathToClaudeCodeExecutable: launch.claudeExe,
       settingSources: sources.length > 0 ? sources : [...settingSources],
       includePartialMessages: true,
-      canUseTool: this.#permissions.ask,
+      canUseTool: this.#canUseTool,
     };
     if (model !== undefined) options.model = model;
     if (permissionMode !== undefined) {
@@ -393,7 +415,7 @@ export class ChatSession {
     } finally {
       this.#end(run);
       if (this.#run === starting) {
-        this.#permissions.denyAll("The chat's Claude session ended, so the tool was not run.");
+        this.#denyAll("The chat's Claude session ended, so the tool was not run.");
         this.#run = undefined;
         this.#turns = 0;
         if (failed) this.#resend(run.unstarted);

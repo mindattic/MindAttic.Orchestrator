@@ -5,7 +5,7 @@ import { z } from "zod";
 export const permissionModes = ["default", "acceptEdits", "bypassPermissions", "plan", "dontAsk", "auto"] as const;
 export type ChatPermissionMode = (typeof permissionModes)[number];
 
-/** idle: no turn running; running: a turn is running or queued; waiting: a tool is waiting for its permission answer. */
+/** idle: no turn running; running: a turn is running or queued; waiting: a tool or question is waiting for the person's answer. */
 export type ChatState = "idle" | "running" | "waiting";
 
 export const chatCreateParams = z.object({
@@ -103,6 +103,17 @@ export const chatPermissionRespondParams = z.object({
   updatedInput: z.record(z.string(), z.unknown()).optional(),
 });
 export type ChatPermissionRespondParams = z.infer<typeof chatPermissionRespondParams>;
+
+/** `chat.question.respond`: the person's answer to a `question.request`, by question text. */
+export const chatQuestionRespondParams = z.object({
+  chatId: z.string().min(1),
+  requestId: z.string().min(1),
+  /** Each question's chosen option label, or labels for a multi-select one. */
+  answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
+  /** The free text typed for a question instead of, or for a multi-select one besides, its options. */
+  other: z.record(z.string(), z.string()).optional(),
+});
+export type ChatQuestionRespondParams = z.infer<typeof chatQuestionRespondParams>;
 
 export const chatCloseParams = z.object({
   chatId: z.string().min(1),

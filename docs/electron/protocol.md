@@ -409,7 +409,9 @@ Built (registered in `main.ts`):
 - `chat.permission.respond { chatId, requestId, decision, message?, updatedInput? }` answers `{}` once a waiting
   `permission.request` is answered; `chat.respond` is the same method. `decision` is `allow`, `allowAlways` or `deny`.
   See Tool permissions.
-- `chat.subscribe { chatId, fromSeq? }` answers `{ events, nextSeq, permissions }`. See Events.
+- `chat.question.respond { chatId, requestId, answers, other? }` answers `{}` once a waiting `question.request` is
+  answered. See Questions.
+- `chat.subscribe { chatId, fromSeq? }` answers `{ events, nextSeq, permissions, questions }`. See Events.
 - `chat.unsubscribe { chatId }` answers `{}`. Unsubscribing from a chat the session is not subscribed to is not an error.
 - `chat.searchFiles { chatId, query, limit? }` answers `[{ path, score }]`, best first. See File search.
 - `chat.history { chatId, beforeSeq?, limit }` answers `{ events, hasMore }`: the newest `limit` (1 to 500) records of
@@ -428,9 +430,10 @@ Errors a chat method gives (section 3):
   get the launch environment.
 - 1002 NotFound: `No chat <id> is open.` for any method naming a chat ChatHost does not hold; for `chat.history`,
   `No chat <id> is known.` for one neither open nor in the chats index; for `chat.dequeue`, a message not held; for
-  `chat.permission.respond`, a request not waiting (never was, or already answered or denied).
+  `chat.permission.respond` or `chat.question.respond`, a request not waiting (never was, or already answered or denied).
 - 1004 Refused: an attachment was refused (see Attachments), `chat.setMode` to `bypassPermissions` while a turn runs, or
-  `allowAlways` for a request whose `allowAlways` is false.
+  `allowAlways` for a request whose `allowAlways` is false, or a `chat.question.respond` that leaves a question
+  unanswered, picks more than one option of a single-select question, or names a question or option the request lacks.
   `message` is shown to the person as is.
 
 ### Tool permissions
@@ -452,6 +455,19 @@ A request is never allowed but by an answer. One still waiting when the person i
 its query ends or Claude Code cancels the call is denied, with a message saying which. Every request that ends sends
 `permission.resolved { requestId, decision }` so each page drops its prompt. Waiting requests live in memory only; a
 page that reloads gets them from `chat.subscribe`'s `permissions`, oldest first, whatever its `fromSeq`.
+
+### Questions
+
+When Claude uses AskUserQuestion, `canUseTool` sends `question.request { requestId, toolUseId, questions: [{ question,
+header, multiSelect, options: [{ label, description }] }] }` instead of a `permission.request` and holds the call until
+`chat.question.respond { chatId, requestId, answers, other? }` answers it (M.ORCH-T3656); the chat is `waiting` while
+any request is. `answers` gives each question's chosen label, or labels for a multi-select one, by question text;
+`other` gives the free text typed for a question. Every question needs an answer. A single-select question's free
+text replaces its option; a multi-select one's follows its labels. ChatHost joins each question's answer with ", ", as
+Claude Code does, and runs the tool with them as its input's `answers`. A request still waiting when the chat is
+interrupted or closed, its query ends or the call is cancelled is denied. Every request that ends sends
+`question.resolved { requestId, answers }`, `answers` null when it was denied. A page that reloads gets the waiting
+ones from `chat.subscribe`'s `questions`, oldest first.
 
 ### Events
 
@@ -482,6 +498,7 @@ belongs to; null is the chat's own reply.
   held, dropped by `chat.dequeue` or sent to Claude.
 - `permission.request { requestId, toolUseId, toolName, input, suggestions, title, description, allowAlways }` and
   `permission.resolved { requestId, decision }`: see Tool permissions.
+- `question.request { requestId, toolUseId, questions }` and `question.resolved { requestId, answers }`: see Questions.
 
 Delivery:
 

@@ -14,6 +14,7 @@ import {
   chatHistoryParams,
   chatIdParams,
   chatPermissionRespondParams,
+  chatQuestionRespondParams,
   chatRenameParams,
   chatReopenParams,
   chatSearchFilesParams,
@@ -104,6 +105,10 @@ for (const name of ["chat.permission.respond", "chat.respond"]) {
     return {};
   });
 }
+host.mapMethod("chat.question.respond", (params) => {
+  chats.answer(parse(chatQuestionRespondParams, params));
+  return {};
+});
 host.mapMethod("chat.list", () => chats.list());
 host.mapMethod("chat.subscribe", (params, { sessionId }) => chats.subscribe(parse(chatSubscribeParams, params), sessionId));
 host.mapMethod("chat.unsubscribe", (params, { sessionId }) => {
