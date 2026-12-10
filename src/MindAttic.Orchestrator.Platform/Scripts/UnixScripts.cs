@@ -107,6 +107,12 @@ public sealed class UnixScripts : IGeneratedScripts
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
+    public string UnsetEnv(IReadOnlyCollection<string> names) => $"unset {string.Join(' ', names)}; ";
+
+    /// <summary>None: <c>sh</c> can't reach the Keychain's or Secret Service's seal, so the caller unseals it in .NET and puts it
+    /// on the pane's process environment.</summary>
+    public string? UnsealEnv(string variable, string sealedBase64, string entropy, string onFailure) => null;
+
     /// <summary>A <c>sh</c> single-quoted string of <paramref name="text"/>.</summary>
     public static string Sh(string text) => "'" + text.Replace("'", "'\\''") + "'";
 

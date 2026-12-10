@@ -1,4 +1,5 @@
 using MindAttic.Orchestrator.Billing;
+using MindAttic.Orchestrator.Platform.Scripts;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -110,12 +111,22 @@ public sealed class ClaudeLaunchEnv
 
     /// <summary>A pane's TermHost environment (M.ORCH-T3431, M.ORCH-T3550): <paramref name="environment"/> with the Vault key as
     /// <c>ANTHROPIC_API_KEY</c> when the pane bills it (none in the Vault leaves it unset), and with every variable that outranks a
-    /// Claude login removed when a direct claude.exe pane bills its login.</summary>
-    internal IReadOnlyDictionary<string, string?> HostEnvironment(IReadOnlyDictionary<string, string?> environment, bool directClaude, bool usesApiKey)
+    /// Claude login removed when a direct claude.exe pane bills its login. Where the pane's shell can't unseal
+    /// <paramref name="configDir"/>'s token itself (<see cref="IGeneratedScripts.UnsealEnv"/> null: macOS, Linux) it's unsealed
+    /// here and set as <see cref="LoginTokens.EnvVar"/>, or that variable removed when there's none to bill (M.ORCH-T4764).</summary>
+    internal IReadOnlyDictionary<string, string?> HostEnvironment(IReadOnlyDictionary<string, string?> environment, bool directClaude, bool usesApiKey, string? configDir = null)
     {
-        if (directClaude && !usesApiKey) return WithoutApiKey(environment);
+        if (directClaude && !usesApiKey) return WithToken(WithoutApiKey(environment), configDir);
         if (!usesApiKey || VaultKey() is not { } key) return environment;
         return new Dictionary<string, string?>(environment) { ["ANTHROPIC_API_KEY"] = key };
+    }
+
+    /// <summary><paramref name="environment"/> as it is where the pane's script unseals the token; else with the token of
+    /// <paramref name="configDir"/>'s login on it, or <see cref="LoginTokens.EnvVar"/> removed when it has none to bill.</summary>
+    private IReadOnlyDictionary<string, string?> WithToken(IReadOnlyDictionary<string, string?> environment, string? configDir)
+    {
+        if (GeneratedScripts.Current.UnsealEnv(LoginTokens.EnvVar, "", LoginTokens.Entropy, "") is not null) return environment;
+        return new Dictionary<string, string?>(environment) { [LoginTokens.EnvVar] = TokenFor(configDir) };
     }
 
     /// <summary><paramref name="environment"/> with every variable that outranks a Claude login removed (a null value).</summary>

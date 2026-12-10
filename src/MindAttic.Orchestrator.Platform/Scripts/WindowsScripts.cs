@@ -107,6 +107,15 @@ public sealed class WindowsScripts : IGeneratedScripts
 
     public void MakeRunnable(string path) { }
 
+    public string UnsetEnv(IReadOnlyCollection<string> names) =>
+        $"Remove-Item {string.Join(',', names.Select(v => "Env:" + v))} -ErrorAction SilentlyContinue; ";
+
+    /// <summary>DPAPI in the pane's PowerShell: only the sealed form is ever on its command line.</summary>
+    public string? UnsealEnv(string variable, string sealedBase64, string entropy, string onFailure) =>
+        $"try {{ Add-Type -AssemblyName System.Security; $env:{variable} = [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect(" +
+        $"[Convert]::FromBase64String({Ps(sealedBase64)}), [Text.Encoding]::UTF8.GetBytes({Ps(entropy)}), 'CurrentUser')) }} " +
+        $"catch {{ {onFailure.TrimEnd(' ', ';')} }}; ";
+
     /// <summary>The cmd.exe command line for <c>mklink /J</c>, with both paths quoted so &amp; ^ | ( ) in a folder name stay data. False
     /// when a path holds a quote, % or ! (cmd expands those even inside quotes).</summary>
     public static bool TryMklinkArguments(string link, string target, out string arguments)

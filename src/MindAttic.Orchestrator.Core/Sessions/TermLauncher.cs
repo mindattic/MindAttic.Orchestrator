@@ -82,7 +82,7 @@ public sealed record TermLaunchSpec
     /// <c>ANTHROPIC_API_KEY</c> on its environment, never on a command line; any other claude.exe pane has the variables that
     /// outrank its login removed (M.ORCH-T3550). The rules are <see cref="ClaudeLaunchEnv.HostEnvironment"/>'s (M.ORCH-T3652).</summary>
     private static IReadOnlyDictionary<string, string?> WithApiKey(IReadOnlyDictionary<string, string?> environment, PaneRequest request) =>
-        ClaudeLaunchEnv.Default.HostEnvironment(environment, request.DirectClaude, request.UsesApiKey);
+        ClaudeLaunchEnv.Default.HostEnvironment(environment, request.DirectClaude, request.UsesApiKey, request.ConfigDir);
 
     /// <summary><paramref name="environment"/> with the agent id (M.ORCH-T1743) set, so the TermHost stamps it on its record
     /// (<see cref="TermSessionRecord.AgentId"/>); as it is when there's none.</summary>

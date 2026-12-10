@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using MindAttic.Orchestrator.Platform.Scripts;
 using MindAttic.Orchestrator.Platform.Secrets;
 using MindAttic.Vault.Credentials;
 
@@ -236,19 +237,19 @@ public sealed partial class LoginTokens(TokenStore? store = null)
     /// folder's account and not expired, the variables that would outrank it are removed and <see cref="EnvVar"/> is set to it,
     /// unsealed there and then (only the sealed form is ever on a command line); otherwise <see cref="EnvVar"/> is removed, so a
     /// token the starting process happens to carry never picks the account of a tab meant for another login (or the global one).
-    /// Ends in "; ".
+    /// Ends in "; ". The shell's form is this OS's (<see cref="IGeneratedScripts"/>, M.ORCH-T4764): where its script can't unseal
+    /// (macOS, Linux: <c>sh</c>) it only removes the variables that outrank the token, which rides the pane's process environment
+    /// instead (<see cref="ClaudeLaunchEnv.HostEnvironment"/>), unsealed in .NET at launch.
     /// </summary>
-    public string TabEnv(string? configDir, DateTime nowUtc)
+    public string TabEnv(string? configDir, DateTime nowUtc) => TabEnv(configDir, nowUtc, GeneratedScripts.Current);
+
+    internal string TabEnv(string? configDir, DateTime nowUtc, IGeneratedScripts scripts)
     {
-        var remove = $"Remove-Item Env:{EnvVar} -ErrorAction SilentlyContinue; ";
+        var remove = scripts.UnsetEnv([EnvVar]);
         if (configDir is null || AccountDirs.Normalize(Path.GetFileName(Path.TrimEndingDirectorySeparator(configDir))) is not { } email) return remove;
         if (For(email) is not { } token || !token.Valid(nowUtc)) return remove;
-        var outranking = string.Join(',', Outranking.Select(v => "Env:" + v));
         // Unsealed or not at all: a seal that won't open leaves the folder's own login, never a stray token.
-        return $"Remove-Item {outranking} -ErrorAction SilentlyContinue; " +
-            $"try {{ Add-Type -AssemblyName System.Security; $env:{EnvVar} = [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect(" +
-            $"[Convert]::FromBase64String({AccountDirs.Ps(token.Protected)}), [Text.Encoding]::UTF8.GetBytes({AccountDirs.Ps(Entropy)}), 'CurrentUser')) }} " +
-            $"catch {{ {remove.TrimEnd(' ', ';')} }}; ";
+        return scripts.UnsetEnv(Outranking) + scripts.UnsealEnv(EnvVar, token.Protected, Entropy, remove);
     }
 
     /// <summary>What to say about kept tokens: each one expired or within <see cref="WarnBefore"/> of expiring, with how to

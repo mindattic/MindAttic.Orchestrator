@@ -37,6 +37,16 @@ public interface IGeneratedScripts
 
     /// <summary>Makes the script at <paramref name="path"/> runnable by its owner (0755 on Unix; nothing to do on Windows).</summary>
     void MakeRunnable(string path);
+
+    /// <summary>The statements a pane's shell runs first to remove the environment variables <paramref name="names"/>
+    /// (M.ORCH-T4764). Ends in "; ".</summary>
+    string UnsetEnv(IReadOnlyCollection<string> names);
+
+    /// <summary>The statements that set <paramref name="variable"/> to the secret sealed as <paramref name="sealedBase64"/> with
+    /// <paramref name="entropy"/>, unsealed by the pane's own shell for the current user, running <paramref name="onFailure"/> when
+    /// it won't open (M.ORCH-T4764). Ends in "; ". Null where a script can't unseal: there the caller unseals it in .NET and hands
+    /// it to the pane through its process environment, never a command line, a script or a log.</summary>
+    string? UnsealEnv(string variable, string sealedBase64, string entropy, string onFailure);
 }
 
 /// <summary>This OS's <see cref="IGeneratedScripts"/>.</summary>
