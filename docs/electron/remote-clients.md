@@ -129,15 +129,29 @@ needed: the app pins the node as a native app does, and a browser uses C's chann
 accepted certificate warning. The owner decides (open question 1). A native phone app can pin the node's certificate
 directly and needs no public certificate.
 
-## 6. Rights (design; role is M.ORCH-T3914)
+## 6. Rights (role built in M.ORCH-T4761; relay is M.ORCH-T3960)
 
-Today `host.info` and every `cmd.*` method are open to any caller role, and only the ChatHost-only methods
-(`chat.launchEnv`, `log.write`) check the role with `RequireChatHost`
-([protocol.md](protocol.md) section 2). A remote client therefore cannot simply be given a new role string: the default
-for an unnamed role is "allowed". The remote role has to invert that for itself: **an allow-list of methods**, and
-everything not on it answers 1006 Forbidden with `data: { role, allowed }`.
+For every local role `host.info` and every `cmd.*` method are open, and only the ChatHost-only methods
+(`chat.launchEnv`, `log.write`) check the role with `RequireChatHost`. A remote client therefore could not simply be
+given a new role string: the default for an unnamed role is "allowed". The `remote` role inverts that for itself: **an
+allow-list of methods**, and everything not on it, a method added later included, answers 1006 Forbidden with
+`data: { role, allowed }` and one log line naming the session and the method. Both hosts have it now; the role table and
+the exact lists are in [protocol.md](protocol.md) section 2:
 
-Role `remote` may, once built:
+- **UiHost** (`CallerRoles.RemoteAllowed`, `src/MindAttic.Orchestrator.UiHost/CallerRoles.cs`): `cmd.tickets.expand`,
+  `cmd.tickets.collapse`, `cmd.tickets.reveal`, `cmd.sidebar.setExpanded`, `cmd.sessions.page`, `cmd.notices.dismiss`,
+  `cmd.notifications.markRead`, `cmd.wall.watch`. The role comes from the kit's hello. The kit's own `host.shutdown` and
+  `state.*` are outside UiHost's check, so the relay must not declare the shutdown capability until M.COMP-T666 lets the
+  kit refuse it by role.
+- **ChatHost** (`remoteAllowed`, `src/MindAttic.Orchestrator.ChatHost/src/roles.ts`): `chat.list`, `chat.subscribe`,
+  `chat.unsubscribe`, `chat.history`, `chat.send`, `chat.permission.respond`, `chat.respond`, `chat.question.respond`.
+  The Node bridge does not pass hello's role to a method, so a session is remote only when whatever accepts the remote
+  connection calls `CallerRoles.markRemote(sessionId)` (and `forget(sessionId)` on close). Nothing does yet; the
+  Gateway relay (M.ORCH-T3960) will.
+
+The design below is what the relay and the Gateway add around those lists.
+
+Role `remote` may, once the relay is built:
 
 - read the slices the phone layout shows (sessions, chats, tickets read-only, pacing, guard), as the Gateway
   forwards them;

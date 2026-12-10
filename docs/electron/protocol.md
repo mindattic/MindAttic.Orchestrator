@@ -128,12 +128,50 @@ The first frame from the client, within `UiHelloTimeoutSeconds`:
               "capabilities": ["state.patch", "resume"], "role": "electron" } }
 ```
 
-`role` (kit Electron Host 3.0.0, M.ORCH-T3801; `src/MindAttic.Orchestrator.UiHost/CallerRoles.cs`) is what the caller is:
-`electron` (the renderer's bridge), `tauri` (the Tauri shell's renderer), `maui` (the MAUI app), `chathost` (the Node
-ChatHost) or `test` (a test fixture); a client that sends none has the role `""`. `tauri` and `maui` are frontends with
-`electron`'s rights (M.ORCH-T4163). `host.info` and every `cmd.*` method are open to any role. ChatHost-only methods
-(`chat.launchEnv`, `log.write`, as they reach the contract) answer 1006 Forbidden to every role but
-`chathost`, the three frontends included.
+`role` (kit Electron Host 3.0.0, M.ORCH-T3801; `src/MindAttic.Orchestrator.UiHost/CallerRoles.cs`) is what the caller is;
+a client that sends none has the role `""`, held to the same rules as `test`.
+
+| Role | Who | May call on UiHost |
+|---|---|---|
+| `electron` | the Electron renderer's bridge | `host.info` and every `cmd.*` method |
+| `tauri` | the Tauri shell's renderer (M.ORCH-T4163) | the same as `electron` |
+| `maui` | the MAUI app (M.ORCH-T4163) | the same as `electron` |
+| `wpfshell` | the WPF shell (M.ORCH-T4333) | the same as `electron` |
+| `chathost` | the Node ChatHost | the same as `electron`, plus the ChatHost-only methods (`chat.launchEnv`, `log.write`) |
+| `test` | a test fixture's client | the same as `electron`; never the ChatHost-only methods |
+| `remote` | a paired remote client, as the Gateway relay (M.ORCH-T3960) declares it (M.ORCH-T4761) | only the remote allow-list below |
+
+ChatHost-only methods (`chat.launchEnv`, `log.write`, as they reach the contract) call `CallerRoles.RequireChatHost` and
+answer 1006 Forbidden to every role but `chathost`, the four frontends included.
+
+**UiHost's remote allow-list** (`CallerRoles.RemoteAllowed`): views and reads that change nothing on this machine but the
+caller's own view.
+
+- `cmd.tickets.expand`, `cmd.tickets.collapse`, `cmd.tickets.reveal`
+- `cmd.sidebar.setExpanded`
+- `cmd.sessions.page`
+- `cmd.notices.dismiss`
+- `cmd.notifications.markRead`
+- `cmd.wall.watch`
+
+It is an allow-list, not a deny-list. `OrchestratorMethods` calls `CallerRoles.RefuseRemote` as the kit creates it for
+each call, so every contract method (`host.info`, `chat.launchEnv` and every other `cmd.*`, one added later included)
+answers a `remote` caller 1006 Forbidden with `data: { role, allowed }` (`allowed` sorted) until it is listed, and writes
+one warning line naming the session id and the method, never the params. Every other role passes that check unchanged.
+
+The kit's own methods, `host.shutdown` and `state.*`, are not contract methods, so they are outside UiHost's check. A remote relay must therefore not declare the shutdown capability in its hello until the kit can refuse it
+by role (M.COMP-T666).
+
+**ChatHost's remote allow-list** (`remoteAllowed` in `src/MindAttic.Orchestrator.ChatHost/src/roles.ts`, section 7):
+`chat.list`, `chat.subscribe`, `chat.unsubscribe`, `chat.history`, `chat.send`, `chat.permission.respond`, `chat.respond`,
+`chat.question.respond`. Left off on purpose: `chat.create` and `chat.reopen` (they start a session with a launch
+environment), `chat.searchFiles` (it reads the machine's files), `chat.rename`, `chat.close`, `chat.setMode`,
+`chat.setModel` and `chathost.drain`. `CallerRoles.guard` wraps every method mapped on the host, so a method added later is
+refused to a remote caller until it is listed; the refusal is the bridge's `forbidden` (1006) with
+`data: { role: "remote", allowed }` and one warning line naming the method and session, never the params. The Node bridge
+does not expose hello's `role` to a method, so a ChatHost session is `local` unless whatever accepts the remote connection
+calls `CallerRoles.markRemote(sessionId)` (and `forget(sessionId)` on close). Nothing does yet; the Gateway relay
+(M.ORCH-T3960) will.
 
 Result: `{ "protocolVersion": 1, "host": "UiHost" | "ChatHost", "hostVersion": "vN", "pid", "capabilities": [...],
 "sessionId" }`.
