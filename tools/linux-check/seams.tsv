@@ -1,0 +1,12 @@
+# regex (case-insensitive, matched against a failing host's first error line)<TAB>class from the Linux audit (M.ORCH-T4253)
+ConPTY|openpty|forkpty|pseudoterminal|\bpty\b	pty
+DPAPI|ProtectedData|keychain|libsecret|secret service|SecretScope	secrets
+UnixFileMode|chmod|permission denied|AccessControl|FileSecurity|SetAccessControl	user-only files
+DirectoryNotFound|FileNotFound|Could not find a part of the path|SpecialFolder|LocalApplicationData|\\\\	paths
+Process\.|Win32Exception|No such file or directory|ProcessStartInfo	process
+NamedPipe|pipe|socket|AddressInUse|Address already in use	ipc
+PerformanceCounter|WMI|ManagementObject|GetDiskFreeSpace|MEMORYSTATUS	machine readings
+systemd|launchd|sc\.exe|Windows Service|ServiceController	service install
+Registry|HKEY_|Microsoft\.Win32\.Registry	registry
+PresentationFramework|System\.Windows|WinForms|Wpf|Electron	desktop only
+DllNotFound|Unable to load shared library|BadImageFormat|PlatformNotSupported|libmsquic|e_sqlite3	native package

@@ -1,25 +1,177 @@
 #!/usr/bin/env bash
-# Builds the Orchestrator's headless projects for linux-x64 and prints what builds (M.ORCH-T4252).
+# Builds the Orchestrator's headless projects for linux-x64 and prints what builds (M.ORCH-T4252);
+# --run then starts each host in an isolated folder and records how far it gets (M.ORCH-T4253).
 # Run inside Linux (WSL Ubuntu) with the .NET SDK installed; tools/linux-check.ps1 runs it there.
-# Usage: linux-check.sh [repo-dir] [out-dir]   (out-dir holds each project's build and log; default /tmp/linux-check)
-# Prints one "RESULT <project> <ok|FAIL> <errors> <warnings>" line per project and exits 1 when any fails.
+# Usage: linux-check.sh [--run|--plan] [repo-dir] [out-dir]   (out-dir holds each project's build and log; default /tmp/linux-check)
+# Build mode prints one "RESULT <project> <ok|FAIL> <errors> <warnings>" line per project and exits 1 when any fails.
+# --run starts each host from the builds in out-dir (building a missing one first) and prints one
+# "HOST <name> <started|not-started> <up-seconds> <exit|running> <listening|-|no> <ok|FAIL|-> <class>" line per host, writes
+# out-dir/run/run.json, and exits 1 when any host failed; --plan lists the hosts and their checks.
 set -u
-repo="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+mode=build
+case "${1:-}" in --run) mode=run; shift ;; --plan) mode=plan; shift ;; esac
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="${1:-$(cd "$here/.." && pwd)}"
 out="${2:-/tmp/linux-check}"
+wait_s="${LINUX_CHECK_WAIT:-20}"
 projects=(Core Term TermHost Gateway Daemon UiHost Cli Rendezvous)
+
+hosts_plan() {
+    cat <<'PLAN'
+UiHost      starts; writes its discovery and token files user-only (mode 600 or 700, no group or other bits)
+Gateway     starts on a free loopback port; GET /health answers
+Daemon      starts (orchestrator daemon) with nothing to dispatch; stays up the whole wait
+TermHost    hosts /bin/sh -c echo and exits 0 when the shell ends
+Rendezvous  started with no mesh certificate: records how far it gets (expected to refuse to run)
+Cli         orchestrator --version prints a version and exits 0
+PLAN
+}
+
+if [ "$mode" = plan ]; then hosts_plan; exit 0; fi
 
 command -v dotnet >/dev/null || { echo "dotnet is not installed in this Linux; install the .NET SDK first." >&2; exit 2; }
 mkdir -p "$out"
-failed=0
-for p in "${projects[@]}"; do
-    name="MindAttic.Orchestrator.$p"
-    log="$out/$p.log"
+
+build_one() {
+    local p="$1" name="MindAttic.Orchestrator.$1" log="$out/$1.log" code errors warnings
     dotnet build "$repo/src/$name/$name.csproj" -c Release -r linux-x64 --self-contained false \
         -p:EnableWindowsTargeting=true -o "$out/$p" >"$log" 2>&1
     code=$?
     errors=$(grep -c ': error ' "$log")
     warnings=$(grep -c ': warning ' "$log")
-    if [ "$code" -eq 0 ]; then state=ok; else state=FAIL; failed=1; fi
+    if [ "$code" -eq 0 ]; then state=ok; else state=FAIL; fi
     echo "RESULT $p $state $errors $warnings"
-done
+    return "$code"
+}
+
+if [ "$mode" = build ]; then
+    failed=0
+    for p in "${projects[@]}"; do build_one "$p" || failed=1; done
+    exit $failed
+fi
+
+# ---- --run: every host in a folder of its own, never the real data folder, mesh or database ----
+root="$out/run"
+rm -rf "$root"
+mkdir -p "$root/home" "$root/data" "$root/config" "$root/cache" "$root/state" "$root/tmp" "$root/logs" "$root/runtime"
+chmod 700 "$root/runtime"
+free_port() {
+    local p
+    for _ in $(seq 1 50); do
+        p=$((20000 + RANDOM % 40000))
+        (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null || { echo "$p"; return; }
+    done
+    echo 0
+}
+pids=()
+cleanup() { for p in "${pids[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; sleep 1; for p in "${pids[@]:-}"; do [ -n "$p" ] && kill -9 "$p" 2>/dev/null; done; }
+trap cleanup EXIT
+
+isolated() {
+    env -i PATH="$PATH" DOTNET_ROOT="${DOTNET_ROOT:-}" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+        HOME="$root/home" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" \
+        XDG_STATE_HOME="$root/state" XDG_RUNTIME_DIR="$root/runtime" TMPDIR="$root/tmp" "$@"
+}
+
+# Masks long token-like runs and key=value secrets so a log line is safe to keep.
+redact() { sed -E 's/(token|key|password|secret|code|bearer)([=: "]+)[^ ",]+/\1\2<redacted>/Ig; s/[A-Za-z0-9+\/_-]{32,}/<redacted>/g'; }
+json() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\r\n\t'; }
+
+classify() {
+    local line="$1" re cls
+    [ -z "$line" ] && { echo "-"; return; }
+    while IFS=$'\t' read -r re cls; do
+        case "$re" in ''|'#'*) continue ;; esac
+        if printf '%s' "$line" | grep -Eiq -- "$re"; then echo "$cls"; return; fi
+    done <"$here/linux-check/seams.tsv"
+    echo "unclassified"
+}
+
+first_error() {
+    local log="$1" line
+    line=$(grep -m1 -E '[A-Za-z.]+(Exception|Error): |Unhandled exception|\[FTL\]|\[ERR\]|Fatal|failed' "$log" 2>/dev/null | redact | cut -c1-300)
+    local frame
+    frame=$(grep -m1 -E '^\s+at MindAttic\.' "$log" 2>/dev/null | sed -E 's/^\s+//' | cut -c1-200)
+    [ -n "$frame" ] && line="$line | $frame"
+    printf '%s' "$line"
+}
+
+results=()
+failed=0
+record() { # name state up exit listening check error
+    local name="$1" state="$2" up="$3" ex="$4" lis="$5" chk="$6" err="$7" cls
+    [ "$chk" = FAIL ] && { failed=1; cls=$(classify "$err"); } || cls="-"
+    echo "HOST $name $state $up $ex $lis $chk $cls"
+    results+=("{\"host\":\"$name\",\"started\":$([ "$state" = started ] && echo true || echo false),\"upSeconds\":$up,\"exit\":\"$ex\",\"listening\":\"$lis\",\"check\":\"$chk\",\"class\":\"$(json "$cls")\",\"error\":\"$(json "$err")\"}")
+}
+
+exe() { echo "$out/$1/MindAttic.Orchestrator.$1.dll"; }
+ensure_built() {
+    [ -f "$(exe "$1")" ] || [ -f "$out/$1/orchestrator.dll" ] || build_one "$1" >/dev/null
+}
+
+# run_host <name> <wait-for-exit yes|no> <check function> <command...>
+run_host() {
+    local name="$1" until_exit="$2" check="$3"; shift 3
+    local log="$root/logs/$name.log" start end pid up=0 ex=running lis="-" chk="-" err=""
+    start=$SECONDS
+    isolated "$@" >"$log" 2>&1 &
+    pid=$!
+    pids+=("$pid")
+    local i
+    for i in $(seq 1 "$wait_s"); do
+        sleep 1
+        kill -0 "$pid" 2>/dev/null || break
+        [ "$until_exit" = no ] && "$check" probe "$pid" && break
+    done
+    end=$SECONDS; up=$((end - start))
+    if kill -0 "$pid" 2>/dev/null; then
+        "$check" final "$pid" && chk=ok || chk=FAIL
+        kill "$pid" 2>/dev/null; sleep 1; kill -9 "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+    else
+        wait "$pid" 2>/dev/null; ex=$?
+        "$check" final "$pid" && chk=ok || chk=FAIL
+    fi
+    lis=$LISTENING
+    err=$(first_error "$log")
+    [ "$chk" = FAIL ] && [ -z "$err" ] && err="$CHECK_NOTE"
+    record "$name" started "$up" "$ex" "$lis" "$chk" "$err"
+}
+
+LISTENING="-"; CHECK_NOTE=""
+
+check_gateway() {
+    LISTENING=no
+    curl -ksf -m 3 "https://127.0.0.1:$GW_PORT/health" >/dev/null 2>&1 && { LISTENING=listening; return 0; }
+    CHECK_NOTE="GET /health did not answer"; return 1
+}
+check_uihost() {
+    local f mode ok=1
+    f=$(find "$root/data" "$root/config" "$root/runtime" -type f \( -name 'uihost*.json' -o -name '*.token' -o -name '*token*' \) 2>/dev/null)
+    [ -z "$f" ] && { CHECK_NOTE="no discovery or token file written"; LISTENING=no; return 1; }
+    LISTENING=listening
+    for x in $f; do mode=$(stat -c %a "$x"); case "$mode" in ?00) ;; *) ok=0; CHECK_NOTE="file mode $mode is not user-only: ${x#$root/}" ;; esac; done
+    [ "$ok" = 1 ]
+}
+check_stays_up() { [ "$1" = probe ] && return 1; kill -0 "$2" 2>/dev/null || { CHECK_NOTE="exited during the wait"; return 1; }; }
+check_exits_zero() { [ "$1" = probe ] && return 1; kill -0 "$2" 2>/dev/null && { CHECK_NOTE="still running after the wait"; return 1; }; return 0; }
+
+ensure_built Gateway; ensure_built UiHost; ensure_built Cli; ensure_built TermHost; ensure_built Rendezvous
+cli="$out/Cli/orchestrator.dll"
+
+run_host UiHost no check_uihost dotnet "$(exe UiHost)"
+GW_PORT=$(free_port)
+run_host Gateway no check_gateway dotnet "$(exe Gateway)" --bind 127.0.0.1 --port "$GW_PORT" --data-dir "$root/data/gateway"
+run_host Daemon no check_stays_up dotnet "$cli" daemon
+run_host TermHost yes check_exits_zero dotnet "$(exe TermHost)" --unlisted --id linuxcheck --linger 1 -- /bin/sh -c 'echo linux-check'
+run_host Rendezvous no check_stays_up dotnet "$(exe Rendezvous)" --bind 127.0.0.1 --port "$(free_port)" --echo-port "$(free_port)"
+run_host Cli yes check_exits_zero dotnet "$cli" --version
+
+{
+    printf '{"checkedAt":"%s","host":"linux-x64","waitSeconds":%s,"hosts":[' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$wait_s"
+    first=1; for r in "${results[@]}"; do [ $first = 1 ] || printf ','; first=0; printf '%s' "$r"; done
+    printf ']}\n'
+} >"$root/run.json"
+echo "Recorded in $root/run.json"
 exit $failed
