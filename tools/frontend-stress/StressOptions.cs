@@ -54,6 +54,7 @@ public sealed class StressOptions
         new() { Name = "electron", Exe = DefaultExe("Electron"), Engine = Drive.Frontends.Electron },
         new() { Name = "tauri", Exe = DefaultExe("Tauri") },
         new() { Name = "maui", Exe = DefaultExe("Maui") },
+        new() { Name = "wpf", Exe = DefaultExe("WpfShell") },
     ];
 
     public List<HostOptions> Hosts { get; set; } =

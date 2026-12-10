@@ -3,9 +3,9 @@ using System.Globalization;
 
 namespace MindAttic.Orchestrator.FrontendStress.Drive;
 
-/// <summary>How each frontend is given a debugging port and a throwaway profile (M.ORCH-T4267). On Windows all three draw
-/// in Chromium, Electron in its own and Tauri and MAUI in WebView2, so one DevTools driver serves them; the comparison is
-/// on Windows.</summary>
+/// <summary>How each frontend is given a debugging port and a throwaway profile (M.ORCH-T4267). On Windows all four draw
+/// in Chromium, Electron in its own and Tauri, MAUI and the WPF shell in WebView2 (M.ORCH-T4537), so one DevTools driver
+/// serves them; the comparison is on Windows.</summary>
 public static class Frontends
 {
     public const string Electron = "electron", WebView2 = "webview2";

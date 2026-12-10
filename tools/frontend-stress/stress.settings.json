@@ -7,7 +7,8 @@
   "frontends": [
     { "name": "electron", "engine": "electron", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Electron.exe" },
     { "name": "tauri", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Tauri.exe" },
-    { "name": "maui", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" }
+    { "name": "maui", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.Maui.exe" },
+    { "name": "wpf", "engine": "webview2", "exe": "%MINDATTIC_RELEASE%MindAttic.Orchestrator\\MindAttic.Orchestrator.WpfShell.exe" }
   ],
 
   // A started frontend has this long to open its debugging port, and each DevTools command this long to answer.
