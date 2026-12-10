@@ -22,6 +22,9 @@ public static class AppExes
     /// <summary>The Electron dashboard's chat host.</summary>
     public const string ChatHost = "MindAttic.Orchestrator.ChatHost";
 
+    /// <summary><paramref name="name"/> as this OS's executable file name: <c>.exe</c> on Windows only (M.ORCH-T3954).</summary>
+    public static string FileName(string name) => MindAttic.Orchestrator.Platform.Paths.PlatformPaths.Current.ExeName(name);
+
     /// <summary>The WPF dashboard's process names, new and old, for a lookup by process name.</summary>
     public static readonly IReadOnlyList<string> WpfNames = [Wpf, LegacyWpf];
 

@@ -22,7 +22,7 @@ public sealed class Installer
     public const string LegacyTaskName = @"\MindAttic\Orchestrator\Orchestrator daemon";
     /// <summary>The headless daemon exe (M.ORCH-T1942), installed beside <see cref="ExeName"/>: what every <see cref="DaemonArg"/>
     /// launch hands off to when it is there (M.ORCH-T1943).</summary>
-    public const string DaemonExeName = "MindAttic.Orchestrator.Daemon.exe";
+    public static readonly string DaemonExeName = Term.AppExes.FileName("MindAttic.Orchestrator.Daemon");
     /// <summary>Command-line argument that starts the exe as the background daemon.</summary>
     public const string DaemonArg = "--daemon";
     /// <summary>File name of the shortcut the installer creates.</summary>

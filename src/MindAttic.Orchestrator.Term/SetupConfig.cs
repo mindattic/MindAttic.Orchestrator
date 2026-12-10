@@ -17,8 +17,11 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
 {
     public const string DefaultOwner = "mindattic";
     public const string DefaultTopic = "wip";
-    public const string DefaultWorkspace = @"C:\MindAttic\Projects";
-    public const string DefaultTempFolder = @"C:\MindAttic\";
+    /// <summary>The workspace when setup chose none: <c>C:\MindAttic\Projects</c> on Windows, <c>~/MindAttic/Projects</c> elsewhere (M.ORCH-T3954).</summary>
+    public static string DefaultWorkspace => MindAttic.Orchestrator.Platform.Paths.PlatformPaths.Current.DefaultWorkspace;
+
+    /// <summary>The temp, release and cache parent when setup chose none: <c>C:\MindAttic\</c> on Windows, <c>~/MindAttic</c> elsewhere.</summary>
+    public static string DefaultTempFolder => MindAttic.Orchestrator.Platform.Paths.PlatformPaths.Current.DefaultTempFolder;
     public const string WorkspaceVariable = "MINDATTIC_WORKSPACE";
     public const string TempVariable = "MINDATTIC_TEMP";
     public const string ReleaseVariable = "MINDATTIC_RELEASE";
@@ -44,7 +47,7 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
     public string OrchestratorDir => AppDir("MindAttic.Orchestrator");
 
     /// <summary>The installed orchestrator CLI, <c>&lt;OrchestratorDir&gt;\Cli\orchestrator.exe</c>.</summary>
-    public string OrchestratorCli => Path.Combine(OrchestratorDir, "Cli", "orchestrator.exe");
+    public string OrchestratorCli => Path.Combine(OrchestratorDir, "Cli", AppExes.FileName("orchestrator"));
 
     /// <summary>Where worktrees go: a sibling of the workspace named <c>&lt;workspace&gt;.worktrees</c>.</summary>
     public string WorktreeRoot => Workspace.TrimEnd('\\', '/') + ".worktrees";
@@ -76,10 +79,11 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
             NormalizeFolder(FirstSet(environment(CacheVariable), raw?.CacheFolder) ?? Path.Combine(temp, "Cache")));
     }
 
-    /// <summary>Trims and drops the trailing separator, except on a drive root (<c>R:\</c>).</summary>
+    /// <summary>Trims and drops the trailing separator, except on a drive root (<c>R:\</c>) or the Unix root (<c>/</c>).</summary>
     public static string NormalizeFolder(string folder)
     {
         var trimmed = folder.Trim().TrimEnd('\\', '/');
+        if (trimmed.Length == 0 && folder.Trim().StartsWith('/')) return "/";
         return trimmed.Length == 2 && trimmed[1] == ':' ? trimmed + @"\" : trimmed;
     }
 
