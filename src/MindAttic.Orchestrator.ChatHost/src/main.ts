@@ -7,6 +7,7 @@ import type { z } from "zod";
 import { FlowReporter } from "./flow.js";
 import { acquire } from "./instance.js";
 import { createLogger } from "./log.js";
+import { CallerRoles } from "./roles.js";
 import { chatsDir, dataDir, discoveryFileName, lockFile, promptImagesDir } from "./paths.js";
 import { chatEventName } from "./protocol/chat-events.js";
 import {
@@ -61,12 +62,13 @@ function stop(reason: string, code = 0): void {
   });
 }
 
-const host = createNodeHost({
+const roles = new CallerRoles(log);
+const host = roles.guard(createNodeHost({
   name: "MindAttic.Orchestrator.ChatHost",
   onShutdown: (reason) => {
     stop(reason);
   },
-});
+}));
 
 const uiHost = new UiHostClient(dir);
 const chats = new SessionManager({
