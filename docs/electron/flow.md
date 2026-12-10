@@ -153,8 +153,8 @@ an edge's grade never colours its nodes.
 - **Sampling only while watched.** UiHost samples counters into rates every **`FlowSampleMs`** (proposed setting,
   default 1000) only while at least one client is subscribed to `flow.metrics`; with no subscriber the sampler is
   stopped and nothing is computed. Totals keep counting either way, so the first sample after a subscribe is right.
-- **Health does not need the sampler.** `flow.health` is graded on the Daemon's existing health tick
-  (`HealthSampleSeconds`), from the same totals, so alerts work with no Flow tab open.
+- **Health does not need a Flow tab.** UiHost's `FlowHealthModel` grades `flow.health` when the topology or metrics
+  change and on its own timer every `RateWindow` (M.ORCH-T4715), so grades keep up with no Flow tab open.
 - **Patches stay small.** `flow.metrics` changes every sample; it is published as a patch of only the rows that changed,
   batched by the kit Host's patch publisher like every slice. `flow.topology` changes only when a node or edge comes or goes.
 
