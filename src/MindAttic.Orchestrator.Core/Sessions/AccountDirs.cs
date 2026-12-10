@@ -509,7 +509,7 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
         }
     }
 
-    /// <summary>Links <paramref name="link"/> to <paramref name="target"/> with a junction (no elevation needed). Left alone when
+    /// <summary>Links <paramref name="link"/> to <paramref name="target"/> with a junction (no elevation needed), or a symlink off Windows. Left alone when
     /// it's already a link, or a folder of the account's own with something in it (said, since it then isn't shared).</summary>
     private static void Link(string link, string target, bool create, List<string> lines)
     {
@@ -528,6 +528,12 @@ public sealed class AccountDirs(string? root = null, string? claudeDir = null, s
                 return;
             }
             info.Delete();
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            try { System.IO.Directory.CreateSymbolicLink(link, target); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { lines.Add($"couldn't link {link} to {target}: {ex.Message}"); }
+            return;
         }
         var psi = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         if (!TryMklinkArguments(link, target, out var cmdLine))

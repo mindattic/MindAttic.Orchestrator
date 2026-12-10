@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using MindAttic.Orchestrator.Mesh;
+using MindAttic.Orchestrator.Platform.Paths;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Setup;
 using MindAttic.Orchestrator.Term;
@@ -24,11 +25,11 @@ internal sealed class DbCutoverCommand : Command<DbCutoverCommand.Settings>
     /// <summary>Where the local backup goes: the convention other local databases use when they move off a machine.</summary>
     internal const string PreferredBackupFolder = @"R:\Backups\Databases";
 
-    /// <summary><see cref="PreferredBackupFolder"/> where this machine has an R: drive, else <c>%LOCALAPPDATA%\MindAttic\Backups\Databases</c>
-    /// (M.ORCH-T3305: Omni has no R:, and the backup step failed there).</summary>
-    internal static string BackupFolder => Directory.Exists(Path.GetPathRoot(PreferredBackupFolder))
+    /// <summary><see cref="PreferredBackupFolder"/> where this Windows machine has an R: drive, else <c>Backups\Databases</c> under the
+    /// platform's data folder (M.ORCH-T3305: Omni has no R:, and the backup step failed there).</summary>
+    internal static string BackupFolder => OperatingSystem.IsWindows() && Directory.Exists(Path.GetPathRoot(PreferredBackupFolder))
         ? PreferredBackupFolder
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Backups", "Databases");
+        : Path.Combine(Directory.GetParent(PlatformPaths.Current.DataFolder)!.FullName, "Backups", "Databases");
 
     public override int Execute(CommandContext context, Settings settings)
     {

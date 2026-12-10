@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using MindAttic.Orchestrator.Platform.Paths;
 
 namespace MindAttic.Orchestrator.Sessions;
 
@@ -56,14 +57,15 @@ public static class GatewayTokenReminders
     /// <summary>psst.exe: on PATH, else MindAttic.Psst's Release or Debug build output.</summary>
     internal static string? FindPsst(string workspaceRoot)
     {
+        var exeName = PlatformPaths.Current.ExeName("psst");
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            try { if (File.Exists(Path.Combine(dir.Trim(), "psst.exe"))) return Path.Combine(dir.Trim(), "psst.exe"); }
+            try { if (File.Exists(Path.Combine(dir.Trim(), exeName))) return Path.Combine(dir.Trim(), exeName); }
             catch (ArgumentException) { }
         }
         foreach (var config in new[] { "Release", "Debug" })
         {
-            var built = Path.Combine(workspaceRoot, "MindAttic.Psst", "MindAttic.Psst.Cli", "bin", config, "net10.0-windows", "psst.exe");
+            var built = Path.Combine(workspaceRoot, "MindAttic.Psst", "MindAttic.Psst.Cli", "bin", config, OperatingSystem.IsWindows() ? "net10.0-windows" : "net10.0", exeName);
             if (File.Exists(built)) return built;
         }
         return null;
