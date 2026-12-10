@@ -3,12 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { host } from "../host";
 import { CliTable } from "./CliTable";
 import { FlowGraph } from "./FlowGraph";
-import { flowLayout, type FlowHealthSlice } from "./flowLayout";
+import { flowLayout } from "./flowLayout";
 import { ResourceStrip } from "./ResourceStrip";
 import "./flow.css";
-
-/** The `flow.health` slice; undefined until UiHost publishes it (M.ORCH-T4702), so every line is drawn neutral. */
-const useFlowHealth = (): FlowHealthSlice | undefined => undefined;
 
 /** Whether the window is shown; a hidden one stops the lines moving. */
 function usePageVisible(): boolean {
@@ -26,14 +23,14 @@ function usePageVisible(): boolean {
 }
 
 /**
- * The Flow area's resource strip (M.ORCH-T3979), its graph (M.ORCH-T3967) and its table of open CLIs (M.ORCH-T3981) over `flow.topology` and
- * `flow.metrics`. The area isn't kept alive, so it is subscribed to `flow.metrics` (and UiHost samples) only while the
+ * The Flow area's resource strip (M.ORCH-T3979), its graph (M.ORCH-T3967) and its table of open CLIs (M.ORCH-T3981) over `flow.topology`,
+ * `flow.metrics` and `flow.health` (M.ORCH-T4702; every box and line neutral until UiHost publishes it). The area isn't kept alive, so it is subscribed to `flow.metrics` (and UiHost samples) only while the
  * Flow tab shows.
  */
 export function FlowArea() {
   const topology = host.useHostState("flow.topology");
   const metrics = host.useHostState("flow.metrics");
-  const health = useFlowHealth();
+  const health = host.useHostState("flow.health");
   const visible = usePageVisible();
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);

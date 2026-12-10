@@ -612,6 +612,23 @@ public sealed record FlowMetricsSlice(
     [property: JsonPropertyName("at")] string? At,
     [property: JsonPropertyName("edges")] IReadOnlyDictionary<string, FlowEdgeMetrics> Edges);
 
+/// <param name="Grade">healthy, degraded or unhealthy (FlowHealth.ToWire).</param>
+/// <param name="Reason">Why, the worst first; empty while healthy.</param>
+public sealed record FlowHealthEntry(
+    [property: JsonPropertyName("grade")] string Grade,
+    [property: JsonPropertyName("reason")] string Reason);
+
+/// <summary>Each Flow node's, edge's and login's health grade and why. Changes only when a grade or a reason changes (Core's FlowHealthModel).</summary>
+/// <param name="Status">The worst grade anywhere: healthy, degraded or unhealthy.</param>
+/// <param name="Nodes">By node id.</param>
+/// <param name="Edges">By edge id.</param>
+/// <param name="Logins">By login email.</param>
+public sealed record FlowHealthSlice(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("nodes")] IReadOnlyDictionary<string, FlowHealthEntry> Nodes,
+    [property: JsonPropertyName("edges")] IReadOnlyDictionary<string, FlowHealthEntry> Edges,
+    [property: JsonPropertyName("logins")] IReadOnlyDictionary<string, FlowHealthEntry> Logins);
+
 /// <summary>The dashboard model's own state (Core's DashboardModel).</summary>
 /// <param name="MeshUiOffline">True while the shared UI state's store can't be reached.</param>
 public sealed record DashboardSlice(
@@ -1705,6 +1722,7 @@ public static class OrchestratorStatePaths
     public const string HostInfo = "host.info";
     public const string FlowTopology = "flow.topology";
     public const string FlowMetrics = "flow.metrics";
+    public const string FlowHealth = "flow.health";
     public const string Dashboard = "dashboard";
     public const string Tabs = "tabs";
     public const string HostStats = "hostStats";

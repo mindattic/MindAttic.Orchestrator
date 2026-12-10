@@ -8,16 +8,16 @@ export type FlowNode = FlowTopologySlice["nodes"][number];
 export type FlowEdge = FlowTopologySlice["edges"][number];
 export type FlowEdgeMetrics = FlowMetricsSlice["edges"][string];
 
-/** One grade of the `flow.health` slice (docs/electron/flow.md section 5), as `HealthGrades.ToWire` writes it. */
-export interface FlowGrade {
-  readonly grade: string;
-  readonly reason?: string | null;
-}
+/** UiHost's `flow.health` state (Core's FlowHealthModel, M.ORCH-T4702). */
+export type FlowHealthState = StateOf<typeof contract, "flow.health">;
 
-/** The `flow.health` slice, by node id and edge id; not in the contract yet, so every part may be missing. */
+/** One grade of the `flow.health` slice (docs/electron/flow.md section 5), as `FlowHealth.ToWire` writes it; the reason may be left out. */
+export type FlowGrade = Pick<FlowHealthState["nodes"][string], "grade"> & Partial<Pick<FlowHealthState["nodes"][string], "reason">>;
+
+/** The parts of the `flow.health` slice the graph colours by: node and edge grades, by id; a missing part or id is drawn neutral. */
 export interface FlowHealthSlice {
-  readonly nodes?: Readonly<Record<string, FlowGrade | undefined>> | null;
-  readonly edges?: Readonly<Record<string, FlowGrade | undefined>> | null;
+  readonly nodes?: Readonly<Record<string, FlowGrade | undefined>>;
+  readonly edges?: Readonly<Record<string, FlowGrade | undefined>>;
 }
 
 /** What colours a box or a line: a health grade's tone, or neutral while no grade is known. */

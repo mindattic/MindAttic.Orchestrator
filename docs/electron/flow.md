@@ -167,7 +167,7 @@ that publishes each:
 |---|---|---|
 | `flow.topology` | nodes (`id`, `kind`, `machine`, `label`, parent machine) and edges (`id`, `kind`, `from`, `to`, `path` for mesh links, `channels` for a mesh link) | a process starts or exits, a window opens, a chat or CLI opens or closes, a peer link opens, changes path or closes |
 | `flow.metrics` | by edge id: B/s and msg/s each way, queue depth, last activity, errors per minute, round trip; by node id: per-process RAM and CPU | every sample, only while subscribed |
-| `flow.health` | by node id and edge id: grade (`healthy`, `degraded`, `unhealthy`, as `HealthGrades.ToWire`) and the reason text | a grade changes |
+| `flow.health` | by node id and edge id: grade (`healthy`, `degraded`, `unhealthy`, as `FlowHealth.ToWire`) and the reason text; by login email too | a grade changes |
 
 Built so far (M.ORCH-T3948): `flow.topology` and `flow.metrics` are in the contract and UiHost publishes both
 (`Core/Ui/Dashboard/Flow/FlowTopologyModel.cs`, `FlowMetricsModel.cs`, `UiHost/FlowMetricsSampler.cs`) from its own
@@ -176,7 +176,7 @@ id (a `mesh` edge's) standing for that machine, `m:<nodeId>`. The topology is pu
 or drops an edge. The sampler's timer ticks every `FlowSampleMs` but samples only while a `/ui` session is subscribed to
 `flow.metrics`; with none the slice keeps its last value. A metrics row has no per-minute error rate (it carries the
 errors since the edge was first counted) and its `queue` is null, since no edge's owner reports one. Nodes carry no RAM or
-CPU. `flow.health` is not built.
+CPU. `flow.health` is declared in the contract (M.ORCH-T4702: `status`, and `nodes`, `edges` and `logins` of `{ grade, reason }`) and the Flow graph colours by it, every box and line neutral until UiHost publishes it.
 
 The processes UiHost counts no edge to are in the topology too (M.ORCH-T4428, `Core/Ui/Dashboard/Flow/FlowProcesses.cs`):
 `uihost` and `chathost` when the pid in their discovery file runs, `gateway` when the pid in `gateway.json` runs, `daemon`

@@ -2875,6 +2875,89 @@
       "additionalProperties": false,
       "description": "Each Flow edge's rates, queue, last activity, errors and round trip, sampled once per FlowSampleMs and only while a client is subscribed (Core's FlowMetricsModel)."
     },
+    "flow.health": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "The worst grade anywhere: healthy, degraded or unhealthy."
+        },
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "grade": {
+                "type": "string",
+                "description": "healthy, degraded or unhealthy (FlowHealth.ToWire)."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why, the worst first; empty while healthy."
+              }
+            },
+            "required": [
+              "grade",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "description": "By node id."
+        },
+        "edges": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "grade": {
+                "type": "string",
+                "description": "healthy, degraded or unhealthy (FlowHealth.ToWire)."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why, the worst first; empty while healthy."
+              }
+            },
+            "required": [
+              "grade",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "description": "By edge id."
+        },
+        "logins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "grade": {
+                "type": "string",
+                "description": "healthy, degraded or unhealthy (FlowHealth.ToWire)."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why, the worst first; empty while healthy."
+              }
+            },
+            "required": [
+              "grade",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "description": "By login email."
+        }
+      },
+      "required": [
+        "status",
+        "nodes",
+        "edges",
+        "logins"
+      ],
+      "additionalProperties": false,
+      "description": "Each Flow node's, edge's and login's health grade and why. Changes only when a grade or a reason changes (Core's FlowHealthModel)."
+    },
     "dashboard": {
       "type": "object",
       "properties": {

@@ -42,6 +42,14 @@ const chartPoint = t.object({
   tone: t.nullable(chartTone),
 }).named('ChartPoint');
 
+/** One Flow node's, edge's or login's grade and why (Core's FlowHealth). */
+const flowHealthEntry = t
+  .object({
+    grade: t.string().describe('healthy, degraded or unhealthy (FlowHealth.ToWire).'),
+    reason: t.string().describe('Why, the worst first; empty while healthy.'),
+  })
+  .named('FlowHealthEntry');
+
 const chartSeries = t.object({
   startUtc: t.string().describe('ISO 8601 UTC time.'),
   endUtc: t.string().describe('ISO 8601 UTC time.'),
@@ -630,6 +638,15 @@ export default defineContract({
       })
       .describe("Each Flow edge's rates, queue, last activity, errors and round trip, sampled once per FlowSampleMs and only while a client is subscribed (Core's FlowMetricsModel).")
       .named('FlowMetricsSlice'),
+    'flow.health': t
+      .object({
+        status: t.string().describe('The worst grade anywhere: healthy, degraded or unhealthy.'),
+        nodes: t.record(flowHealthEntry).describe('By node id.'),
+        edges: t.record(flowHealthEntry).describe('By edge id.'),
+        logins: t.record(flowHealthEntry).describe('By login email.'),
+      })
+      .describe("Each Flow node's, edge's and login's health grade and why. Changes only when a grade or a reason changes (Core's FlowHealthModel).")
+      .named('FlowHealthSlice'),
     dashboard: t
       .object({
         meshUiOffline: t.boolean().describe("True while the shared UI state's store can't be reached."),
