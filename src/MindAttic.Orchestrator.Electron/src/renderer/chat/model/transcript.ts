@@ -7,7 +7,10 @@ import type {
   ChatUsage,
 } from "../../../shared/chat-contract";
 
-/** A tool call: `input` once `tool.use` gave the whole of it, `partialJson` while it is written; `result` once it ran. */
+/**
+ * A tool call: `input` once `tool.use` gave the whole of it, `partialJson` while it is written; `result` once it ran.
+ * `children` are the calls a Task/Agent call's subagent made, in order.
+ */
 export interface ToolBlock {
   readonly type: "tool";
   readonly id: string;
@@ -15,6 +18,7 @@ export interface ToolBlock {
   readonly input: unknown;
   readonly partialJson: string;
   readonly result: { readonly isError: boolean; readonly content: string; readonly truncated: boolean } | null;
+  readonly children: readonly ToolBlock[];
 }
 
 /** One piece of an assistant turn, in the order Claude wrote it. `id` is the block's, tool call's or request's id. */
@@ -154,20 +158,34 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
       return updateTurn(t, (blocks) => {
         const at = blocks.findIndex((b) => b.type === "tool" && b.id === event.toolUseId);
         if (at < 0)
-          return [...blocks, { type: "tool", id: event.toolUseId, name: event.name, input: undefined, partialJson: event.partialJson, result: null }];
+          return [...blocks, { type: "tool", id: event.toolUseId, name: event.name, input: undefined, partialJson: event.partialJson, result: null, children: [] }];
         const tool = blocks[at] as ToolBlock;
         return replaceAt(blocks, at, { ...tool, partialJson: tool.partialJson + event.partialJson });
       });
-    case "tool.use":
-      if (event.parentToolUseId !== null) return t;
+    case "tool.use": {
+      const parent = event.parentToolUseId;
+      if (parent !== null) {
+        const child: ToolBlock = { type: "tool", id: event.toolUseId, name: event.name, input: event.input, partialJson: "", result: null, children: [] };
+        return updateBlock(t, (b) => b.type === "tool" && b.id === parent, (b) => {
+          const tool = b as ToolBlock;
+          const at = tool.children.findIndex((c) => c.id === child.id);
+          return { ...tool, children: at < 0 ? [...tool.children, child] : replaceAt(tool.children, at, { ...child, result: tool.children[at]?.result ?? null }) };
+        });
+      }
       return updateTurn(t, (blocks) => {
         const at = blocks.findIndex((b) => b.type === "tool" && b.id === event.toolUseId);
-        if (at < 0) return [...blocks, { type: "tool", id: event.toolUseId, name: event.name, input: event.input, partialJson: "", result: null }];
+        if (at < 0) return [...blocks, { type: "tool", id: event.toolUseId, name: event.name, input: event.input, partialJson: "", result: null, children: [] }];
         return replaceAt(blocks, at, { ...(blocks[at] as ToolBlock), name: event.name, input: event.input });
       });
+    }
     case "tool.result": {
-      if (event.parentToolUseId !== null) return t;
       const result = { isError: event.isError, content: event.content, truncated: event.truncated };
+      const parent = event.parentToolUseId;
+      if (parent !== null)
+        return updateBlock(t, (b) => b.type === "tool" && b.id === parent, (b) => {
+          const tool = b as ToolBlock;
+          return { ...tool, children: tool.children.map((c) => (c.id === event.toolUseId ? { ...c, result } : c)) };
+        });
       return updateBlock(t, (b) => b.type === "tool" && b.id === event.toolUseId, (b) => ({ ...(b as ToolBlock), result }));
     }
     case "permission.request":

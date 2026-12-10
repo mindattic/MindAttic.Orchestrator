@@ -101,6 +101,118 @@
   font-family: var(--ma-font-mono);
 }
 
+/* Tool cards (M.ORCH-T3668): collapsed to one line; open, the input, a subagent's calls and the result. */
+.orch-tool {
+  border: 1px solid var(--ma-border);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ma-surface);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-tool--error {
+  border-color: var(--ma-bad);
+}
+
+.orch-tool__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-1) var(--ma-space-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.orch-tool__header::-webkit-details-marker {
+  display: none;
+}
+
+.orch-tool__icon {
+  flex: none;
+  font-family: var(--ma-font-icon);
+  color: var(--ma-muted);
+}
+
+.orch-tool__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--ma-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-tool__state {
+  flex: none;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-xs);
+}
+
+.orch-tool--done .orch-tool__state {
+  color: var(--ma-good);
+}
+
+.orch-tool--error .orch-tool__state {
+  color: var(--ma-bad);
+}
+
+.orch-tool__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+  padding: var(--ma-space-2);
+  border-top: 1px solid var(--ma-border);
+}
+
+.orch-tool__children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-1);
+  padding-left: var(--ma-space-3);
+  border-left: 2px solid var(--ma-border);
+}
+
+.orch-tool__code {
+  max-height: 480px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--ma-font-mono);
+  font-size: var(--ma-text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orch-tool__prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orch-tool__result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ma-space-1);
+}
+
+.orch-tool__result--error {
+  padding: var(--ma-space-1) var(--ma-space-2);
+  border-left: 3px solid var(--ma-bad);
+  color: var(--ma-bad);
+}
+
+.orch-tool__todos {
+  margin: 0;
+  padding-left: var(--ma-space-4);
+}
+
+.orch-tool__todo--completed {
+  color: var(--ma-muted);
+  text-decoration: line-through;
+}
+
+.orch-tool__todo--in_progress {
+  font-weight: var(--ma-font-weight-semibold);
+}
+
 .orch-chat__footer {
   color: var(--ma-muted);
   font-size: var(--ma-text-xs);

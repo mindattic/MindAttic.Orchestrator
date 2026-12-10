@@ -109,6 +109,25 @@ void test("subagent blocks stay out of the chat's own turn", () => {
   assert.deepEqual(item(t, 0, "assistant").blocks, []);
 });
 
+void test("a subagent's tool calls and results sit under its Task card", () => {
+  const t = buildTranscript(
+    fixture(
+      { kind: "turn.start", turnId: "t1", userMessageId: null },
+      { kind: "tool.use", toolUseId: "u1", name: "Task", input: { description: "d", prompt: "p" }, parentToolUseId: null },
+      { kind: "text.delta", blockId: "b9", text: "inner", parentToolUseId: "u1" },
+      { kind: "tool.use", toolUseId: "u9", name: "Bash", input: { command: "ls" }, parentToolUseId: "u1" },
+      { kind: "tool.result", toolUseId: "u9", isError: true, content: "no", truncated: false, parentToolUseId: "u1" },
+      { kind: "tool.result", toolUseId: "u1", isError: false, content: "done", truncated: false, parentToolUseId: null },
+    ),
+  );
+  assert.deepEqual(item(t, 0, "assistant").blocks.map((b) => b.type), ["tool"]);
+  const task = block(t, 0, 0, "tool");
+  assert.deepEqual(task.result, { isError: false, content: "done", truncated: false });
+  assert.deepEqual(task.children, [
+    { type: "tool", id: "u9", name: "Bash", input: { command: "ls" }, partialJson: "", result: { isError: true, content: "no", truncated: false }, children: [] },
+  ]);
+});
+
 void test("permission and question requests sit in the turn and take their answers", () => {
   const t = buildTranscript(
     fixture(

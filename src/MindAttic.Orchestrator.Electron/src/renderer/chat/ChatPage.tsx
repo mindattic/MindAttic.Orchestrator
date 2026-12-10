@@ -1,7 +1,8 @@
 import { EmptyState } from "@mindattic/electron-react";
 import type { ChatPermissionDecision } from "../../shared/chat-contract";
 import { MessageList } from "./MessageList";
-import type { ToolBlock, TranscriptItem, TurnBlock } from "./model/transcript";
+import type { TranscriptItem, TurnBlock } from "./model/transcript";
+import { ToolCard } from "./tools/ToolCard";
 import { useTranscript, type SentMessage } from "./useTranscript";
 import "./chat.css";
 
@@ -81,11 +82,7 @@ function TurnBlockView({ block }: { readonly block: TurnBlock }) {
         </details>
       );
     case "tool":
-      return (
-        <div className="orch-chat__placeholder">
-          <span className="orch-chat__placeholder-name">{block.name}</span> <span className="orch-chat__meta">{toolState(block)}</span>
-        </div>
-      );
+      return <ToolCard tool={block} />;
     case "permission":
       return (
         <div className="orch-chat__placeholder">
@@ -103,11 +100,6 @@ function TurnBlockView({ block }: { readonly block: TurnBlock }) {
         </div>
       );
   }
-}
-
-function toolState(tool: ToolBlock): string {
-  if (tool.result) return tool.result.isError ? "failed" : "done";
-  return tool.input === undefined ? "writing..." : "running...";
 }
 
 function decisionText(decision: ChatPermissionDecision | null): string {
