@@ -2,7 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace MindAttic.Orchestrator.UiHost.Chats;
+namespace MindAttic.Orchestrator.Chats;
 
 /// <summary>One open connection to ChatHost: text frames out and in.</summary>
 public interface IChatHostChannel : IAsyncDisposable
@@ -21,7 +21,7 @@ public interface IChatHostConnector
 }
 
 /// <summary>
-/// ChatHost's WebSocket on this machine: <c>chathost.json</c> in <c>%LOCALAPPDATA%\MindAttic\Orchestrator</c> names its port and
+/// ChatHost's WebSocket on this machine (UiHost and the Gateway, M.ORCH-T3711): <c>chathost.json</c> in <c>%LOCALAPPDATA%\MindAttic\Orchestrator</c> names its port and
 /// path (<c>/bridge</c> when it names none), <c>chathost.token</c> beside it holds the token. The token is never logged.
 /// </summary>
 public sealed class ChatHostSocket(string? folder = null) : IChatHostConnector
@@ -29,7 +29,7 @@ public sealed class ChatHostSocket(string? folder = null) : IChatHostConnector
     private const string DefaultPath = "/bridge";
 
     private readonly string folder = folder ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", UiHostOptions.AppName);
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Orchestrator");
 
     public async Task<(IChatHostChannel Channel, string Token)> ConnectAsync(CancellationToken cancel)
     {

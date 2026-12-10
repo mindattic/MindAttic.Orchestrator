@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using MindAttic.Orchestrator.Chats;
 using MindAttic.Orchestrator.Settings;
 using MindAttic.Orchestrator.Ui.Dashboard.Chats;
 

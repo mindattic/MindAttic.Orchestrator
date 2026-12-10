@@ -84,11 +84,11 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => WelcomeCommands.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>();
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>().Source);
-        builder.Services.AddSingleton<Chats.IChatHostConnector>(_ => new Chats.ChatHostSocket());
+        builder.Services.AddSingleton<MindAttic.Orchestrator.Chats.IChatHostConnector>(_ => new MindAttic.Orchestrator.Chats.ChatHostSocket());
         builder.Services.AddSingleton(services =>
         {
             var store = services.GetRequiredService<JsonStore>();
-            return new Chats.ChatHostLink(services.GetRequiredService<Chats.IChatHostConnector>(),
+            return new Chats.ChatHostLink(services.GetRequiredService<MindAttic.Orchestrator.Chats.IChatHostConnector>(),
                 services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>(),
                 () => Chats.ChatHostLinkOptions.From(store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()),
                 services.GetRequiredService<ILogger<Chats.ChatHostLink>>());
