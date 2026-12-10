@@ -36,6 +36,8 @@
     <ProjectReference Include="..\MindAttic.Orchestrator.Client\MindAttic.Orchestrator.Client.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+    <!-- Pinned past the transitive 10.0.0, which NuGet audit fails on: GHSA-rqwp-67g9-2w53, ASP.NET Core DoS, fixed in 10.0.16. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <!-- The MAUI kit (MindAttic.Components), from C:\LocalNuGet; 13.0.0 brings WebShellWindow (M.COMP-T646),
          13.0.1 its zoom as Electron's (M.COMP-T650), 13.2.0 its secondary windows (M.COMP-T653), 13.2.1 their deep links (M.COMP-T654). -->
     <PackageReference Include="MindAttic.Components.Maui" Version="13.2.1" />
