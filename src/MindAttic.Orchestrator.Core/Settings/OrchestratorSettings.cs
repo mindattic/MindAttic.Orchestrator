@@ -1663,6 +1663,24 @@ public sealed record OrchestratorSettings
     /// <summary>Minutes of Flow rates each edge keeps in its history ring (M.ORCH-T3907).</summary>
     public int FlowHistoryMinutes { get; init; } = 15;
 
+    /// <summary>Seconds an edge may hold queued data with nothing sent before flow.health reads it degraded (M.ORCH-T3964).</summary>
+    public int FlowStallDegradedSeconds { get; init; } = 10;
+
+    /// <summary>Seconds an edge may hold queued data with nothing sent before flow.health reads it unhealthy (M.ORCH-T3964).</summary>
+    public int FlowStallUnhealthySeconds { get; init; } = 30;
+
+    /// <summary>Minutes a chat turn may run with no chat event before flow.health reads it degraded (M.ORCH-T3964).</summary>
+    public int FlowChatSilentDegradedMinutes { get; init; } = 5;
+
+    /// <summary>Minutes a chat turn may run with no chat event before flow.health reads it unhealthy (M.ORCH-T3964).</summary>
+    public int FlowChatSilentUnhealthyMinutes { get; init; } = 15;
+
+    /// <summary>Percentage points under a login's cutoff at which flow.health reads it degraded (M.ORCH-T3964).</summary>
+    public int FlowLoginMarginPercent { get; init; } = 5;
+
+    /// <summary>Seconds after a host starts during which flow.health reads it restarting, degraded (M.ORCH-T3964).</summary>
+    public int FlowHostRestartSeconds { get; init; } = 60;
+
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     public int WallReadsPerSecond { get; init; } = 4;
 

@@ -406,6 +406,30 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Milliseconds between ChatHost's flow.report calls to UiHost, 250 to 60000 (default 2000).")]
         public int? ChatHostFlowReportMs { get; init; }
 
+        [CommandOption("--flow-stall-degraded <SECONDS>")]
+        [Description("Seconds a Flow link may hold queued data with nothing sent before flow.health reads it degraded, 1 to 3600 (default 10).")]
+        public int? FlowStallDegradedSeconds { get; init; }
+
+        [CommandOption("--flow-stall-unhealthy <SECONDS>")]
+        [Description("Seconds a Flow link may hold queued data with nothing sent before flow.health reads it unhealthy, 1 to 3600 (default 30).")]
+        public int? FlowStallUnhealthySeconds { get; init; }
+
+        [CommandOption("--flow-chat-silent-degraded <MINUTES>")]
+        [Description("Minutes a chat turn may run with no event from Claude before flow.health reads it degraded, 1 to 1440 (default 5).")]
+        public int? FlowChatSilentDegradedMinutes { get; init; }
+
+        [CommandOption("--flow-chat-silent-unhealthy <MINUTES>")]
+        [Description("Minutes a chat turn may run with no event from Claude before flow.health reads it unhealthy, 1 to 1440 (default 15).")]
+        public int? FlowChatSilentUnhealthyMinutes { get; init; }
+
+        [CommandOption("--flow-login-margin <PERCENT>")]
+        [Description("Percentage points under a login's cutoff at which flow.health reads it degraded, 0 to 50 (default 5).")]
+        public int? FlowLoginMarginPercent { get; init; }
+
+        [CommandOption("--flow-host-restart <SECONDS>")]
+        [Description("Seconds after a host starts during which flow.health reads it restarting, 0 to 3600 (default 60).")]
+        public int? FlowHostRestartSeconds { get; init; }
+
         [CommandOption("--timelapse <ON>")]
         [Description("true (default): while the dashboard is open, minimized included, it captures its own window every 15 minutes and stitches each 5-hour window's frames into a GIF at its reset; false captures nothing.")]
         public bool? Timelapse { get; init; }
@@ -1239,6 +1263,42 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         {
             if (chatHostFlowReport is < 250 or > 60000) { AnsiConsole.MarkupLine("[red]--chathost-flow-report is 250 to 60000.[/]"); return 1; }
             s = s with { ChatHostFlowReportMs = chatHostFlowReport };
+            changed = true;
+        }
+        if (settings.FlowStallDegradedSeconds is { } flowStallDegradedSeconds)
+        {
+            if (flowStallDegradedSeconds is < 1 or > 3600) { AnsiConsole.MarkupLine("[red]--flow-stall-degraded is 1 to 3600.[/]"); return 1; }
+            s = s with { FlowStallDegradedSeconds = flowStallDegradedSeconds };
+            changed = true;
+        }
+        if (settings.FlowStallUnhealthySeconds is { } flowStallUnhealthySeconds)
+        {
+            if (flowStallUnhealthySeconds is < 1 or > 3600) { AnsiConsole.MarkupLine("[red]--flow-stall-unhealthy is 1 to 3600.[/]"); return 1; }
+            s = s with { FlowStallUnhealthySeconds = flowStallUnhealthySeconds };
+            changed = true;
+        }
+        if (settings.FlowChatSilentDegradedMinutes is { } flowChatSilentDegradedMinutes)
+        {
+            if (flowChatSilentDegradedMinutes is < 1 or > 1440) { AnsiConsole.MarkupLine("[red]--flow-chat-silent-degraded is 1 to 1440.[/]"); return 1; }
+            s = s with { FlowChatSilentDegradedMinutes = flowChatSilentDegradedMinutes };
+            changed = true;
+        }
+        if (settings.FlowChatSilentUnhealthyMinutes is { } flowChatSilentUnhealthyMinutes)
+        {
+            if (flowChatSilentUnhealthyMinutes is < 1 or > 1440) { AnsiConsole.MarkupLine("[red]--flow-chat-silent-unhealthy is 1 to 1440.[/]"); return 1; }
+            s = s with { FlowChatSilentUnhealthyMinutes = flowChatSilentUnhealthyMinutes };
+            changed = true;
+        }
+        if (settings.FlowLoginMarginPercent is { } flowLoginMarginPercent)
+        {
+            if (flowLoginMarginPercent is < 0 or > 50) { AnsiConsole.MarkupLine("[red]--flow-login-margin is 0 to 50.[/]"); return 1; }
+            s = s with { FlowLoginMarginPercent = flowLoginMarginPercent };
+            changed = true;
+        }
+        if (settings.FlowHostRestartSeconds is { } flowHostRestartSeconds)
+        {
+            if (flowHostRestartSeconds is < 0 or > 3600) { AnsiConsole.MarkupLine("[red]--flow-host-restart is 0 to 3600.[/]"); return 1; }
+            s = s with { FlowHostRestartSeconds = flowHostRestartSeconds };
             changed = true;
         }
         if (settings.Timelapse is { } timelapse)

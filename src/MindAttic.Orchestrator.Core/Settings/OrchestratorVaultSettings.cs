@@ -1810,6 +1810,42 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int FlowHistoryMinutes { get; set; } = 15;
 
+    /// <summary>Seconds an edge may hold queued data with nothing sent before flow.health reads it degraded (M.ORCH-T3964).</summary>
+    [Setting("Flow stalled link degraded (seconds)", Group = "Dashboard", Order = 95,
+        Help = "Seconds a link on the Flow tab may have data waiting to be sent with nothing going out before it shows degraded.")]
+    [SettingRange(1, 3600)]
+    public int FlowStallDegradedSeconds { get; set; } = 10;
+
+    /// <summary>Seconds an edge may hold queued data with nothing sent before flow.health reads it unhealthy (M.ORCH-T3964).</summary>
+    [Setting("Flow stalled link unhealthy (seconds)", Group = "Dashboard", Order = 95,
+        Help = "Seconds a link on the Flow tab may have data waiting to be sent with nothing going out before it shows unhealthy.")]
+    [SettingRange(1, 3600)]
+    public int FlowStallUnhealthySeconds { get; set; } = 30;
+
+    /// <summary>Minutes a chat turn may run with no chat event before flow.health reads it degraded (M.ORCH-T3964).</summary>
+    [Setting("Flow silent chat turn degraded (minutes)", Group = "Dashboard", Order = 95,
+        Help = "Minutes a chat turn may run with no event from Claude before ChatHost's link to Claude shows degraded on the Flow tab.")]
+    [SettingRange(1, 1440)]
+    public int FlowChatSilentDegradedMinutes { get; set; } = 5;
+
+    /// <summary>Minutes a chat turn may run with no chat event before flow.health reads it unhealthy (M.ORCH-T3964).</summary>
+    [Setting("Flow silent chat turn unhealthy (minutes)", Group = "Dashboard", Order = 95,
+        Help = "Minutes a chat turn may run with no event from Claude before ChatHost's link to Claude shows unhealthy on the Flow tab.")]
+    [SettingRange(1, 1440)]
+    public int FlowChatSilentUnhealthyMinutes { get; set; } = 15;
+
+    /// <summary>Percentage points under a login's cutoff at which flow.health reads it degraded (M.ORCH-T3964).</summary>
+    [Setting("Flow login margin (percent)", Group = "Dashboard", Order = 95,
+        Help = "Percentage points under a login's 5-hour or weekly cutoff at which the login shows degraded on the Flow tab; at the cutoff it shows unhealthy.")]
+    [SettingRange(0, 50)]
+    public int FlowLoginMarginPercent { get; set; } = 5;
+
+    /// <summary>Seconds after a host starts during which flow.health reads it restarting, degraded (M.ORCH-T3964).</summary>
+    [Setting("Flow host restarting (seconds)", Group = "Dashboard", Order = 95,
+        Help = "Seconds after UiHost, ChatHost, the Gateway or the daemon started during which the Flow tab shows it restarting, degraded.")]
+    [SettingRange(0, 3600)]
+    public int FlowHostRestartSeconds { get; set; } = 60;
+
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     [Setting("Team wall reads per second", Group = "Dashboard", Order = 97,
         Help = "The most times a second the team wall reads the screen of each terminal tab it is showing. Only the tabs on the wall are read, and a tile is sent again only when its text changed.")]
@@ -2976,6 +3012,12 @@ public sealed class OrchestratorVaultSettings
         HealthSampleSeconds = s.HealthSampleSeconds,
         FlowSampleMs = s.FlowSampleMs,
         FlowHistoryMinutes = s.FlowHistoryMinutes,
+        FlowStallDegradedSeconds = s.FlowStallDegradedSeconds,
+        FlowStallUnhealthySeconds = s.FlowStallUnhealthySeconds,
+        FlowChatSilentDegradedMinutes = s.FlowChatSilentDegradedMinutes,
+        FlowChatSilentUnhealthyMinutes = s.FlowChatSilentUnhealthyMinutes,
+        FlowLoginMarginPercent = s.FlowLoginMarginPercent,
+        FlowHostRestartSeconds = s.FlowHostRestartSeconds,
         WallReadsPerSecond = s.WallReadsPerSecond,
         LeakGrowthMbPerDay = s.LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = s.LeakGrowthHandlesPerDay,
@@ -3452,6 +3494,12 @@ public sealed class OrchestratorVaultSettings
         HealthSampleSeconds = HealthSampleSeconds,
         FlowSampleMs = Math.Clamp(FlowSampleMs, 100, 60000),
         FlowHistoryMinutes = Math.Clamp(FlowHistoryMinutes, 1, 1440),
+        FlowStallDegradedSeconds = Math.Clamp(FlowStallDegradedSeconds, 1, 3600),
+        FlowStallUnhealthySeconds = Math.Clamp(FlowStallUnhealthySeconds, 1, 3600),
+        FlowChatSilentDegradedMinutes = Math.Clamp(FlowChatSilentDegradedMinutes, 1, 1440),
+        FlowChatSilentUnhealthyMinutes = Math.Clamp(FlowChatSilentUnhealthyMinutes, 1, 1440),
+        FlowLoginMarginPercent = Math.Clamp(FlowLoginMarginPercent, 0, 50),
+        FlowHostRestartSeconds = Math.Clamp(FlowHostRestartSeconds, 0, 3600),
         WallReadsPerSecond = Math.Clamp(WallReadsPerSecond, 1, 20),
         LeakGrowthMbPerDay = LeakGrowthMbPerDay,
         LeakGrowthHandlesPerDay = LeakGrowthHandlesPerDay,
