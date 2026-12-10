@@ -63,11 +63,12 @@ public static class AgentGate
         int StopLatchFallbackSeconds = AgentGate.StopLatchFallbackSeconds,
         int SlotLifeSeconds = AgentGate.SlotLifeSeconds,
         int WantLifeSeconds = AgentGate.WantLifeSeconds,
-        int SubagentMarkLifeHours = AgentGate.SubagentMarkLifeHours)
+        int SubagentMarkLifeHours = AgentGate.SubagentMarkLifeHours,
+        int StaleStopLatchSeconds = AgentGate.StaleStopLatchSeconds)
     {
         public static GateTunables From(Settings.OrchestratorSettings s) => new(
             s.StopHookBudgetSeconds, s.MaxHoldSeconds, s.StatusLineRefreshSeconds, s.StopLatchFallbackSeconds, s.SlotLifeSeconds, s.WantLifeSeconds,
-            s.SubagentMarkLifeHours);
+            s.SubagentMarkLifeHours, s.StaleStopLatchSeconds);
     }
 
     /// <summary>The timings the next written scripts carry; set from the settings before <see cref="Ensure"/> runs.</summary>
@@ -493,7 +494,18 @@ public static class AgentGate
             l = latched_any(by)
             if l and (by == "claude" or (by == "orchestrator" and l.get("window") != "weekly")) and not has_five_hour_window():
                 return None
+            if l and by == "orchestrator" and abandoned_latch():
+                return None
             return l
+        def abandoned_latch():
+            # The orchestrator's latch outlived its daemon: the status has been stale past the bound and Claude's own meter
+            # (claude_stop: its readings and its own latches) doesn't hold the login at a cutoff, so nothing but the dead
+            # daemon's last word stops it. Claude's own stops keep holding with the daemon dead (SPEC 5).
+            try:
+                age = daemon_down()
+                return age is not None and age > {{Tunables.StaleStopLatchSeconds}} and claude_stop() is None
+            except Exception:
+                return False
         WEEK_STOP_DEFAULT ={{WeeklyStopDefault}}
         _week_stop = []
         def week_stop_percent():
@@ -1099,6 +1111,10 @@ public static class AgentGate
 
     /// <summary>A stop from an orchestrator that didn't say when its window resets is latched this long.</summary>
     public const int StopLatchFallbackSeconds = 600;
+
+    /// <summary>The orchestrator's own stop latch is ignored once its status has been stale this long (M.ORCH-T3560), unless Claude's
+    /// own meter is itself at a cutoff: a daemon that died holding a stop doesn't hold every tool call until the window resets.</summary>
+    public const int StaleStopLatchSeconds = 1800;
 
     /// <summary>Python shared by both hooks (needs <c>json</c>, <c>os</c>, <c>time</c> and <c>Path</c>): the orchestrator's
     /// database and the settings and state it keeps (M.ORCH-T524), the workspace and which repo a folder is in, so the

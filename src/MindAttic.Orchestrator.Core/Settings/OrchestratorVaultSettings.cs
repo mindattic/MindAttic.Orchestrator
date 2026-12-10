@@ -2113,6 +2113,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(30, 86400)]
     public int StopLatchFallbackSeconds { get; set; } = Setup.AgentGate.StopLatchFallbackSeconds;
 
+    /// <summary>Seconds a stale status keeps the orchestrator's stop latched (M.ORCH-T3560).</summary>
+    [Setting("Stale stop latch (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long the orchestrator's status may stay stale before the hooks ignore its stop latch. Claude's own meter at a cutoff still stops the login with the daemon down.")]
+    [SettingRange(300, 604800)]
+    public int StaleStopLatchSeconds { get; set; } = Setup.AgentGate.StaleStopLatchSeconds;
+
     /// <summary>Seconds an unused subagent slot is kept (M.ORCH-T2829).</summary>
     [Setting("Subagent slot life (seconds)", Group = "Scheduler", Order = 12,
         Help = "How long a subagent slot the gate let through is kept waiting for its SubagentStart before it's taken as never used and freed.")]
@@ -3174,6 +3180,7 @@ public sealed class OrchestratorVaultSettings
         MaxHoldSeconds = s.MaxHoldSeconds,
         StatusLineRefreshSeconds = s.StatusLineRefreshSeconds,
         StopLatchFallbackSeconds = s.StopLatchFallbackSeconds,
+        StaleStopLatchSeconds = s.StaleStopLatchSeconds,
         SlotLifeSeconds = s.SlotLifeSeconds,
         WantLifeSeconds = s.WantLifeSeconds,
         FallbackViewerCheckSeconds = s.FallbackViewerCheckSeconds,
@@ -3661,6 +3668,7 @@ public sealed class OrchestratorVaultSettings
         MaxHoldSeconds = MaxHoldSeconds,
         StatusLineRefreshSeconds = StatusLineRefreshSeconds,
         StopLatchFallbackSeconds = StopLatchFallbackSeconds,
+        StaleStopLatchSeconds = StaleStopLatchSeconds,
         SlotLifeSeconds = SlotLifeSeconds,
         WantLifeSeconds = WantLifeSeconds,
         FallbackViewerCheckSeconds = FallbackViewerCheckSeconds,

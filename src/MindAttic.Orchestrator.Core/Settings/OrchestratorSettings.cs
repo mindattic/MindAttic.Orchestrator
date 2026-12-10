@@ -1165,6 +1165,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int StopLatchFallbackSeconds { get; init; } = Setup.AgentGate.StopLatchFallbackSeconds;
 
+    /// <summary>Seconds the orchestrator's status may stay stale before the hooks ignore its stop latch, unless Claude's own meter holds the login at a cutoff (M.ORCH-T3560).</summary>
+    [MeshShared]
+    public int StaleStopLatchSeconds { get; init; } = Setup.AgentGate.StaleStopLatchSeconds;
+
     /// <summary>Seconds a subagent slot let through without its SubagentStart is kept before it's taken as unused (M.ORCH-T2829).</summary>
     [MeshShared]
     public int SlotLifeSeconds { get; init; } = Setup.AgentGate.SlotLifeSeconds;
