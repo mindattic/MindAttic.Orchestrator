@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using MindAttic.Orchestrator.Platform.Processes.Windows;
 using MindAttic.Orchestrator.Term;
 using MindAttic.Orchestrator.TermHost.Replay;
 using static MindAttic.Orchestrator.TermHost.Native;

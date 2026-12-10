@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace MindAttic.Orchestrator.Term;
+namespace MindAttic.Orchestrator.Platform.Processes.Windows;
 
 /// <summary>
 /// A Windows Job Object that ends every process in it when its last handle closes (<c>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</c>):
@@ -13,7 +13,9 @@ namespace MindAttic.Orchestrator.Term;
 /// (<c>JOB_OBJECT_LIMIT_BREAKAWAY_OK</c>); everything else it starts stays inside. Jobs nest (Windows 8 and later), so a holder
 /// that is itself in a job works too.</para>
 /// Nothing here throws: a job that can't be made or joined is reported, and the caller carries on without it.
+/// <para>In Platform since M.ORCH-T4638, so the ConPTY implementation (M.ORCH-T4639) can own its CLI's job.</para>
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class JobObject : IDisposable
 {
     /// <summary>The attribute that starts a process inside jobs from its first instruction (<c>PROC_THREAD_ATTRIBUTE_JOB_LIST</c>):

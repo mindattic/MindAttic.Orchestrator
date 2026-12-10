@@ -25,7 +25,7 @@ public readonly record struct BreakawayStart(int Pid, bool BrokeAway);
 /// <summary>
 /// The one way the orchestrator starts a process that is meant to outlive its caller (M.ORCH-T1691): the dashboard, the daemon,
 /// the gateway, a detached TermHost, a TermViewer, the Launcher's terminal, Tickets Desktop. A hosted CLI runs inside a
-/// kill-on-close <see cref="JobObject"/> (M.ORCH-T1674), so whatever it starts the ordinary way (<c>Process.Start</c>, PowerShell's
+/// kill-on-close <see cref="MindAttic.Orchestrator.Platform.Processes.Windows.JobObject"/> (M.ORCH-T1674), so whatever it starts the ordinary way (<c>Process.Start</c>, PowerShell's
 /// <c>Start-Process</c>) ends when that CLI's host does. These are started with <c>CREATE_BREAKAWAY_FROM_JOB</c> instead, which
 /// that job allows, so a deploy run from a CLI leaves a dashboard and a daemon that stay up.
 /// <para>When a job the caller is in forbids breakaway (Windows answers access denied), the process is started the ordinary
