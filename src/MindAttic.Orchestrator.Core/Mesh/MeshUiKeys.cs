@@ -15,6 +15,7 @@ namespace MindAttic.Orchestrator.Mesh;
 /// <item><c>setting/{Name}</c>, unless the setting is <see cref="Settings.MachineLocalAttribute">machine-local</see></item>
 /// <item><c>banner/{id}</c>, <c>badge/{target}/{kind}</c></item>
 /// <item><c>presence/{machine}</c>: which CLI that machine's dashboard shows (<see cref="MeshPresence"/>), written only by that machine</item>
+/// <item><c>chats/{machine}</c>: the chats that machine has open, ids, logins, folders, titles and statuses only (<see cref="MeshChats"/>), written only by that machine</item>
 /// <item><c>queue/{sessionId}/{itemId}</c>: one prompt waiting in a CLI's queue (<see cref="PromptQueue"/>, M.ORCH-T3132)</item>
 /// <item><c>queueimg/{sessionId}/{sha256}</c>: one image a queued prompt of that CLI carries, base64 (<see cref="PromptImages"/>, M.ORCH-T3333)</item>
 /// </list>
@@ -35,11 +36,12 @@ public static class MeshUiKeys
     public const string Banner = "banner/";
     public const string Badge = "badge/";
     public const string Presence = "presence/";
+    public const string Chats = "chats/";
     public const string Queue = "queue/";
     public const string QueueImage = "queueimg/";
 
     /// <summary>Every shared key family, by its prefix.</summary>
-    public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge, Presence, Queue, QueueImage];
+    public static readonly IReadOnlyList<string> Families = [Sidebar, Login, Tab, Group, Setting, Banner, Badge, Presence, Chats, Queue, QueueImage];
 
     /// <summary>The fields a <c>login/{email}/</c> key may name: its lock, the weekly reset it was last unlocked in (M.ORCH-T2940) and its tab colour (M.ORCH-T2945).</summary>
     public static readonly IReadOnlyList<string> LoginFields = ["lock", "unlocked-week", "color"];
@@ -77,6 +79,8 @@ public static class MeshUiKeys
     public static string BannerKey(string id) => Banner + id;
     public static string BadgeKey(string target, string kind) => $"{Badge}{target}/{kind}";
     public static string PresenceKey(string machine) => Presence + machine;
+    /// <summary>The chats <paramref name="machine"/> has open (<see cref="MeshChats"/>, M.ORCH-T4729).</summary>
+    public static string ChatsKey(string machine) => Chats + machine;
     /// <summary>One prompt <paramref name="itemId"/> in the queue of the CLI <paramref name="sessionId"/> (<see cref="PromptQueue"/>, M.ORCH-T3132).</summary>
     public static string QueueItem(string sessionId, string itemId) => $"{Queue}{sessionId}/{itemId}";
     /// <summary>The prefix every item of <paramref name="sessionId"/>'s queue starts with.</summary>
@@ -111,6 +115,7 @@ public static class MeshUiKeys
             "banner" => p.Length == 2,
             "badge" => p.Length == 3,
             "presence" => p.Length == 2,
+            "chats" => p.Length == 2,
             "queue" => p.Length == 3,
             "queueimg" => p.Length == 3,
             _ => false,

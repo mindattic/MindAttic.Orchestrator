@@ -89,7 +89,13 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => AuditRunModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => PreferencesModel.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => WelcomeCommands.For(services.GetRequiredService<DashboardModel>()).Source);
-        builder.Services.AddSingleton<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>();
+        builder.Services.AddSingleton(services =>
+        {
+            var chats = new MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel();
+            var dashboard = services.GetRequiredService<DashboardModel>();
+            MindAttic.Orchestrator.Mesh.MeshChats.Follow(chats.Source, () => dashboard.MeshUi);
+            return chats;
+        });
         builder.Services.AddSingleton<IUiSliceSource>(services => services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>().Source);
         builder.Services.AddSingleton<MindAttic.Orchestrator.Chats.IChatHostConnector>(_ => new MindAttic.Orchestrator.Chats.ChatHostSocket());
         builder.Services.AddSingleton(services =>
