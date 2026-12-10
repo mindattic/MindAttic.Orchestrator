@@ -53,6 +53,10 @@
   // The stall and tab switch probes: a frame gap or long task over thresholds.frameMs is counted, and a shortcut is sent every tabSwitchSeconds.
   "tabSwitchSeconds": 1,
 
+  // The echo probes: each types echoCount markers into a stress-N tab, one every echoSeconds, and times the echo.
+  "echoCount": 20,
+  "echoSeconds": 0.5,
+
   // A run fails past any of these: memory growing faster than leakMbPerHour, input-to-echo p95 over echoMs, or the
   // frontend going stallMs without answering.
   "thresholds": {

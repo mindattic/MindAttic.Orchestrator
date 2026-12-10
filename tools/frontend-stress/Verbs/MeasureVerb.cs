@@ -18,7 +18,7 @@ namespace MindAttic.Orchestrator.FrontendStress.Verbs;
 /// time to switch tabs once every tabSwitchSeconds (<see cref="TabSwitchProbe"/>), to stall.json and tabswitch.json.</summary>
 public sealed class MeasureVerb : IVerb
 {
-    public const string StartupFileName = "startup.json", InstallFileName = "install.json", StallFileName = "stall.json", TabSwitchFileName = "tabswitch.json";
+    public const string StartupFileName = "startup.json", InstallFileName = "install.json", StallFileName = "stall.json", TabSwitchFileName = "tabswitch.json", EchoFileName = "echo.json";
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
 
@@ -135,10 +135,20 @@ public sealed class MeasureVerb : IVerb
         var inv = CultureInfo.InvariantCulture;
         output.WriteLine(string.Create(inv, $"stalls and tab switches: {options.MeasureSeconds:0}s per frontend, a switch every {options.TabSwitchSeconds:0.#}s, frames over {options.Thresholds.FrameMs:0} ms count"));
         int open;
+        EchoSummary? floor = null;
         try
         {
             await using var host = await UiHostClient.ConnectAsync(options.UiHostFilePath(), TimeSpan.FromSeconds(options.DriveTimeoutSeconds));
-            open = LoadVerb.StressTabs(await host.SubscribeAsync(LoadVerb.TabsPath)).Count;
+            var tabs = LoadVerb.StressTabs(await host.SubscribeAsync(LoadVerb.TabsPath));
+            open = tabs.Count;
+            if (open > 0)
+            {
+                floor = EchoSummary.Of("floor", await EchoFloorProbe.MeasureAsync(host, tabs[0].Id, options));
+                var floorFile = Path.Combine(folder, "echo-floor.json");
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(floorFile, JsonSerializer.Serialize(new { openTabs = open, tab = tabs[0].Title, summary = floor }, Json));
+                written.Add(floorFile);
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or System.Net.WebSockets.WebSocketException or UnauthorizedAccessException)
         {
@@ -153,6 +163,8 @@ public sealed class MeasureVerb : IVerb
             return;
         }
 
+        if (floor is not null)
+            output.WriteLine(string.Create(inv, $"  echo through /term alone, {open} tabs: {floor.Echoed}/{floor.Sent} echoed, median {floor.MedianMs:0.0} ms, p95 {floor.P95Ms:0.0}, p99 {floor.P99Ms:0.0}, worst {floor.WorstMs:0.0}"));
         output.WriteLine($"  {"frontend",-10} {"frames",7} {"over",5} {"worst ms",9} {"p95 ms",7} {"long tasks",11} {"observer %",11}  {"switches",9} {"median ms",10} {"p95 ms",7} {"worst ms",9}");
         foreach (var frontend in options.Frontends)
         {
@@ -163,10 +175,12 @@ public sealed class MeasureVerb : IVerb
             await StallProbe.InstallAsync(page);
             var switches = await TabSwitchProbe.MeasureAsync(page, options, TimeSpan.FromSeconds(options.MeasureSeconds));
             var stall = await StallProbe.ReadAsync(page, frontend.Name, options);
+            var paint = EchoSummary.Of("paint", await EchoPaintProbe.MeasureAsync(page, options));
             var summary = TabSwitchProbe.Summarize(frontend.Name, switches);
             output.WriteLine(stall is null
                 ? $"  {frontend.Name,-10} the page's observer answered nothing"
                 : string.Create(inv, $"  {frontend.Name,-10} {stall.Frames,7} {stall.FramesOverThreshold,5} {stall.WorstFrameMs,9:0} {stall.P95FrameMs,7:0} {stall.LongTasksOverThreshold + "/" + stall.LongTasks,11} {stall.ObserverOverheadPercent,11:0.00}  {summary.Painted + "/" + summary.Sent,9} {summary.MedianMs,10:0} {summary.P95Ms,7:0} {summary.WorstMs,9:0}"));
+            output.WriteLine(string.Create(inv, $"  {frontend.Name,-10} echo painted {paint.Echoed}/{paint.Sent}, median {paint.MedianMs:0.0} ms, p95 {paint.P95Ms:0.0}, p99 {paint.P99Ms:0.0}, worst {paint.WorstMs:0.0}{(floor is null ? "" : string.Create(inv, $"; frontend's own cost (median) {paint.MedianMs - floor.MedianMs:0.0} ms"))}"));
             if (stall is { Note.Length: > 0 }) output.WriteLine($"  {frontend.Name}: {stall.Note}");
 
             Directory.CreateDirectory(Path.Combine(folder, frontend.Name));
@@ -174,10 +188,14 @@ public sealed class MeasureVerb : IVerb
             File.WriteAllText(stallFile, JsonSerializer.Serialize(new { frontend = frontend.Name, openTabs = open, sample = stall }, Json));
             var switchFile = Path.Combine(folder, frontend.Name, TabSwitchFileName);
             File.WriteAllText(switchFile, JsonSerializer.Serialize(new { frontend = frontend.Name, openTabs = open, summary, switches }, Json));
+            var echoFile = Path.Combine(folder, frontend.Name, EchoFileName);
+            File.WriteAllText(echoFile, JsonSerializer.Serialize(new { frontend = frontend.Name, openTabs = open, floor, paint }, Json));
+            written.Add(echoFile);
             written.Add(stallFile);
             written.Add(switchFile);
         }
         output.WriteLine("  frames: those seen and those over the limit; long tasks: over the limit / all; observer %: the probe's own share of the time;");
+        output.WriteLine("  echo painted: a marker typed into the focused tab, timed from Enter to the next changed screencast frame; streaming tabs change the screen anyway, so it is a floor.");
         output.WriteLine("  switches: painted / sent, timed from the key to the next painted frame after the page changed.");
         output.WriteLine();
     }

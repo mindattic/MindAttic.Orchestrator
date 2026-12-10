@@ -15,6 +15,8 @@ public sealed class UiHostClient : IAsyncDisposable
     readonly ClientWebSocket socket = new();
     readonly TimeSpan timeout;
     readonly Dictionary<string, JsonNode?> state = new(StringComparer.Ordinal);
+    string token = "";
+    int port;
     int lastId;
 
     UiHostClient(TimeSpan timeout) => this.timeout = timeout;
@@ -40,7 +42,8 @@ public sealed class UiHostClient : IAsyncDisposable
         if (!File.Exists(tokenFile)) throw new IOException($"{tokenFile} is not there");
         var token = File.ReadAllText(tokenFile).Trim();
 
-        var client = new UiHostClient(timeout);
+        var client = new UiHostClient(timeout) { token = token };
+        client.port = port;
         try
         {
             using var connecting = new CancellationTokenSource(timeout);
@@ -79,6 +82,26 @@ public sealed class UiHostClient : IAsyncDisposable
             return message["result"];
         }
         throw new IOException($"{method}: UiHost did not answer in {timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds");
+    }
+
+    /// <summary>Attaches a /term socket to one session (docs/electron/protocol.md section 6) with the launch token as its first
+    /// frame, the token in no address and no message of the harness's. Throws <see cref="IOException"/> when the socket can't
+    /// be opened or UiHost closes it.</summary>
+    public async Task<ClientWebSocket> OpenTermAsync(string sessionId, int cols = 120, int rows = 30)
+    {
+        var term = new ClientWebSocket();
+        try
+        {
+            using var connecting = new CancellationTokenSource(timeout);
+            await term.ConnectAsync(new Uri(string.Create(CultureInfo.InvariantCulture, $"ws://127.0.0.1:{port}/term")), connecting.Token);
+            await term.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { token, sessionId, cols, rows }), WebSocketMessageType.Text, true, connecting.Token);
+            return term;
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException)
+        {
+            term.Dispose();
+            throw new IOException($"UiHost's /term did not take the harness: {e.Message}");
+        }
     }
 
     /// <summary>Follows <paramref name="path"/> and returns its value now.</summary>

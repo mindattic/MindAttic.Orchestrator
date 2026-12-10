@@ -92,6 +92,9 @@ public sealed class StressOptions
     public double SoakHours { get; set; } = 8;
     /// <summary>Seconds between the tab switches the tab switch probe sends.</summary>
     public double TabSwitchSeconds { get; set; } = 1;
+    /// <summary>Markers each echo probe types and times, and the seconds between them.</summary>
+    public int EchoCount { get; set; } = 20;
+    public double EchoSeconds { get; set; } = 0.5;
     public ThresholdOptions Thresholds { get; set; } = new();
 
     /// <summary>How long a started frontend has to open its debugging port, and each DevTools command to answer.</summary>
@@ -141,6 +144,8 @@ public sealed class StressOptions
         ("--stall-ms <n>", "time without an answer that counts as a stall"),
         ("--frame-ms <n>", "frame gap or long task that is counted"),
         ("--tab-switch-seconds <n>", "seconds between the probe's tab switches"),
+        ("--echo-count <n>", "markers each echo probe types and times"),
+        ("--echo-seconds <n>", "seconds between the echo probes' markers"),
         ("--drive-timeout-seconds <n>", "seconds for a frontend's debugging port, and each command on it"),
         ("--startup-timeout-seconds <n>", "seconds one start has to paint and show its first stress-N tab"),
         ("--results-root <dir>", @"where results\<utc>\<frontend>\ goes"),
@@ -233,6 +238,8 @@ public sealed class StressOptions
                 case "--stall-ms": ok = Number(value, out var stall); if (ok) Thresholds.StallMs = stall; break;
                 case "--frame-ms": ok = Number(value, out var frame); if (ok) Thresholds.FrameMs = frame; break;
                 case "--tab-switch-seconds": ok = Number(value, out var tabSwitch); if (ok) TabSwitchSeconds = tabSwitch; break;
+                case "--echo-count": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var echoCount); if (ok) EchoCount = echoCount; break;
+                case "--echo-seconds": ok = Number(value, out var echoSeconds); if (ok) EchoSeconds = echoSeconds; break;
                 case "--drive-timeout-seconds": ok = Number(value, out var drive); if (ok) DriveTimeoutSeconds = drive; break;
                 case "--startup-timeout-seconds": ok = Number(value, out var startup); if (ok) StartupTimeoutSeconds = startup; break;
                 case "--results-root": ResultsRoot = value; break;
@@ -274,6 +281,8 @@ public sealed class StressOptions
         else if (Repeats < 1) error = "repeats must be at least 1";
         else if (SoakHours <= 0) error = "soakHours must be above 0";
         else if (TabSwitchSeconds <= 0) error = "tabSwitchSeconds must be above 0";
+        else if (EchoCount < 1) error = "echoCount must be at least 1";
+        else if (EchoSeconds <= 0) error = "echoSeconds must be above 0";
         else if (Thresholds.LeakMbPerHour <= 0 || Thresholds.EchoMs <= 0 || Thresholds.StallMs <= 0 || Thresholds.FrameMs <= 0) error = "every threshold must be above 0";
         return error.Length == 0;
     }
