@@ -178,6 +178,8 @@ public static class OrchestratorPanels
         new("dashboard", "Dashboard"),
         new("pacing", "Pacing and allocation"),
         new("guard", "Memory guard"),
+        new("unattended", "Unattended"),
+        new("wall", "Team Wall"),
     ];
 
     private static readonly Dictionary<string, string> Titles = new(All, StringComparer.Ordinal);
