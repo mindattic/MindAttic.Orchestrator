@@ -62,14 +62,36 @@ export function cliFallback(saved: SavedSession, tabs: TabsSlice): string | unde
   return login ? routePath({ kind: "login", email: login.login }) : "/code";
 }
 
-/** Whether `path` is the page a window starts on when nothing asked for another: no route yet, or the Code area's home. */
-export function isStartPage(path: string): boolean {
-  const rest = path
+/** `path` without its "#", query, outer slashes and case, so "#/flow/", "/flow" and "flow" are one page. */
+function pageKey(path: string): string {
+  return path
     .replace(/^#/, "")
     .replace(/[?#].*$/s, "")
     .replace(/^\/+|\/+$/g, "")
     .toLowerCase();
+}
+
+/** Whether `path` is the page a window starts on when nothing asked for another: no route yet, or the Code area's home. */
+export function isStartPage(path: string): boolean {
+  const rest = pageKey(path);
   return rest === "" || rest === "code";
+}
+
+/**
+ * Where the main window goes for the tab the host kept as on screen (M.ORCH-T4349, M.ORCH-T4657), given the page `here` it
+ * is on and the page `restored` its own storage gave it. While it is still on its start page or that restored page it waits
+ * for the shown tab to be open (UiHost reopens the last run's tabs at start, so the first slices can hold none of them) and
+ * then goes there; once it is on any other page (a start link, or the person moved) it stays and stops waiting.
+ */
+export function shownStart(
+  here: string,
+  restored: string | undefined,
+  shown: string | null | undefined,
+  tabs: TabsSlice,
+): { readonly done: boolean; readonly to?: string } {
+  if (!isStartPage(here) && (restored === undefined || pageKey(here) !== pageKey(restored))) return { done: true };
+  const to = shownPath(shown, tabs);
+  return to ? { done: true, to } : { done: false };
 }
 
 /** The page of the tab the host kept as on screen (the sessions slice's `shown`, M.ORCH-T4349); undefined once it is closed. */

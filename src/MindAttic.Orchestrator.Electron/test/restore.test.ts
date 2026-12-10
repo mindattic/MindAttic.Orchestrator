@@ -1,7 +1,7 @@
 // The page and selected CLI restored at start on this machine (M.ORCH-T3752). Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cliFallback, parseSession, sessionOf, startPath } from "../src/renderer/restore.ts";
+import { cliFallback, parseSession, sessionOf, shownStart, startPath } from "../src/renderer/restore.ts";
 import type { TabEntry, TabsSlice } from "../src/renderer/tabs/tabStrip.ts";
 
 const tab = (id: string): TabEntry => ({
@@ -53,4 +53,16 @@ void test("restore order: once the tabs are in, a restored CLI still open stays;
   assert.equal(cliFallback(saved, tabs({ "ann@x": ["zzz"] })), "/code/login/ann%40x");
   assert.equal(cliFallback(saved, tabs({ "bob@x": [] })), "/code");
   assert.equal(cliFallback({ path: "/tickets" }, tabs({})), undefined);
+});
+
+void test("the shown tab wins over the start page and the restored page, waiting until it is open; any other page stands", () => {
+  const open = tabs({ "ann@x": ["abc"] });
+  assert.deepEqual(shownStart("/", undefined, "abc", open), { done: true, to: "/code/cli/abc" });
+  assert.deepEqual(shownStart("/code", undefined, "abc", open), { done: true, to: "/code/cli/abc" });
+  assert.deepEqual(shownStart("/flow", "/flow", "abc", open), { done: true, to: "/code/cli/abc" });
+  assert.deepEqual(shownStart("#/flow/", "/flow", "abc", open), { done: true, to: "/code/cli/abc" });
+  assert.deepEqual(shownStart("/flow", "/flow", "abc", tabs({})), { done: false });
+  assert.deepEqual(shownStart("/", undefined, null, open), { done: false });
+  assert.deepEqual(shownStart("/tickets", "/flow", "abc", open), { done: true });
+  assert.deepEqual(shownStart("/flow", undefined, "abc", open), { done: true });
 });
