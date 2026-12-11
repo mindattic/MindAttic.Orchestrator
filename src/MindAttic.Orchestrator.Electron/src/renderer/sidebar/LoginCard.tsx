@@ -6,7 +6,7 @@ import { tabStatusKind } from "../theme/variants";
 import { LoginMenu, loginMenuItems, useRefreshProjects, useSetLoginColour } from "./LoginMenu";
 import { cardOf, chartOf } from "./loginCards";
 import type { SidebarLogin } from "./sidebarNodes";
-import { UsageBar } from "./UsageBar";
+import { NoFiveHourWindow, UsageBar } from "./UsageBar";
 import "./loginCard.css";
 
 /**
@@ -36,8 +36,12 @@ export function LoginCard({ login }: { readonly login: SidebarLogin }) {
       {login.said && <span className="orch-sidebar-row__muted orch-sidebar-row__note">{login.said}</span>}
       {login.showBars && card && (
         <span className="orch-login-card__bars">
-          <UsageBar label="wk" what="Weekly" window={card.weekly} cutoff={chart?.weeklyCutoffPercent} nowMs={nowMs} />
-          {chart?.fiveHour !== null && <UsageBar label="5h" what="5-hour" window={card.fiveHour} cutoff={chart?.fiveHourCutoffPercent} nowMs={nowMs} />}
+          <UsageBar label="wk" what="Weekly" window={card.weekly} cutoff={chart?.weeklyCutoffPercent} nowMs={nowMs} pace={card.weeklyPace} />
+          {card.weeklyPace.noFiveHourWindow ? (
+            <NoFiveHourWindow />
+          ) : (
+            chart?.fiveHour !== null && <UsageBar label="5h" what="5-hour" window={card.fiveHour} cutoff={chart?.fiveHourCutoffPercent} nowMs={nowMs} />
+          )}
         </span>
       )}
       <LoginMenu email={login.email} name={login.name} card={card} />

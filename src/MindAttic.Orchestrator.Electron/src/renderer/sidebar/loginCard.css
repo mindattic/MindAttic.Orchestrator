@@ -30,9 +30,24 @@
 
 /* The kit's .ma-progress has min-width: 80px, which two bars can't have in a 240px sidebar: the bars give way, the name doesn't. */
 .orch-usage-bar__bar {
+  position: relative;
   flex: 0 1 28px;
   width: 28px;
   min-width: 8px;
+}
+
+.orch-usage-bar__progress {
+  min-width: 0;
+}
+
+/* The week's pace line now (M.ORCH-T4797): a tick across the weekly bar where the pace stands. */
+.orch-usage-bar__pace {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--ma-text);
+  pointer-events: none;
 }
 
 .orch-login-card__bars,

@@ -12,6 +12,7 @@ import {
   lockAction,
   masterAction,
   usageText,
+  weeklyPaceText,
   type UnattendedCli,
   type UnattendedLogin,
 } from "./pacing";
@@ -64,8 +65,13 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
           <span className="orch-people__name">{login.name}</span>
           <span className="orch-people__facts">{login.line}</span>
           <span className="orch-people__facts">
-            5-hour {usageText(login.fiveHourUsed, login.fiveHourCutoffPercent)} · weekly{" "}
-            {usageText(login.weeklyUsed, login.weeklyCutoffPercent)} · {allowanceText(login)}
+            {login.weeklyPace.noFiveHourWindow
+              ? "No 5-hour window"
+              : `5-hour ${usageText(login.fiveHourUsed, login.fiveHourCutoffPercent)}`}{" "}
+            · weekly {usageText(login.weeklyUsed, login.weeklyCutoffPercent)} · {allowanceText(login)}
+          </span>
+          <span className="orch-people__facts" data-testid="pacing-weekly-pace">
+            Week: {weeklyPaceText(login.weeklyPace)}
           </span>
         </div>
         <Button onClick={onCutoffs} aria-label={`Cutoffs for ${login.email}`}>
