@@ -51,8 +51,23 @@ function Invoke-Npm([string]$Dir, [string]$What, [string[]]$NpmArgs) {
     }
 }
 
+# M.ORCH-T4827: the kit's packages export dist/, which is gitignored, so a fresh MindAttic.Components clone holds no build and
+# the Contract's import of @mindattic/electron-bridge/contract has no types. Build the kit workspace when a package lacks its dist.
+function Build-Kit([string]$Electron) {
+    $unbuilt = @(Get-ChildItem -LiteralPath $Electron -Directory -Filter 'MindAttic.Components.Electron.*' | Where-Object {
+        $manifest = Join-Path $_.FullName 'package.json'
+        (Test-Path -LiteralPath $manifest) -and ([IO.File]::ReadAllText($manifest) -match '"\./dist/') -and
+            -not (Test-Path -LiteralPath (Join-Path $_.FullName 'dist'))
+    })
+    if (-not $unbuilt.Count) { return }
+    Write-Host "  The kit in $Electron has no build for $($unbuilt.Count) package(s): building it" -ForegroundColor DarkGray
+    Invoke-Npm $Electron 'MindAttic.Components kit' @('ci', '--prefer-offline', '--no-audit', '--no-fund')
+    Invoke-Npm $Electron 'MindAttic.Components kit' @('run', 'build')
+}
+
 function Install-Contract {
     if (Test-Path -LiteralPath (Join-Path $contract ($kitRelative + 'electron'))) {
+        Build-Kit (Join-Path $contract ($kitRelative + 'electron'))
         Invoke-Npm $contract 'Contract' @('ci', '--offline', '--no-audit', '--no-fund')
         return
     }
@@ -61,6 +76,7 @@ function Install-Contract {
         Write-Host "The Electron stack check failed: the Contract needs MindAttic.Components, and neither $contract\..\..\..\MindAttic.Components nor $kit holds its electron folder." -ForegroundColor Red
         exit 1
     }
+    Build-Kit (Join-Path $kit 'electron')
     $from = New-Object Uri ((Get-Item -LiteralPath $contract).FullName.TrimEnd('\') + '\')
     $to = [Uri]::UnescapeDataString($from.MakeRelativeUri((New-Object Uri ((Get-Item -LiteralPath $kit).FullName.TrimEnd('\') + '\'))).ToString())
     $files = 'package.json', 'package-lock.json' | ForEach-Object { Join-Path $contract $_ }
