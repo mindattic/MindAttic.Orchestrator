@@ -53,6 +53,7 @@ public static class OrchestratorWebShell
     public const string BridgeStream = "bridge";
     public const string ChatStream = "chat";
     public const string TermStream = "term";
+    public const string PeerChatStream = PeerChatRelay.StreamName;
 
     private const string NoSuchConnection = "That connection is not open.";
 
@@ -70,9 +71,11 @@ public static class OrchestratorWebShell
         var bridge = new BridgeRelay(options.RelayHost);
         var chat = new BridgeRelay(new ChatHostFinder());
         var term = new TermRelay(options.RelayHost);
+        var peerChat = new PeerChatRelay(options.RelayHost);
         RegisterBridge(host, BridgeStream, bridge);
         RegisterBridge(host, ChatStream, chat);
         RegisterTerm(host, term);
+        RegisterPeerChat(host, peerChat);
 
         var platform = options.Platform;
         var build = AppBuild.Of(options.BuildAssembly ?? Assembly.GetEntryAssembly() ?? typeof(OrchestratorWebShell).Assembly);
@@ -116,7 +119,7 @@ public static class OrchestratorWebShell
         core.WebMessageReceived += drops.OnWebMessage;
         host.Register("dropped_paths", drops.TakeAsync);
 
-        return new Registration(bridge, chat, term, () =>
+        return new Registration(bridge, chat, term, peerChat, () =>
         {
             core.PermissionRequested -= GrantClipboardRead;
             core.WebMessageReceived -= drops.OnWebMessage;
@@ -188,6 +191,28 @@ public static class OrchestratorWebShell
         });
     }
 
+    private static void RegisterPeerChat(WebShellHost host, PeerChatRelay peerChat)
+    {
+        host.RegisterStream(PeerChatStream, async stream =>
+        {
+            var pump = new RelayStream();
+            var id = await Opened(() => peerChat.OpenAsync(stream.Args ?? default, text => pump.Post(new { text }, 1), pump.Closed, stream.Over)).ConfigureAwait(false);
+            using var cancelled = stream.Over.Register(() => peerChat.Close(id));
+            await stream.SendAsync(new { opened = id }).ConfigureAwait(false);
+            await pump.PumpAsync(stream, taken => peerChat.Ack(id, taken)).ConfigureAwait(false);
+        });
+        host.Register("peer_chat_send", args =>
+        {
+            peerChat.Send(IdOf(args), Args.Text(args, "text") ?? throw new WebShellRefusal("A frame needs its text."));
+            return null;
+        });
+        host.Register("peer_chat_close", args =>
+        {
+            peerChat.Close(IdOf(args));
+            return null;
+        });
+    }
+
     /// <summary>The relay's id once it opened; why it couldn't, as the stream's refusal.</summary>
     private static async Task<int> Opened(Func<Task<int>> open)
     {
@@ -203,13 +228,14 @@ public static class OrchestratorWebShell
 
     private static int IdOf(JsonElement? args) => Args.Int(args, "id") ?? throw new WebShellRefusal(NoSuchConnection);
 
-    private sealed class Registration(BridgeRelay bridge, BridgeRelay chat, TermRelay term, Action detach) : IDisposable
+    private sealed class Registration(BridgeRelay bridge, BridgeRelay chat, TermRelay term, PeerChatRelay peerChat, Action detach) : IDisposable
     {
         public void Dispose()
         {
             bridge.Dispose();
             chat.Dispose();
             term.Dispose();
+            peerChat.Dispose();
             try { detach(); }
             catch (InvalidOperationException) { /* The CoreWebView2 is gone with its window. */ }
             catch (System.Runtime.InteropServices.COMException) { /* Same, reported by the runtime. */ }

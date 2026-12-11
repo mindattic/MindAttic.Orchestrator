@@ -53,7 +53,8 @@ export async function webviewOpenStream(name: string, params?: unknown): Promise
 
   let opened: ((id: number) => void) | undefined;
   const open = new Promise<number>((resolve) => (opened = resolve));
-  const stream = openStream<TermFrame>("term", { name, params: params ?? null }, (frame) => {
+  const peerChat = name === "peer-chat";
+  const stream = openStream<TermFrame>(peerChat ? "peer-chat" : "term", peerChat ? (params as Record<string, unknown> | undefined) : { name, params: params ?? null }, (frame) => {
     if ("opened" in frame) opened?.(frame.opened);
     else receive(frame);
   });
@@ -83,14 +84,14 @@ export async function webviewOpenStream(name: string, params?: unknown): Promise
     name,
     send: (data) => {
       if (ended) return;
-      if (typeof data === "string") void invokeApp("term_send", { id, text: data }).catch(() => undefined);
+      if (typeof data === "string") void invokeApp(peerChat ? "peer_chat_send" : "term_send", { id, text: data }).catch(() => undefined);
       else {
         const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
         void invokeApp("term_input", { id, bytes: base64Of(bytes) }).catch(() => undefined);
       }
     },
     close: () => {
-      if (!ended) void invokeApp("term_close", { id }).catch(() => undefined);
+      if (!ended) void invokeApp(peerChat ? "peer_chat_close" : "term_close", { id }).catch(() => undefined);
     },
     onMessage: (listener) => {
       messageListeners.add(listener);
