@@ -37,7 +37,8 @@ fn chathost() -> Endpoint {
 pub fn run() {
     // M.ORCH-T4177: the orchestrator:// handler and start at login, only while this app is the default UI.
     default_ui::register();
-    builder(Options::default().backend(uihost()))
+    // M.ORCH-T4807: the page opens a route in a window of its own; its relays and streams are its webview's.
+    builder(Options::default().backend(uihost()).secondary_windows(true))
         .manage(relay::Relays::default())
         .manage(relay::ChatRelays::default())
         .manage(relay::ChatHost(chathost()))
@@ -49,14 +50,15 @@ pub fn run() {
                 window.state::<relay::Relays>().drop_for(window.label());
                 window.state::<relay::ChatRelays>().drop_for(window.label());
                 window.state::<Arc<term::Terms>>().drop_for(window.label());
+                window.state::<dropped::Dropped>().drop_for(window.label());
+            }
+            // M.ORCH-T4805: the page reads a dropped image only through dropped_image, which takes its window's last drop alone.
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                window.state::<dropped::Dropped>().record(window.label(), paths);
             }
             // M.ORCH-T4173: closing or minimizing the main window hides it in the tray; only the tray's Exit quits.
             if window.label() == "main" {
                 match event {
-                    // M.ORCH-T4805: the page reads a dropped image only through dropped_image, which takes this drop's files alone.
-                    tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
-                        window.state::<dropped::Dropped>().record(paths);
-                    }
                     tauri::WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         let _ = window.hide();
