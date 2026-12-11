@@ -19,7 +19,16 @@
     <AssemblyName>MindAttic.Orchestrator.Gateway</AssemblyName>
     <!-- HOUSE-LAW-1: whole-number versions only; bump the major. -->
     <Version>1.0.0</Version>
+    <!-- M.ORCH-T4822: one user's local host, not a server: the Web SDK's Server GC kept a heap per core, and the transcript and
+         tickets reads left the large-object heap fragmented (106 MB of 181 MB seen in UiHost, which reads the same). Workstation concurrent GC with
+         ConserveMemory compacts it back, as the Daemon does (M.ORCH-T1597); DOTNET_GCConserveMemory overrides it per process. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.Orchestrator.Term\MindAttic.Orchestrator.Term.csproj" />
