@@ -43,7 +43,7 @@
     <PackageReference Include="MindAttic.Components.Electron.Host.Testing" Version="2.0.0" />
   </ItemGroup>
 
-  <!-- linux-check.sh --test builds the tests on Linux without the WPF app (M.ORCH-T4255). -->
+  <!-- linux-check.sh with its test switch builds the tests on Linux without the WPF app (M.ORCH-T4255). -->
   <Import Project="..\..\tools\linux-check\tests.linux.props" Condition="'$(LinuxCheck)' == 'true'" />
 
 </Project>
