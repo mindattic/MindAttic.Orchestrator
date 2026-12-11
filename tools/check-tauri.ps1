@@ -4,7 +4,7 @@
     Checks the Tauri app on its own (M.ORCH-T4187): its packages, its TypeScript, its page bundle and CSP, and its Rust shell.
 
 .DESCRIPTION
-    In src\MindAttic.Orchestrator.Tauri: npm ci --offline (only when node_modules lacks the Tauri CLI), npm run typecheck,
+    In src\MindAttic.Orchestrator.Tauri: npm ci --offline (when node_modules lacks the Tauri CLI or holds another build of a kit package than package-lock.json names), npm run typecheck,
     npm run build (the CSP check, then the Vite bundle of the shared renderer) and, where Rust's cargo is installed,
     cargo check on src-tauri. Fails with exit 1 naming the first step that failed. Without cargo the Rust step is skipped
     and said so, as run.ps1 skips the Tauri build there. run.ps1 builds and installs the app itself (Install-Tauri); this is
@@ -26,7 +26,24 @@ function Invoke-Step([string]$Name, [string]$Command, [string]$In) {
     if ($code -ne 0) { Write-Host "The Tauri check failed at: $Name (exit $code)." -ForegroundColor Red; exit 1 }
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli'))) {
+# M.ORCH-T4815: a kit tgz refreshed under the same version (@mindattic/tauri-shell 1.0.0) changes only its integrity in
+# package-lock.json; node_modules still holds the old one when its hidden lockfile names another, so that installs again too.
+function Get-KitIntegrity([string]$File) {  # Windows PowerShell's ConvertFrom-Json refuses the lockfile's "" key, so a regex reads it
+    $found = @{}
+    $pattern = '"(node_modules/@mindattic/[^"/]+)":\s*\{[^{}]*?"integrity":\s*"([^"]+)"'
+    foreach ($m in [regex]::Matches((Get-Content -LiteralPath $File -Raw), $pattern)) { $found[$m.Groups[1].Value] = $m.Groups[2].Value }
+    $found
+}
+function Test-KitStale([string]$Dir) {
+    $installed = Join-Path $Dir 'node_modules\.package-lock.json'
+    if (-not (Test-Path -LiteralPath $installed)) { return $true }
+    $have = Get-KitIntegrity $installed
+    $want = Get-KitIntegrity (Join-Path $Dir 'package-lock.json')
+    foreach ($name in $want.Keys) { if ($have[$name] -ne $want[$name]) { return $true } }
+    return $false
+}
+
+if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\@tauri-apps\cli')) -or (Test-KitStale $project)) {
     Invoke-Step 'npm ci --offline' 'npm ci --offline --no-audit --no-fund' $project
 }
 Invoke-Step 'npm run typecheck' 'npm run typecheck' $project
