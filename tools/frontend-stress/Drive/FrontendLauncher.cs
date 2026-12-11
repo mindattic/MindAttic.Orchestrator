@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using MindAttic.Orchestrator.FrontendStress.Sampling;
 
 namespace MindAttic.Orchestrator.FrontendStress.Drive;
 
 /// <summary>A frontend the harness started: its process, the loopback port its page is debugged on and its throwaway
-/// profile folder. Disposing ends its whole process tree and deletes the folder.</summary>
+/// profile folder. Disposing ends its whole process tree, then the WebView2 browser processes still using the folder (a
+/// WebView2 runtime can start them outside the tree), and deletes the folder once they let go of it (M.ORCH-T4792).</summary>
 public sealed class LaunchedFrontend(FrontendOptions frontend, Process process, int port, string profileFolder) : IDisposable
 {
     public FrontendOptions Frontend => frontend;
@@ -26,9 +28,26 @@ public sealed class LaunchedFrontend(FrontendOptions frontend, Process process, 
         catch (InvalidOperationException) { }
         process.Dispose();
         frontend.UserDataFolder = "";
-        try { Directory.Delete(profileFolder, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        if (OperatingSystem.IsWindows()) EndWebViewsOf(profileFolder);
+        FrontendLauncher.DeleteProfile(profileFolder);
+    }
+
+    /// <summary>Ends every WebView2 browser process whose command line names <paramref name="folder"/>, with its children.</summary>
+    static void EndWebViewsOf(string folder)
+    {
+        foreach (var webView in ProcessSnapshot.Take().Named("msedgewebview2.exe"))
+        {
+            if (!ProcessSnapshot.CommandLine(webView.Pid).Contains(folder, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                using var p = Process.GetProcessById(webView.Pid);
+                p.Kill(entireProcessTree: true);
+                p.WaitForExit(2000);
+            }
+            catch (ArgumentException) { }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
     }
 }
 
@@ -70,6 +89,27 @@ public static class FrontendLauncher
         if (session is null) output.WriteLine(Frontends.RefusalNote(launched.Frontend));
         return session;
     }
+
+    /// <summary>Deletes a profile folder, trying again while a process that just ended still holds a file in it.</summary>
+    internal static void DeleteProfile(string folder, int attempts = DeleteAttempts)
+    {
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt < attempts) Thread.Sleep(DeleteRetryMilliseconds);
+            }
+        }
+    }
+
+    /// <summary>How many times, and how far apart, a profile's delete is tried while WebView2 lets go of its files.</summary>
+    const int DeleteAttempts = 10;
+    const int DeleteRetryMilliseconds = 300;
 
     static int FreePort()
     {
