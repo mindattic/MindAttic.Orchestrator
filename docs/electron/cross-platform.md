@@ -487,3 +487,134 @@ build user can use. Nothing secret is printed or put on a command line: the key 
 - `-Rid linux-arm64` publishes every project self-contained for that runtime (`linux-x64`, the default, builds framework-dependent) and prints one `NATIVE <project> <package> no-linux-arm64-asset` line per restored NuGet package that ships native files for some runtime but none for arm64; they are listed under the table in `docs\linux-check-linux-arm64.md`. `-Plan -Rid linux-arm64` prints the plan.
 - `-Ssh <host>` (alias `-Remote`; `-SshUser` and `-SshPort` when your ssh config names none) packs that output and `linux-check.sh` with `tar`, copies them with `scp` to a `mktemp` folder under `/tmp` on the arm64 box (a Raspberry Pi), runs `--run --no-build` there with the same isolated HOME and XDG folders, loopback only, then copies `run.json` to `docs\linux-check-run-linux-arm64.json`, writes `docs\linux-check-run-linux-arm64.md`, and removes the remote folder. The box needs no .NET SDK; nothing is installed.
 - ssh and scp run with `BatchMode=yes` and your own ssh config, keys and agent: no password is asked, stored or put on a command line, and no key is printed. The remote refuses to run unless `uname -m` is aarch64 or arm64.
+
+## Scripts, ChatHost and packaging (M.ORCH-T3881)
+
+What is Windows-only outside the .NET projects, read from the files as they are on 2026-12-10. Nothing here was run on
+macOS or Linux; "runs" means the file's own code has nothing that stops it there, and "stops" names what would.
+
+### One thing every script shares
+
+Every script but `tools/mac-sign.ps1` starts `#Requires -Version 5.1` and builds paths with a backslash inside one
+`Join-Path` argument (`Join-Path $Repo 'src\MindAttic.Orchestrator.Maui\...'`). PowerShell 7 runs on macOS and Linux,
+but there a backslash is an ordinary file-name character, not a separator, so each such path names a file that isn't
+there. Any script below marked "runs" still needs its paths split into one `Join-Path` part per folder (or `/`, which
+PowerShell accepts on every OS) first. The usage lines also say `powershell -NoProfile ... -File`, which is Windows
+PowerShell; on macOS and Linux the command is `pwsh`.
+
+### Every script
+
+| Script | On macOS and Linux | What stops it |
+| --- | --- | --- |
+| `run.ps1` | No | The Windows build and install: `.exe` names throughout, `robocopy`, `WScript.Shell` shortcuts, `Win32_Process` via CIM, `cmd /c`, `$env:LOCALAPPDATA`, the old `C:\Apps\MindAttic.Orchestrator` install it moves off, and `D:\Projects\MindAttic` as a workspace root. The macOS and Linux builds are `npm run dist:mac` / `dist:linux` instead (below). |
+| `release.ps1` | No | `robocopy`, `.exe` names, `$env:LOCALAPPDATA` and `$env:SystemRoot`, the Release folder chosen as `R:\Apps` or `C:\Apps`, and the zip's `Install.cmd`. |
+| `version.ps1` | Yes, after the path fix | Only the backslash path to `src\MindAttic.Orchestrator.Wpf\MindAttic.Orchestrator.Wpf.csproj`; it otherwise only runs git. |
+| `setup-node.ps1` | No | The Windows machine setup: `winget`, `icacls`, registry writes (`Set-ItemProperty`), `$env:TEMP` and `$env:APPDATA`, `C:\LocalNuGet`, `C:\MindAttic-Setup` and the `C:\MindAttic-D` / `C:\MindAttic-R` folders it maps to D: and R:. A macOS or Linux node needs its own setup script. |
+| `setup-host.ps1` | No | As `setup-node.ps1`: `winget`, `HKLM:` writes, scheduled tasks, `C:\LocalNuGet`, `C:\MindAttic\Apps`, D: and R: mapping. |
+| `setup-common.ps1` | No | Shared by both setups: `winget` (20 calls), `Win32_Volume`, the registry's drive mappings, and the D:/R: drive logic (`Test-Path 'D:\'`, `'R:\'`). |
+| `enable-mesh-install.ps1` | No | Windows OpenSSH Server: `Get-Service`/`Start-Service sshd`, `C:\ProgramData\ssh\administrators_authorized_keys` set with `icacls`, a scheduled task, `C:\MindAttic-Setup`. |
+| `interactive-session.ps1` | No | A scheduled task registered to run in the signed-in desktop session, and `Win32_Process` via CIM. |
+| `set-pagefile.ps1` | No, and not needed | Sets `C:\pagefile.sys` through `Win32_PageFileSetting`; macOS and Linux manage swap themselves. |
+| `update-node-app.ps1` | No | `WScript.Shell` for the shortcut, `.exe` names, `$env:LOCALAPPDATA` and `$env:TEMP`. |
+| `installer/build.ps1` | No, and not needed | Builds the Windows installer exe (`winget` for its tool, `$env:ProgramFiles`); macOS and Linux get electron-builder's dmg and AppImage. |
+| `tools/check-electron.ps1` | Yes, after the path fix | Names `MindAttic.Orchestrator.ChatHost.exe` in its messages; the npm steps run anywhere. |
+| `tools/check-tauri.ps1` | Partly | Puts `$env:USERPROFILE\.cargo\bin` on the path (`$HOME/.cargo/bin` there) and names one `.exe`. |
+| `tools/check-maui.ps1` | Not needed | MAUI's desktop target here is Windows only (the MAUI app is a Windows host). |
+| `tools/check-wpfshell.ps1` | Not needed | Checks the WPF shell, a Windows-only project; its `\\(obj|bin)\\` match is Windows-separator-only too. |
+| `tools/check-wpf-freeze.ps1` | Yes, after the path fix | Runs git only. |
+| `tools/frontend-stress.ps1` | Yes, after the path fix | Builds and runs `tools/frontend-stress`; the harness itself reports `not measured` on an OS it can't drive. |
+| `tools/linux-check.ps1` | No, by design | Runs the Linux check from Windows through `wsl.exe` (34 calls); on Linux the check is `tools/linux-check.sh`. |
+| `tools/linux-check.sh` | Linux only | The Linux side of the check above. |
+| `tools/mac-sign.ps1` | macOS only | Refuses anything but macOS (`$IsMacOS`); `codesign`, `xcrun notarytool`, `stapler`, `spctl`. |
+| `tools/make-icons.ps1` | No | `Add-Type` for System.Drawing and Windows `.exe` tools. Icons are made once on Windows and committed, so macOS and Linux don't need it. |
+| `tools/mesh-backup-common.ps1` | No | `$env:ProgramFiles`, `$env:LOCALAPPDATA`, `$env:APPDATA`, `R:\` and `.exe` names. |
+| `tools/mesh-backup-log.ps1` | No | `icacls` and `Win32_Service` via CIM. |
+| `tools/mesh-backup-pull.ps1` | No | `$env:SystemRoot`, `$env:USERPROFILE`, `$env:APPDATA`, `Get-Service`, `R:\`. |
+| `tools/mesh-move.ps1` | No | `cmd /c`, `icacls`, `Win32_Service`, `$env:TEMP`, `$env:APPDATA`, `R:\`. |
+| `tools/mesh-restore-test.ps1` | No | Restores into WSL (`wsl.exe`), and `R:\`. |
+| `tools/mesh-sync-soak.ps1` | Yes, after the path fix | Talks to peers over ssh and Tailscale only. |
+| `tools/token-leak-probe.ps1` | No, and not needed | Windows kernel pool and logon auditing: `auditpol`, `Get-WinEvent`, `DllImport` through `Add-Type`. |
+
+### Every fixed drive path
+
+Outside the tests. The test fixtures' `C:/repo`, `D:/Projects/...` and `D:\r\a.ts` strings
+(`src/MindAttic.Orchestrator.ChatHost/test/*.test.ts`, `src/MindAttic.Orchestrator.Electron/test/*.test.ts` and
+`e2e/*.spec.ts`) are sample data and need no change.
+
+| Path | Where | What it is |
+| --- | --- | --- |
+| `R:\Apps` / `C:\Apps` | `release.ps1:159`, `installer/build.ps1:11`, `run.ps1:11` | The Release folder when none is set; `MINDATTIC_RELEASE` overrides it. |
+| `C:\Apps\MindAttic.Orchestrator` | `run.ps1:46`, `run.ps1:120`, `run.ps1:221` | The old install `run.ps1` moves a machine off. |
+| `D:\Projects\MindAttic` | `run.ps1:184`, `setup-common.ps1:201-206, 383-409, 483-487`, `setup-host.ps1:27, 87`, `setup-node.ps1:104, 287` | The workspace root, kept as D: for the apps that still expect it; setup maps D: to `C:\MindAttic-D` when the machine has none. |
+| `R:\` | `setup-common.ps1:202-206, 419-420, 488-492`, `setup-host.ps1:27, 89`, `setup-node.ps1:57, 106, 287`, `tools/mesh-backup-*.ps1`, `tools/mesh-move.ps1`, `tools/mesh-restore-test.ps1` | The Temp folder, mapped to `C:\MindAttic-R` when the machine has none. |
+| `C:\MindAttic\`, `C:\MindAttic\Projects\`, `C:\MindAttic\Apps`, `C:\MindAttic\Cache` | `setup-common.ps1:227-228`, `setup-host.ps1:21-22, 127`, `setup-node.ps1:14-20` | The defaults a fresh machine's setup offers. |
+| `C:\MindAttic-Setup` | `enable-mesh-install.ps1:42`, `setup-host.ps1:121`, `setup-node.ps1:171` | The setup log folder before the Temp folder exists. |
+| `C:\MindAttic-D`, `C:\MindAttic-R` | `setup-host.ps1:125-126`, `setup-node.ps1:187-188` | The folders setup maps to D: and R:. |
+| `C:\LocalNuGet` | `release.ps1:8`, `setup-host.ps1:32, 55, 128, 326`, `setup-node.ps1:38, 198, 497` | The local NuGet feed of the MindAttic.* packages. |
+| `C:\ProgramData\ssh\administrators_authorized_keys` | `enable-mesh-install.ps1:12` | Windows OpenSSH's admin keys file; `~/.ssh/authorized_keys` on macOS and Linux. |
+| `C:\pagefile.sys` | `set-pagefile.ps1:4` | Windows' page file. |
+
+On macOS and Linux each of these becomes a folder under the home directory or one set by the `MINDATTIC_*`
+variables. None can stay a drive letter.
+
+### ChatHost
+
+`src/MindAttic.Orchestrator.ChatHost` is already written for all three OSes:
+
+- `src/paths.ts` picks `path.win32` or `path.posix` by platform, and finds the data folder as .NET's
+  LocalApplicationData does: `%LOCALAPPDATA%`, `~/Library/Application Support`, or `$XDG_DATA_HOME`.
+- `src/instance.ts:41` makes its folder user-only with `chmod` everywhere but Windows.
+- `src/sessions/FileSearch.ts` runs `git ls-files` (git must be on the path; `windowsHide` is ignored elsewhere).
+- `scripts/package-sea.mjs` packages `win-x64`, `osx-arm64`, `osx-x64` and `linux-x64`, each on its own OS and CPU,
+  gives the executable `.exe` only on Windows, `chmod 755`s it elsewhere and re-signs it ad hoc on macOS. It needs Node
+  22.5 or newer (M.ORCH-T4380).
+- `src/log.ts` writes to MindAttic.Log's database. Its comment names the Windows path
+  (`%APPDATA%\MindAttic\Logging\...`); where it goes on macOS and Linux is MindAttic.Log's to say (below).
+
+### Electron packaging
+
+- **Windows** is built by `run.ps1` through the kit's Windows-only release (the comment at
+  `src/MindAttic.Orchestrator.Electron/electron-builder.config.js:4`).
+- **macOS and Linux:** `npm run dist:mac` and `npm run dist:linux` run `scripts/stage-backends.mjs`, which publishes
+  UiHost for `osx-<arch>` or `linux-<arch>` and packages ChatHost for the same, and then
+  `electron-builder --mac|--linux --config electron-builder.config.js`. The config refuses any other OS (line 16).
+  `dist:mac:signed` sets `MINDATTIC_MAC_SIGN=1`, so `mac-after-sign.cjs` runs `tools/mac-sign.ps1` (needs `pwsh` on
+  the Mac).
+- **Electron's main process** still has Windows-only parts:
+  - `src/main/index.ts:45-48` falls back to `net10.0-windows/...UiHost.exe` for a dev run on Windows.
+  - `index.ts:83` names Tickets Desktop with "run MindAttic.Tickets/run.ps1".
+  - `index.ts:109` starts the Shells > Admin entry through `powershell.exe` and UAC; there is no macOS or Linux
+    counterpart.
+  - `src/main/dataFolder.ts` already has all three OSes.
+- **Tauri** keeps its Windows parts behind `#[cfg(windows)]`:
+  - `src-tauri/src/default_ui.rs` uses `reg.exe` and `frame.rs` the window frame.
+  - `native.rs:9-12, 94, 222` names `MindAttic.Tickets.Desktop.exe`, `cmd.exe`, `powershell.exe` and
+    `explorer.exe /select`. These would need macOS and Linux branches (`open -R`, `xdg-open`) before those actions
+    work there.
+
+### Requests for other repos
+
+Change nothing there from here. Each is a request for that repo's own window.
+
+- **MindAttic.Vault:** it has `net10.0-windows` projects, and `Configuration/MindAtticConfigurationProvider.cs`,
+  `Databases/DatabaseEntry.cs` and `Databases/DatabaseRegistry.cs` call Windows-only APIs. On macOS and Linux it must
+  keep secrets in the Keychain or the Secret Service (libsecret), or a user-only file. It must also offer the same
+  lookup through a `net10.0` library the Orchestrator's hosts can load.
+- **MindAttic.Log:** it has `net10.0-windows` projects, and `MindAtticLogOptions.cs` and
+  `Extensions/LoggerConfigurationExtensions.cs` hold its Windows paths. It must say where `MindAttic.Log.db` lives on
+  macOS (`~/Library/Application Support/MindAttic/Logging/...`) and Linux (`$XDG_DATA_HOME/MindAttic/Logging/...`), and
+  its Node sink (`@mindattic/electron-main/log`) must use the same folder.
+- **The tickets CLI (MindAttic.Tickets):** three `net10.0-windows` projects beside ten `net10.0` ones. The `tickets`
+  command and its database client must build and run as `net10.0` on macOS and Linux. Tickets Desktop, which the
+  Orchestrator launches, needs a macOS and Linux build, or the launch must say it isn't there.
+- **MindAttic.Components.Electron.Host and the kit's release:**
+  - The kit's packaged release is Windows only (`electron-builder.config.js:4`).
+  - Its `@mindattic/electron-main` must support macOS and Linux: `createApp`, the single-instance lock, the log sink and
+    the tray.
+  - The kit's NuGet packages the hosts use must target plain `net10.0`.
+- **mindattic-agent-standard:**
+  - Its tools are PowerShell scripts (`install.ps1`, `install-hooks.ps1`, `schedule-wakeup.ps1` and others).
+  - `schedule-wakeup.ps1` resumes a CLI through a one-shot Windows scheduled task; macOS needs `launchd` and Linux
+    `systemd --user` or `at`.
+  - The hooks the Orchestrator writes into `~/.claude` are Python and run anywhere, but the scripts that install them
+    must run under `pwsh` with forward-slash paths, as above.
