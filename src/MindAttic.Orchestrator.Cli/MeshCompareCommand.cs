@@ -183,8 +183,11 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         var path = MeshPaths.Reader(s)(remote.Name);
         var mine = await local;
         var mineDump = await localDump;
-        if (mine.Png is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)} couldn't be captured:[/] {Markup.Escape(mine.Error ?? "")}."); return 2; }
-        if (peer.Png is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)} couldn't be captured:[/] {Markup.Escape(peer.Error ?? "")}."); return 2; }
+        // M.ORCH-T4831: the window capture and the dashboard replica come from the OLD WPF dashboard; with the new frontends on
+        // UiHost it often isn't running, so each is skipped, saying why, and the shared UI state is still compared.
+        var captured = mine.Png is not null && peer.Png is not null;
+        if (mine.Png is null) AnsiConsole.MarkupLine($"[yellow]No window comparison: {Markup.Escape(here)} couldn't be captured:[/] {Markup.Escape(mine.Error ?? "")}.");
+        else if (peer.Png is null) AnsiConsole.MarkupLine($"[yellow]No window comparison: {Markup.Escape(remote.Name)} couldn't be captured:[/] {Markup.Escape(peer.Error ?? "")}.");
         if (mineDump is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)}'s shared UI state couldn't be read.[/]"); return 2; }
         var peerDump = MeshCompare.ParseDump(peerDumpText.Json);
         if (peerDump is null)
@@ -196,52 +199,52 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
         if (localLive is not null)
         {
             var (dump, error) = await localLive;
-            if (dump is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(here)}'s dashboard replica couldn't be read:[/] {Markup.Escape(error ?? "")}."); return 2; }
-            mineLive = dump;
-            peerLive = MeshCompare.ParseDump(peerLiveText.Json);
-            if (peerLive is null)
+            var peerReplica = MeshCompare.ParseDump(peerLiveText.Json);
+            if (dump is null) AnsiConsole.MarkupLine($"[yellow]No replica comparison: {Markup.Escape(here)}'s dashboard replica couldn't be read:[/] {Markup.Escape(error ?? "")}.");
+            else if (peerReplica is null) AnsiConsole.MarkupLine($"[yellow]No replica comparison: {Markup.Escape(remote.Name)}'s dashboard replica couldn't be read:[/] {Markup.Escape(peerLiveText.Error ?? "its answer wasn't a replica")}.");
+            else (mineLive, peerLive) = (dump, peerReplica);
+        }
+
+        string? herePath = null, peerPath = null, comparePath = null;
+        double? score = null;
+        var region = "whole window (a sidebar wasn't reported)";
+        if (captured)
+        {
+            string dir;
+            try
             {
-                AnsiConsole.MarkupLine($"[red]{Markup.Escape(remote.Name)}'s dashboard replica couldn't be read:[/] {Markup.Escape(peerLiveText.Error ?? "its answer wasn't a replica")}.");
+                dir = Path.GetFullPath(settings.Out ?? Path.Combine(JsonStore.LiveDirectory, "compare", DateTime.Now.ToString("yyyyMMdd-HHmmss")));
+                Directory.CreateDirectory(dir);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                AnsiConsole.MarkupLine($"[red]Couldn't make the output folder:[/] {Markup.Escape(ex.Message)}");
+                return 1;
+            }
+#if WINDOWS
+            Bgra32 a, b;
+            try { (a, b) = (Decode(mine.Png!), Decode(peer.Png!)); }
+            catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException or InvalidOperationException)
+            {
+                AnsiConsole.MarkupLine($"[red]A capture isn't a PNG this machine can read:[/] {Markup.Escape(ex.Message)}");
                 return 2;
             }
-        }
-
-        string dir;
-        try
-        {
-            dir = Path.GetFullPath(settings.Out ?? Path.Combine(JsonStore.LiveDirectory, "compare", DateTime.Now.ToString("yyyyMMdd-HHmmss")));
-            Directory.CreateDirectory(dir);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            AnsiConsole.MarkupLine($"[red]Couldn't make the output folder:[/] {Markup.Escape(ex.Message)}");
-            return 1;
-        }
-#if WINDOWS
-        Bgra32 a, b;
-        try { (a, b) = (Decode(mine.Png), Decode(peer.Png)); }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException or InvalidOperationException)
-        {
-            AnsiConsole.MarkupLine($"[red]A capture isn't a PNG this machine can read:[/] {Markup.Escape(ex.Message)}");
-            return 2;
-        }
 #endif
-        var herePath = Path.Combine(dir, FileName(here) + ".png");
-        var peerPath = Path.Combine(dir, FileName(remote.Name) + ".png");
-        if (string.Equals(herePath, peerPath, StringComparison.OrdinalIgnoreCase)) peerPath = Path.Combine(dir, FileName(remote.Name) + "-peer.png");
-        await File.WriteAllBytesAsync(herePath, mine.Png);
-        await File.WriteAllBytesAsync(peerPath, peer.Png);
+            herePath = Path.Combine(dir, FileName(here) + ".png");
+            peerPath = Path.Combine(dir, FileName(remote.Name) + ".png");
+            if (string.Equals(herePath, peerPath, StringComparison.OrdinalIgnoreCase)) peerPath = Path.Combine(dir, FileName(remote.Name) + "-peer.png");
+            await File.WriteAllBytesAsync(herePath, mine.Png!);
+            await File.WriteAllBytesAsync(peerPath, peer.Png!);
 #if WINDOWS
-        string? comparePath = Path.Combine(dir, "compare.png");
-        await File.WriteAllBytesAsync(comparePath, Encode(MeshCompare.SideBySide(a, b, Gap, GapColour)));
+            comparePath = Path.Combine(dir, "compare.png");
+            await File.WriteAllBytesAsync(comparePath, Encode(MeshCompare.SideBySide(a, b, Gap, GapColour)));
 
-        var score = MeshCompare.MeanDifference(a, mine.Sidebar ?? MeshCompare.Whole(a), b, peer.Sidebar ?? MeshCompare.Whole(b));
+            score = MeshCompare.MeanDifference(a, mine.Sidebar ?? MeshCompare.Whole(a), b, peer.Sidebar ?? MeshCompare.Whole(b));
 #else
-        // Composing and scoring the captures needs WPF imaging, which only the Windows build carries (M.ORCH-T4664).
-        string? comparePath = null;
-        double? score = null;
+            // Composing and scoring the captures needs WPF imaging, which only the Windows build carries (M.ORCH-T4664).
 #endif
-        var region = mine.Sidebar is not null && peer.Sidebar is not null ? "sidebar" : "whole window (a sidebar wasn't reported)";
+            if (mine.Sidebar is not null && peer.Sidebar is not null) region = "sidebar";
+        }
         var differences = MeshCompare.DiffState(mineDump.Rows, peerDump.Rows);
         IReadOnlyList<StateDifference> liveHere = mineLive is null ? [] : MeshCompare.DiffLive(mineDump, mineLive);
         IReadOnlyList<StateDifference> livePeer = peerLive is null ? [] : MeshCompare.DiffLive(peerDump, peerLive);
@@ -267,12 +270,13 @@ internal sealed class MeshCompareCommand : AsyncCommand<MeshCompareCommand.Setti
             }, UiCli.Indented));
             return identical ? 0 : 1;
         }
-        Console.Out.WriteLine(herePath);
-        Console.Out.WriteLine(peerPath);
+        if (herePath is not null) Console.Out.WriteLine(herePath);
+        if (peerPath is not null) Console.Out.WriteLine(peerPath);
         if (comparePath is not null) Console.Out.WriteLine(comparePath);
         Console.Out.WriteLine(PathLine(path));
         Console.Out.WriteLine(ViaLine(remote.Name, via));
-        if (comparePath is null) Console.Out.WriteLine("No side-by-side PNG or pixel difference: composing the captures needs Windows, so only the two captures were saved.");
+        if (!captured) { }
+        else if (comparePath is null) Console.Out.WriteLine("No side-by-side PNG or pixel difference: composing the captures needs Windows, so only the two captures were saved.");
         else Console.Out.WriteLine(score is { } d ? $"Mean pixel difference, {region}: {d:0.00} (0 identical, 100 opposite)." : $"Mean pixel difference, {region}: none (the regions share no pixels).");
         if (differences.Count == 0) Console.Out.WriteLine($"Shared UI state: identical ({mineDump.Rows.Count} keys, watermark {mineDump.Watermark}).");
         else Print("Shared UI state", differences, here, remote.Name);
