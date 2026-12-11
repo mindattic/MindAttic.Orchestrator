@@ -24,9 +24,9 @@ The kit's `Backends` finds UiHost as every frontend does (frontends.md, M.ORCH-T
 set, else beside the app, then `<app>\..\UiHost`, then in a dev tree `MindAttic.Orchestrator.UiHost\bin\{configuration}`.
 It reuses the running one from `%LOCALAPPDATA%\MindAttic\Orchestrator\uihost.json` and `uihost.token` when its hello
 answers, else starts it detached; UiHost starts the daemon when none runs (M.ORCH-T4615). The page's Bridge goes through
-`src-tauri\src\relay.rs` (page side `src\tauriTransport.ts`) and each terminal's `/term` through `src-tauri\src\term.rs`
-(`src\tauriStreams.ts`); both read the kit's backend state before each connect and become the kit's with M.ORCH-T4358 and
-M.ORCH-T4364. The kit's single instance hands a second start's command line to the first (M.ORCH-T4171).
+the kit's relay (`tauriTransport`, M.ORCH-T4358), the chat pages' to ChatHost, an `Options::endpoint` found or started per
+connect, and each terminal's `/term` and peer chat's `/peer-chat` through the kit's named streams, whose first frames
+`src-tauri\src\streams.rs` makes (M.ORCH-T4364); each reads the kit's backend state before it connects. The kit's single instance hands a second start's command line to the first (M.ORCH-T4171).
 
 ## Install
 
