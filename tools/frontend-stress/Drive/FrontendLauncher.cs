@@ -69,6 +69,13 @@ public static class FrontendLauncher
             output.WriteLine($"{frontend.Name}: not measured (not installed: {exe})");
             return null;
         }
+        // M.ORCH-T4817: the Tauri app, MAUI and the WPF shell are single-instance, so a launch while one is open hands its command
+        // line to that one and exits, and no debugging port ever opens; that is a frontend left open, not a build fault.
+        if (RunningFrom(exe) is { } running)
+        {
+            output.WriteLine($"{frontend.Name}: not measured (already open as pid {running}; a second launch hands over to it, so close it first)");
+            return null;
+        }
 
         var profile = Path.Combine(options.ProfilesFolder(), $"{frontend.Name}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(profile);
@@ -88,6 +95,22 @@ public static class FrontendLauncher
         var session = await CdpSession.ConnectAsync(launched.Port, TimeSpan.FromSeconds(options.DriveTimeoutSeconds), () => launched.Process.HasExited, cancel);
         if (session is null) output.WriteLine(Frontends.RefusalNote(launched.Frontend));
         return session;
+    }
+
+    /// <summary>The id of a process already running from <paramref name="exe"/>, or null when none is.</summary>
+    static int? RunningFrom(string exe)
+    {
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+            using (process)
+            {
+                try
+                {
+                    if (string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) return process.Id;
+                }
+                catch (System.ComponentModel.Win32Exception) { }
+                catch (InvalidOperationException) { }
+            }
+        return null;
     }
 
     /// <summary>Deletes a profile folder, trying again while a process that just ended still holds a file in it.</summary>
