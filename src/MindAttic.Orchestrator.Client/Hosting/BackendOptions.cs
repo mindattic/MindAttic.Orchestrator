@@ -45,9 +45,9 @@ public sealed record BackendOptions
     /// <summary>The folder beside the app's own that an install puts UiHost in.</summary>
     public const string InstallFolder = "UiHost";
 
-    /// <summary>UiHost's project folder and its build output, searched from the app's folder upwards in a dev tree.</summary>
+    /// <summary>UiHost's project folder, searched from the app's folder upwards in a dev tree; its build output is whichever
+    /// folder under <c>bin\{configuration}</c> holds the exe, the newest first (M.ORCH-T4810).</summary>
     public const string DevProject = "MindAttic.Orchestrator.UiHost";
-    public static readonly string DevFramework = OperatingSystem.IsWindows() ? "net10.0-windows" : "net10.0";
 
     /// <summary>The protocol version this client speaks.</summary>
     public const int ProtocolVersion = 1;

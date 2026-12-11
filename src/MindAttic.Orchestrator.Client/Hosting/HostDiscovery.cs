@@ -108,7 +108,7 @@ public static class HostDiscovery
     /// <summary>
     /// The paths searched for UiHost's exe, in Electron's order: the <c>MINDATTIC_UIHOST_EXE</c> variable alone when set;
     /// else beside the app, the installed <c>..\UiHost</c>, then each dev build above the app's folder, this build's
-    /// configuration first.
+    /// configuration first and within it each folder under <c>bin\{configuration}</c>, the newest first (M.ORCH-T4810).
     /// </summary>
     public static IReadOnlyList<string> ExeCandidates(string appFolder, string? fromEnvironment, bool debugFirst)
     {
@@ -125,11 +125,18 @@ public static class HostDiscovery
         {
             var bin = System.IO.Path.Combine(folder.FullName, BackendOptions.DevProject, "bin");
             if (!Directory.Exists(bin)) continue;
-            candidates.AddRange(configurations.Select(c => System.IO.Path.Combine(bin, c, BackendOptions.DevFramework, BackendOptions.ExeName)));
+            candidates.AddRange(configurations.SelectMany(c => NewestFirst(System.IO.Path.Combine(bin, c)))
+                .Select(build => System.IO.Path.Combine(build, BackendOptions.ExeName)));
             break;
         }
         return candidates;
     }
+
+    /// <summary>The folders in <paramref name="folder"/>, the most recently written first; none when it is missing.</summary>
+    private static IEnumerable<string> NewestFirst(string folder) =>
+        Directory.Exists(folder)
+            ? new DirectoryInfo(folder).EnumerateDirectories().OrderByDescending(d => d.LastWriteTimeUtc).Select(d => d.FullName)
+            : [];
 
     /// <summary>The first candidate that exists; throws naming every path searched when none does.</summary>
     public static string LocateExe(IReadOnlyList<string> candidates) =>

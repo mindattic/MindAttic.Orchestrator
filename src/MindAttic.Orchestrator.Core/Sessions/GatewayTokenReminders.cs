@@ -63,10 +63,14 @@ public static class GatewayTokenReminders
             try { if (File.Exists(Path.Combine(dir.Trim(), exeName))) return Path.Combine(dir.Trim(), exeName); }
             catch (ArgumentException) { }
         }
+        // M.ORCH-T4810: whichever folder under bin\<config> holds it, the newest first; no target framework is named.
         foreach (var config in new[] { "Release", "Debug" })
         {
-            var built = Path.Combine(workspaceRoot, "MindAttic.Psst", "MindAttic.Psst.Cli", "bin", config, OperatingSystem.IsWindows() ? "net10.0-windows" : "net10.0", exeName);
-            if (File.Exists(built)) return built;
+            var bin = new DirectoryInfo(Path.Combine(workspaceRoot, "MindAttic.Psst", "MindAttic.Psst.Cli", "bin", config));
+            if (!bin.Exists) continue;
+            var built = bin.EnumerateDirectories().OrderByDescending(d => d.LastWriteTimeUtc)
+                .Select(d => Path.Combine(d.FullName, exeName)).FirstOrDefault(File.Exists);
+            if (built is not null) return built;
         }
         return null;
     }

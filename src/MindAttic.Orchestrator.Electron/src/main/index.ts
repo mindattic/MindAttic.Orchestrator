@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
 import { createApp, discoveryFolder, isTrustedSender } from "@mindattic/electron-main";
 import { app as electronApp, ipcMain, shell } from "electron";
 import { ADMIN_SHELL_CHANNEL, adminShellCommand } from "../shared/adminShell";
@@ -13,6 +14,22 @@ import { WINDOW_HANDLE_CHANNEL, windowHandleText } from "../shared/windowHandle"
 import { chatHostEndpoint } from "./chatHost";
 import { dataFolder } from "./dataFolder";
 import { installTray } from "./tray";
+
+// M.ORCH-T4810: a "*" folder in a path stands for each folder there, the most recently written first, as the Tauri kit's
+// dev_path does (M.COMP-T669); a path whose "*" matches nothing is kept so the not-found error still names it.
+function expandWildcard(path: string): string[] {
+  const at = path.indexOf(`${sep}*${sep}`);
+  if (at < 0) return [path];
+  const folder = path.slice(0, at);
+  const rest = path.slice(at + 3);
+  const folders = existsSync(folder)
+    ? readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(folder, entry.name))
+        .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
+    : [];
+  return folders.length === 0 ? [path] : folders.flatMap((found) => expandWildcard(join(found, rest)));
+}
 
 // M.ORCH-T3650: UiHost is reused from its discovery file when its hello answers, else started detached; it outlives
 // this app (UiHost exits itself after UiHostIdleExitMinutes with no client), and the kit restarts it with backoff.
@@ -40,19 +57,20 @@ void createApp({
     discoveryFolder: discoveryFolder("Orchestrator"),
     exeEnv: "MINDATTIC_UIHOST_EXE",
     installFolder: "UiHost",
-    // M.ORCH-T4001: off Windows the exe has no .exe, its dev build is net10.0, and the app bundle's resources come first.
+    // M.ORCH-T4001: off Windows the exe has no .exe and the app bundle's resources come first.
+    // M.ORCH-T4810: the dev build is whichever folder under bin/{configuration} holds the exe, the newest first.
     devPath:
       process.platform === "win32"
-        ? "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows/MindAttic.Orchestrator.UiHost.exe"
-        : "../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0/MindAttic.Orchestrator.UiHost",
-    ...(process.platform === "win32"
-      ? {}
-      : {
-          locate: (candidates: readonly string[]) => [
+        ? "../MindAttic.Orchestrator.UiHost/bin/{configuration}/*/MindAttic.Orchestrator.UiHost.exe"
+        : "../MindAttic.Orchestrator.UiHost/bin/{configuration}/*/MindAttic.Orchestrator.UiHost",
+    locate: (candidates: readonly string[]) =>
+      (process.platform === "win32"
+        ? candidates
+        : [
             ...candidates.filter((c) => c.startsWith(process.resourcesPath)),
             ...candidates.filter((c) => !c.startsWith(process.resourcesPath)),
-          ],
-        }),
+          ]
+      ).flatMap(expandWildcard),
     outlivesUi: true,
     // M.ORCH-T4635: the first start after an install took 19 s, and the kit's 20 s default then gave up for good (it does
     // not retry a failed first start), so Electron started alone never connected.

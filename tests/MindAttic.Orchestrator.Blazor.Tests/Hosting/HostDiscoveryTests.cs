@@ -201,13 +201,14 @@ public class HostDiscoveryTests
     {
         var app = Path.Combine(_folder, "src", "MindAttic.Orchestrator.Maui", "bin", "Debug", "win");
         var bin = Path.Combine(_folder, "src", BackendOptions.DevProject, "bin");
+        string Dev(string configuration) => Path.Combine(bin, configuration, "build", BackendOptions.ExeName);
         Directory.CreateDirectory(app);
-        Directory.CreateDirectory(bin);
+        Directory.CreateDirectory(Path.GetDirectoryName(Dev("Debug"))!);
+        Directory.CreateDirectory(Path.GetDirectoryName(Dev("Release"))!);
 
         var debugFirst = HostDiscovery.ExeCandidates(app, null, debugFirst: true);
         var releaseFirst = HostDiscovery.ExeCandidates(app, " ", debugFirst: false);
 
-        string Dev(string configuration) => Path.Combine(bin, configuration, BackendOptions.DevFramework, BackendOptions.ExeName);
         Assert.Multiple(() =>
         {
             Assert.That(debugFirst, Is.EqualTo(new[]

@@ -31,5 +31,13 @@ $harnessArgs = @(if ($Plan) { 'plan' }) + @($Rest | Where-Object { $_ })
 dotnet build $project --configuration $Configuration --nologo --verbosity quiet -clp:NoSummary | Out-Host
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-dotnet (Join-Path $PSScriptRoot "frontend-stress\bin\$Configuration\net10.0\frontend-stress.dll") @harnessArgs
+# M.ORCH-T4810: the harness dll is in whichever folder under bin\<configuration> holds it, the newest first.
+$harness = Get-ChildItem (Join-Path $PSScriptRoot "frontend-stress\bin\$Configuration") -Directory |
+    Sort-Object LastWriteTimeUtc -Descending |
+    ForEach-Object { Join-Path $_.FullName 'frontend-stress.dll' } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+if (-not $harness) { Write-Error "frontend-stress.dll was not found under frontend-stress\bin\$Configuration"; exit 1 }
+
+dotnet $harness @harnessArgs
 exit $LASTEXITCODE
