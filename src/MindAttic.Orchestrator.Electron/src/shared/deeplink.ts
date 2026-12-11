@@ -25,7 +25,8 @@ export type OrchestratorRoute =
   | { readonly kind: "cli"; readonly tabId: string }
   | { readonly kind: "panel"; readonly name: string }
   | { readonly kind: "tickets"; readonly id?: string }
-  | { readonly kind: "flow" };
+  | { readonly kind: "flow" }
+  | { readonly kind: "variants" };
 
 type CodeRoute = Extract<OrchestratorRoute, { kind: "login" | "cli" | "panel" }>;
 
@@ -77,6 +78,8 @@ export function parseRoute(text: string): OrchestratorRoute | undefined {
     return id && isTicketId(id) ? { kind: "tickets", id: id.toUpperCase() } : undefined;
   }
   if (area === "code") segments.shift();
+  // The Code area's Variants page, as OrchestratorRoute.Variants parses it (M.ORCH-T4610).
+  if (segments.length === 1 && segments[0] === "variants") return { kind: "variants" };
   if (segments.length !== 2) return undefined;
   const [kind = "", raw = ""] = segments;
   const value = decode(raw);
@@ -109,6 +112,8 @@ export function routePath(route: OrchestratorRoute): string {
   switch (route.kind) {
     case "flow":
       return "/flow";
+    case "variants":
+      return "/code/variants";
     case "tickets":
       return route.id ? `/tickets/${encodeURIComponent(route.id)}` : "/tickets";
     default:
