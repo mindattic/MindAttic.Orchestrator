@@ -320,12 +320,18 @@ public sealed class AccountPacer
         // its own weekly cutoff instead (M.ORCH-T4540), as a 5-hour window is paced to its 5-hour cutoff.
         // Hard rule (owner 2026-12-08): a login with no 5-hour window (Ultra) is never stopped, held or capped by a 5-hour
         // window, whatever a 5-hour reading, a learned block limit or a latch says. Only its week can stop it.
+        var weekly = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
         if (noFiveHour)
         {
-            pace = Pacer.WeeklyPace(pace, WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now),
-                state.Writer.AgentDelay(now), settings.MaxSubagents, settings);
+            pace = Pacer.WeeklyPace(pace, weekly, state.Writer.AgentDelay(now), settings.MaxSubagents, settings);
             pace = LiftFiveHourStop(pace);
         }
+        // A login with a 5-hour window whose week binds (M.ORCH-T4541): every window to come run to the 5-hour pace target would
+        // pass its weekly cutoff before the week resets, so the week is paced to its line beside the 5-hour pace, the stricter
+        // governing. The target is the one Compute paces the 5-hour window to.
+        else if (WeeklyBind.Projected(samples, reported, Math.Clamp(settings.PaceTargetPercent, 1, 100), settings.WeeklyStopPercent, now,
+                     settings) is { Binds: true } bind)
+            pace = Pacer.WeeklyPace(pace, weekly, state.Writer.AgentDelay(now), settings.MaxSubagents, settings, bind.ProjectedPercent);
         var fiveHourPercent = noFiveHour ? null : ReportedUsage.Usable(reported?.FiveHour, now)?.Percent;
         // A login with no limit learned yet is Unpaced with SubagentAllowance null, which otherwise falls back (Allocate.More)
         // to MaxConcurrentSessions minus every busy ticket across the whole workspace, leaving a fresh account no room of its
@@ -334,7 +340,6 @@ public sealed class AccountPacer
             pace = pace with { SubagentAllowance = Math.Max(1, Math.Min(settings.MaxConcurrentSessions, settings.MaxSubagents)), Subagents = subagents };
         // Above the week's line no more sessions start than its rate pays for (M.ORCH-T4543); just under its weekly cutoff a
         // login starts nothing new while the work in flight finishes (M.ORCH-T4542).
-        var weekly = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
         pace = Pacer.WeeklySessions(pace, weekly, active);
         pace = Pacer.WeeklyWindDown(pace, weekly, active, settings);
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.

@@ -91,6 +91,15 @@ public sealed record Pace(
     /// <summary>The week's use when <see cref="Pacer.WeeklyPace"/> slowed the login; null when it didn't.</summary>
     public double? WeeklyPaceUsedPercent { get; init; }
 
+    /// <summary>Where the week lands at its reset with every 5-hour window run to its target (<see cref="WeeklyBind.ProjectedPercent"/>),
+    /// when <see cref="Pacer.WeeklyPace"/> paced a login with a 5-hour window because its week binds (M.ORCH-T4541); null for a
+    /// login with no 5-hour window and when the week doesn't bind.</summary>
+    public double? WeeklyBindsPercent { get; init; }
+
+    /// <summary>The week's pace is the stricter of the two for a login whose week binds (<see cref="WeeklyBindsPercent"/>): it
+    /// lowered the subagent allowance or lengthened the hold. False when the 5-hour pace already held it back as far.</summary>
+    public bool WeeklyGoverns { get; init; }
+
     /// <summary>The week's use when <see cref="Pacer.WeeklyWindDown"/> wound the login down for being within its headroom under
     /// the weekly cutoff (<see cref="TargetPercent"/>, M.ORCH-T4542); null when it didn't.</summary>
     public double? WeeklyWindDownPercent { get; init; }
@@ -134,8 +143,12 @@ public sealed record Pace(
         _ when WeeklyWindDownPercent is { } wound => $"Subagents: none new ({Subagents} running). Weekly wind-down: this login's week is at " +
             $"{wound:0.#}%, within its headroom under the {TargetPercent:0.#}% weekly cutoff, so nothing new starts; let the running work finish.",
         var a when WeeklyPaceLinePercent is { } line && WeeklyPaceUsedPercent is { } weekUsed => $"Subagents: {a} at once across all agents " +
-            $"({Subagents} running now). Weekly pace: this login has no 5-hour window, and its week is at {weekUsed:0}%, above the {line:0}% " +
-            $"its line to {TargetPercent:0}% at the reset is at now, so don't start extra subagents (a new one waits for a free slot)" +
+            $"({Subagents} running now). Weekly pace: " + (WeeklyBindsPercent is { } binds
+                ? $"this login's week binds (every 5-hour window run to its target would end the week near {binds:0}%, past its {TargetPercent:0}% cutoff), "
+                : "this login has no 5-hour window, ") +
+            $"and its week is at {weekUsed:0}%, above the {line:0}% its line to {TargetPercent:0}% at the reset is at now, " +
+            (WeeklyBindsPercent is not null ? (WeeklyGoverns ? "so the week's pace governs: " : "and the 5-hour pace, already as strict, governs: ") : "so ") +
+            "don't start extra subagents (a new one waits for a free slot)" +
             (AgentDelaySeconds > 0 ? $" and tool calls are held about {AgentDelaySeconds:0}s each" : "") +
             " until it's back under. Nothing running is stopped; keep working normally.",
         var a when DormantPercent is { } used => $"Subagents: up to {a} may run at once across all agents ({Subagents} running now). Usage is at " +
@@ -502,10 +515,16 @@ public static class Pacer
     /// week's use is above that line, new subagents start slower (the ones running less one for every 10 points over, at least
     /// one) and each tool call is held so the burn fits what's left to the target over the hours left. Never stops: nothing
     /// running is cut off, and the weekly cutoff (<see cref="Pace.Stop"/>) is left to do that. Off at or under the line, at the
-    /// stop, with pacing off (<see cref="OrchestratorSettings.Pacing"/>), and with no week running. Run after <see cref="Dormant"/>, whose 5-hour line means nothing here.
+    /// stop, with pacing off (<see cref="OrchestratorSettings.Pacing"/>), and with no week running. Run after <see cref="Dormant"/>,
+    /// whose full speed it ends while the week is above its line. For a login with a 5-hour window whose week binds
+    /// (<paramref name="bindsPercent"/>, M.ORCH-T4541) it runs beside the 5-hour pace and the stricter governs: the allowance is
+    /// only ever lowered, the longer hold kept and <see cref="Pace.Governing"/> left as <see cref="Compute"/> set it.
     /// </summary>
     /// <param name="recentDelaySeconds">The per-call hold the measured rate was already slowed by (<see cref="AgentDelay"/>).</param>
-    public static Pace WeeklyPace(Pace pace, Utilization week, double recentDelaySeconds, int maxSubagents, OrchestratorSettings s)
+    /// <param name="bindsPercent">Where the week lands at its reset (<see cref="WeeklyBind.ProjectedPercent"/>) for a login with a
+    /// 5-hour window whose week binds; null for a login with no 5-hour window.</param>
+    public static Pace WeeklyPace(Pace pace, Utilization week, double recentDelaySeconds, int maxSubagents, OrchestratorSettings s,
+        double? bindsPercent = null)
     {
         if (!s.Pacing || pace is { Stop: true } || week is not { Ended: false } u || u.EndUtc <= u.NowUtc) return pace;
         var line = u.PaceAt(u.NowUtc);
@@ -515,16 +534,27 @@ public static class Pacer
         var slowed = (int)Math.Clamp((long)pace.Subagents - Math.Max(1, (long)Math.Ceiling(Math.Min(overBy, 1000) / 10)), 1, room);
         // In week-points an hour: what's left to the target over the hours left, against the week's own recent burn.
         var sustainable = Math.Max(0, u.TargetPercent - u.NowPercent) / Math.Max(1.0 / 60, (u.EndUtc - u.NowUtc).TotalHours);
-        // No 5-hour window, so no 5-hour ramp: the week's own pace line is this hold's start.
+        // The week's own pace line is this hold's start, not the 5-hour ramp.
         var hold = Math.Max(pace.AgentDelaySeconds, AgentDelay(Math.Max(0, u.PercentPerHour), sustainable, recentDelaySeconds, null, s));
-        var note = $"{pace.Note} Weekly pace: this login has no 5-hour window, and its week is at {u.NowPercent:0}%, above the " +
-                   $"{line:0}% its line to {u.TargetPercent:0}% at the reset is at now, so new subagents start slower ({slowed} at once)" +
-                   (hold > 0 ? $" and tool calls wait about {hold:0.#}s each" : "") + " until it's back under.";
+        // Beside a 5-hour pace the stricter governs: the allowance only ever lowered (one already at 0 stays 0).
+        var allowance = bindsPercent is not null && pace.SubagentAllowance is { } own ? Math.Min(own, slowed) : slowed;
+        var governs = bindsPercent is null || pace.SubagentAllowance is not { } before || allowance < before || hold > pace.AgentDelaySeconds;
+        // Woken from full speed, its "Full speed" note no longer holds.
+        var prior = pace.GuardsDormant ? "" : pace.Note;
+        var why = bindsPercent is { } binds
+            ? $"this login's week binds (every 5-hour window run to its target would end the week near {binds:0}%, past its {u.TargetPercent:0}% cutoff)"
+            : "this login has no 5-hour window";
+        var note = $"{prior} Weekly pace: {why}, and its week is at {u.NowPercent:0}%, above the {line:0}% its line to {u.TargetPercent:0}% " +
+                   "at the reset is at now, " + (governs
+                       ? $"so new subagents start slower ({allowance} at once)" + (hold > 0 ? $" and tool calls wait about {hold:0.#}s each" : "") +
+                         " until it's back under."
+                       : "and the 5-hour pace, already as strict, governs.");
         return pace with
         {
             Mode = pace.IsPaced ? pace.Mode : PaceMode.Open,
-            SubagentAllowance = slowed, AgentDelaySeconds = hold, DormantPercent = null, UnderTargetPercent = null,
+            SubagentAllowance = allowance, AgentDelaySeconds = hold, DormantPercent = null, UnderTargetPercent = null,
             WeeklyPaceLinePercent = line, WeeklyPaceUsedPercent = u.NowPercent, TargetPercent = u.TargetPercent, Note = note.TrimStart(),
+            WeeklyBindsPercent = bindsPercent, WeeklyGoverns = governs,
         };
     }
 
