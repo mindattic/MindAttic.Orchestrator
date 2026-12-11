@@ -27,8 +27,14 @@ async function droppedFile(path: string): Promise<File> {
   if (type) {
     try {
       file = new File([await invoke<ArrayBuffer>("dropped_image", { path, maxBytes: imageMaxBytes })], name, { type });
-    } catch {
-      // Too large or unreadable: it goes by its path.
+    } catch (error) {
+      // Too large: an image File reporting its real size, so the composer refuses it as it does in every app (M.ORCH-T4806);
+      // its bytes are never read. Unreadable: it goes by its path.
+      const size = /too large: (\d+) bytes/.exec(String(error))?.[1];
+      if (size !== undefined) {
+        file = new File([], name, { type });
+        Object.defineProperty(file, "size", { value: Number(size) });
+      }
     }
   }
   dropPaths.set(file, path);

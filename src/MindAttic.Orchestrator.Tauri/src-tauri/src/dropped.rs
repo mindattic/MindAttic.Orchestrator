@@ -27,7 +27,8 @@ pub fn dropped_image(dropped: tauri::State<'_, Dropped>, path: String, max_bytes
     }
     let size = std::fs::metadata(&path).map_err(|error| error.to_string())?.len();
     if size > max_bytes {
-        return Err(format!("{path} is larger than {max_bytes} bytes."));
+        // The page reads the size from this to refuse it as the composer does in every app (M.ORCH-T4806).
+        return Err(format!("too large: {size} bytes"));
     }
     std::fs::read(&path).map(tauri::ipc::Response::new).map_err(|error| error.to_string())
 }
