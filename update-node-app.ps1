@@ -127,8 +127,53 @@ else {
     if ($merged -ne 0) { Resume-Daemon; Stop-Update 7 "git merge --ff-only $Commit failed in $checkout (see $Log)." }
 }
 
+# M.ORCH-T4829: what the Orchestrator's build needs beside its checkout, which a fresh node lacks: MindAttic.Components cloned
+# next to it (the Electron check and the Contract read its kit) and its NuGet packages in the local feed (the csprojs take them
+# from there). Each was missing in turn on Omni. A staged build needs neither. Nothing here stops the update: run.ps1 names
+# whatever is still missing.
+function Initialize-OrchestratorBuild([string]$checkout) {
+    $components = Join-Path (Split-Path $checkout -Parent) 'MindAttic.Components'
+    if (-not (Test-Path -LiteralPath (Join-Path $components '.git'))) {
+        $origin = (& git -C $checkout remote get-url origin 2>$null | Select-Object -First 1)
+        if (-not $origin) { Say '  MindAttic.Components is missing and the checkout has no origin to clone it beside' 'Yellow'; return }
+        $url = $origin -replace '[^/:]+?(\.git)?$', 'MindAttic.Components.git'
+        Say "  cloning MindAttic.Components beside it ($url)"
+        Invoke-Logged { git clone --quiet $url $components }
+        if ($LASTEXITCODE -ne 0) { Say '  cloning MindAttic.Components failed; the build will say what it lacks' 'Yellow'; return }
+    } elseif ((& git -C $components rev-parse --abbrev-ref HEAD 2>$null) -eq 'main' -and -not (& git -C $components status --porcelain 2>$null)) {
+        Invoke-Logged { git -C $components fetch --quiet origin }
+        Invoke-Logged { git -C $components merge --quiet --ff-only origin/main }
+        Say "  MindAttic.Components at $(& git -C $components rev-parse --short HEAD 2>$null)"
+    } else { Say '  MindAttic.Components has local work or isn''t on main; left as it is' 'Yellow' }
+
+    $config = Join-Path $checkout 'nuget.config'
+    $feed = if (Test-Path -LiteralPath $config) { ([xml](Get-Content -LiteralPath $config -Raw)).configuration.packageSources.add | Where-Object { $_.key -eq 'local' } | ForEach-Object value } else { $null }
+    $publish = Join-Path $components 'dotnet\tools\publish-wpf.ps1'
+    if (-not $feed -or -not (Test-Path -LiteralPath $publish)) { return }
+    $null = New-Item -ItemType Directory -Force -Path $feed
+    $wanted = @{}
+    foreach ($proj in Get-ChildItem -LiteralPath (Join-Path $checkout 'src') -Filter *.csproj -Recurse -ErrorAction SilentlyContinue) {
+        foreach ($m in [regex]::Matches([IO.File]::ReadAllText($proj.FullName), 'PackageReference Include="(MindAttic\.Components\.[^"]+)"[^>]*?Version="(\d+(?:\.\d+){1,3})"')) {
+            $v = [version]$m.Groups[2].Value
+            if (-not $wanted.ContainsKey($m.Groups[1].Value) -or $wanted[$m.Groups[1].Value] -lt $v) { $wanted[$m.Groups[1].Value] = $v }
+        }
+    }
+    # Every package publish-wpf.ps1 makes: one a referenced package depends on (Bridge.Client under Electron.Host) counts too.
+    foreach ($id in 'MindAttic.Components.Wpf', 'MindAttic.Components.Electron.Host', 'MindAttic.Components.Maui', 'MindAttic.Components.Bridge.Client',
+                    'MindAttic.Components.WebView2.Host', 'MindAttic.Components.WebView2.Host.WinUI') {
+        $min = if ($wanted.ContainsKey($id)) { $wanted[$id] } else { [version]'0.0' }
+        $have = @(Get-ChildItem -LiteralPath $feed -Filter "$id.*.nupkg" -ErrorAction SilentlyContinue | ForEach-Object {
+            if ($_.Name -match ('^' + [regex]::Escape($id) + '\.(\d+\.\d+\.\d+)\.nupkg$')) { [version]$Matches[1] } } | Where-Object { $_ -ge $min })
+        if ($have.Count) { continue }
+        Say "  $id $(if ($min -gt [version]'0.0') { ">= $min " })isn't in $feed`: publishing it from MindAttic.Components"
+        Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $publish -Package $id -Feed $feed }
+        if ($LASTEXITCODE -ne 0) { Say "  publishing $id failed; the build will name it" 'Yellow' }
+    }
+}
+
 $run = Join-Path $checkout 'run.ps1'
 if (-not (Test-Path $run)) { Stop-Update 8 "$App has no run.ps1." }
+if ($App -eq 'MindAttic.Orchestrator' -and -not $Staged) { Initialize-OrchestratorBuild $checkout }
 $runArgs = @('-Redeploy')
 # A run.ps1 that builds origin/main rather than its checkout (the Orchestrator's) builds exactly -Commit (M.ORCH-T2739).
 if ((Get-Command $run).Parameters.ContainsKey('Commit')) { $runArgs += @('-Commit', $sha) }
