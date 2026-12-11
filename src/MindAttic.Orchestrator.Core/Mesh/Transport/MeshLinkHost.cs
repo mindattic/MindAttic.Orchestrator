@@ -177,8 +177,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
                 cert.Dispose();
                 return null;
             }
-            using var withKey = NodeCertificate.WithKey(cert, key);
-            var usable = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.EphemeralKeySet);
+            var usable = NodeCertificate.ForTls(cert, key);
             var chain = new X509Certificate2Collection();
             if (File.Exists(EnrolWire.ChainFile)) chain.ImportFromPemFile(EnrolWire.ChainFile);
             var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);

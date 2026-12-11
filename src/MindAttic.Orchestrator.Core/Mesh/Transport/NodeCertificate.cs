@@ -44,6 +44,17 @@ public static class NodeCertificate
     /// <summary><paramref name="cert"/> joined to the node's own <paramref name="key"/>, ready to present on a link.</summary>
     public static X509Certificate2 WithKey(X509Certificate2 cert, ECDsa key) => cert.CopyWithPrivateKey(key);
 
+    /// <summary><paramref name="cert"/> with <paramref name="key"/> in a form TLS (SslStream and QUIC) can present (M.ORCH-T4832).
+    /// Windows' SChannel refuses a key that lives only in memory ("the platform does not support ephemeral keys"), and
+    /// EphemeralKeySet is exactly that, even after a PKCS#12 round trip; there the key goes to a per-user key container that is
+    /// not persisted and is removed when the certificate is disposed. Elsewhere it stays in memory.</summary>
+    public static X509Certificate2 ForTls(X509Certificate2 cert, ECDsa key)
+    {
+        using var withKey = WithKey(cert, key);
+        var flags = OperatingSystem.IsWindows() ? X509KeyStorageFlags.UserKeySet : X509KeyStorageFlags.EphemeralKeySet;
+        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null, flags);
+    }
+
     /// <summary>The SAN URI naming node <paramref name="nodeId"/> in mesh <paramref name="meshId"/>.</summary>
     public static Uri SanUri(string meshId, string nodeId) => new($"{Scheme}://{meshId}/node/{nodeId}");
 

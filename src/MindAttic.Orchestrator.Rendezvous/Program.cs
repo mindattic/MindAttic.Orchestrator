@@ -46,9 +46,8 @@ using var key = NodeKeys.Load(options.Key!, options.KeyScope)
 var certs = new X509Certificate2Collection();
 if (File.ReadAllText(options.Cert!).Contains("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal)) certs.ImportFromPemFile(options.Cert!);
 else certs.Add(X509CertificateLoader.LoadCertificateFromFile(options.Cert!));
-// SChannel won't serve an ephemeral key, so the certificate and key go through PKCS#12 in memory (never to disk).
-using var withKey = NodeCertificate.WithKey(certs[0], key);
-var serverCert = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.EphemeralKeySet);
+// SChannel won't serve an ephemeral key; NodeCertificate.ForTls gives it one it can (M.ORCH-T4832).
+var serverCert = NodeCertificate.ForTls(certs[0], key);
 using var echoKey = serverCert.GetECDsaPrivateKey() ?? throw new InvalidOperationException("the rendezvous certificate has no ECDSA key");
 
 var registry = new RendezvousRegistry(TimeSpan.FromSeconds(options.PresenceSeconds));
