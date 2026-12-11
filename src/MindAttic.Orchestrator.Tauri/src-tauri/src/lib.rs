@@ -18,7 +18,7 @@ fn uihost() -> Backend {
     Backend::new("uihost", "Orchestrator", "MindAttic.Orchestrator.UiHost")
         .exe_env("MINDATTIC_UIHOST_EXE")
         .install_folder("UiHost")
-        .dev_path("../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows")
+        .dev_path("../MindAttic.Orchestrator.UiHost/bin/{configuration}/*")
         .start_timeout(Duration::from_secs(90))
 }
 
