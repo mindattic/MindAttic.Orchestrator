@@ -664,9 +664,10 @@ function Install-StagedUiHost {
 # beside its discovery file), forced after 10 seconds, and the installed exe started hidden; it makes its own token and writes a
 # new uihost.json, and the frontends reconnect to it. From session 0 nothing is started: the next frontend starts it. Only that
 # folder's UiHost is touched, never a TermHost. The token is never logged.
+# M.ORCH-T4819: full paths, since a frontend may start it as <install>\Tauri\..\UiHost\..., which a plain StartsWith misses.
 function Restart-UiHost {
     $running = @(Get-Process -Name 'MindAttic.Orchestrator.UiHost*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($uiHostOut + $sep, [System.StringComparison]::OrdinalIgnoreCase) })
+        Where-Object { $_.Path -and [IO.Path]::GetFullPath($_.Path).StartsWith($uiHostOut + $sep, [System.StringComparison]::OrdinalIgnoreCase) })
     $discoveryDir = Join-Path $localData 'MindAttic\Orchestrator'
     $discovery = Join-Path $discoveryDir 'uihost.json'
     if ($running.Count) {
@@ -927,7 +928,7 @@ function Install-Packaged([string]$Name, [string]$From, [string]$To, [string]$Ex
 # forced after 10 seconds. Only that folder's ChatHost is touched. The token is never logged.
 function Restart-ChatHost {
     $running = @(Get-Process -Name 'MindAttic.Orchestrator.ChatHost*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($chatHostOut + $sep, [System.StringComparison]::OrdinalIgnoreCase) })
+        Where-Object { $_.Path -and [IO.Path]::GetFullPath($_.Path).StartsWith($chatHostOut + $sep, [System.StringComparison]::OrdinalIgnoreCase) })
     if (-not $running.Count) { return }
     $discoveryDir = Join-Path $localData 'MindAttic\Orchestrator'
     $timeoutMs = [int64]$ChatHostDrainMinutes * 60000
