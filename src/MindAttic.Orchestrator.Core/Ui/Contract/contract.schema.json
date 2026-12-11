@@ -4400,6 +4400,67 @@
                     "type": "null"
                   }
                 ]
+              },
+              "weeklyPace": {
+                "type": "object",
+                "properties": {
+                  "linePercent": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Where the week's pace line is now; null with no week running."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cutoffPercent": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "The weekly cutoff the line ends at, at the reset; null with no week running."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "limit": {
+                    "type": "string",
+                    "enum": [
+                      "fiveHour",
+                      "weekly",
+                      "both",
+                      "none"
+                    ],
+                    "description": "The window that governs the pace: none when nothing is paced."
+                  },
+                  "hold": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "What the week's pace holds back now; null when it holds nothing."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "noFiveHourWindow": {
+                    "type": "boolean",
+                    "description": "The login has no 5-hour window (Ultra): only its week paces it."
+                  }
+                },
+                "required": [
+                  "linePercent",
+                  "cutoffPercent",
+                  "limit",
+                  "hold",
+                  "noFiveHourWindow"
+                ],
+                "additionalProperties": false,
+                "description": "The week's pace as the pacer worked it out, shown only (M.ORCH-T4796)."
               }
             },
             "required": [
@@ -4412,7 +4473,8 @@
               "fiveHour",
               "weekly",
               "billing",
-              "org"
+              "org",
+              "weeklyPace"
             ],
             "additionalProperties": false
           }
@@ -6394,6 +6456,67 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "weeklyPace": {
+                "type": "object",
+                "properties": {
+                  "linePercent": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Where the week's pace line is now; null with no week running."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cutoffPercent": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "The weekly cutoff the line ends at, at the reset; null with no week running."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "limit": {
+                    "type": "string",
+                    "enum": [
+                      "fiveHour",
+                      "weekly",
+                      "both",
+                      "none"
+                    ],
+                    "description": "The window that governs the pace: none when nothing is paced."
+                  },
+                  "hold": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "What the week's pace holds back now; null when it holds nothing."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "noFiveHourWindow": {
+                    "type": "boolean",
+                    "description": "The login has no 5-hour window (Ultra): only its week paces it."
+                  }
+                },
+                "required": [
+                  "linePercent",
+                  "cutoffPercent",
+                  "limit",
+                  "hold",
+                  "noFiveHourWindow"
+                ],
+                "additionalProperties": false,
+                "description": "The week's pace as the pacer worked it out, shown only (M.ORCH-T4796)."
               }
             },
             "required": [
@@ -6409,7 +6532,8 @@
               "allowedPastWeek",
               "working",
               "queued",
-              "clis"
+              "clis",
+              "weeklyPace"
             ],
             "additionalProperties": false
           }

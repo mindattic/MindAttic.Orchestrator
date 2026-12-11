@@ -1,3 +1,5 @@
+using MindAttic.Orchestrator.Budget;
+
 namespace MindAttic.Orchestrator.Ui.Dashboard.Logins;
 
 /// <summary>A chart colour by meaning, which each UI maps to its own theme (WPF: MaAccent, MaGood, MaWarn, MaBad).</summary>
@@ -59,9 +61,48 @@ public sealed record UsageWindow(double? Used, DateTime? ResetAt)
     public UsageBand Band => LoginCardsModel.BandOf(Used);
 }
 
-/// <summary>One login's card in the logins slice.</summary>
+/// <summary>The window that governs a login's pace (M.ORCH-T4796): none when nothing is paced.</summary>
+public enum PaceLimit
+{
+    FiveHour,
+    Weekly,
+    Both,
+    None,
+}
+
+/// <summary>A login's week against its pace as <see cref="AccountPacer"/> worked it out, shown only (M.ORCH-T4796): where the
+/// week's pace line is now and the cutoff it ends at (null with no week running), the window governing the pace, what the week's
+/// pace holds back now (null when nothing) and whether the login has no 5-hour window.</summary>
+public sealed record WeeklyPaceLine(double? LinePercent, double? CutoffPercent, PaceLimit Limit, string? Hold, bool NoFiveHourWindow)
+{
+    public static WeeklyPaceLine None { get; } = new(null, null, PaceLimit.None, null, false);
+
+    /// <summary>From the pacer's own results: <paramref name="pace"/>, the week it paced (<see cref="AccountPace.WeeklyUtilization"/>)
+    /// and <see cref="AccountPace.NoFiveHourWindow"/>. Nothing is worked out again.</summary>
+    public static WeeklyPaceLine Of(Pace? pace, Utilization? week, bool noFiveHourWindow)
+    {
+        var running = week is { Ended: false, Unknown: false } w && w.EndUtc > w.NowUtc;
+        var weekPaced = pace?.WeeklyPaceLinePercent is not null || pace?.WeeklyWindDownPercent is not null;
+        var limit = pace is null || (!pace.IsPaced && !weekPaced) ? PaceLimit.None
+            : noFiveHourWindow || pace.Governing == "weekly" ? PaceLimit.Weekly
+            : weekPaced ? PaceLimit.Both
+            : PaceLimit.FiveHour;
+        var hold = pace?.WeeklyWindDownPercent is not null
+            ? $"Nothing new starts within its headroom under the {pace.TargetPercent:0}% weekly cutoff; the running work finishes."
+            : pace?.WeeklyPaceLinePercent is not null
+                ? $"New subagents start slower ({pace.SubagentAllowance} at once)" +
+                  (pace.AgentDelaySeconds > 0 ? $" and tool calls wait about {pace.AgentDelaySeconds:0.#}s each" : "") + "."
+                : null;
+        return new(running ? week!.PaceAt(week.NowUtc) : null, running ? week!.TargetPercent : null, limit, hold, noFiveHourWindow);
+    }
+}
+
+/// <summary>One login's card in the logins slice, with its week's pace (<see cref="WeeklyPace"/>, M.ORCH-T4796).</summary>
 public sealed record LoginCard(string Email, string DisplayName, string? Color, bool SignedIn, bool Locked, bool Off,
-    UsageWindow FiveHour, UsageWindow Weekly, string? Billing, string? Org);
+    UsageWindow FiveHour, UsageWindow Weekly, string? Billing, string? Org)
+{
+    public WeeklyPaceLine WeeklyPace { get; init; } = WeeklyPaceLine.None;
+}
 
 /// <summary>One login's charts in the charts slice, with the cutoffs the login stops at (98% of 5 hours and 90% of the week by
 /// default, each login's own when set): the 5-hour series (null for a solo Ultra login, which has none worth charting) and the weekly.</summary>

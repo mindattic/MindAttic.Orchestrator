@@ -193,7 +193,10 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
             var colour = !tab.IsApiKey && email.Length > 0 && shared?.Invoke(email) is (true, var hex)
                 ? hex ?? LoginLook.OwnColor(email) : LoginLook.CleanColor(tab.Color);
             cards.Add(new(email, tab.IsApiKey ? ApiKeyTitleOf(tab.Title, read.KeyTail) : tab.Title, colour, tab.SignedIn, locked, off,
-                new UsageWindow(fiveHourUsed, fiveHourReset), new UsageWindow(weekUsed, weekReset), plan, row?.Org));
+                new UsageWindow(fiveHourUsed, fiveHourReset), new UsageWindow(weekUsed, weekReset), plan, row?.Org)
+            {
+                WeeklyPace = tab.IsApiKey ? WeeklyPaceLine.None : WeeklyPaceLine.Of(scoped.Pace, scoped.WeeklyUtilization, !hasFiveHour),
+            });
             var utilization = IsLoginIdle(scoped) ? IdleUtilization(scoped, row, read.Settings.PaceTargetPercent, nowUtc) : scoped.Utilization;
             charts.Add(LoginCardsModel.Chart(email, utilization, tab.IsApiKey ? null : scoped.WeeklyUtilization, hasFiveHour, read.Cutoffs,
                     fiveHourFallback: (int)read.Settings.PaceTargetPercent, weeklyFallback: read.Settings.WeeklyStopPercent)

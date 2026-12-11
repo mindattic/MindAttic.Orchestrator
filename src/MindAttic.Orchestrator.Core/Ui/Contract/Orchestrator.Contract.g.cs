@@ -975,6 +975,27 @@ public sealed record UsageWindow2(
     [property: JsonPropertyName("bar")] double Bar,
     [property: JsonPropertyName("band")] UsageBand2 Band);
 
+/// <summary>The window that governs the pace: none when nothing is paced.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PaceLimit>))]
+public enum PaceLimit
+{
+    [JsonStringEnumMemberName("fiveHour")] FiveHour,
+    [JsonStringEnumMemberName("weekly")] Weekly,
+    [JsonStringEnumMemberName("both")] Both,
+    [JsonStringEnumMemberName("none")] None,
+}
+
+/// <summary>The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).</summary>
+/// <param name="Limit">The window that governs the pace: none when nothing is paced.</param>
+/// <param name="NoFiveHourWindow">The login has no 5-hour window (Ultra): only its week paces it.</param>
+public sealed record WeeklyPaceLine(
+    [property: JsonPropertyName("linePercent")] double? LinePercent,
+    [property: JsonPropertyName("cutoffPercent")] double? CutoffPercent,
+    [property: JsonPropertyName("limit")] PaceLimit Limit,
+    [property: JsonPropertyName("hold")] string? Hold,
+    [property: JsonPropertyName("noFiveHourWindow")] bool NoFiveHourWindow);
+
+/// <param name="WeeklyPace">The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).</param>
 public sealed record LoginCard(
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("displayName")] string DisplayName,
@@ -985,7 +1006,8 @@ public sealed record LoginCard(
     [property: JsonPropertyName("fiveHour")] UsageWindow FiveHour,
     [property: JsonPropertyName("weekly")] UsageWindow2 Weekly,
     [property: JsonPropertyName("billing")] string? Billing,
-    [property: JsonPropertyName("org")] string? Org);
+    [property: JsonPropertyName("org")] string? Org,
+    [property: JsonPropertyName("weeklyPace")] WeeklyPaceLine WeeklyPace);
 
 /// <summary>Every login's card: its 5-hour and weekly bars, lock and off state, billing and org (Core's LoginCardsModel).</summary>
 public sealed record LoginsSlice(
@@ -1306,6 +1328,7 @@ public sealed record UnattendedCli(
     [property: JsonPropertyName("idle")] bool Idle,
     [property: JsonPropertyName("node")] string? Node);
 
+/// <param name="WeeklyPace">The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).</param>
 public sealed record UnattendedLogin(
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("name")] string Name,
@@ -1319,7 +1342,8 @@ public sealed record UnattendedLogin(
     [property: JsonPropertyName("allowedPastWeek")] bool AllowedPastWeek,
     [property: JsonPropertyName("working")] IReadOnlyList<string> Working,
     [property: JsonPropertyName("queued")] IReadOnlyList<string> Queued,
-    [property: JsonPropertyName("clis")] IReadOnlyList<UnattendedCli> Clis);
+    [property: JsonPropertyName("clis")] IReadOnlyList<UnattendedCli> Clis,
+    [property: JsonPropertyName("weeklyPace")] WeeklyPaceLine WeeklyPace);
 
 public sealed record UnattendedCli2(
     [property: JsonPropertyName("sessionId")] string SessionId,

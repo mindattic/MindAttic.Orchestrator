@@ -3,6 +3,7 @@ using MindAttic.Orchestrator.Billing;
 using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Dashboard.Logins;
 using MindAttic.Tickets.Data;
 using MindAttic.Tickets.Log;
 
@@ -37,7 +38,11 @@ public sealed record UnattendedCli(string SessionId, int Pid, string Repo, strin
 /// it, and its CLIs.</summary>
 public sealed record UnattendedLogin(string Email, string Name, UnattendedState State, string Line, DateTime? Until,
     double? FiveHourUsed, int FiveHourCutoffPercent, double? WeeklyUsed, int WeeklyCutoffPercent, bool AllowedPastWeek,
-    IReadOnlyList<string> Working, IReadOnlyList<string> Queued, IReadOnlyList<UnattendedCli> Clis);
+    IReadOnlyList<string> Working, IReadOnlyList<string> Queued, IReadOnlyList<UnattendedCli> Clis)
+{
+    /// <summary>Its week's pace as the pacer worked it out, shown only (M.ORCH-T4796).</summary>
+    public WeeklyPaceLine WeeklyPace { get; init; } = WeeklyPaceLine.None;
+}
 
 /// <summary>The unattended slice (M.ORCH-T3876): the master /allocate switch, whether pacing is on (the Pacing setting), the memory
 /// guard's level (null before a reading), every login but the API key's, and the open CLIs no login is known for.</summary>
@@ -57,6 +62,9 @@ public sealed record UnattendedRead(IReadOnlyList<UnattendedLoginDir> Logins, IR
 {
     /// <summary>The other mesh machines' open CLIs, each naming its machine (<see cref="UnattendedPeers"/>); none outside a mesh.</summary>
     public IReadOnlyList<UnattendedCli> Peers { get; init; } = [];
+
+    /// <summary>Each login's pace from the last snapshot the login cards read (<see cref="AccountPace"/>); none before one.</summary>
+    public IReadOnlyList<AccountPace> Paces { get; init; } = [];
 }
 
 /// <summary>
@@ -76,7 +84,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
         {
             UnattendedModel? made = null;
             var peers = new UnattendedPeers(m.Store, () => m.MeshFeed.Last, () => made?.Tick());
-            return made = new(now => Read(m.Store, m.Aggregator.Options.WorkspaceRoot, m.Tabs.LoginOf, now) with { Peers = peers.Current(now) });
+            return made = new(now => Read(m.Store, m.Aggregator.Options.WorkspaceRoot, m.Tabs.LoginOf, now) with { Peers = peers.Current(now), Paces = m.LoginsFeed.Last?.Snapshot.Accounts ?? [] });
         });
 
     private readonly Lock gate = new();
@@ -181,7 +189,11 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
                 : r.Memory is { Level: > MemoryLevel.Ok } m ? (UnattendedState.MemoryHold, $"Held by the memory guard ({m.Key})", null)
                 : working.Count > 0 || mine.Any(c => !c.Idle) ? (UnattendedState.Working, working.Count > 0 ? $"Working {string.Join(", ", working)}" : "Working", null)
                 : (UnattendedState.Idle, queued.Count > 0 ? $"Idle, {queued.Count} queued" : "Idle", null);
-            logins.Add(new(email, dir.Name, state, line, until, five, fiveHourCutoff, week, weeklyCutoff, allowed, working, queued, mine));
+            var pace = r.Paces.FirstOrDefault(p => AccountDirs.Normalize(p.Email) == email);
+            logins.Add(new(email, dir.Name, state, line, until, five, fiveHourCutoff, week, weeklyCutoff, allowed, working, queued, mine)
+            {
+                WeeklyPace = pace is null ? WeeklyPaceLine.None : WeeklyPaceLine.Of(pace.Pace, pace.WeeklyUtilization, pace.NoFiveHourWindow),
+            });
         }
         var known = logins.Select(l => l.Email).ToHashSet(StringComparer.Ordinal);
         return new(r.Settings.Allocate, r.Settings.Pacing, r.Memory?.Level, logins, [.. clis.Where(c => c.Login is null || !known.Contains(c.Login))]);

@@ -37,6 +37,15 @@ function command<P extends ObjectSchema<Shape>, R extends Schema>(params: P, res
 const chartTone = t.enum(['accent', 'good', 'warn', 'bad']).named('ChartTone');
 // Declared once so every use is the one MemoryLevel enum, not a generated MemoryLevel2 (M.ORCH-T3986).
 const memoryLevel = t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel');
+// Declared once, as memoryLevel is, so the generator emits one PaceLimit and one WeeklyPaceLine (M.ORCH-T4796).
+const paceLimit = t.enum(['fiveHour', 'weekly', 'both', 'none']).named('PaceLimit');
+const weeklyPaceLine = t.object({
+  linePercent: t.nullable(t.number().describe("Where the week's pace line is now; null with no week running.")),
+  cutoffPercent: t.nullable(t.number().describe('The weekly cutoff the line ends at, at the reset; null with no week running.')),
+  limit: paceLimit.describe('The window that governs the pace: none when nothing is paced.'),
+  hold: t.nullable(t.string().describe("What the week's pace holds back now; null when it holds nothing.")),
+  noFiveHourWindow: t.boolean().describe('The login has no 5-hour window (Ultra): only its week paces it.'),
+}).describe("The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).").named('WeeklyPaceLine');
 
 const chartPoint = t.object({
   atUtc: t.string().describe('ISO 8601 UTC time.'),
@@ -975,6 +984,7 @@ export default defineContract({
             }).named('UsageWindow'),
             billing: t.nullable(t.string()),
             org: t.nullable(t.string()),
+            weeklyPace: weeklyPaceLine,
           }).named('LoginCard'),
         ),
       })
@@ -1236,6 +1246,7 @@ export default defineContract({
               node: t.nullable(t.string().describe('The mesh machine it runs on; null on this one.')),
             }).named('UnattendedCli'),
             ),
+            weeklyPace: weeklyPaceLine,
           }).named('UnattendedLogin'),
         ),
         unplaced: t.array(
