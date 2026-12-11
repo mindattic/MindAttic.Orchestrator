@@ -95,6 +95,25 @@ public sealed record WeeklyPaceLine(double? LinePercent, double? CutoffPercent, 
                 : null;
         return new(running ? week!.PaceAt(week.NowUtc) : null, running ? week!.TargetPercent : null, limit, hold, noFiveHourWindow);
     }
+
+    /// <summary>"pace line 34%, ending at 90% at the reset", or "no week running" with no line (the renderer's paceLineText).</summary>
+    public string LineText => LinePercent is not { } line ? "no week running"
+        : $"pace line {Whole(line)}%" + (CutoffPercent is { } end ? $", ending at {Whole(end)}% at the reset" : "");
+
+    /// <summary>Which window governs, in words (the renderer's paceLimitText).</summary>
+    public string LimitText => Limit switch
+    {
+        PaceLimit.FiveHour => "the 5-hour window governs",
+        PaceLimit.Weekly => "the week governs",
+        PaceLimit.Both => "both windows govern",
+        _ => "nothing paced",
+    };
+
+    /// <summary>The week's pace in one line, as the CLI prints it: its line and where it ends, which limit governs and the hold it
+    /// causes, as given (the renderer's weeklyPaceText).</summary>
+    public string Text => string.Join(" · ", new[] { LineText, LimitText, Hold }.Where(s => !string.IsNullOrEmpty(s)));
+
+    private static string Whole(double p) => Math.Round(p, MidpointRounding.AwayFromZero).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>One login's card in the logins slice, with its week's pace (<see cref="WeeklyPace"/>, M.ORCH-T4796).</summary>

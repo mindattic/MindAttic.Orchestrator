@@ -200,7 +200,8 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
     }
 
     /// <summary>The slice as <c>orchestrator unattended</c> prints it: the master switch and the memory guard, then a line per login
-    /// (its state's line, its usage against its cutoffs, what it works and what is queued) and one per CLI under it, then the CLIs
+    /// (its state's line, its usage against its cutoffs or "no 5-hour window", what it works and what is queued), its week's pace
+    /// (<see cref="WeeklyPaceLine.Text"/>, M.ORCH-T4798) and one per CLI under it, then the CLIs
     /// no login is known for. A CLI on another mesh machine names it.</summary>
     public static IReadOnlyList<string> Lines(UnattendedSlice slice)
     {
@@ -210,10 +211,13 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
         };
         foreach (var l in slice.Logins)
         {
-            lines.Add($"{l.Name} ({l.Email}): {l.Line} · 5-hour {Percent(l.FiveHourUsed)} of {l.FiveHourCutoffPercent}% · week {Percent(l.WeeklyUsed)} of " +
+            lines.Add($"{l.Name} ({l.Email}): {l.Line} · " +
+                (l.WeeklyPace.NoFiveHourWindow ? "no 5-hour window" : $"5-hour {Percent(l.FiveHourUsed)} of {l.FiveHourCutoffPercent}%") +
+                $" · week {Percent(l.WeeklyUsed)} of " +
                 $"{l.WeeklyCutoffPercent}%{(l.AllowedPastWeek ? " (allowed past it)" : "")}" +
                 (l.Working.Count > 0 ? $" · working {string.Join(", ", l.Working)}" : "") +
                 (l.Queued.Count > 0 ? $" · queued {string.Join(", ", l.Queued)}" : ""));
+            lines.Add("  Week: " + l.WeeklyPace.Text);
             lines.AddRange(l.Clis.Select(c => "  " + CliLine(c)));
         }
         if (slice.Unplaced.Count > 0)

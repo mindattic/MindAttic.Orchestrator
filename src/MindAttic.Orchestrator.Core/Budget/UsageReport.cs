@@ -70,6 +70,9 @@ public sealed record UsageReportRow
     public string? Locked { get; init; }
     /// <summary>In a mesh, this login's cluster total and each machine's share of it (M.ORCH-T2572); null outside one.</summary>
     public Mesh.MeshPace.ClusterUsage? Cluster { get; init; }
+    /// <summary>This login's week against its pace as the pacer worked it out (M.ORCH-T4798, the login card's
+    /// <see cref="Ui.Dashboard.Logins.WeeklyPaceLine"/>); null when this machine doesn't pace it.</summary>
+    public Ui.Dashboard.Logins.WeeklyPaceLine? WeeklyPace { get; init; }
 }
 
 /// <summary>
@@ -268,11 +271,20 @@ public sealed record UsageReport
             if (a.Account is { } k) estimates[k] = a.Budget;
         var report = Build(members, roster, logins, snapshot.History, estimates, settings.WeeklyStopPercent, nowUtc, since, current,
                 email => reasons.GetValueOrDefault(email), allowances, cutoffs, settings.PaceTargetPercent, locks);
-        // Each login's cluster total and every machine's share, from this machine's pace (M.ORCH-T2572).
-        var clusters = snapshot.Accounts.Where(a => a.Cluster is not null)
-            .GroupBy(a => a.Email, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Cluster, StringComparer.OrdinalIgnoreCase);
-        return clusters.Count == 0 ? report
-            : report with { Rows = [.. report.Rows.Select(r => clusters.TryGetValue(r.Email, out var c) ? r with { Cluster = c } : r)] };
+        // Each login's cluster total and every machine's share, from this machine's pace (M.ORCH-T2572), and its week's pace (M.ORCH-T4798).
+        var paces = snapshot.Accounts.GroupBy(a => a.Email, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        return paces.Count == 0 ? report
+            : report with
+            {
+                Rows = [.. report.Rows.Select(r => paces.TryGetValue(r.Email, out var a)
+                    ? r with
+                    {
+                        Cluster = a.Cluster,
+                        WeeklyPace = Ui.Dashboard.Logins.WeeklyPaceLine.Of(a.Pace, a.WeeklyUtilization, a.NoFiveHourWindow),
+                    }
+                    : r)],
+            };
     }
 
     /// <summary>One login's cluster usage as a note line (M.ORCH-T2572): the total across machines, then each machine's share.</summary>
@@ -358,8 +370,8 @@ public sealed record UsageReport
     public IReadOnlyList<IReadOnlyList<string>> Cells() => [.. Rows.Select(r => (IReadOnlyList<string>)
     [
         MemberText(r),
-        r.FiveHourUnknown ? "unknown" : Pct(r.FiveHourUsed),
-        When(r.FiveHourResetUtc, GeneratedUtc),
+        r.WeeklyPace is { NoFiveHourWindow: true } ? "no 5-hour window" : r.FiveHourUnknown ? "unknown" : Pct(r.FiveHourUsed),
+        r.WeeklyPace is { NoFiveHourWindow: true } ? "—" : When(r.FiveHourResetUtc, GeneratedUtc),
         Whole(r.WeekLeft),
         Countdown(r.WeekResetUtc, GeneratedUtc),
         Age(r.ReadUtc, GeneratedUtc),
@@ -435,6 +447,7 @@ public sealed record UsageReport
             notes.Add("Stale: " + string.Join("; ", stale.Select(r =>
                 $"{r.Name} ({(r.ReadUtc is null ? "never read" : "read " + Age(r.ReadUtc, GeneratedUtc))}): {r.StaleReason ?? "why isn't known"}")) + ".");
         foreach (var r in Rows.Where(r => r.Cluster is not null)) notes.Add(ClusterText(r.Name, r.Cluster!) + ".");
+        foreach (var r in Rows.Where(r => r.WeeklyPace is not null)) notes.Add($"{r.Name}'s week: {r.WeeklyPace!.Text}");
         return notes;
     }
 
