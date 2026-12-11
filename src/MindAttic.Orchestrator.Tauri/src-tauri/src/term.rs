@@ -4,6 +4,7 @@
 //! `termFirstFrame` in the Electron app's `shared/termWire.ts`), then relays the socket's messages both ways
 //! unchanged (protocol.md section 6). Output reaches the page as raw bytes, the messages already waiting joined
 //! into one. The page never gets the token, the port or the socket's URL.
+//! The same relay carries the `peer-chat` stream to `/peer-chat` (M.ORCH-T4789): text frames both ways, untouched.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -24,6 +25,13 @@ const TERM_STREAM: &str = "term";
 const TERM_PATH: &str = "/term";
 /// termWire.ts's `TERM_MAX_MESSAGE_BYTES`: a larger message from the page closes the stream with 1009.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
+/// peerChatWire.ts's `PEER_CHAT_STREAM` and `PEER_CHAT_PATH` (M.ORCH-T4789): the chat's JSON-RPC text frames, relayed untouched.
+const PEER_CHAT_STREAM: &str = "peer-chat";
+const PEER_CHAT_PATH: &str = "/peer-chat";
+/// The largest frame the page may send a peer chat, as the WebShell's relay (`BridgeRelay.MaxFrameBytes`).
+const PEER_CHAT_MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
+/// peerChatWire.ts's `MAX_NAME`.
+const MAX_NAME: usize = 128;
 const MAX_SESSION_ID: usize = 200;
 const MAX_SIZE: f64 = 4096.0;
 
@@ -45,6 +53,7 @@ const NOT_RUNNING: &str = "UiHost is not running yet.";
 const NOT_OPENED: &str = "The terminal stream could not be opened.";
 const UNKNOWN_STREAM: &str = "No stream has that name.";
 const BAD_PARAMS: &str = "A terminal stream needs a sessionId, cols and rows.";
+const BAD_PEER_CHAT_PARAMS: &str = "A peer chat stream needs a machine and a chatId.";
 
 enum Out {
     Text(String),
@@ -108,6 +117,20 @@ fn first_frame(token: &str, params: &Value) -> Result<String, &'static str> {
     Ok(json!({ "token": token, "sessionId": session_id, "cols": cols, "rows": rows }).to_string())
 }
 
+/// A machine name or chat id: a non-empty string of at most `MAX_NAME` UTF-16 units.
+fn name(params: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
+    let text = params.get(key)?.as_str()?;
+    (!text.is_empty() && text.encode_utf16().count() <= MAX_NAME).then(|| text.to_string())
+}
+
+/// `/peer-chat`'s first frame, `{ token, machine, chatId }`; refuses what peerChatWire.ts's `readPeerChatParams` refuses.
+fn peer_chat_first_frame(token: &str, params: &Value) -> Result<String, &'static str> {
+    let params = params.as_object().ok_or(BAD_PEER_CHAT_PARAMS)?;
+    let machine = name(params, "machine").ok_or(BAD_PEER_CHAT_PARAMS)?;
+    let chat_id = name(params, "chatId").ok_or(BAD_PEER_CHAT_PARAMS)?;
+    Ok(json!({ "token": token, "machine": machine, "chatId": chat_id }).to_string())
+}
+
 fn event(value: Value) -> InvokeResponseBody {
     InvokeResponseBody::Json(value.to_string())
 }
@@ -123,13 +146,15 @@ pub async fn term_open(
     params: Value,
     on_event: Channel<InvokeResponseBody>,
 ) -> Result<u32, String> {
-    if name != TERM_STREAM {
-        return Err(UNKNOWN_STREAM.into());
-    }
+    let (path, max_message_bytes, first_frame): (&str, usize, fn(&str, &Value) -> Result<String, &'static str>) = match name.as_str() {
+        TERM_STREAM => (TERM_PATH, MAX_MESSAGE_BYTES, first_frame),
+        PEER_CHAT_STREAM => (PEER_CHAT_PATH, PEER_CHAT_MAX_MESSAGE_BYTES, peer_chat_first_frame),
+        _ => return Err(UNKNOWN_STREAM.into()),
+    };
     let live = backends.refresh_default().await.ok_or(NOT_RUNNING)?;
     let hello = first_frame(&live.token, &params)?;
     // The error is not passed on: the page learns nothing about the socket.
-    let (mut socket, _) = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}{TERM_PATH}", live.port)))
+    let (mut socket, _) = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}{path}", live.port)))
         .await
         .map_err(|_| NOT_OPENED)?
         .map_err(|_| NOT_OPENED)?;
@@ -152,8 +177,8 @@ pub async fn term_open(
                     tokio::select! {
                         message = outbound.recv() => {
                             let sent = match message {
-                                Some(Out::Text(text)) if text.len() > MAX_MESSAGE_BYTES => break (CLOSE_TOO_BIG, "message too big".to_string()),
-                                Some(Out::Binary(bytes)) if bytes.len() > MAX_MESSAGE_BYTES => break (CLOSE_TOO_BIG, "message too big".to_string()),
+                                Some(Out::Text(text)) if text.len() > max_message_bytes => break (CLOSE_TOO_BIG, "message too big".to_string()),
+                                Some(Out::Binary(bytes)) if bytes.len() > max_message_bytes => break (CLOSE_TOO_BIG, "message too big".to_string()),
                                 Some(Out::Text(text)) => sink.send(Message::text(text)).await,
                                 Some(Out::Binary(bytes)) => sink.send(Message::binary(bytes)).await,
                                 Some(Out::Close) => break (CLOSE_NORMAL, String::new()),
@@ -256,6 +281,12 @@ mod tests {
     fn the_first_frame_is_the_token_with_the_session_and_its_size() {
         let frame: Value = serde_json::from_str(&first_frame("launch", &json!({ "sessionId": "s1", "cols": 120, "rows": 30, "extra": true })).unwrap()).unwrap();
         assert_eq!(frame, json!({ "token": "launch", "sessionId": "s1", "cols": 120, "rows": 30 }));
+    }
+
+    #[test]
+    fn the_peer_chat_first_frame_is_the_token_with_the_machine_and_chat() {
+        let frame: Value = serde_json::from_str(&peer_chat_first_frame("launch", &json!({ "machine": "m1", "chatId": "c1", "extra": true })).unwrap()).unwrap();
+        assert_eq!(frame, json!({ "token": "launch", "machine": "m1", "chatId": "c1" }));
     }
 
     #[test]
