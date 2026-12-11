@@ -50,7 +50,10 @@ foreach ($proj in $closure.Keys) {
         Where-Object { $_.FullName.Substring($dir.Length) -notmatch '\\(obj|bin)\\' } |
         ForEach-Object {
             $file = $_
-            Select-String -LiteralPath $file.FullName -Pattern $namespace -AllMatches | ForEach-Object {
+            # M.ORCH-T4814: code only, so a comment that names a project (the Daemon's exe in a doc comment) is no reach; namespaces
+            # are case-sensitive, so a lower-case service id (mindattic.orchestrator.daemon) is none either.
+            Select-String -LiteralPath $file.FullName -Pattern $namespace -AllMatches -CaseSensitive |
+                Where-Object { $_.Line -notmatch '^\s*//' } | ForEach-Object {
                 $problems += "$($file.FullName.Substring($Repo.Length).TrimStart('\')):$($_.LineNumber) names $($_.Matches[0].Value)"
             }
         }
