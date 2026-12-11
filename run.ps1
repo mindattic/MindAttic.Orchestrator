@@ -254,6 +254,7 @@ $termWpfDir   = Join-Path $repo 'src\MindAttic.Orchestrator.Term.Wpf'
 $daemonDir    = Join-Path $repo 'src\MindAttic.Orchestrator.Daemon'
 $gatewayDir   = Join-Path $repo 'src\MindAttic.Orchestrator.Gateway'
 $termViewerDir = Join-Path $repo 'src\MindAttic.Orchestrator.TermViewer'
+$platformDir  = Join-Path $repo 'src\MindAttic.Orchestrator.Platform'
 $wpfShellDir  = Join-Path $repo 'src\MindAttic.Orchestrator.WpfShell'
 $uiHostDir    = Join-Path $repo 'src\MindAttic.Orchestrator.UiHost'
 $mauiDir      = Join-Path $repo 'src\MindAttic.Orchestrator.Maui'
@@ -1426,9 +1427,11 @@ function Invoke-PostBuild([string]$Config, [string]$Out) {
 
     if ($UiOnly) { Write-Host '-UiOnly: TermHost, Gateway and TermViewer are left as installed.' -ForegroundColor DarkGray }
     else {
-        Publish-SideBySide 'TermHost' $termHostDir 'MindAttic.Orchestrator.TermHost.exe' @($termHostDir, $termDir)
-        Publish-SideBySide 'Gateway' $gatewayDir 'MindAttic.Orchestrator.Gateway.exe' @($gatewayDir, $termDir)
-        Publish-SideBySide 'TermViewer' $termViewerDir 'MindAttic.Orchestrator.TermViewer.exe' @($termViewerDir, $termWpfDir, $termDir, $coreDir)
+        # Each part's list holds every project it references, directly or through another (M.ORCH-T4834): the Gateway takes Core,
+        # and Core and Term take Platform, so a change there that only those dirs held never republished it.
+        Publish-SideBySide 'TermHost' $termHostDir 'MindAttic.Orchestrator.TermHost.exe' @($termHostDir, $termDir, $platformDir)
+        Publish-SideBySide 'Gateway' $gatewayDir 'MindAttic.Orchestrator.Gateway.exe' @($gatewayDir, $termDir, $coreDir, $platformDir)
+        Publish-SideBySide 'TermViewer' $termViewerDir 'MindAttic.Orchestrator.TermViewer.exe' @($termViewerDir, $termWpfDir, $termDir, $coreDir, $platformDir)
     }
 
     # ── Install, as a double-click would ────────────────────────────────────
