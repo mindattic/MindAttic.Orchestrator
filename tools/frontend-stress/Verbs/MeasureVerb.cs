@@ -69,7 +69,7 @@ public sealed class MeasureVerb : IVerb
                     for (var repeat = 1; repeat <= options.Repeats && driven; repeat++)
                     {
                         driven = Add(samples, await StartupProbe.MeasureAsync(frontend, options, StartupProbe.Cold, repeat, output));
-                        if (repeat < options.Repeats) End(StartedSince(options, since));
+                        if (repeat < options.Repeats && !End(options, StartedSince(options, since), frontend.Name, notes)) break;
                     }
 
                 if (driven && RunningHosts(options).Count == 0)
@@ -80,7 +80,7 @@ public sealed class MeasureVerb : IVerb
             }
             finally
             {
-                if (before.Count == 0) End(StartedSince(options, since));
+                if (before.Count == 0) End(options, StartedSince(options, since), frontend.Name, notes);
             }
             if (samples.Count == 0) continue;
 
@@ -242,8 +242,25 @@ public sealed class MeasureVerb : IVerb
     static List<ProcessEntry> StartedSince(StressOptions options, DateTime utc) =>
         RunningHosts(options).Select(h => h.Process).Where(p => DateTime.FromFileTimeUtc(p.CreateTime) >= utc).ToList();
 
-    static void End(List<ProcessEntry> hosts)
+    /// <summary>Ends the hosts a start left, each with its tree, unless any holds a session: a CLI or another process that
+    /// isn't a host (a cold UiHost may restore a person's CLIs under it). Then it ends none, notes cold as not measured
+    /// further, and answers false (M.ORCH-T4791).</summary>
+    static bool End(StressOptions options, List<ProcessEntry> hosts, string frontend, List<string> notes)
     {
+        var snapshot = ProcessSnapshot.Take();
+        var own = options.Hosts.Select(h => h.Image).Append("conhost.exe").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var holding = hosts
+            .Where(h => snapshot.Processes.ContainsKey(h.Pid))
+            .SelectMany(h => snapshot.Tree([h.Pid], new HashSet<int>()))
+            .Select(pid => snapshot.Processes[pid].Image)
+            .Where(image => !own.Contains(image))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (holding.Count > 0)
+        {
+            notes.Add($"{frontend} {StartupProbe.Cold}: not measured further (a host it started holds a session: {string.Join(", ", holding)}; the harness ends no host holding one, so end them yourself)");
+            return false;
+        }
         foreach (var host in hosts)
         {
             try
@@ -257,5 +274,6 @@ public sealed class MeasureVerb : IVerb
             catch (InvalidOperationException) { }
             catch (Win32Exception) { }
         }
+        return true;
     }
 }
