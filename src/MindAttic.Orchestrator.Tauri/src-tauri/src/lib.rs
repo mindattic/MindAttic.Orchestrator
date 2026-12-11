@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use mindattic_tauri_main::{builder, Backend, Endpoint, Options};
 use tauri::Manager;
@@ -12,12 +13,13 @@ mod term;
 mod tray;
 
 /// UiHost, found from its discovery files in `%LOCALAPPDATA%\MindAttic\Orchestrator` or started detached, as the
-/// Electron app's backend options name it.
+/// Electron app's backend options name it, with their 90 s for a first start after an install (M.COMP-T661).
 fn uihost() -> Backend {
     Backend::new("uihost", "Orchestrator", "MindAttic.Orchestrator.UiHost")
         .exe_env("MINDATTIC_UIHOST_EXE")
         .install_folder("UiHost")
         .dev_path("../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows")
+        .start_timeout(Duration::from_secs(90))
 }
 
 /// ChatHost, found from chathost.json and chathost.token in the same folder or started detached, as Electron Main's
