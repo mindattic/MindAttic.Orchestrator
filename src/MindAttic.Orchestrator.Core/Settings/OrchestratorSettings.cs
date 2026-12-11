@@ -2701,6 +2701,13 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="PacerStepSeconds"/>.</summary>
     public const double DefaultPacerStepSeconds = 20;
 
+    /// <summary>The week's points the readings must have risen by before the week-per-5-hour ratio is trusted (M.ORCH-T3233 made it
+    /// a setting; M.ORCH-T4799 brought it back for <see cref="Budget.WeeklyBind"/>).</summary>
+    [MeshShared]
+    public double WeeklyMinWeekRise { get; init; } = DefaultWeeklyMinWeekRise;
+
+    /// <summary>The default <see cref="WeeklyMinWeekRise"/>.</summary>
+    public const double DefaultWeeklyMinWeekRise = 1;
 
     /// <summary>Below this reported percent the report is too coarse to size a limit by. (M.ORCH-T3233 made it a setting).</summary>
     [MeshShared]

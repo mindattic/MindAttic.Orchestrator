@@ -1216,6 +1216,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 3600)]
     public double PacerStepSeconds { get; set; } = OrchestratorSettings.DefaultPacerStepSeconds;
 
+    /// <summary>The week's points the readings must have risen by before the week-per-5-hour ratio is trusted.</summary>
+    [Setting("Weekly ratio: smallest week rise (points)", Group = "Pacing", Order = 20,
+        Help = "The week's points the readings must have risen by, with the 5-hour rise, before the week-per-5-hour-point ratio is trusted.")]
+    [SettingRange(0.1, 100)]
+    public double WeeklyMinWeekRise { get; set; } = OrchestratorSettings.DefaultWeeklyMinWeekRise;
 
     /// <summary>Below this reported percent the report is too coarse to size a limit by.</summary>
     [Setting("Limit sizing: smallest percent", Group = "Pacing", Order = 20,
@@ -2998,6 +3003,7 @@ public sealed class OrchestratorVaultSettings
         MilestoneForecastWindowDays = s.MilestoneForecastWindowDays,
         UnderTargetPercent = s.UnderTargetPercent,
         PacerStepSeconds = s.PacerStepSeconds,
+        WeeklyMinWeekRise = s.WeeklyMinWeekRise,
         ReportedMinPercent = s.ReportedMinPercent,
         ReportedMinDeltaPercent = s.ReportedMinDeltaPercent,
         PaceLedgerMinGapPercent = s.PaceLedgerMinGapPercent,
@@ -3488,6 +3494,7 @@ public sealed class OrchestratorVaultSettings
         MilestoneForecastWindowDays = MilestoneForecastWindowDays,
         UnderTargetPercent = UnderTargetPercent,
         PacerStepSeconds = PacerStepSeconds,
+        WeeklyMinWeekRise = WeeklyMinWeekRise,
         ReportedMinPercent = ReportedMinPercent,
         ReportedMinDeltaPercent = ReportedMinDeltaPercent,
         PaceLedgerMinGapPercent = PaceLedgerMinGapPercent,
