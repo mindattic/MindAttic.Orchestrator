@@ -34,7 +34,7 @@ internal sealed class NodeExecCommand : Command<NodeExecCommand.Settings>
         try
         {
             var target = NodeInstall.Target(settings.User ?? Environment.UserName, settings.Name);
-            MindAttic.Orchestrator.OrchestratorLog.For("Node").Information("node exec on {Target:l}: {Command:l}", target, command);
+            MindAttic.Orchestrator.OrchestratorLog.For("Node").Information("node exec on {Target:l}: {Command:l}", target, NodeExec.Redacted(command));
             var exit = NodeInstall.Run("ssh", NodeExec.Args(keyFile, target, command));
             if (exit == 255) AnsiConsole.MarkupLine($"[red]ssh couldn't get in to {Markup.Escape(target)}; orchestrator node install {Markup.Escape(settings.Name)} --check says why.[/]");
             MindAttic.Orchestrator.OrchestratorLog.For("Node").Information("node exec on {Target:l} exited {Exit}", target, exit);
@@ -55,6 +55,11 @@ internal static class NodeExec
     [DllImport("kernel32.dll")]
     private static extern nint GetCommandLineW();
 #pragma warning restore SYSLIB1054
+
+    /// <summary>The command as the log may hold it (M.ORCH-T4828): a one-time join code after <c>mesh join</c> becomes <c>&lt;code&gt;</c>.</summary>
+    internal static string Redacted(string command) =>
+        System.Text.RegularExpressions.Regex.Replace(command, @"(\bmesh\s+join\s+)(?!-)(""[^""]*""|'[^']*'|\S+)", "$1<code>",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>The words after <c>--</c> as one PowerShell command, or null when there are none.</summary>
     internal static string? Command(IEnumerable<string> raw) =>
