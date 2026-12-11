@@ -4,6 +4,9 @@ import { memo, useCallback } from "react";
 import { openDeepLink } from "../../app/deepLinks";
 import { linkDestination } from "./links";
 
+/** The app's own link scheme, kept by the kit's MarkdownView so orchestrator:// links reach follow (M.ORCH-T4693). */
+const APP_LINK_SCHEMES = ["orchestrator"] as const;
+
 /**
  * A text block of Claude's answer as GitHub-flavoured markdown (M.ORCH-T3666), on the kit's MarkdownView: as the text
  * grows only its last block is parsed again, an unclosed fence shows as code, and fences are highlighted with a
@@ -28,5 +31,5 @@ export const StreamingMarkdown = memo(function StreamingMarkdown({ text }: { rea
     },
     [registry],
   );
-  return <MarkdownView className="orch-chat__text" source={text} onLink={follow} />;
+  return <MarkdownView className="orch-chat__text" source={text} linkSchemes={APP_LINK_SCHEMES} onLink={follow} />;
 });
