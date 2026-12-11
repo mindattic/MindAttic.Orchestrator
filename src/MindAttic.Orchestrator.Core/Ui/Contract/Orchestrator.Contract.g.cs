@@ -738,15 +738,6 @@ public sealed record DiskHold(
     [property: JsonPropertyName("floorGb")] double FloorGb,
     [property: JsonPropertyName("resumeGb")] double ResumeGb);
 
-[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel2>))]
-public enum MemoryLevel2
-{
-    [JsonStringEnumMemberName("ok")] Ok,
-    [JsonStringEnumMemberName("tight")] Tight,
-    [JsonStringEnumMemberName("critical")] Critical,
-    [JsonStringEnumMemberName("emergency")] Emergency,
-}
-
 /// <param name="MeasuredUtc">ISO 8601 UTC time.</param>
 /// <param name="RamTotal">Bytes.</param>
 /// <param name="RamFree">Bytes.</param>
@@ -757,7 +748,7 @@ public sealed record NodeHostStats(
     [property: JsonPropertyName("ramTotal")] long RamTotal,
     [property: JsonPropertyName("ramFree")] long RamFree,
     [property: JsonPropertyName("cpuPercent")] double? CpuPercent,
-    [property: JsonPropertyName("admissionLevel")] MemoryLevel2? AdmissionLevel,
+    [property: JsonPropertyName("admissionLevel")] MemoryLevel? AdmissionLevel,
     [property: JsonPropertyName("admissionFits")] long? AdmissionFits,
     [property: JsonPropertyName("ramUsedPercent")] double? RamUsedPercent,
     [property: JsonPropertyName("ramFreeGb")] double RamFreeGb,
@@ -1293,15 +1284,6 @@ public sealed record TicketTreeSlice(
     [property: JsonPropertyName("nodes")] IReadOnlyList<TicketTreeNode> Nodes,
     [property: JsonPropertyName("expanded")] IReadOnlyDictionary<string, IReadOnlyList<string>> Expanded);
 
-[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel3>))]
-public enum MemoryLevel3
-{
-    [JsonStringEnumMemberName("ok")] Ok,
-    [JsonStringEnumMemberName("tight")] Tight,
-    [JsonStringEnumMemberName("critical")] Critical,
-    [JsonStringEnumMemberName("emergency")] Emergency,
-}
-
 [JsonConverter(typeof(JsonStringEnumConverter<UnattendedState>))]
 public enum UnattendedState
 {
@@ -1355,18 +1337,9 @@ public sealed record UnattendedCli2(
 public sealed record UnattendedSlice(
     [property: JsonPropertyName("allocateOn")] bool AllocateOn,
     [property: JsonPropertyName("pacing")] bool Pacing,
-    [property: JsonPropertyName("memory")] MemoryLevel3? Memory,
+    [property: JsonPropertyName("memory")] MemoryLevel? Memory,
     [property: JsonPropertyName("logins")] IReadOnlyList<UnattendedLogin> Logins,
     [property: JsonPropertyName("unplaced")] IReadOnlyList<UnattendedCli2> Unplaced);
-
-[JsonConverter(typeof(JsonStringEnumConverter<MemoryLevel4>))]
-public enum MemoryLevel4
-{
-    [JsonStringEnumMemberName("ok")] Ok,
-    [JsonStringEnumMemberName("tight")] Tight,
-    [JsonStringEnumMemberName("critical")] Critical,
-    [JsonStringEnumMemberName("emergency")] Emergency,
-}
 
 public sealed record MemoryReading2(
     [property: JsonPropertyName("freeGb")] double FreeGb,
@@ -1403,7 +1376,7 @@ public sealed record GuardAction(
 /// <param name="HeldByHand">The master /allocate switch is off.</param>
 public sealed record GuardSlice(
     [property: JsonPropertyName("enabled")] bool Enabled,
-    [property: JsonPropertyName("level")] MemoryLevel4? Level,
+    [property: JsonPropertyName("level")] MemoryLevel? Level,
     [property: JsonPropertyName("reading")] MemoryReading2? Reading,
     [property: JsonPropertyName("why")] string Why,
     [property: JsonPropertyName("dormant")] bool Dormant,

@@ -56,9 +56,9 @@ public partial class GuardPanel : UserControl, IDisposable
         : guard.Level is not { } level ? ("no reading", "MaMuted")
         : level switch
         {
-            MemoryLevel4.Ok => ("ok", "MaGood"),
-            MemoryLevel4.Tight => ("tight", "MaWarn"),
-            MemoryLevel4.Critical => ("critical", "MaBad"),
+            MemoryLevel.Ok => ("ok", "MaGood"),
+            MemoryLevel.Tight => ("tight", "MaWarn"),
+            MemoryLevel.Critical => ("critical", "MaBad"),
             _ => ("emergency", "MaBad"),
         };
 

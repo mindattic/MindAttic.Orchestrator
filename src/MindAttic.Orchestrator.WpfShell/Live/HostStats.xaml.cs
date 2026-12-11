@@ -201,11 +201,11 @@ public partial class HostStats : UserControl, IDisposable
     private FrameworkElement NodeCard(NodeHostStats node, HostStatsSlice stats)
     {
         FrameworkElement? badge = null;
-        if (node.AdmissionLevel is { } level && level != MemoryLevel2.Ok)
+        if (node.AdmissionLevel is { } level && level != MemoryLevel.Ok)
         {
             var admission = new MaBadge { Content = level.ToString().ToLowerInvariant(), VerticalAlignment = VerticalAlignment.Top };
             admission.SetResourceReference(StyleProperty, "MaTag");
-            admission.SetResourceReference(ForegroundProperty, level == MemoryLevel2.Tight ? "MaWarn" : "MaBad");
+            admission.SetResourceReference(ForegroundProperty, level == MemoryLevel.Tight ? "MaWarn" : "MaBad");
             badge = admission;
         }
         _history.TryGetValue(node.Machine, out var trend);

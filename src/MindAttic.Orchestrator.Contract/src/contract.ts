@@ -35,6 +35,8 @@ function command<P extends ObjectSchema<Shape>, R extends Schema>(params: P, res
 }
 
 const chartTone = t.enum(['accent', 'good', 'warn', 'bad']).named('ChartTone');
+// Declared once so every use is the one MemoryLevel enum, not a generated MemoryLevel2 (M.ORCH-T3986).
+const memoryLevel = t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel');
 
 const chartPoint = t.object({
   atUtc: t.string().describe('ISO 8601 UTC time.'),
@@ -700,7 +702,7 @@ export default defineContract({
         ramFreeGb: t.nullable(t.number()),
         memory: t.nullable(
           t.object({
-            level: t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel'),
+            level: memoryLevel,
             reading: t.object({
               freeGb: t.number(),
               commitPercent: t.number(),
@@ -744,7 +746,7 @@ export default defineContract({
             ramTotal: t.integer().describe('Bytes.'),
             ramFree: t.integer().describe('Bytes.'),
             cpuPercent: t.nullable(t.number()),
-            admissionLevel: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
+            admissionLevel: t.nullable(memoryLevel),
             admissionFits: t.nullable(t.integer()),
             ramUsedPercent: t.nullable(t.number()),
             ramFreeGb: t.number(),
@@ -1207,7 +1209,7 @@ export default defineContract({
       .object({
         allocateOn: t.boolean().describe('The master /allocate switch.'),
         pacing: t.boolean().describe('Whether pacing is on (the Pacing setting).'),
-        memory: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
+        memory: t.nullable(memoryLevel),
         logins: t.array(
           t.object({
             email: t.string(),
@@ -1254,7 +1256,7 @@ export default defineContract({
     guard: t
       .object({
         enabled: t.boolean(),
-        level: t.nullable(t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel')),
+        level: t.nullable(memoryLevel),
         reading: t.nullable(
           t.object({
             freeGb: t.number(),
