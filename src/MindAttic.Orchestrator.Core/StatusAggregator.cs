@@ -435,6 +435,8 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
             try { weekMoved = AccountRoster.Observe(Db, signIn, SignIn!.Profile, reported, now); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException) { }
         }
+        // The global login's own reading, for a per-CLI folder signed in to the same account (M.ORCH-T4804).
+        (string Account, ReportedUsage Reading)? globalReading = signIn is { IsApiKey: false } && reported is not null ? (signIn.Account, reported) : null;
         // No statusline reporting while tokens are spent (a CLI waiting on subagents): read Claude's meter directly (M.ORCH-T203).
         // An account just signed in to has no window of its own yet (every other CLI still shows the old one's): read it now.
         if (Probe is { } probe && (statusLease is null || statusLease.IsHeld) && signIn?.IsApiKey != true)
@@ -534,7 +536,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         if (writing) rateLimitFile!.Write(budget, pace, settings, noFiveHour);
         // Each per-CLI login's own budget and pace (M.ORCH-T559), written for its CLIs' hooks by the process writing the global one.
         IReadOnlyList<AccountPace> accountPaces = [];
-        try { accountPaces = Accounts.Tick(claudeSessions, ownLogin, settings, now, startOfTodayUtc, writing && rateLimitFile?.Path == new RateLimitStatusWriter().Path); }
+        try { accountPaces = Accounts.Tick(claudeSessions, ownLogin, settings, now, startOfTodayUtc, writing && rateLimitFile?.Path == new RateLimitStatusWriter().Path, globalReading); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { warnings.Add($"per-CLI logins: {ex.Message}"); }
         // Each member's name and role as claude.ai has them (M.ORCH-T701), read at each sign-in and periodically after, by the
         // process keeping the real status.

@@ -172,13 +172,15 @@ public sealed class AccountPacer
     /// </summary>
     /// <param name="sessions">Every Claude session the transcripts hold.</param>
     /// <param name="onOwnLogin">Session → the config folder it runs under (<see cref="ContextCycler.OnOwnLogin"/>).</param>
+    /// <param name="global">The global login's account key and its reading, already judged its own (M.ORCH-T4804): a folder
+    /// signed in to that same account takes it too.</param>
     /// <remarks>Each account's typical per-session burn (for its own pace's session cap) is worked out here from its own
     /// sessions alone (M.ORCH-T1469): a CLI moved onto a fresh or lightly-used login must never read the global login's (or
     /// the login it moved from) typical burn as what one more session would cost, or a login with real room left coasts at
     /// low utilization and 0 recent burn, reading as stuck on someone else's budget. With no sessions of its own yet, it's
     /// null, which <see cref="Pacer.Compute"/> reads as "start one and measure it", never a borrowed rate.</remarks>
     public IReadOnlyList<AccountPace> Tick(IReadOnlyList<TranscriptSession> sessions, IReadOnlyDictionary<string, string> onOwnLogin,
-        OrchestratorSettings settings, DateTime nowUtc, DateTime startOfTodayUtc, bool write)
+        OrchestratorSettings settings, DateTime nowUtc, DateTime startOfTodayUtc, bool write, (string Account, ReportedUsage Reading)? global = null)
     {
         // Each folder's sign-in read once a tick: an account's .claude.json can run to megabytes.
         var accounts = Dirs.All().Select(d => (Dir: d, Account: d.Account)).Where(a => a.Account is { } k && k != ClaudeAccount.ApiKey).ToList();
@@ -230,14 +232,15 @@ public sealed class AccountPacer
             var mine = sessions.Where(s => ids.Contains(s.SessionId)).ToList();
             // Let past its weekly target by the user (M.ORCH-T694): its week stops at the wall until the allowance ends.
             var (own, allowedWhy) = WeeklyAllowances.Apply(allowed, dir.Email, UsageCutoffs.Apply(cutoffs, dir.Email, settings), nowUtc);
-            result.Add(Pace(dir, state, mine, own, nowUtc, startOfTodayUtc, write, allowedWhy, LoginLocks.For(locks, dir.Email)));
+            result.Add(Pace(dir, state, mine, own, nowUtc, startOfTodayUtc, write, allowedWhy, LoginLocks.For(locks, dir.Email), global));
         }
         if (write) Mesh?.Tick(settings);
         return result;
     }
 
     private AccountPace Pace(AccountDir dir, State state, List<TranscriptSession> sessions, OrchestratorSettings settings,
-        DateTime now, DateTime startOfTodayUtc, bool write, string? why = null, LoginLock? locked = null)
+        DateTime now, DateTime startOfTodayUtc, bool write, string? why = null, LoginLock? locked = null,
+        (string Account, ReportedUsage Reading)? global = null)
     {
         // Since the folder's last sign-in change (M.ORCH-T1976), read back from its limits file after a restart: a transcript
         // mapped to this folder may hold a previous account's spend and walls, which must never stop the one signed in now.
@@ -259,6 +262,12 @@ public sealed class AccountPacer
         var mesh = write ? Mesh?.View(dir.Email, settings, now) : null;
         if (mesh is { Online: true } && Orchestrator.Mesh.MeshPace.NewestReading(mesh.Others) is { } elsewhere)
             reported = ClaudeMeterProbe.Fresher(reported, elsewhere, now);
+        // A folder signed in to the global login's own account (M.ORCH-T4804), matched by account key, never by email: the
+        // global meter is that account's too, so its fresh reading stands in when the folder's own is too old to pace on. With
+        // no 5-hour window on either (Ultra), the newer reading wins, where Fresher would keep the folder's.
+        if (global is { } g && state.Account is { } key && key == g.Account && !Theirs(g.Reading))
+            reported = reported is null || ReportedUsage.Usable(reported.FiveHour, now) is null && ReportedUsage.Usable(g.Reading.FiveHour, now) is null
+                && g.Reading.AtUtc > reported.AtUtc ? g.Reading : ClaudeMeterProbe.Fresher(reported, g.Reading, now);
         var noFiveHour = !HasFiveHourWindow(state.Plan, reported);
         var samples = state.Samples ??= LoadSamples(dir, state.Account);
         // The week's percent is kept with each reading, to learn how much of the week a 5-hour point costs (M.ORCH-T666).
