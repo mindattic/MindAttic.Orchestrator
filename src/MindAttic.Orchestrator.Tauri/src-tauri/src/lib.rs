@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::time::Duration;
 
 use mindattic_tauri_main::{builder, Backend, Endpoint, Options};
@@ -8,7 +7,7 @@ mod default_ui;
 mod dropped;
 mod frame;
 mod native;
-mod term;
+mod streams;
 mod tray;
 
 /// UiHost, found from its discovery files in `%LOCALAPPDATA%\MindAttic\Orchestrator` or started detached, as the
@@ -40,13 +39,13 @@ pub fn run() {
     default_ui::register();
     // M.ORCH-T4807: the page opens a route in a window of its own; its relays and streams are its webview's.
     // M.ORCH-T4358: the kit relays the Bridge to UiHost and the chat pages' to ChatHost, holding their tokens.
-    builder(Options::default().backend(uihost()).endpoint(chathost()).secondary_windows(true))
-        .manage(Arc::new(term::Terms::default()))
+    // M.ORCH-T4364: and the terminal and peer chat streams to UiHost, sending their first frames with its token.
+    let options = Options::default().backend(uihost()).endpoint(chathost()).stream(streams::term()).stream(streams::peer_chat());
+    builder(options.secondary_windows(true))
         .manage(tray::Tray::default())
         .manage(dropped::Dropped::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
-                window.state::<Arc<term::Terms>>().drop_for(window.label());
                 window.state::<dropped::Dropped>().drop_for(window.label());
             }
             // M.ORCH-T4805: the page reads a dropped image only through dropped_image, which takes its window's last drop alone.
@@ -68,9 +67,6 @@ pub fn run() {
             }
         })
         .on_page_load(|webview, payload| {
-            if payload.event() == tauri::webview::PageLoadEvent::Started {
-                webview.state::<Arc<term::Terms>>().drop_for(webview.label());
-            }
             if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() == "main" {
                 tray::install(webview.app_handle());
                 frame::install(&webview.window());
@@ -85,12 +81,7 @@ pub fn run() {
             native::open_admin_shell,
             native::window_handle,
             native::capture_window,
-            dropped::dropped_image,
-            term::term_open,
-            term::term_send,
-            term::term_input,
-            term::term_close,
-            term::term_ack
+            dropped::dropped_image
         ])
         .run(tauri::generate_context!())
         .expect("the Tauri application failed to start");
