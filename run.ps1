@@ -967,7 +967,7 @@ function Restart-ChatHost {
                 }
             }
         }
-        $capabilities = if ($ForceChatHost) { @('shutdown') } else { @() }
+        $capabilities = @(if ($ForceChatHost) { 'shutdown' })  # M.ORCH-T4816: @() around the if, since an if yielding @() is $null in PowerShell 5.1 and the kit closes a hello whose capabilities isn't an array (4400)
         & $send ([ordered]@{ jsonrpc = '2.0'; id = 1; method = 'session.hello'; params = [ordered]@{
                     token = $token; protocolVersion = 1; client = 'run.ps1'; clientVersion = '1.0.0'; capabilities = $capabilities } })
         [void](& $answer 1)
