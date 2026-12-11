@@ -39,12 +39,37 @@ public sealed class MeshLinkHost : IAsyncDisposable
         }
     }
 
-    private MeshLinkHost(PeerConnectionManager manager, RosterStore roster, Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial, Action<string> log)
+    private MeshLinkHost(PeerConnectionManager manager, RosterStore roster, Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial, Action<string> log,
+        int gatewayPort = 0)
     {
         this.manager = manager;
         this.roster = roster;
         this.log = log;
-        this.dial = dial ?? DialAsync;
+        var paths = dial ?? DialAsync;
+        this.dial = gatewayPort > 0 ? (member, cancel) => WithGatewayAsync(paths, member, gatewayPort, cancel) : paths;
+    }
+
+    /// <summary>The member's link on <paramref name="paths"/>, else over its gateway's <c>/mesh/link</c> WebSocket (M.ORCH-T4836): TCP
+    /// on the gateway port, which a VPN or a firewall that drops the QUIC port's UDP still lets through. The mesh certificates inside
+    /// decide who the peer is, as on any link; Tailscale is still refused when it's forbidden.</summary>
+    private async Task<IPeerLink> WithGatewayAsync(Func<RosterMember, CancellationToken, Task<IPeerLink>> paths, RosterMember member, int gatewayPort,
+        CancellationToken cancel)
+    {
+        try { return await paths(member, cancel).ConfigureAwait(false); }
+        catch (Exception first) when (!cancel.IsCancellationRequested && !string.IsNullOrWhiteSpace(member.Machine))
+        {
+            var addresses = await Dns.GetHostAddressesAsync(member.Machine, cancel).ConfigureAwait(false);
+            if (addresses.Length == 0 || Candidates.Refused(addresses[0])) throw;
+            try
+            {
+                return await WssPeerLink.DialAsync(new UriBuilder("https", member.Machine, gatewayPort).Uri, member.NodeId, PeerPaths.Direct,
+                    manager.Self, manager.Options, cancel).ConfigureAwait(false);
+            }
+            catch (Exception viaGateway) when (!cancel.IsCancellationRequested)
+            {
+                throw new IOException($"{first.Message}; then its gateway's /mesh/link: {viaGateway.Message}", first);
+            }
+        }
     }
 
     public PeerConnectionManager Manager => manager;
@@ -57,7 +82,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
     /// (M.ORCH-T3796). With <paramref name="flow"/> its links and channels count into it (M.ORCH-T3931).</summary>
     public static async Task<MeshLinkHost?> StartAsync(PeerLinkOptions options, Action<string> log,
         Func<RosterMember, CancellationToken, Task<IPeerLink>>? dial = null, string? rosterFile = null, MeshTraversalOptions? traversal = null,
-        ChannelOptions? channels = null, Flow.FlowRegistry? flow = null)
+        ChannelOptions? channels = null, Flow.FlowRegistry? flow = null, int gatewayPort = 0)
     {
         if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store, enrolled)) return null;
         var counted = flow is null ? null : new Flow.MeshFlow(flow, security.NodeId);
@@ -78,7 +103,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
             else log("mesh links: the rendezvous address isn't a host or host:port; peers are dialled on the overlay");
         }
         else if (dial is null && traversal is { LanDiscovery: true }) paths = MeshTraversal.LanOnly(traversal, manager, log);
-        var host = started = new MeshLinkHost(manager, store, dial ?? (paths is null ? null : new Func<RosterMember, CancellationToken, Task<IPeerLink>>(paths.DialAsync)), log) { paths = paths, enrolled = enrolled };
+        var host = started = new MeshLinkHost(manager, store, dial ?? (paths is null ? null : new Func<RosterMember, CancellationToken, Task<IPeerLink>>(paths.DialAsync)), log, gatewayPort) { paths = paths, enrolled = enrolled };
         if (QuicPlatform.Available && QuicPeerLink.IsSupported)
         {
             try

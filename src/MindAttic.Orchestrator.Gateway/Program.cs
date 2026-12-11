@@ -80,7 +80,7 @@ try
     // M.ORCH-T3793: with a rendezvous set it dials through NAT traversal and runs LAN discovery.
     // M.ORCH-T3796: its channel registry runs with the node's channel settings.
     var meshLinks = await MindAttic.Orchestrator.Mesh.Transport.MeshLinkHost.StartAsync(options.MeshLinks, log.Write, traversal: options.MeshTraversal, channels: options.MeshChannels,
-        flow: MindAttic.Orchestrator.Flow.FlowRegistry.Process).ConfigureAwait(false);
+        flow: MindAttic.Orchestrator.Flow.FlowRegistry.Process, gatewayPort: options.Port).ConfigureAwait(false);
     // M.ORCH-T3782: the signed roster gossiped over those links; a newer one is applied to them at once.
     if (meshLinks is not null && File.Exists(MindAttic.Orchestrator.Mesh.Transport.MeshCa.RootCertFile))
     {
