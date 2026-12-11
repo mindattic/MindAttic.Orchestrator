@@ -113,7 +113,12 @@ function Repair-InteractiveApps([string]$InstallDir, [int]$GatewayWaitSeconds = 
     if (-not (Get-AppProcesses 'MindAttic.Orchestrator.Daemon' | Where-Object { $_.SessionId -gt 0 }) -and (Test-Path -LiteralPath $daemonExe)) {
         $null = Start-Interactive $daemonExe '--daemon'
     }
-    if (-not (Test-DashboardUp) -and (Test-Path -LiteralPath $dashboardExe)) {
+    # M.ORCH-T4830: the frontend a remote deploy opens is Electron, the reference UI; the old WPF dashboard only when Electron
+    # isn't installed. Before this the old WPF always opened, so a node showed the OLD icon with the new frontends installed.
+    $electronExe = Join-Path $InstallDir 'Electron\MindAttic.Orchestrator.Electron.exe'
+    if (Test-Path -LiteralPath $electronExe) {
+        if (-not (Get-AppProcesses 'MindAttic.Orchestrator.Electron' | Where-Object { $_.SessionId -gt 0 })) { $null = Start-Interactive $electronExe }
+    } elseif (-not (Test-DashboardUp) -and (Test-Path -LiteralPath $dashboardExe)) {
         $null = Start-Interactive $dashboardExe
     }
     if ($null -eq (Get-InteractiveUserSession)) { return }
@@ -132,7 +137,7 @@ function Repair-InteractiveApps([string]$InstallDir, [int]$GatewayWaitSeconds = 
     }
     $daemons = @(Get-AppProcesses 'MindAttic.Orchestrator.Daemon')
     $gateways = @(Get-AppProcesses 'MindAttic.Orchestrator.Gateway')
-    $dashboards = @(Get-DashboardProcesses | Where-Object { $_.SessionId -gt 0 })
+    $dashboards = @(@(Get-DashboardProcesses) + @(Get-AppProcesses 'MindAttic.Orchestrator.Electron' | Select-Object -First 1) | Where-Object { $_.SessionId -gt 0 })
     $color = if ($daemons.Count -eq 1 -and $gateways.Count -eq 1 -and $dashboards.Count -ge 1) { 'Green' } else { 'Yellow' }
     Write-Host ("Now running: {0} daemon(s), {1} gateway(s), {2} dashboard(s) in a desktop session (sessions {3})." -f $daemons.Count, $gateways.Count, $dashboards.Count,
         ((@($daemons) + @($gateways) + @($dashboards) | ForEach-Object { $_.SessionId } | Sort-Object -Unique) -join ', ')) -ForegroundColor $color
