@@ -586,6 +586,31 @@ function Get-TreeHash([string]$dir) {
 # The Gateway may be stopped and restarted by its daemon supervisor (that only drops remote viewers). The TermViewer exe
 # (M.ORCH-T960, the standalone viewer the daemon opens for each hosted CLI while the dashboard is down) is never stopped here: an
 # open viewer keeps its folder, and the daemon starts the newest.
+# M.ORCH-T4835: each Gateway version is a new exe path, so Windows Firewall asks again on the desktop; on a node nobody is at
+# (or one that's locked) the prompt goes unanswered and leaves an inbound Block rule for that exe, which beats the port allow
+# rule, and the gateway goes dark to its peers. With administrator rights (an SSH deploy has them) the new exe is allowed before
+# it starts, on Private and Domain networks, and Block rules for Gateway exes under this install folder are dropped. The
+# port rules (setup-node.ps1) still decide what reaches it.
+function Grant-GatewayFirewall([string]$Root, [string]$Exe) {
+    if (-not $onWindows) { return }
+    $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $admin) { Write-Host "  Not elevated: Windows Firewall may ask about the new Gateway on this machine's desktop; allow it there." -ForegroundColor DarkYellow; return }
+    try {
+        $under = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+        foreach ($f in @(Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object {
+                $_.Program -and $_.Program.StartsWith($under, [StringComparison]::OrdinalIgnoreCase) -and $_.Program -like '*\MindAttic.Orchestrator.Gateway.exe' })) {
+            $rule = $f | Get-NetFirewallRule
+            if ($rule.Direction -eq 'Inbound' -and $rule.Action -eq 'Block') {
+                Remove-NetFirewallRule -Name $rule.Name
+                Write-Host "  Firewall: removed a Block rule for $($f.Program)." -ForegroundColor Cyan
+            }
+        }
+        New-NetFirewallRule -DisplayName "MindAttic.Orchestrator.Gateway ($(Split-Path (Split-Path $Exe) -Leaf))" -Direction Inbound -Action Allow `
+            -Program $Exe -Profile Private, Domain | Out-Null
+        Write-Host "  Firewall: inbound allowed for the new Gateway on Private and Domain networks." -ForegroundColor Cyan
+    } catch { Write-Host "  Firewall: couldn't allow the new Gateway: $($_.Exception.Message)" -ForegroundColor DarkYellow }
+}
+
 function Publish-SideBySide([string]$Name, [string]$ProjectDir, [string]$ExeName, [string[]]$StaleDirs) {
     $root = Join-Path $appDir $Name
     $newest = Get-NewestInstalled $Name $ExeName
@@ -622,6 +647,7 @@ function Publish-SideBySide([string]$Name, [string]$ProjectDir, [string]$ExeName
                 # Moved into place whole, so a start never sees a half-copied version.
                 Move-Item -LiteralPath $stage -Destination $target -ErrorAction Stop
                 Write-Host "Installed $Name $folder" -ForegroundColor Green
+                if ($ExeName -eq 'MindAttic.Orchestrator.Gateway.exe') { Grant-GatewayFirewall $root (Join-Path $target $ExeName) }
             } catch { Write-Host "Installing $Name failed: $($_.Exception.Message)" -ForegroundColor Red; $script:failed = $true }
         }
     }
