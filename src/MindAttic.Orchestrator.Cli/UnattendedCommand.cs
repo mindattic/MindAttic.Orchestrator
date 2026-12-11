@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using MindAttic.Orchestrator;
+using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Ui.Dashboard.Unattended;
 using Spectre.Console;
@@ -22,8 +23,12 @@ internal sealed class UnattendedCommand : Command<UnattendedCommand.Settings>
         var store = Ctx.Store();
         var now = DateTime.UtcNow;
         var pids = (CliRoster.Read(store.Db)?.Clis ?? []).ToDictionary(c => c.SessionId, c => c.Pid, StringComparer.OrdinalIgnoreCase);
-        var read = UnattendedModel.Read(store, OrchestratorOptions.Load(store).WorkspaceRoot,
-            session => pids.TryGetValue(session, out var pid) ? Ctx.LoginOfCli(pid)?.Email : null, now);
+        var options = OrchestratorOptions.Load(store);
+        var read = UnattendedModel.Read(store, options.WorkspaceRoot,
+            session => pids.TryGetValue(session, out var pid) ? Ctx.LoginOfCli(pid)?.Email : null, now) with
+        {
+            Paces = LoginScope.Paces(new StatusAggregator(options, store, new RateLimitStatusWriter(), Ctx.Lease(store)).Refresh()),
+        };
         var slice = UnattendedModel.Of(read, now);
         if (settings.Json)
         {

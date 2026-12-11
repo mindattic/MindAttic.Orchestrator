@@ -84,7 +84,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
         {
             UnattendedModel? made = null;
             var peers = new UnattendedPeers(m.Store, () => m.MeshFeed.Last, () => made?.Tick());
-            return made = new(now => Read(m.Store, m.Aggregator.Options.WorkspaceRoot, m.Tabs.LoginOf, now) with { Peers = peers.Current(now), Paces = m.LoginsFeed.Last?.Snapshot.Accounts ?? [] });
+            return made = new(now => Read(m.Store, m.Aggregator.Options.WorkspaceRoot, m.Tabs.LoginOf, now) with { Peers = peers.Current(now), Paces = m.LoginsFeed.Last?.Snapshot is { } last ? LoginScope.Paces(last) : [] });
         });
 
     private readonly Lock gate = new();
