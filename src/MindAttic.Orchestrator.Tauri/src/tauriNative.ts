@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { imageMaxBytes } from "../../MindAttic.Orchestrator.Electron/src/renderer/chat/composer/attachments";
 import type { AppBuild } from "../../MindAttic.Orchestrator.Electron/src/shared/appBuild";
 import type {
   NativeCapabilities,
@@ -11,12 +13,53 @@ function base64Of(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** The image types the composer reads, by extension; any other dropped file goes by its path. */
+const imageTypes: Readonly<Record<string, string>> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+/** Each dropped File's path, for droppedPaths. */
+const dropPaths = new WeakMap<File, string>();
+
+/** A File for the dropped `path`: an image the composer takes holds its bytes, read by dropped_image; any other is empty. */
+async function droppedFile(path: string): Promise<File> {
+  const name = path.slice(Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1);
+  const type = imageTypes[name.slice(name.lastIndexOf(".") + 1).toLowerCase()];
+  let file = new File([], name);
+  if (type) {
+    try {
+      file = new File([await invoke<ArrayBuffer>("dropped_image", { path, maxBytes: imageMaxBytes })], name, { type });
+    } catch {
+      // Too large or unreadable: it goes by its path.
+    }
+  }
+  dropPaths.set(file, path);
+  return file;
+}
+
+/**
+ * M.ORCH-T4805: Tauri's own drag-drop takes a file drop from the page on Windows, so its paths come from the webview's drop
+ * event, and the page gets the drop it missed: a drop event at the element under the cursor, holding a File per path.
+ */
+function forwardDrops(): void {
+  void getCurrentWebview().onDragDropEvent(({ payload }) => {
+    if (payload.type !== "drop" || payload.paths.length === 0) return;
+    const { x, y } = payload.position.toLogical(window.devicePixelRatio);
+    void Promise.all(payload.paths.map(droppedFile)).then((files) => {
+      const target = document.elementFromPoint(x, y);
+      if (!target) return;
+      const dataTransfer = new DataTransfer();
+      for (const file of files) dataTransfer.items.add(file);
+      target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer }));
+    });
+  });
+}
+
 /**
  * The Tauri shell's native calls, each a command of src-tauri/src/native.rs; a call the build doesn't answer is left
  * out. `captureLost` is told the calls that remain when capture_window fails: the webview can't capture.
  */
 export async function tauriNative(captureLost: (remaining: OrchestratorNative) => void): Promise<OrchestratorNative> {
   const can = await invoke<NativeCapabilities>("native_capabilities");
+  forwardDrops();
   const calls: OrchestratorNative = {
     ...(can.hostInstructions && {
       carryOut: (instruction) => invoke<string | null>("carry_out", { instruction }),
@@ -29,6 +72,7 @@ export async function tauriNative(captureLost: (remaining: OrchestratorNative) =
     trayDaemon: (daemonRunning) => invoke<void>("tray_daemon", { daemonRunning }),
     // M.ORCH-T4621: the title bar and About show this build's own vN, stamped by scripts/version.mjs.
     appBuild: () => invoke<AppBuild>("app_build"),
+    droppedPaths: async (files) => files.map((file) => dropPaths.get(file)),
   };
   if (!can.timelapse) return calls;
   return {

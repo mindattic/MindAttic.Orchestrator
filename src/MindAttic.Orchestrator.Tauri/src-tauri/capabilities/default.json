@@ -15,6 +15,7 @@
     "allow-open-admin-shell",
     "allow-window-handle",
     "allow-capture-window",
+    "allow-dropped-image",
     "allow-bridge-open",
     "allow-bridge-send",
     "allow-bridge-close",

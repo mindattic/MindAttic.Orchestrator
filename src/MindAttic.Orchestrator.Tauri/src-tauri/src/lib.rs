@@ -4,6 +4,7 @@ use mindattic_tauri_main::{builder, Backend, Options};
 use tauri::Manager;
 
 mod default_ui;
+mod dropped;
 mod frame;
 mod native;
 mod relay;
@@ -26,6 +27,7 @@ pub fn run() {
         .manage(relay::Relays::default())
         .manage(Arc::new(term::Terms::default()))
         .manage(tray::Tray::default())
+        .manage(dropped::Dropped::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 window.state::<relay::Relays>().drop_for(window.label());
@@ -34,6 +36,10 @@ pub fn run() {
             // M.ORCH-T4173: closing or minimizing the main window hides it in the tray; only the tray's Exit quits.
             if window.label() == "main" {
                 match event {
+                    // M.ORCH-T4805: the page reads a dropped image only through dropped_image, which takes this drop's files alone.
+                    tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
+                        window.state::<dropped::Dropped>().record(paths);
+                    }
                     tauri::WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         let _ = window.hide();
@@ -64,6 +70,7 @@ pub fn run() {
             native::open_admin_shell,
             native::window_handle,
             native::capture_window,
+            dropped::dropped_image,
             relay::bridge_open,
             relay::bridge_send,
             relay::bridge_close,
