@@ -1,13 +1,13 @@
 /*
- * The top tabs' badges (M.ORCH-T3980) ride in the area's icon slot. The slot gives up its box, so the badge is one of the
- * tab's own flex items, and it sits next to the label, after it, never over it (M.ORCH-T4746); anywhere else the area's
- * icon shows (the palette's "Go to" commands) it is hidden.
+ * The top tabs' badges (M.ORCH-T3980) ride in the tab's badge slot (M.COMP-T663), where screen readers read them. The
+ * slot gives up its box, so the badge is one of the tab's own flex items, and it sits next to the label, after it, never
+ * over it (M.ORCH-T4746).
  */
 .orch-area-badge {
   display: none;
 }
 
-.ma-tab__icon:has(> .orch-area-badge) {
+.ma-tab__badge:has(> .orch-area-badge) {
   display: contents;
 }
 
