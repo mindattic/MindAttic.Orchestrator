@@ -25,9 +25,9 @@ namespace MindAttic.Orchestrator;
 public sealed class SnapshotFile(string path)
 {
     /// <summary>The published file's format; a file of another version is ignored. Raise it when the snapshot gains a property a
-    /// reader acts on: an older holder's file reads it as its default (4: <see cref="Budget.AccountPace.NoFiveHourWindow"/> and the
-    /// pace's weekly fields, M.ORCH-T4802).</summary>
-    public const int FormatVersion = 4;
+    /// reader acts on: an older holder's file reads it as its default (5: <see cref="Budget.AccountPace.PlanHasNoFiveHourWindow"/>,
+    /// M.ORCH-T4803; 4: <see cref="Budget.AccountPace.NoFiveHourWindow"/> and the pace's weekly fields, M.ORCH-T4802).</summary>
+    public const int FormatVersion = 5;
 
     /// <summary>A published snapshot older than this is ignored (its writer stopped or hung) and the reader builds its own.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(1);

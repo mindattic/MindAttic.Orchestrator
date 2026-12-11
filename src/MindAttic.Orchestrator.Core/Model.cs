@@ -200,6 +200,10 @@ public sealed record Snapshot(DateTime TakenUtc, IReadOnlyList<RepoStatus> Repos
     /// may act on its 5-hour reading or trend (owner 2026-12-08).</summary>
     public bool NoFiveHourWindow { get; init; }
 
+    /// <summary>The global login's plan has no 5-hour window (Ultra); unlike <see cref="NoFiveHourWindow"/>, not also true with no
+    /// current reading (M.ORCH-T4803).</summary>
+    public bool PlanHasNoFiveHourWindow { get; init; }
+
     /// <summary>The current week's utilization against its pace, for the dashboard's weekly graph (M.ORCH-T1403); null without
     /// a weekly reset known yet.</summary>
     public Budget.Utilization? WeeklyUtilization { get; init; }

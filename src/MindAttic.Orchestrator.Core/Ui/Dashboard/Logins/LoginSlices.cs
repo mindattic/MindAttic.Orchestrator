@@ -72,14 +72,16 @@ public enum PaceLimit
 
 /// <summary>A login's week against its pace as <see cref="AccountPacer"/> worked it out, shown only (M.ORCH-T4796): where the
 /// week's pace line is now and the cutoff it ends at (null with no week running), the window governing the pace, what the week's
-/// pace holds back now (null when nothing) and whether the login has no 5-hour window.</summary>
-public sealed record WeeklyPaceLine(double? LinePercent, double? CutoffPercent, PaceLimit Limit, string? Hold, bool NoFiveHourWindow)
+/// pace holds back now (null when nothing), whether the login's plan has no 5-hour window (<see cref="NoFiveHourWindow"/>, Ultra) and
+/// whether a login whose plan has one lacks a current reading of it (<see cref="NoFiveHourReading"/>, M.ORCH-T4803).</summary>
+public sealed record WeeklyPaceLine(double? LinePercent, double? CutoffPercent, PaceLimit Limit, string? Hold, bool NoFiveHourWindow, bool NoFiveHourReading)
 {
-    public static WeeklyPaceLine None { get; } = new(null, null, PaceLimit.None, null, false);
+    public static WeeklyPaceLine None { get; } = new(null, null, PaceLimit.None, null, false, false);
 
-    /// <summary>From the pacer's own results: <paramref name="pace"/>, the week it paced (<see cref="AccountPace.WeeklyUtilization"/>)
-    /// and <see cref="AccountPace.NoFiveHourWindow"/>. Nothing is worked out again.</summary>
-    public static WeeklyPaceLine Of(Pace? pace, Utilization? week, bool noFiveHourWindow)
+    /// <summary>From the pacer's own results: <paramref name="pace"/>, the week it paced (<see cref="AccountPace.WeeklyUtilization"/>),
+    /// <see cref="AccountPace.NoFiveHourWindow"/> (<paramref name="noFiveHourWindow"/>: no window or no reading, what the pacer acts
+    /// on) and <see cref="AccountPace.PlanHasNoFiveHourWindow"/>. Nothing is worked out again.</summary>
+    public static WeeklyPaceLine Of(Pace? pace, Utilization? week, bool noFiveHourWindow, bool planHasNoFiveHourWindow)
     {
         var running = week is { Ended: false, Unknown: false } w && w.EndUtc > w.NowUtc;
         var weekPaced = pace?.WeeklyPaceLinePercent is not null || pace?.WeeklyWindDownPercent is not null;
@@ -93,7 +95,7 @@ public sealed record WeeklyPaceLine(double? LinePercent, double? CutoffPercent, 
                 ? $"New subagents start slower ({pace.SubagentAllowance} at once)" +
                   (pace.AgentDelaySeconds > 0 ? $" and tool calls wait about {pace.AgentDelaySeconds:0.#}s each" : "") + "."
                 : null;
-        return new(running ? week!.PaceAt(week.NowUtc) : null, running ? week!.TargetPercent : null, limit, hold, noFiveHourWindow);
+        return new(running ? week!.PaceAt(week.NowUtc) : null, running ? week!.TargetPercent : null, limit, hold, planHasNoFiveHourWindow, noFiveHourWindow && !planHasNoFiveHourWindow);
     }
 
     /// <summary>"pace line 34%, ending at 90% at the reset", or "no week running" with no line (the renderer's paceLineText).</summary>

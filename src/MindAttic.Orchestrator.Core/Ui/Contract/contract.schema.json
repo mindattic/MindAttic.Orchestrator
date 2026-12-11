@@ -4450,6 +4450,10 @@
                   "noFiveHourWindow": {
                     "type": "boolean",
                     "description": "The login has no 5-hour window (Ultra): only its week paces it."
+                  },
+                  "noFiveHourReading": {
+                    "type": "boolean",
+                    "description": "The login has a 5-hour window but no current reading of it (M.ORCH-T4803)."
                   }
                 },
                 "required": [
@@ -4457,7 +4461,8 @@
                   "cutoffPercent",
                   "limit",
                   "hold",
-                  "noFiveHourWindow"
+                  "noFiveHourWindow",
+                  "noFiveHourReading"
                 ],
                 "additionalProperties": false,
                 "description": "The week's pace as the pacer worked it out, shown only (M.ORCH-T4796)."
@@ -6506,6 +6511,10 @@
                   "noFiveHourWindow": {
                     "type": "boolean",
                     "description": "The login has no 5-hour window (Ultra): only its week paces it."
+                  },
+                  "noFiveHourReading": {
+                    "type": "boolean",
+                    "description": "The login has a 5-hour window but no current reading of it (M.ORCH-T4803)."
                   }
                 },
                 "required": [
@@ -6513,7 +6522,8 @@
                   "cutoffPercent",
                   "limit",
                   "hold",
-                  "noFiveHourWindow"
+                  "noFiveHourWindow",
+                  "noFiveHourReading"
                 ],
                 "additionalProperties": false,
                 "description": "The week's pace as the pacer worked it out, shown only (M.ORCH-T4796)."

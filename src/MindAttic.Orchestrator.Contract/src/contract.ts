@@ -45,6 +45,7 @@ const weeklyPaceLine = t.object({
   limit: paceLimit.describe('The window that governs the pace: none when nothing is paced.'),
   hold: t.nullable(t.string().describe("What the week's pace holds back now; null when it holds nothing.")),
   noFiveHourWindow: t.boolean().describe('The login has no 5-hour window (Ultra): only its week paces it.'),
+  noFiveHourReading: t.boolean().describe('The login has a 5-hour window but no current reading of it (M.ORCH-T4803).'),
 }).describe("The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).").named('WeeklyPaceLine');
 
 const chartPoint = t.object({

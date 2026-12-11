@@ -20,6 +20,10 @@ public sealed record AccountPace(string Email, string Directory, string? Account
     /// <summary>The login has no 5-hour window (Ultra, <see cref="AccountPacer.HasNoFiveHourWindow"/>): nothing may act on its
     /// 5-hour reading or trend (owner 2026-12-08).</summary>
     public bool NoFiveHourWindow { get; init; }
+
+    /// <summary>The login's plan has no 5-hour window (Ultra): unlike <see cref="NoFiveHourWindow"/>, not also true for a login that
+    /// only lacks a current reading; for display (M.ORCH-T4803).</summary>
+    public bool PlanHasNoFiveHourWindow { get; init; }
 }
 
 /// <summary>
@@ -391,7 +395,7 @@ public sealed class AccountPacer
         }
         // The weekly chart (M.ORCH-T1403): the same samples the 5-hour chart reads, against the login's own weekly stop.
         var weeklyUtilization = WeeklyUtilizationSeries.Build(samples, budget, settings.WeeklyStopPercent, now);
-        return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization, Cluster = cluster, NoFiveHourWindow = noFiveHour };
+        return new AccountPace(dir.Email, dir.Directory, state.Account, budget, pace, utilization, active) { WeeklyUtilization = weeklyUtilization, Cluster = cluster, NoFiveHourWindow = noFiveHour, PlanHasNoFiveHourWindow = HasNoFiveHourWindow(state.Plan) };
     }
 
     /// <summary>The offline margins on a login's 5-hour and weekly windows (M.ORCH-T2636, <see cref="Orchestrator.Mesh.MeshPace.Margin"/>):

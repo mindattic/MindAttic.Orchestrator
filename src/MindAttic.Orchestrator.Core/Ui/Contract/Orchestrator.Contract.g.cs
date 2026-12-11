@@ -988,12 +988,14 @@ public enum PaceLimit
 /// <summary>The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).</summary>
 /// <param name="Limit">The window that governs the pace: none when nothing is paced.</param>
 /// <param name="NoFiveHourWindow">The login has no 5-hour window (Ultra): only its week paces it.</param>
+/// <param name="NoFiveHourReading">The login has a 5-hour window but no current reading of it (M.ORCH-T4803).</param>
 public sealed record WeeklyPaceLine(
     [property: JsonPropertyName("linePercent")] double? LinePercent,
     [property: JsonPropertyName("cutoffPercent")] double? CutoffPercent,
     [property: JsonPropertyName("limit")] PaceLimit Limit,
     [property: JsonPropertyName("hold")] string? Hold,
-    [property: JsonPropertyName("noFiveHourWindow")] bool NoFiveHourWindow);
+    [property: JsonPropertyName("noFiveHourWindow")] bool NoFiveHourWindow,
+    [property: JsonPropertyName("noFiveHourReading")] bool NoFiveHourReading);
 
 /// <param name="WeeklyPace">The week's pace as the pacer worked it out, shown only (M.ORCH-T4796).</param>
 public sealed record LoginCard(

@@ -67,7 +67,9 @@ function LoginRow({ login, onCutoffs }: { readonly login: UnattendedLogin; reado
           <span className="orch-people__facts">
             {login.weeklyPace.noFiveHourWindow
               ? "No 5-hour window"
-              : `5-hour ${usageText(login.fiveHourUsed, login.fiveHourCutoffPercent)}`}{" "}
+              : login.weeklyPace.noFiveHourReading
+                ? "No 5-hour reading"
+                : `5-hour ${usageText(login.fiveHourUsed, login.fiveHourCutoffPercent)}`}{" "}
             · weekly {usageText(login.weeklyUsed, login.weeklyCutoffPercent)} · {allowanceText(login)}
           </span>
           <span className="orch-people__facts" data-testid="pacing-weekly-pace">

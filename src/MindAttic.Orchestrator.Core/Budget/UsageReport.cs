@@ -281,7 +281,7 @@ public sealed record UsageReport
                     ? r with
                     {
                         Cluster = a.Cluster,
-                        WeeklyPace = Ui.Dashboard.Logins.WeeklyPaceLine.Of(a.Pace, a.WeeklyUtilization, a.NoFiveHourWindow),
+                        WeeklyPace = Ui.Dashboard.Logins.WeeklyPaceLine.Of(a.Pace, a.WeeklyUtilization, a.NoFiveHourWindow, a.PlanHasNoFiveHourWindow),
                     }
                     : r)],
             };
@@ -370,8 +370,8 @@ public sealed record UsageReport
     public IReadOnlyList<IReadOnlyList<string>> Cells() => [.. Rows.Select(r => (IReadOnlyList<string>)
     [
         MemberText(r),
-        r.WeeklyPace is { NoFiveHourWindow: true } ? "no 5-hour window" : r.FiveHourUnknown ? "unknown" : Pct(r.FiveHourUsed),
-        r.WeeklyPace is { NoFiveHourWindow: true } ? "—" : When(r.FiveHourResetUtc, GeneratedUtc),
+        r.WeeklyPace is { NoFiveHourWindow: true } ? "no 5-hour window" : r.WeeklyPace is { NoFiveHourReading: true } ? "no 5-hour reading" : r.FiveHourUnknown ? "unknown" : Pct(r.FiveHourUsed),
+        r.WeeklyPace is { NoFiveHourWindow: true } or { NoFiveHourReading: true } ? "—" : When(r.FiveHourResetUtc, GeneratedUtc),
         Whole(r.WeekLeft),
         Countdown(r.WeekResetUtc, GeneratedUtc),
         Age(r.ReadUtc, GeneratedUtc),

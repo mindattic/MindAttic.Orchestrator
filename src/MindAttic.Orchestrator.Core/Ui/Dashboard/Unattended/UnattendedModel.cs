@@ -192,7 +192,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
             var pace = r.Paces.FirstOrDefault(p => AccountDirs.Normalize(p.Email) == email);
             logins.Add(new(email, dir.Name, state, line, until, five, fiveHourCutoff, week, weeklyCutoff, allowed, working, queued, mine)
             {
-                WeeklyPace = pace is null ? WeeklyPaceLine.None : WeeklyPaceLine.Of(pace.Pace, pace.WeeklyUtilization, pace.NoFiveHourWindow),
+                WeeklyPace = pace is null ? WeeklyPaceLine.None : WeeklyPaceLine.Of(pace.Pace, pace.WeeklyUtilization, pace.NoFiveHourWindow, pace.PlanHasNoFiveHourWindow),
             });
         }
         var known = logins.Select(l => l.Email).ToHashSet(StringComparer.Ordinal);
@@ -212,7 +212,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
         foreach (var l in slice.Logins)
         {
             lines.Add($"{l.Name} ({l.Email}): {l.Line} · " +
-                (l.WeeklyPace.NoFiveHourWindow ? "no 5-hour window" : $"5-hour {Percent(l.FiveHourUsed)} of {l.FiveHourCutoffPercent}%") +
+                (l.WeeklyPace.NoFiveHourWindow ? "no 5-hour window" : l.WeeklyPace.NoFiveHourReading ? "no 5-hour reading" : $"5-hour {Percent(l.FiveHourUsed)} of {l.FiveHourCutoffPercent}%") +
                 $" · week {Percent(l.WeeklyUsed)} of " +
                 $"{l.WeeklyCutoffPercent}%{(l.AllowedPastWeek ? " (allowed past it)" : "")}" +
                 (l.Working.Count > 0 ? $" · working {string.Join(", ", l.Working)}" : "") +
