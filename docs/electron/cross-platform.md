@@ -581,8 +581,8 @@ variables. None can stay a drive letter.
   `dist:mac:signed` sets `MINDATTIC_MAC_SIGN=1`, so `mac-after-sign.cjs` runs `tools/mac-sign.ps1` (needs `pwsh` on
   the Mac).
 - **Electron's main process** still has Windows-only parts:
-  - `index.ts:83` names Tickets Desktop with "run MindAttic.Tickets/run.ps1".
-  - `index.ts:109` starts the Shells > Admin entry through `powershell.exe` and UAC; there is no macOS or Linux
+  - `index.ts:101` names Tickets Desktop with "run MindAttic.Tickets/run.ps1".
+  - `index.ts:127` starts the Shells > Admin entry through `powershell.exe` and UAC; there is no macOS or Linux
     counterpart.
   - `src/main/dataFolder.ts` already has all three OSes.
 - **Tauri** keeps its Windows parts behind `#[cfg(windows)]`:
