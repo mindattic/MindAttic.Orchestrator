@@ -2,16 +2,15 @@ import "@mindattic/electron-react/styles.css";
 import "@mindattic/electron-shell/styles.css";
 import "../../MindAttic.Orchestrator.Electron/src/renderer/theme/orchestrator.css";
 import { createBridge } from "@mindattic/electron-react";
-import { setWindowTitle, tauriShell } from "@mindattic/tauri-shell";
+import { setWindowTitle, tauriBridgeFor, tauriShell, tauriTransport } from "@mindattic/tauri-shell";
 import { mountOrchestrator } from "../../MindAttic.Orchestrator.Electron/src/renderer/mount";
 import { setOrchestratorNative } from "../../MindAttic.Orchestrator.Electron/src/renderer/native";
 import { withDeepLinks } from "./tauriDeepLinks";
 import { tauriNative } from "./tauriNative";
 import { tauriOpenStream } from "./tauriStreams";
-import { tauriBridgeFor, tauriTransport } from "./tauriTransport";
 
 // Tauri's entry (M.ORCH-T4162): the same renderer as Electron's main.tsx, with the Tauri kit's ShellApi (M.ORCH-T4351)
-// and the Bridge through the shell's relay, which holds UiHost's token (M.ORCH-T4168).
+// and the Bridge through the kit's relay, which holds UiHost's token (M.ORCH-T4168, M.ORCH-T4358).
 // The terminal page opens its stream with window.mindattic.openStream, which the shell answers here (M.ORCH-T4170), and
 // the chat pages reach ChatHost through window.mindattic.bridgeFor("chat") (M.ORCH-T4721).
 (
