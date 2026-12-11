@@ -83,6 +83,20 @@ public static class LoginScope
         };
     }
 
+    /// <summary>Each login's pace in <paramref name="all"/>, for showing its week (M.ORCH-T4802): the global login's per-CLI folder
+    /// can hold a reading too old to read while the global ~/.claude login's meter is fresh (same account, same meter), leaving
+    /// it no week running, so its week is then the snapshot's own.</summary>
+    public static IReadOnlyList<AccountPace> Paces(Snapshot all)
+    {
+        var globalEmail = AccountDirs.Normalize(all.GlobalEmail);
+        if (globalEmail is null || !Running(all.WeeklyUtilization)) return all.Accounts;
+        return [.. all.Accounts.Select(a => Same(AccountDirs.Normalize(a.Email), globalEmail) && !Running(a.WeeklyUtilization)
+            ? a with { WeeklyUtilization = all.WeeklyUtilization }
+            : a)];
+
+        static bool Running(Utilization? week) => week is { Ended: false, Unknown: false } w && w.EndUtc > w.NowUtc;
+    }
+
     /// <summary>
     /// <paramref name="all"/> with only the sessions, Launcher tabs and agents on the logins <paramref name="keep"/> takes (its
     /// email, null for the global login), each repo's state worked out again from what's left: a login's tab keeps one login,

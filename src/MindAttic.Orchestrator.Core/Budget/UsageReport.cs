@@ -272,7 +272,7 @@ public sealed record UsageReport
         var report = Build(members, roster, logins, snapshot.History, estimates, settings.WeeklyStopPercent, nowUtc, since, current,
                 email => reasons.GetValueOrDefault(email), allowances, cutoffs, settings.PaceTargetPercent, locks);
         // Each login's cluster total and every machine's share, from this machine's pace (M.ORCH-T2572), and its week's pace (M.ORCH-T4798).
-        var paces = snapshot.Accounts.GroupBy(a => a.Email, StringComparer.OrdinalIgnoreCase)
+        var paces = LoginScope.Paces(snapshot).GroupBy(a => a.Email, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         return paces.Count == 0 ? report
             : report with
