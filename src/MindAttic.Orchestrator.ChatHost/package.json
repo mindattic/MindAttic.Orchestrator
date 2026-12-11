@@ -4,12 +4,12 @@
   "description": "MindAttic.Orchestrator.ChatHost: one process per machine hosting the Claude Agent SDK chat sessions (M.ORCH-T3582)",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.5"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --target=node20 --format=cjs --define:import.meta.url=__chathostUrl --banner:js=\"const __chathostUrl=require('node:url').pathToFileURL(__filename).href;\" --outfile=dist/chathost.cjs",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --target=node22 --format=cjs --define:import.meta.url=__chathostUrl --banner:js=\"const __chathostUrl=require('node:url').pathToFileURL(__filename).href;\" --outfile=dist/chathost.cjs",
     "test": "vitest run",
     "package": "npm run build && node scripts/package-sea.mjs",
     "package:win-x64": "npm run build && node scripts/package-sea.mjs win-x64",

@@ -19,6 +19,9 @@ const here = Object.keys(targets).find((t) => targets[t].platform === process.pl
 const target = process.argv[2] ?? here;
 if (!target || !(target in targets)) throw new Error(`Unknown target ${target ?? `for ${process.platform}-${process.arch}`}; one of ${Object.keys(targets).join(", ")}.`);
 if (target !== here) throw new Error(`${target} is packaged on its own OS and CPU; this machine is ${process.platform}-${process.arch}.`);
+// The executable is this node binary, and the log sink needs node:sqlite (Node 22.5 or newer, M.ORCH-T4380).
+const [major, minor] = process.versions.node.split(".").map(Number);
+if (major < 22 || (major === 22 && minor < 5)) throw new Error(`ChatHost needs Node 22.5 or newer for node:sqlite; this is ${process.version}.`);
 
 const { platform } = targets[target];
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
