@@ -177,9 +177,18 @@ internal sealed class ReviewCommand : Command<ReviewCommand.Settings>
         var store = Ctx.Store();
         var id = Ctx.Id(settings.Ticket);
         var root = OrchestratorOptions.Load(store).WorkspaceRoot;
-        MindAttic.Orchestrator.Tickets.TicketQueue.Found? found;
-        using (var db = MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(root))
+        MindAttic.Orchestrator.Tickets.TicketQueue.Found? found = null;
+        // The review needs only the diff; a ticket database that's locked or unreachable costs it the ticket's type and summary,
+        // not the review itself (M.ORCH-T4547).
+        try
+        {
+            using var db = MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(root);
             found = MindAttic.Orchestrator.Tickets.TicketQueue.Find(db, root, id);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Couldn't read {id} from the ticket database ({ex.GetType().Name}: {ex.Message.Split('\n')[0].Trim()}); reviewing without its summary.");
+        }
         var outcome = DiffReview.Review(store, store.LoadSettings(), Environment.CurrentDirectory, id, found?.Ticket, found?.Repo,
             settings.Force, settings.DryRun, DateTime.UtcNow);
         Console.WriteLine(outcome.Text);
