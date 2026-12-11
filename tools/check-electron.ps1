@@ -76,6 +76,27 @@ function Install-Contract {
     }
 }
 
+# M.ORCH-T4825: every lockfile's file: kit tarball must hash to the integrity it pins. A warm npm cache serves the old tarball
+# under a stale pin, so the build ships an old kit package here and npm ci fails EINTEGRITY on a fresh machine.
+$stale = @()
+foreach ($lock in @(Get-ChildItem -LiteralPath $src -Filter 'package-lock.json' -Recurse -Depth 1 -ErrorAction SilentlyContinue)) {
+    $text = [IO.File]::ReadAllText($lock.FullName)
+    $pattern = '"(node_modules/@mindattic/[^"/]+)":\s*\{[^{}]*?"resolved":\s*"file:([^"]+\.tgz)"[^{}]*?"integrity":\s*"(sha512-[^"]+)"'
+    foreach ($m in [regex]::Matches($text, $pattern)) {
+        $tgz = Join-Path $lock.DirectoryName $m.Groups[2].Value
+        if (-not (Test-Path -LiteralPath $tgz)) { $stale += "$($lock.Directory.Name): $($m.Groups[1].Value) names $tgz, which is missing"; continue }
+        $sha = New-Object Security.Cryptography.SHA512Managed
+        $got = 'sha512-' + [Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($tgz)))
+        if ($got -ne $m.Groups[3].Value) { $stale += "$($lock.Directory.Name): $($m.Groups[1].Value) pins another build of $(Split-Path $tgz -Leaf)" }
+    }
+}
+if ($stale.Count) {
+    Write-Host 'The Electron stack check failed: a lockfile pins a kit tarball the repo no longer holds:' -ForegroundColor Red
+    $stale | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    Write-Host 'Set its integrity in that package-lock.json to the tarball''s sha512.' -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "Checking the Electron stack in $src$(if ($Package) { ' and packaging it' })" -ForegroundColor Cyan
 Install-Contract
 
