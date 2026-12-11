@@ -959,7 +959,7 @@ function Restart-ChatHost {
                     $r = $ws.ReceiveAsync((New-Object 'System.ArraySegment[byte]' -ArgumentList @(, $buffer)), $cts.Token).GetAwaiter().GetResult()
                     [void]$text.Append([System.Text.Encoding]::UTF8.GetString($buffer, 0, $r.Count))
                 } until ($r.EndOfMessage -or $r.MessageType -eq 'Close')
-                if ($r.MessageType -eq 'Close') { throw 'it closed the connection' }
+                if ($r.MessageType -eq 'Close') { throw "it closed the connection ($([int]$ws.CloseStatus) '$($ws.CloseStatusDescription)')" }  # M.ORCH-T4816: the code says why
                 $frame = $text.ToString() | ConvertFrom-Json
                 if ($frame.id -eq $id) {
                     if ($frame.error) { throw $frame.error.message }
