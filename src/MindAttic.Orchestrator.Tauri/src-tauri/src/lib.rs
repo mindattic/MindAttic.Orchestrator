@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use mindattic_tauri_main::{builder, Backend, Options};
+use mindattic_tauri_main::{builder, Backend, Endpoint, Options};
 use tauri::Manager;
 
 mod default_ui;
@@ -20,17 +20,34 @@ fn uihost() -> Backend {
         .dev_path("../MindAttic.Orchestrator.UiHost/bin/{configuration}/net10.0-windows")
 }
 
+/// ChatHost, found from chathost.json and chathost.token in the same folder or started detached, as Electron Main's
+/// `backends.chat` endpoint finds it (M.ORCH-T4721).
+fn chathost() -> Endpoint {
+    Endpoint::new(
+        Backend::new("chathost", "Orchestrator", "MindAttic.Orchestrator.ChatHost")
+            .exe_env("MINDATTIC_CHATHOST_EXE")
+            .install_folder("ChatHost")
+            .discovery_file("chathost.json")
+            .token_file("chathost.token")
+            .dev_path("../MindAttic.Orchestrator.ChatHost/dist"),
+    )
+    .dev_script("node", "../MindAttic.Orchestrator.ChatHost/dist/chathost.cjs")
+}
+
 pub fn run() {
     // M.ORCH-T4177: the orchestrator:// handler and start at login, only while this app is the default UI.
     default_ui::register();
     builder(Options::default().backend(uihost()))
         .manage(relay::Relays::default())
+        .manage(relay::ChatRelays::default())
+        .manage(relay::ChatHost(chathost()))
         .manage(Arc::new(term::Terms::default()))
         .manage(tray::Tray::default())
         .manage(dropped::Dropped::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 window.state::<relay::Relays>().drop_for(window.label());
+                window.state::<relay::ChatRelays>().drop_for(window.label());
                 window.state::<Arc<term::Terms>>().drop_for(window.label());
             }
             // M.ORCH-T4173: closing or minimizing the main window hides it in the tray; only the tray's Exit quits.
@@ -54,6 +71,7 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 webview.state::<relay::Relays>().drop_for(webview.label());
+                webview.state::<relay::ChatRelays>().drop_for(webview.label());
                 webview.state::<Arc<term::Terms>>().drop_for(webview.label());
             }
             if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() == "main" {
@@ -75,6 +93,10 @@ pub fn run() {
             relay::bridge_send,
             relay::bridge_close,
             relay::bridge_ack,
+            relay::chat_open,
+            relay::chat_send,
+            relay::chat_close,
+            relay::chat_ack,
             term::term_open,
             term::term_send,
             term::term_input,

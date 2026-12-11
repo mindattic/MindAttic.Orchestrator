@@ -2,6 +2,8 @@
 //! kit's `socketRelay`, until the Tauri kit ships its own (M.COMP-T502). The page opens a connection with a Tauri
 //! command and gets the host's frames on a channel; Rust holds the loopback WebSocket and adds the token to the
 //! page's `session.hello` on the way out. The page never gets the token, the port or the socket's URL.
+//! The chat pages reach ChatHost the same way through the chat_* commands (M.ORCH-T4721), found or started per
+//! connect as Electron Main's `backends.chat` endpoint is.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -16,7 +18,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::Message;
 
-use mindattic_tauri_main::Backends;
+use mindattic_tauri_main::{Backends, Endpoint, Live};
 
 // No setting holds these; they are this relay's limits, in one place.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -32,6 +34,7 @@ const CLOSE_ABNORMAL: u16 = 1006;
 const CLOSE_TOO_BIG: u16 = 1009;
 const NOT_RUNNING: &str = "UiHost is not running yet.";
 const NOT_OPENED: &str = "The connection to UiHost could not be opened.";
+const CHAT_NOT_OPENED: &str = "The connection to ChatHost could not be opened.";
 
 enum Out {
     Text(String),
@@ -67,7 +70,34 @@ impl Relays {
             }
         }
     }
+
+    fn close(&self, label: &str, id: u32, code: Option<u16>, reason: Option<String>) {
+        let reason: String = reason.unwrap_or_else(|| "renderer closed".into()).chars().take(120).collect();
+        self.queue(label, id, Out::Close(client_close_code(code.unwrap_or(CLOSE_NORMAL)), reason));
+    }
+
+    /// The page says how many of this connection's frames it has taken so far.
+    fn ack(&self, label: &str, id: u32, count: u64) {
+        if let Ok(open) = self.open.lock() {
+            if let Some(open) = open.get(label).filter(|open| open.id == id) {
+                let _ = open.acked.send(count);
+            }
+        }
+    }
 }
+
+/// The chat pages' connections to ChatHost, one per webview, kept apart from the Bridge's.
+#[derive(Default)]
+pub struct ChatRelays(Relays);
+
+impl ChatRelays {
+    pub fn drop_for(&self, label: &str) {
+        self.0.drop_for(label);
+    }
+}
+
+/// ChatHost, found from its discovery files or started, per chat connect.
+pub struct ChatHost(pub Endpoint);
 
 /// Sets `params.token` on a `session.hello` frame, replacing any the page put there. Any other frame, or text that
 /// is not JSON, comes back unchanged.
@@ -108,15 +138,27 @@ fn closed(code: u16, reason: &str) -> Value {
 #[tauri::command]
 pub async fn bridge_open(webview: tauri::Webview, backends: State<'_, Backends>, relays: State<'_, Relays>, on_event: Channel<Value>) -> Result<u32, String> {
     let live = backends.refresh_default().await.ok_or(NOT_RUNNING)?;
+    open(&webview, &relays, live, on_event, NOT_OPENED).await
+}
+
+/// Opens this webview's connection to ChatHost, started first when none is live, and answers its id; its events are
+/// the Bridge's.
+#[tauri::command]
+pub async fn chat_open(webview: tauri::Webview, chathost: State<'_, ChatHost>, relays: State<'_, ChatRelays>, on_event: Channel<Value>) -> Result<u32, String> {
+    let live = chathost.0.find_or_start().await?;
+    open(&webview, &relays.0, live, on_event, CHAT_NOT_OPENED).await
+}
+
+async fn open(webview: &tauri::Webview, relays: &Relays, live: Live, on_event: Channel<Value>, not_opened: &'static str) -> Result<u32, String> {
     // The error is not passed on: the page learns nothing about the socket.
     let (socket, _) = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(live.url()))
         .await
-        .map_err(|_| NOT_OPENED)?
-        .map_err(|_| NOT_OPENED)?;
+        .map_err(|_| not_opened)?
+        .map_err(|_| not_opened)?;
     let id = relays.next.fetch_add(1, Ordering::Relaxed) + 1;
     let (out, mut outbound) = mpsc::unbounded_channel::<Out>();
     let (acked, mut acks) = watch::channel(0u64);
-    relays.open.lock().map_err(|_| NOT_OPENED)?.insert(webview.label().to_string(), Open { id, out, acked });
+    relays.open.lock().map_err(|_| not_opened)?.insert(webview.label().to_string(), Open { id, out, acked });
     let token = live.token;
     tauri::async_runtime::spawn(async move {
         let (mut sink, mut stream) = socket.split();
@@ -173,18 +215,27 @@ pub fn bridge_send(webview: tauri::Webview, relays: State<'_, Relays>, id: u32, 
 
 #[tauri::command]
 pub fn bridge_close(webview: tauri::Webview, relays: State<'_, Relays>, id: u32, code: Option<u16>, reason: Option<String>) {
-    let reason: String = reason.unwrap_or_else(|| "renderer closed".into()).chars().take(120).collect();
-    relays.queue(webview.label(), id, Out::Close(client_close_code(code.unwrap_or(CLOSE_NORMAL)), reason));
+    relays.close(webview.label(), id, code, reason);
 }
 
-/// The page says how many of this connection's frames it has taken so far.
 #[tauri::command]
 pub fn bridge_ack(webview: tauri::Webview, relays: State<'_, Relays>, id: u32, count: u64) {
-    if let Ok(open) = relays.open.lock() {
-        if let Some(open) = open.get(webview.label()).filter(|open| open.id == id) {
-            let _ = open.acked.send(count);
-        }
-    }
+    relays.ack(webview.label(), id, count);
+}
+
+#[tauri::command]
+pub fn chat_send(webview: tauri::Webview, relays: State<'_, ChatRelays>, id: u32, text: String) {
+    relays.0.queue(webview.label(), id, Out::Text(text));
+}
+
+#[tauri::command]
+pub fn chat_close(webview: tauri::Webview, relays: State<'_, ChatRelays>, id: u32, code: Option<u16>, reason: Option<String>) {
+    relays.0.close(webview.label(), id, code, reason);
+}
+
+#[tauri::command]
+pub fn chat_ack(webview: tauri::Webview, relays: State<'_, ChatRelays>, id: u32, count: u64) {
+    relays.0.ack(webview.label(), id, count);
 }
 
 #[cfg(test)]
