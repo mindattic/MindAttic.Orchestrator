@@ -11,6 +11,11 @@ export default defineConfig(
     },
   },
   {
+    // electron-builder loads its hooks (mac-after-sign.cjs) as CommonJS, so require is right there.
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
     files: ["test/**/*.ts", "e2e/**/*.ts"],
     languageOptions: {
       parserOptions: { projectService: false, project: "./tsconfig.test.json", tsconfigRootDir: import.meta.dirname },
