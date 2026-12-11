@@ -38,6 +38,9 @@ public static class StartupProbe
         double? firstPaint = null, contentful = null, connected = null;
         var atMost = false;
         string note = "", visibility = "", refused = "";
+        // A cold start has no host running before it, so no stress host and no stress- tab: only a warm start waits for one
+        // (M.ORCH-T4794); a cold one stops at its first contentful paint.
+        var waitForTab = start == Warm;
         while (true)
         {
             var answered = false;
@@ -66,13 +69,18 @@ public static class StartupProbe
                 break;
             }
 
-            if (contentful is not null && connected is not null) break;
+            if (contentful is not null && (connected is not null || !waitForTab))
+            {
+                if (connected is null) note = $"no {CliLoad.TabPrefix}N tab timed (a cold start has no stress host)";
+                break;
+            }
             if (launched.Process.HasExited) { note = "it ended"; break; }
             if (DateTime.UtcNow >= until)
             {
                 var missing = new List<string>();
                 if (contentful is null) missing.Add(visibility.Length == 0 ? $"no answer from the page ({refused})" : $"no paint (the page is {visibility})");
-                if (connected is null) missing.Add($"no {CliLoad.TabPrefix}N tab in the page");
+                if (connected is null)
+                    missing.Add(waitForTab ? $"no {CliLoad.TabPrefix}N tab in the page" : $"no {CliLoad.TabPrefix}N tab timed (a cold start has no stress host)");
                 note = string.Create(CultureInfo.InvariantCulture, $"{string.Join(", ", missing)} within {options.StartupTimeoutSeconds}s");
                 break;
             }
