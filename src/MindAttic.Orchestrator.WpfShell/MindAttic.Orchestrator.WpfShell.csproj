@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!-- The WPF kit (MindAttic.Components), from C:\LocalNuGet; 51.0.0 brings WebShellWindow (M.COMP-T645), 51.1.0 its deep links (M.COMP-T652), 51.2.0 its secondary windows (M.COMP-T653), 51.2.1 their deep links (M.COMP-T654). -->
-    <PackageReference Include="MindAttic.Components.Wpf" Version="51.2.3" />
+    <PackageReference Include="MindAttic.Components.Wpf" Version="51.2.4" />
     <!-- M.ORCH-T4374: the Windows Terminal renderer behind Terminal\TerminalView.cs, at the version Term.Wpf has it. -->
     <PackageReference Include="CI.Microsoft.Terminal.Wpf" Version="1.25.260303002" />
   </ItemGroup>
