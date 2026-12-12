@@ -114,6 +114,8 @@ public static class UiHostStartup
                 return chatId;
             });
             NewCli.SendChatsWith(services.GetRequiredService<DashboardModel>(), (chatId, text, ct) => link.SendAsync(chatId, text, ct));
+            var chatsModel = services.GetRequiredService<MindAttic.Orchestrator.Ui.Dashboard.Chats.ChatsModel>();
+            NewCli.ListChatsWith(services.GetRequiredService<DashboardModel>(), () => chatsModel.Source.Value.Chats);
             return link;
         });
         builder.Services.AddSingleton(services =>

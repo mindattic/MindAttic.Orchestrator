@@ -4,6 +4,7 @@ using MindAttic.Orchestrator.Budget;
 using MindAttic.Orchestrator.Scheduling;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Settings;
+using MindAttic.Orchestrator.Ui.Contract;
 
 namespace MindAttic.Orchestrator.Ui.Dashboard;
 
@@ -125,6 +126,14 @@ public static class NewCli
 
     /// <summary>Has <paramref name="model"/>'s chats take messages through <paramref name="send"/>.</summary>
     public static void SendChatsWith(DashboardModel model, SendChat send) => ChatSenders.AddOrUpdate(model, send);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, Func<IReadOnlyList<ChatRow>>> ChatListers = [];
+
+    /// <summary>Has <paramref name="model"/>'s quick save see ChatHost's open chats through <paramref name="list"/> (the chats slice's).</summary>
+    public static void ListChatsWith(DashboardModel model, Func<IReadOnlyList<ChatRow>> list) => ChatListers.AddOrUpdate(model, list);
+
+    /// <summary>The chat lister registered for <paramref name="model"/>, if any.</summary>
+    internal static bool TryChatLister(DashboardModel model, out Func<IReadOnlyList<ChatRow>> list) => ChatListers.TryGetValue(model, out list!);
 
     /// <summary>The chat sender registered for <paramref name="model"/>, if any.</summary>
     internal static bool TryChatSender(DashboardModel model, out SendChat send) => ChatSenders.TryGetValue(model, out send!);

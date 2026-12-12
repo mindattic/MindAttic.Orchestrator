@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using MindAttic.Orchestrator.Activity;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
+using ChatRow = MindAttic.Orchestrator.Ui.Contract.ChatRow;
+using ChatStatus = MindAttic.Orchestrator.Ui.Contract.ChatStatus;
 using MindAttic.Orchestrator.Ui.Dashboard.Notices;
 using MindAttic.Orchestrator.Ui.Dashboard.Tabs;
 
@@ -25,6 +27,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
     private readonly ConcurrentDictionary<string, Cli> clis = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string Id, DateTime AtUtc)> reopened = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ChatCli> chats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ChatCli> listed = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, long> chosen = new(StringComparer.OrdinalIgnoreCase);
     private long choices;
     private volatile string? shown;
@@ -49,6 +52,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
                 open.Add(cli);
             }
             foreach (var gone in clis.Keys.Where(id => !running.ContainsKey(id)).ToList()) clis.TryRemove(gone, out _);
+            open.AddRange(OpenChats());
             return open;
         }
     }
@@ -231,6 +235,28 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
     private Task<bool> TypeAsync(string id, string text) =>
         type is not null ? type(id, text) : TermHostInput.SendAsync(TermProtocol.PipeName(id), text, submit: true, CancellationToken.None);
 
+    /// <summary>This machine's open chats as CLIs (M.ORCH-T4862), so quick save and the autosave keep them as tabs that reopen as
+    /// chats on their Claude session; none in a process with no ChatHost link.</summary>
+    private List<IOpenCli> OpenChats()
+    {
+        if (!NewCli.TryChatLister(model, out var list) || !NewCli.TryChatSender(model, out var send)) return [];
+        var rows = list().Where(r => r.Node is null && r.Status != ChatStatus.Unavailable).ToList();
+        var open = new List<IOpenCli>();
+        foreach (var row in rows)
+        {
+            var login = string.IsNullOrEmpty(row.Login) ? null : row.Login;
+            var known = listed.GetOrAdd(row.ChatId, id => new ChatCli(id, send));
+            known.Name = row.Title;
+            known.Directory = row.Cwd;
+            known.Login = login;
+            known.SessionId = row.SdkSessionId;
+            known.Request = new PaneRequest(row.Title, row.Cwd) { Email = login };
+            open.Add(known);
+        }
+        foreach (var gone in listed.Keys.Where(id => rows.All(r => r.ChatId != id)).ToList()) listed.TryRemove(gone, out _);
+        return open;
+    }
+
     /// <summary>A CLI quick load reopened as a chat (M.ORCH-T4859): ready at once, typed into by sending a chat message.</summary>
     private sealed class ChatCli(string chatId, NewCli.SendChat send) : IOpenCli
     {
@@ -238,15 +264,15 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 
         public DateTime AtUtc { get; } = DateTime.UtcNow;
 
-        public string Name { get; init; } = "";
+        public string Name { get; set; } = "";
 
-        public string Directory { get; init; } = "";
+        public string Directory { get; set; } = "";
 
-        public PaneRequest Request { get; init; } = new("", "");
+        public PaneRequest Request { get; set; } = new("", "");
 
-        public string? Login { get; init; }
+        public string? Login { get; set; }
 
-        public string? SessionId { get; init; }
+        public string? SessionId { get; set; }
 
         public string? TermId => null;
 
