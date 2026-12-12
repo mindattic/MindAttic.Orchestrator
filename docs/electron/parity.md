@@ -112,7 +112,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 56 | Settings > Provider submenu (checked provider Add opens on) | `MainWindow.MainMenu.cs` `ProviderMenu` | M.ORCH-T4284 | as Electron (M.ORCH-T4588) |
 | 57 | Settings > Model submenu per provider, written to the Launcher command | `MainWindow.MainMenu.cs` `ModelMenu`, `ModelItem` | M.ORCH-T4284 | as Electron (M.ORCH-T4588) |
 | 58 | Shells > Command Prompt (Admin), PowerShell (Admin) | `MainWindow.MainMenu.cs`, cs `OpenAdminShell` | M.ORCH-T3612 | OrchestratorWebShell native (M.ORCH-T4585), admin shell |
-| 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597 (not built at v1101 beyond Change Color, row 61) | not built |
+| 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597, M.ORCH-T4870 | Rename... and Move to (with "No other signed-in login") on the tab menu; Undock and Dock sessions not built (no command yet) |
 | 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | M.ORCH-T4869 | the tab menu, through `cmd.cli.pids`; every frontend shares the renderer |
 | 61 | CLI menu: Change Color | `MainWindow.ChangeColor.cs` `PaneColorMenu`, `ColorMenu` | M.ORCH-T3748, M.ORCH-T4283 | as Electron (M.ORCH-T4588) |
 | 62 | CLI menu: Pin to... (agents pinned to a target) | `MainWindow.PinTo.cs` `PinMenuAsync`, `ChangePinAsync` | none | not built |

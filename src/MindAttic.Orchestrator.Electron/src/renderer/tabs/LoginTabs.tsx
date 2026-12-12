@@ -1,6 +1,7 @@
 import { confirm, ContextMenu, Spinner, TabStrip, toast, type ContextMenuProps, type TabItem } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
 import type { ComponentType, DragEvent } from "react";
+import { renameCli } from "../app/keymap";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
 import { BroadcastBanner } from "./BroadcastBanner";
@@ -38,6 +39,7 @@ export function LoginTabs({
   const close = host.useHostCall("cmd.tab.close");
   const setColour = host.useHostCall("cmd.tab.setColour");
   const pids = host.useHostCall("cmd.cli.pids");
+  const logins = host.useHostState("logins")?.logins ?? [];
   const moving = useMovingTabs();
   const runDrop = useRunDrop();
 
@@ -82,6 +84,26 @@ export function LoginTabs({
     toast({ kind: "success", message: `Copied ${tab.title}'s ${name} ${String(pid)}.` });
   };
 
+  /** Move to (WPF ShowTerminalMenuAsync, M.ORCH-T4870): every other signed-in, unlocked login, as a drop on it does. */
+  const moveToItem = (tab: TabEntry) => {
+    const others = logins.filter((card) => card.signedIn && !card.locked && card.email.toLowerCase() !== entry.login.toLowerCase());
+    return {
+      id: "tab.moveTo",
+      label: "Move to",
+      toolTip: "Move this CLI onto another login: it resumes its session there",
+      submenu:
+        others.length === 0
+          ? [{ id: "tab.moveTo.none", label: "No other signed-in login", enabled: false }]
+          : others.map((card) => ({
+              id: `tab.moveTo.${card.email}`,
+              label: card.displayName || card.email,
+              onSelect: () => {
+                runDrop({ kind: "moveTab", params: { tabId: tab.id, toLogin: card.email } });
+              },
+            })),
+    };
+  };
+
   const tabMenu: ContextMenuProps["items"] = (event) => {
     const tab = tabUnder(event.target);
     if (!tab) return [];
@@ -98,6 +120,8 @@ export function LoginTabs({
           onSelect: () => void recolour(tab, choice.colour),
         })),
       },
+      { id: "tab.rename", label: "Rename...", toolTip: "Give this tab a name of your own (F2 does too)", onSelect: () => void renameCli(tab.id) },
+      moveToItem(tab),
       ...(tab.node === null && tab.kind === "terminal"
         ? [
             {

@@ -52,6 +52,11 @@ export const cliShown = (): boolean => shownTabId() !== undefined;
 /** F2: the Rename tab dialog on the shown CLI, as WPF's OnRenameKey. */
 export const renameShownCli = async (): Promise<void> => {
   const tabId = shownTabId();
+  if (tabId) await renameCli(tabId);
+};
+
+/** The Rename tab dialog on CLI tab <tabId>: F2 on the shown one, and the tab menu's Rename... (M.ORCH-T4870). */
+export const renameCli = async (tabId: string): Promise<void> => {
   const tab = tabId ? loginOfTab(state?.tabs, tabId)?.tabs.find((item) => item.id === tabId) : undefined;
   if (!tab) return;
   const typed = await prompt({ title: "Rename tab", label: "Name", defaultValue: tab.title, confirmLabel: "Rename" });
