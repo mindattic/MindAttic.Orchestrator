@@ -46,7 +46,7 @@ function kb(bytes: number): string {
 
 /**
  * How `file` is attached: a PNG, JPEG, GIF or WebP image within `maxBytes` is read as an image; anything else with a
- * path goes by its path (ChatHost refuses one outside the chat's folder); an image too large or of another type with no
+ * path goes by its path (inside the chat's folder or not, M.ORCH-T4854); an image too large or of another type with no
  * path, and a file without a path, are refused with a message the composer shows.
  */
 export function attachmentPlan(file: IncomingFile, maxBytes: number = imageMaxBytes): AttachmentPlan {

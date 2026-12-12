@@ -24,7 +24,7 @@ export interface ChatCreated {
 export const chatAttachment = z.discriminatedUnion("kind", [
   /** PNG, JPEG, GIF or WebP, sent as an image block. */
   z.object({ kind: z.literal("image"), mediaType: z.string(), dataBase64: z.string() }),
-  /** A file or folder inside the chat's cwd, absolute or relative to it, sent as an @path mention. */
+  /** A file or folder, absolute or relative to the chat's cwd, sent as an @path mention (relative inside the cwd, full outside it). */
   z.object({ kind: z.literal("file"), path: z.string().min(1) }),
 ]);
 export type ChatAttachment = z.infer<typeof chatAttachment>;

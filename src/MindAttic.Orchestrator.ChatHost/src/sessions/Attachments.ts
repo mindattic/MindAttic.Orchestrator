@@ -8,7 +8,7 @@ import type { ChatAttachment } from "../protocol/chat-rpc.js";
 export type UserContent = SDKUserMessage["message"]["content"];
 
 export interface AttachmentOptions {
-  /** The chat's folder: a file attachment has to be inside it. */
+  /** The chat's folder: a file inside it is mentioned by its path from here, one outside it by its full path. */
   readonly cwd: string;
   /** Where images are kept, as Core's PromptImages keeps a queued prompt's: `<sha256>.<ext>`. */
   readonly imagesDir: string;
@@ -87,14 +87,33 @@ export async function relativeInside(cwd: string, file: string): Promise<string>
   return relative.split(path.sep).join("/");
 }
 
+/**
+ * How `file` is named in the message (M.ORCH-T4854): its path from `cwd` when inside the chat's folder, else its full path,
+ * with forward slashes either way, so a file dropped from Downloads or the desktop reaches Claude too. Refused only when
+ * it isn't there.
+ */
+export async function attachedPath(cwd: string, file: string): Promise<string> {
+  try {
+    return await relativeInside(cwd, file);
+  } catch (err) {
+    let real: string;
+    try {
+      real = await fs.realpath(path.resolve(cwd, file));
+    } catch {
+      throw err;
+    }
+    return real.split(path.sep).join("/");
+  }
+}
+
 function mention(relative: string): string {
   return /\s/.test(relative) ? `@"${relative}"` : `@${relative}`;
 }
 
 /**
  * A message's content from its text and attachments: an image is kept and sent as a base64 image block before the
- * text, a file becomes an `@relative/path` mention after the text. Throws a `refused` BridgeError for an image of
- * another type or over the size limit, and for a file that isn't inside the chat's folder.
+ * text, a file becomes an `@path` mention after the text (relative inside the chat's folder, full outside it). Throws a
+ * `refused` BridgeError for an image of another type or over the size limit, and for a file that isn't there.
  */
 export async function userContent(text: string, attachments: readonly ChatAttachment[], options: AttachmentOptions): Promise<UserContent> {
   const images: { mediaType: ImageMediaType; data: string }[] = [];
@@ -103,7 +122,7 @@ export async function userContent(text: string, attachments: readonly ChatAttach
     if (attachment.kind === "image") {
       images.push(await image(attachment.mediaType, attachment.dataBase64, options));
     } else {
-      const at = mention(await relativeInside(options.cwd, attachment.path));
+      const at = mention(await attachedPath(options.cwd, attachment.path));
       if (!mentions.includes(at) && !text.split(/\s+/).includes(at)) mentions.push(at);
     }
   }
