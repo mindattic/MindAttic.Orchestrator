@@ -30,6 +30,19 @@ public static partial class MeshDoctor
     /// carries the numbers behind it for <c>--json</c> when the check has any.</summary>
     public sealed record Check(string Name, Verdict Verdict, string Detail, string? Fix = null, object? Figures = null);
 
+    /// <summary>The smallest IPv4 MTU QUIC runs over: a 1200-byte datagram, sent with Don't Fragment, plus its IP and UDP headers.</summary>
+    public const int QuicMinMtu = 1228;
+
+    /// <summary>Whether QUIC links can cross the Tailscale adapter (M.ORCH-T4838): under <see cref="QuicMinMtu"/> every QUIC packet
+    /// is refused before it leaves, and links fall back to the gateway's TCP WebSocket.</summary>
+    internal static Check Mtu(int? mtu) => mtu switch
+    {
+        null => new("mtu", Verdict.Ok, $"No {TailscaleAdapter} adapter; skipped."),
+        < QuicMinMtu => new("mtu", Verdict.Fail, $"The {TailscaleAdapter} adapter's MTU is {mtu}, under the {QuicMinMtu} QUIC needs: mesh links can't use QUIC over it and fall back to the gateway's WebSocket.",
+            $"As administrator: netsh interface ipv4 set subinterface {TailscaleAdapter} mtu=1280 store=persistent (1280 is Tailscale's default)."),
+        _ => new("mtu", Verdict.Ok, $"The {TailscaleAdapter} adapter's MTU is {mtu}; QUIC fits."),
+    };
+
     /// <summary>The UI sync latency targets (docs/research/MESH_UI_SYNC.md section 7): p50 under 250 ms, p95 under 1 s even on a
     /// relayed path, and never worse than the 30 s poll.</summary>
     public const double UiLatencyP50Ms = 250, UiLatencyP95Ms = 1000, UiLatencyPollMs = 30_000;
@@ -81,6 +94,9 @@ public static partial class MeshDoctor
         public Func<bool> SqlListens1433 { get; init; } = Listens1433;
         public Func<bool> TailscaleAdapterExists { get; init; } = () =>
             NetworkInterface.GetAllNetworkInterfaces().Any(n => string.Equals(n.Name, TailscaleAdapter, StringComparison.OrdinalIgnoreCase));
+        /// <summary>The Tailscale adapter's IPv4 MTU; null when there's no such adapter.</summary>
+        public Func<int?> TailscaleMtu { get; init; } = () => NetworkInterface.GetAllNetworkInterfaces()
+            .FirstOrDefault(n => string.Equals(n.Name, TailscaleAdapter, StringComparison.OrdinalIgnoreCase))?.GetIPProperties().GetIPv4Properties()?.Mtu;
         /// <summary>Inbound allow rules with explicit TCP ports; null when the firewall can't be read.</summary>
         public Func<IReadOnlyList<FirewallRule>?> FirewallRules { get; init; } = ReadFirewallRules;
         /// <summary>The database clock minus this machine's.</summary>
@@ -163,6 +179,8 @@ public static partial class MeshDoctor
         if (tailnet) checks.Add(Guard("firewall", () => !p.IsWindows
             ? new("firewall", Verdict.Ok, "Not Windows; skipped.")
             : Firewall(p.SqlListens1433(), p.TailscaleAdapterExists(), p.FirewallRules())));
+
+        if (tailnet && MeshPaths.UsesTransport(transport)) checks.Add(Guard("mtu", () => Mtu(p.TailscaleMtu())));
 
         checks.Add(Guard("clock", () => Clock(p.ClockSkew(config), settings.MeshClockOffsetAlertSeconds)));
         if (p.IsLinux) checks.Add(Guard("linger", () => Linger(p.Linger())));
