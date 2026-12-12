@@ -7,7 +7,7 @@ export interface NormalizerOptions {
   readonly toolResultMaxChars?: number;
 }
 
-const defaultToolResultMaxChars = 20_000;
+export const defaultToolResultMaxChars = 20_000;
 const retryableErrors: readonly string[] = ["rate_limit", "overloaded", "server_error"];
 
 interface Block {
@@ -32,13 +32,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** A tool call block of any kind (tool_use, server_tool_use, mcp_tool_use): its id and name, and its input when whole. */
-function toolCall(block: unknown): { id: string; name: string; input: unknown } | null {
+export function toolCall(block: unknown): { id: string; name: string; input: unknown } | null {
   if (!isRecord(block) || typeof block.type !== "string" || !block.type.endsWith("tool_use")) return null;
   if (typeof block.id !== "string" || typeof block.name !== "string") return null;
   return { id: block.id, name: block.name, input: block.input };
 }
 
-function todos(input: unknown): ChatTodo[] | null {
+export function todos(input: unknown): ChatTodo[] | null {
   if (!isRecord(input) || !Array.isArray(input.todos)) return null;
   return input.todos.filter(isRecord).map((todo) => ({
     content: typeof todo.content === "string" ? todo.content : "",
@@ -48,7 +48,7 @@ function todos(input: unknown): ChatTodo[] | null {
 }
 
 /** A tool result's content as text; a part that is not text is named by its type. */
-function resultText(content: unknown): string {
+export function resultText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content

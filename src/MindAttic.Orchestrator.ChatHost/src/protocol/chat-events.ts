@@ -34,7 +34,13 @@ export type ChatEventBody =
   /** The chat's title, after `chat.rename` or taken from its first message. */
   | { readonly kind: "title.changed"; readonly title: string }
   /** `userMessageId` is the `chat.send` message the turn answers; null when Claude Code started the turn itself. */
-  | { readonly kind: "turn.start"; readonly turnId: string; readonly userMessageId: string | null }
+  | {
+      readonly kind: "turn.start";
+      readonly turnId: string;
+      readonly userMessageId: string | null;
+      /** The message's text (M.ORCH-T4856), so every window shows it, not only the one that sent it; absent from older transcripts. */
+      readonly userText?: string | null;
+    }
   | { readonly kind: "text.delta"; readonly blockId: string; readonly text: string; readonly parentToolUseId: string | null }
   | { readonly kind: "thinking.delta"; readonly blockId: string; readonly text: string; readonly parentToolUseId: string | null }
   | { readonly kind: "block.end"; readonly blockId: string }

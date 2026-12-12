@@ -149,7 +149,7 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
           kind: "user",
           key: `u:${event.userMessageId}`,
           messageId: event.userMessageId,
-          text: next.sent.get(event.userMessageId) ?? null,
+          text: next.sent.get(event.userMessageId) ?? event.userText ?? null,
         });
       next = push(next, { kind: "assistant", key: `t:${event.turnId}`, turnId: event.turnId, blocks: [] });
       return { ...next, streaming: true };

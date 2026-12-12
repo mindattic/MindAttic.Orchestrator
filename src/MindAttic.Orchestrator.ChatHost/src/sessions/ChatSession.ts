@@ -4,7 +4,7 @@ import { BridgeError } from "@mindattic/electron-bridge";
 import { ChatEventLog } from "../events/ChatEvent.js";
 import { Normalizer } from "../events/normalize.js";
 import type { Logger } from "../log.js";
-import type { ChatCommand, ChatEvent, ChatModel, ChatPermissionRequest, ChatQuestionRequest } from "../protocol/chat-events.js";
+import type { ChatCommand, ChatEvent, ChatEventBody, ChatModel, ChatPermissionRequest, ChatQuestionRequest } from "../protocol/chat-events.js";
 import type { ChatInfo, ChatLaunch, ChatPermissionMode, ChatState } from "../protocol/chat-rpc.js";
 import { redact } from "../redact.js";
 import type { UserContent } from "./Attachments.js";
@@ -102,6 +102,8 @@ export class ChatSession {
   #launch: ChatLaunch | undefined;
   #run: Promise<Run> | undefined;
   #sdkSessionId: string | null = null;
+  /** Each message's text by id until its turn starts, so turn.start carries it (M.ORCH-T4856). */
+  readonly #texts = new Map<string, string>();
   #turns = 0;
   #closed = false;
 
@@ -153,6 +155,7 @@ export class ChatSession {
   async send(message: ChatMessage): Promise<string> {
     if (this.#closed) throw new Error("The chat is closed.");
     const messageId = randomUUID();
+    this.#texts.set(messageId, message.text);
     const user: SDKUserMessage = {
       type: "user",
       message: { role: "user", content: message.content },
@@ -381,7 +384,16 @@ export class ChatSession {
   }
 
   #ended(message: string): void {
-    for (const body of this.#normalizer.ended(message)) this.events.append(body);
+    for (const body of this.#normalizer.ended(message)) this.events.append(this.#withText(body));
+  }
+
+  /** `body`, a turn.start given the text of the message it answers. */
+  #withText(body: ChatEventBody): ChatEventBody {
+    if (body.kind !== "turn.start" || body.userMessageId === null) return body;
+    const userText = this.#texts.get(body.userMessageId);
+    if (userText === undefined) return body;
+    this.#texts.delete(body.userMessageId);
+    return { ...body, userText };
   }
 
   /**
@@ -413,7 +425,7 @@ export class ChatSession {
         if ("session_id" in message && typeof message.session_id === "string" && message.session_id !== "") {
           this.#sdkSessionId = message.session_id;
         }
-        for (const body of this.#normalizer.normalize(message)) this.events.append(body);
+        for (const body of this.#normalizer.normalize(message)) this.events.append(this.#withText(body));
         if (message.type === "result" && this.#turns > 0) {
           this.#turns--;
           this.#drain();

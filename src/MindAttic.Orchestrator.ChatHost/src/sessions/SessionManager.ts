@@ -29,6 +29,7 @@ import type { TranscriptStore } from "../store/TranscriptStore.js";
 import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
+import { importHistory } from "./ImportHistory.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
@@ -101,8 +102,13 @@ export class SessionManager {
     };
     index.add(entry);
     if (params.title === undefined) this.#untitled.add(chatId);
-    this.#open(entry, launch, 1);
-    log.info("Chat created", { chatId, login: params.login, cwd, billing: launch.billing, resumes: params.resume !== undefined });
+    // A resumed session's earlier turns go first, so the page shows the conversation it continues (M.ORCH-T4856).
+    const history = params.resume === undefined ? [] : await importHistory(launch.env, params.resume);
+    history.forEach((event, index) => {
+      this.#options.transcripts.append({ chatId, seq: index + 1, at: event.at, ...event.body });
+    });
+    this.#open(entry, launch, history.length + 1);
+    log.info("Chat created", { chatId, login: params.login, cwd, billing: launch.billing, resumes: params.resume !== undefined, history: history.length });
     return { chatId };
   }
 
