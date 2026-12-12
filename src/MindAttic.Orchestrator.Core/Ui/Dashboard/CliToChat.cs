@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using MindAttic.Orchestrator.Billing;
 using MindAttic.Orchestrator.Sessions;
 using MindAttic.Orchestrator.Term;
@@ -26,6 +27,9 @@ public sealed record CliAllToChatCommand
 /// </summary>
 public static class CliToChat
 {
+    /// <summary>Per model, the terminal tabs Open every CLI as a chat found working or asking, turned once idle (M.ORCH-T4868).</summary>
+    private static readonly ConditionalWeakTable<DashboardModel, HashSet<string>> waiting = new();
+
     internal static void Add(DashboardCommands commands, DashboardModel model)
     {
         commands.Handle<CliToChatCommand, string?>(CliToChatCommand.Name, (p, ct) => ConvertAsync(model, p.TabId, ct));
@@ -40,15 +44,50 @@ public static class CliToChat
         int turned = 0, busy = 0, stayed = 0;
         foreach (var tab in terminals)
         {
-            if (tab.Status != TabState.Idle) { busy++; continue; }
+            if (tab.Status != TabState.Idle) { busy++; WhenIdle(model, tab.Id); continue; }
             if (await ConvertAsync(model, tab.Id, ct).ConfigureAwait(false) is not null) turned++;
             else stayed++;
         }
         var said = terminals.Count == 0 ? "No terminal CLIs are open here." : $"{turned} of {terminals.Count} terminal CLI(s) are chats now."
-            + (busy > 0 ? $" {busy} were working or asking: run it again once they're idle." : "")
+            + (busy > 0 ? $" {busy} were working or asking: each turns into a chat as soon as it's idle." : "")
             + (stayed > 0 ? $" {stayed} stayed terminals (another provider, or no live Claude CLI found; the log says which)." : "");
         OrchestratorLog.For("Dashboard").Information("Open every CLI as a chat: {Said:l}", said);
         return said;
+    }
+
+    /// <summary>Turns tab <paramref name="tabId"/> into a chat the first time the tabs show it idle (M.ORCH-T4868); a tab that
+    /// closes first is forgotten. One watcher per model, on <see cref="TabsModel.Changed"/>; the turn runs off that event, since
+    /// it closes the tab and so changes the tabs again.</summary>
+    private static void WhenIdle(DashboardModel model, string tabId)
+    {
+        var watched = true;
+        var tabs = waiting.GetValue(model, _ => { watched = false; return new HashSet<string>(StringComparer.OrdinalIgnoreCase); });
+        lock (tabs) tabs.Add(tabId);
+        if (watched) return;
+        model.Tabs.Changed += () =>
+        {
+            List<string> ready;
+            lock (tabs)
+            {
+                if (tabs.Count == 0) return;
+                ready = [];
+                foreach (var id in tabs.ToList())
+                {
+                    var tab = model.Tabs.Get(id);
+                    if (tab is null || tab.Kind != TabKind.Terminal) tabs.Remove(id);
+                    else if (tab.Status == TabState.Idle) { tabs.Remove(id); ready.Add(id); }
+                }
+            }
+            foreach (var id in ready)
+                _ = Task.Run(async () =>
+                {
+                    try { await ConvertAsync(model, id, CancellationToken.None).ConfigureAwait(false); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        OrchestratorLog.For("Dashboard").Warning("CLI to chat {Tab:l}: turning it once idle failed: {Error:l}", id, ex.Message);
+                    }
+                });
+        };
     }
 
     /// <summary>The chat id tab <paramref name="tabId"/> became; null, with why logged, for no such tab, another machine's, a chat
