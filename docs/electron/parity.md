@@ -223,7 +223,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 25 | Commit all dirty projects | command | MVM.Tabs (`CommitAllProjectsAsync`) | M.ORCH-T3744 | as Electron (M.ORCH-T4588) |
 | 26 | Prompt queue: move up, move down, cancel; compose and add with images | command | `PromptQueueViewModel.cs` | M.ORCH-T3605 | as Electron (M.ORCH-T4588) |
 | 27 | Send a prompt to a repo's CLI from its tile | command | `RepoTileViewModel.cs` (`SendCommand`) | M.ORCH-T3749 | as Electron (M.ORCH-T4588) |
-| 28 | Per-pane share, mask, pause; Pause all, Share all | command | TVM (`ToggleShareCommand`, `ToggleMaskCommand`, `TogglePauseCommand`, `PauseAllCommand`, `ShareAllCommand`) | none | not built |
+| 28 | Per-pane share, mask, pause; Pause all, Share all | command | TVM (`ToggleShareCommand`, `ToggleMaskCommand`, `TogglePauseCommand`, `PauseAllCommand`, `ShareAllCommand`) | M.ORCH-T4876 | pause and Pause all built (`cmd.broadcast.pause`, BroadcastBanner, Ctrl+Shift+B); share, mask and Share all deferred with the mesh, which they serve |
 | 29 | Mesh sidebar actions: pop out, add on a peer, stop on a peer, open here, sign in on a peer | command | MVM.Mesh, `MeshSidebar.cs` | M.ORCH-T3722, M.ORCH-T3622, M.ORCH-T4129; peer CLIs mirrored as tabs in Core (M.ORCH-T4181) | as Electron (M.ORCH-T4588) |
 
 ### Timers, refreshes and background services
