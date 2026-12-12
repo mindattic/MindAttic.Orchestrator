@@ -24,6 +24,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 {
     private readonly ConcurrentDictionary<string, Cli> clis = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (string Id, DateTime AtUtc)> reopened = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ChatCli> chats = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, long> chosen = new(StringComparer.OrdinalIgnoreCase);
     private long choices;
     private volatile string? shown;
@@ -124,6 +125,12 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
         if (tab.HostId is { Length: > 0 } host && running.TryGetValue(host, out var session)) return Known(host, session, tab.Request.Title);
         if (tab.SessionId is { Length: > 0 } claude && Badges().FirstOrDefault(b => string.Equals(b.Value.SessionId, claude, StringComparison.OrdinalIgnoreCase)) is { Key: { } term }
             && running.TryGetValue(term, out var same)) return Known(term, same, tab.Request.Title);
+        // A tab reopened as a chat (M.ORCH-T4859) is open while its chat is listed, or still coming up.
+        if (KeyOf(tab) is { } chatKey && chats.TryGetValue(chatKey, out var chat))
+        {
+            if (model.Tabs.Get(chat.Id) is not null || DateTime.UtcNow - chat.AtUtc < OpenCliLoadAll.ReadyTimeout) return chat;
+            chats.TryRemove(chatKey, out _);
+        }
         if (KeyOf(tab) is not { } key || !reopened.TryGetValue(key, out var was)) return null;
         if (running.TryGetValue(was.Id, out var again)) return Known(was.Id, again, tab.Request.Title);
         if (DateTime.UtcNow - was.AtUtc < OpenCliLoadAll.ReadyTimeout) return clis.GetOrAdd(was.Id, id => new(this, id) { Name = tab.Request.Title, Directory = tab.Request.Directory });
@@ -151,6 +158,7 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
             request = SessionRestoreStore.ReopenRequest(tab, login => login is null ? Setup.AgentGate.ClaudeDir : dirs.For(login).Directory, LoginLook.ForConfigDir);
             // The login Launcher menu is retired (M.ORCH-T3326): a state saved before that still lists one, which isn't reopened.
             if (request.IsMenu) return (null, $"{request.Title}: the Launcher menu is retired, not reopened");
+            if (start is null && ReopenChat(tab, request) is { } chat) return chat;
             var id = (start ?? Start)(request);
             var cli = clis.GetOrAdd(id, key => new(this, key));
             cli.Name = request.Title;
@@ -165,6 +173,27 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
         {
             return (null, $"{request.Title} in {request.Directory}: not reopened ({ex.Message})");
         }
+    }
+
+    /// <summary>
+    /// Reopens a Claude tab as a chat (M.ORCH-T4859), as a new Claude CLI opens (M.ORCH-T4853): its saved Claude session resumed in
+    /// ChatHost on the same login and folder, the page showing its earlier turns, and what quick load types (its /quickload,
+    /// /crossrepo, /allocate) sent as messages. Null, and it reopens as a terminal, for another provider, an elevated tab, a raw
+    /// command line, or a process with no link to ChatHost.
+    /// </summary>
+    private (IOpenCli? Cli, string Line)? ReopenChat(RestoreTab tab, PaneRequest request)
+    {
+        if (!request.Provider.Equals(Orchestrator.Providers.Claude, StringComparison.OrdinalIgnoreCase) || request.DirectProvider
+            || request.Elevated || request.CommandLine is not null) return null;
+        if (!NewCli.TryChatOpener(model, out var open) || !NewCli.TryChatSender(model, out var send)) return null;
+        var settings = model.Store.LoadSettings();
+        if ((NodeAdmission.StartHeld(settings) ?? DiskGuard.StartHeld(settings)) is { } held) throw new InvalidOperationException(held);
+        var resume = Guid.TryParse(tab.SessionId, out _) ? tab.SessionId : null;
+        var chatId = Task.Run(() => open(request.Email ?? "", request.Directory, null, null, resume, CancellationToken.None)).GetAwaiter().GetResult();
+        var cli = new ChatCli(chatId, send) { Name = request.Title, Directory = request.Directory, Login = request.Email, Request = request,
+            HandoffCode = tab.HandoffCode, SessionId = resume };
+        if (KeyOf(tab) is { } key) chats[key] = cli;
+        return (cli, $"{request.Title} in {request.Directory}: reopened as a chat{(resume is null ? "" : " on its session")}");
     }
 
     /// <summary>Starts <paramref name="request"/>'s CLI headless in a new TermHost, as a new CLI starts (<see cref="NewCli.Start"/>);
@@ -201,6 +230,50 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
 
     private Task<bool> TypeAsync(string id, string text) =>
         type is not null ? type(id, text) : TermHostInput.SendAsync(TermProtocol.PipeName(id), text, submit: true, CancellationToken.None);
+
+    /// <summary>A CLI quick load reopened as a chat (M.ORCH-T4859): ready at once, typed into by sending a chat message.</summary>
+    private sealed class ChatCli(string chatId, NewCli.SendChat send) : IOpenCli
+    {
+        public string Id => chatId;
+
+        public DateTime AtUtc { get; } = DateTime.UtcNow;
+
+        public string Name { get; init; } = "";
+
+        public string Directory { get; init; } = "";
+
+        public PaneRequest Request { get; init; } = new("", "");
+
+        public string? Login { get; init; }
+
+        public string? SessionId { get; init; }
+
+        public string? TermId => null;
+
+        public int? CliPid => null;
+
+        public bool Ended => false;
+
+        public bool Parked => false;
+
+        public bool Ready => true;
+
+        public string? HandoffCode { get; set; }
+
+        public async Task<bool> TypeAsync(string text)
+        {
+            try
+            {
+                await send(chatId, text, CancellationToken.None).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                OrchestratorLog.For("Dashboard").Warning("Quick load: chat {ChatId:l} didn't take a message: {Why:l}", chatId, ex.Message);
+                return false;
+            }
+        }
+    }
 
     private sealed class Cli(TermHostOpenClis owner, string id) : IOpenCli
     {

@@ -113,6 +113,7 @@ public static class UiHostStartup
                 if (prompt is not null) await link.SendAsync(chatId, prompt, ct).ConfigureAwait(false);
                 return chatId;
             });
+            NewCli.SendChatsWith(services.GetRequiredService<DashboardModel>(), (chatId, text, ct) => link.SendAsync(chatId, text, ct));
             return link;
         });
         builder.Services.AddSingleton(services =>

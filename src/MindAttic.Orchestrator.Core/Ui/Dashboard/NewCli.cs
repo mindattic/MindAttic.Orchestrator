@@ -117,6 +117,18 @@ public static class NewCli
     /// <summary>Has <paramref name="model"/>'s chat New CLIs opened through <paramref name="open"/>.</summary>
     public static void OpenChatsWith(DashboardModel model, ChatOpener open) => ChatOpeners.AddOrUpdate(model, open);
 
+    /// <summary>Sends <paramref name="text"/> to chat <paramref name="chatId"/> as a message; registered by the process holding the
+    /// ChatHost link (UiHost) beside its <see cref="ChatOpener"/> (M.ORCH-T4859).</summary>
+    public delegate Task SendChat(string chatId, string text, CancellationToken ct);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, SendChat> ChatSenders = [];
+
+    /// <summary>Has <paramref name="model"/>'s chats take messages through <paramref name="send"/>.</summary>
+    public static void SendChatsWith(DashboardModel model, SendChat send) => ChatSenders.AddOrUpdate(model, send);
+
+    /// <summary>The chat sender registered for <paramref name="model"/>, if any.</summary>
+    internal static bool TryChatSender(DashboardModel model, out SendChat send) => ChatSenders.TryGetValue(model, out send!);
+
     /// <summary>The chat opener registered for <paramref name="model"/>, if any.</summary>
     internal static bool TryChatOpener(DashboardModel model, out ChatOpener open) => ChatOpeners.TryGetValue(model, out open!);
 
