@@ -2760,10 +2760,15 @@
           "intervalMs": {
             "type": "integer",
             "description": "Milliseconds until ChatHost should report again (the ChatHostFlowReportMs setting)."
+          },
+          "parkIdleMinutes": {
+            "type": "integer",
+            "description": "ParkIdleCliMinutes: a chat idle this long has its claude.exe ended, its next message resuming it; zero or less: never."
           }
         },
         "required": [
-          "intervalMs"
+          "intervalMs",
+          "parkIdleMinutes"
         ],
         "additionalProperties": false
       }

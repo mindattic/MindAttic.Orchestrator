@@ -73,6 +73,8 @@ export interface ChatFlow {
 export class SessionManager {
   readonly #options: SessionManagerOptions;
   readonly #chats = new Map<string, ChatSession>();
+  #parkMinutes = 0;
+  #parkTimer: NodeJS.Timeout | undefined;
   readonly #subscribers = new Map<string, Set<string>>();
   /** The chats made without a title, which take one from their first message. */
   readonly #untitled = new Set<string>();
@@ -245,6 +247,33 @@ export class SessionManager {
   }
 
   /** The counts ChatHost reports to UiHost as its flow. */
+  /**
+   * Parks every chat idle past `minutes` (M.ORCH-T4871), each time `checkMs` passes: UiHost's ParkIdleCliMinutes, which each
+   * `flow.report` answer carries; zero or less stops parking. Parking ends a chat's claude.exe only; its next message resumes it.
+   */
+  parkIdleAfter(minutes: number, checkMs = 60_000): void {
+    if (minutes === this.#parkMinutes) return;
+    this.#parkMinutes = minutes;
+    clearInterval(this.#parkTimer);
+    this.#parkTimer = undefined;
+    if (!(minutes > 0)) return;
+    this.#parkTimer = setInterval(() => {
+      void this.#parkIdle();
+    }, checkMs);
+    this.#parkTimer.unref();
+  }
+
+  async #parkIdle(): Promise<void> {
+    const idleMs = this.#parkMinutes * 60_000;
+    for (const [chatId, chat] of this.#chats) {
+      try {
+        if (await chat.park(idleMs)) this.#options.log.info("Parked an idle chat; its next message resumes it", { chatId, minutes: this.#parkMinutes });
+      } catch (err) {
+        this.#options.log.warn("A chat could not be parked", { chatId, error: err });
+      }
+    }
+  }
+
   flow(): ChatFlow {
     let turnsRunning = 0;
     let heldMessages = 0;

@@ -251,7 +251,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 48 | Disk and node admission gate before a session starts | logic | MVM (`StartSessionAsync`: `DiskGuard`, `NodeAdmission`) | M.ORCH-T3839, M.ORCH-T3877 | as Electron (M.ORCH-T4588) |
 | 49 | Restore state captured on exit and reselected on start; restore-all on start | service | MVM.Restore, MVM.Save (`RestoreAllOnStartAsync`) | M.ORCH-T3613, M.ORCH-T4290 (restore all on start, in Core) | as Electron (M.ORCH-T4588) |
 | 50 | Stop all timers on shutdown | logic | MVM.TimerShutdown | WPF-only | WPF-only |
-| 51 | Idle parking: park each CLI idle past ParkIdleCliMinutes, one-shot timer to the soonest due | timer | `IdleParker.cs` | none | not built |
+| 51 | Idle parking: park each CLI idle past ParkIdleCliMinutes, one-shot timer to the soonest due | timer | `IdleParker.cs` | M.ORCH-T4871 | ChatHost parks a chat idle past ParkIdleCliMinutes (carried on the `flow.report` answer): its claude.exe ends, its page stays, its next message resumes it |
 | 52 | Launcher respawn: a new Launcher opens when a login's last CLI tab closes | logic | `LauncherRespawn.cs`, `AfterChange.cs` | none | not built |
 | 53 | UI-thread scheduler and after-notification posting | service | `WpfUiScheduler.cs`, `AfterChange.cs` | WPF-only (M.ORCH-T3762 covers budgets) | WPF-only |
 | 54 | Repo tile and host row updates and per-second ticks | timer | `RepoTileViewModel.cs` (`Tick`, `Update`) | M.ORCH-T3749 | as Electron (M.ORCH-T4588) |
@@ -267,11 +267,11 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 59 | Session events and watcher events from TermHost | service | TVM (`OnTermSession`, `OnWatchers`) | M.ORCH-T3692 | as Electron (M.ORCH-T4588) |
 | 60 | Typing window and not-sent timers | timer | TVM (`typingTimer`, `notSentTimer`) | M.ORCH-T3602 | as Electron (M.ORCH-T4588) |
 | 61 | Presume-busy timer after input | timer | TVM (`presumeTimer`, `Presume`) | none | not built |
-| 62 | Prune ended tabs after EndedTabMinutes | timer | TVM (`PruneEnded`) | none | not built |
+| 62 | Prune ended tabs after EndedTabMinutes | timer | TVM (`PruneEnded`) | M.ORCH-T4871 | not needed: the tabs feed drops an exited session at its next pass, so no ended tab lingers |
 | 63 | Publish timer for pane state at 300 ms | timer | TVM (`publishTimer`) | M.ORCH-T3720 | as Electron (M.ORCH-T4588) |
 | 64 | Agent status, remote activity and pushed state applied to a pane | logic | TVM (`ApplyAgentStatus`, `ApplyRemoteActivity`, `ApplyPushedState`) | M.ORCH-T3725, M.ORCH-T3727 | as Electron (M.ORCH-T4588) |
 | 65 | Rename, auto-name, recolour, order and login look | logic | TVM (`Rename`, `ConsiderAutoName`, `Recolor`, `SetOrder`, `ApplyLook`) | M.ORCH-T3725 | as Electron (M.ORCH-T4588) |
-| 66 | Park and unpark a pane | logic | TVM (`MarkParked`, `Unpark`) | none | not built |
+| 66 | Park and unpark a pane | logic | TVM (`MarkParked`, `Unpark`) | M.ORCH-T4871 | a parked chat keeps its page; sending to it is the unpark |
 | 67 | Working sets per pane | logic | TVM (`ApplyWorkingSets`) | none | not built |
 | 68 | Broadcast state read and applied to panes | logic | TVM (`ReadBroadcast`, `SetBroadcast`) | none | not built |
 | 69 | Prompt queue sync per session | logic | TVM (`SyncQueues`, `QueueOf`) | M.ORCH-T3605 | as Electron (M.ORCH-T4588) |

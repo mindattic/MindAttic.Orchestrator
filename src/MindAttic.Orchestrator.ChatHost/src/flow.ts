@@ -10,6 +10,8 @@ export interface FlowReporterOptions {
   readonly counts: () => ChatFlow;
   /** Sends a report to UiHost's `flow.report`. */
   readonly report: (report: FlowReport) => Promise<FlowReported>;
+  /** Hands on each answer, for what else UiHost says in it (the park time, M.ORCH-T4871). */
+  readonly answered?: (answer: FlowReported) => void;
   readonly log: Logger;
   readonly now?: () => Date;
 }
@@ -69,6 +71,7 @@ export class FlowReporter {
         this.#last = counts;
         this.#failing = false;
         if (Number.isInteger(answer.intervalMs) && answer.intervalMs > 0) this.#intervalMs = answer.intervalMs;
+        this.#options.answered?.(answer);
       } catch (err) {
         if (!this.#failing) {
           this.#failing = true;

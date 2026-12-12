@@ -16,6 +16,8 @@ internal sealed class FlowReportHandler(IHostCallContextAccessor calls, ChatHost
     {
         CallerRoles.RequireChatHost(calls);
         flow.Take(parameters);
-        return new FlowReported(Math.Clamp(settings().ChatHostFlowReportMs, 250, 60000));
+        var now = settings();
+        // The park time rides on the answer (M.ORCH-T4871), so ChatHost parks idle chats on the one ParkIdleCliMinutes setting.
+        return new FlowReported(Math.Clamp(now.ChatHostFlowReportMs, 250, 60000), now.ParkIdleCliMinutes);
     }
 }

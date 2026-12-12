@@ -100,6 +100,9 @@ const chats = new SessionManager({
 const flow = new FlowReporter({
   counts: () => chats.flow(),
   report: (report) => uiHost.reportFlow(report),
+  answered: (answer) => {
+    if (typeof answer.parkIdleMinutes === "number") chats.parkIdleAfter(answer.parkIdleMinutes);
+  },
   log,
 });
 

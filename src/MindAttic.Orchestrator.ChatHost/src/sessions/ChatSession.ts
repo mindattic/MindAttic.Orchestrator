@@ -111,6 +111,8 @@ export class ChatSession {
   readonly #texts = new Map<string, string>();
   #turns = 0;
   #closed = false;
+  /** When a message last went to Claude or a turn last ended: how long the chat has sat idle (M.ORCH-T4871). */
+  #activeAt = Date.now();
 
   constructor(options: ChatSessionOptions) {
     this.#options = options;
@@ -272,6 +274,22 @@ export class ChatSession {
     return commands.map(({ name, description, argumentHint }) => ({ name, description, argumentHint }));
   }
 
+  /**
+   * Parks the chat (M.ORCH-T4871, WPF's idle parking): when its claude.exe has sat with no turn, no held message and no
+   * question for `idleMs`, its query ends, as a switch to bypassPermissions ends it, and its next message starts one that
+   * resumes the session. The chat stays open with its page and history. True when it parked one.
+   */
+  async park(idleMs: number, now = Date.now()): Promise<boolean> {
+    if (this.#closed || this.#turns > 0 || this.heldCount > 0 || now - this.#activeAt < idleMs) return false;
+    if (this.permissions.length > 0 || this.questions.length > 0) return false;
+    const current = await this.#current();
+    if (current === undefined || this.#turns > 0) return false;
+    current.run.retired = true;
+    this.#end(current.run);
+    if (this.#run === current.starting) this.#run = undefined;
+    return true;
+  }
+
   /** Ends the chat's query and its claude.exe; the chat takes no more messages. */
   close(): void {
     if (this.#closed) return;
@@ -311,6 +329,7 @@ export class ChatSession {
   /** Puts a message on the query; a turn counts as running from the moment it is sent. */
   async #deliver(message: SDKUserMessage): Promise<void> {
     this.#turns++;
+    this.#activeAt = Date.now();
     try {
       const run = await this.#ensure();
       run.input.push(message);
@@ -433,6 +452,7 @@ export class ChatSession {
         for (const body of this.#normalizer.normalize(message)) this.events.append(this.#withText(body));
         if (message.type === "result" && this.#turns > 0) {
           this.#turns--;
+          this.#activeAt = Date.now();
           this.#drain();
         }
       }
