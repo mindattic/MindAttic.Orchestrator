@@ -17,7 +17,33 @@ public static class ChatHostDirect
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>Opens <paramref name="request"/>'s chat and sends its prompt; answers the chat's id.</summary>
-    public static async Task<string> OpenAsync(ChatOpenRequest request, IChatHostConnector? connector = null, CancellationToken cancel = default)
+    public static Task<string> OpenAsync(ChatOpenRequest request, IChatHostConnector? connector = null, CancellationToken cancel = default) =>
+        RunAsync(async call =>
+        {
+            var create = new JsonObject { ["login"] = request.Login, ["cwd"] = request.Cwd };
+            if (request.Model is not null) create["model"] = request.Model;
+            if (request.Resume is not null) create["resume"] = request.Resume;
+            if (!string.IsNullOrWhiteSpace(request.Title)) create["title"] = request.Title.Trim();
+            if (request.AgentId is not null) create["agentId"] = request.AgentId;
+            var chatId = (await call("chat.create", create).ConfigureAwait(false))?["chatId"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("ChatHost opened no chat.");
+            if (!string.IsNullOrWhiteSpace(request.Prompt))
+                await call("chat.send", new JsonObject { ["chatId"] = chatId, ["text"] = request.Prompt }).ConfigureAwait(false);
+            return chatId;
+        }, connector, cancel);
+
+    /// <summary>Sends <paramref name="text"/> to open chat <paramref name="chatId"/> as a message (M.ORCH-T4863): ChatHost holds it
+    /// while a turn runs, as for one typed on the page.</summary>
+    public static Task SendAsync(string chatId, string text, IChatHostConnector? connector = null, CancellationToken cancel = default) =>
+        RunAsync(async call =>
+        {
+            await call("chat.send", new JsonObject { ["chatId"] = chatId, ["text"] = text }).ConfigureAwait(false);
+            return true;
+        }, connector, cancel);
+
+    /// <summary>One connection: hello, then <paramref name="work"/>'s calls, then closed.</summary>
+    private static async Task<T> RunAsync<T>(Func<Func<string, JsonObject, Task<JsonNode?>>, Task<T>> work, IChatHostConnector? connector,
+        CancellationToken cancel)
     {
         using var within = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         within.CancelAfter(Timeout);
@@ -48,16 +74,7 @@ public static class ChatHostDirect
                 ["client"] = ClientName,
                 ["role"] = "daemon",
             }).ConfigureAwait(false);
-            var create = new JsonObject { ["login"] = request.Login, ["cwd"] = request.Cwd };
-            if (request.Model is not null) create["model"] = request.Model;
-            if (request.Resume is not null) create["resume"] = request.Resume;
-            if (!string.IsNullOrWhiteSpace(request.Title)) create["title"] = request.Title.Trim();
-            if (request.AgentId is not null) create["agentId"] = request.AgentId;
-            var chatId = (await Call("chat.create", create).ConfigureAwait(false))?["chatId"]?.GetValue<string>()
-                ?? throw new InvalidOperationException("ChatHost opened no chat.");
-            if (!string.IsNullOrWhiteSpace(request.Prompt))
-                await Call("chat.send", new JsonObject { ["chatId"] = chatId, ["text"] = request.Prompt }).ConfigureAwait(false);
-            return chatId;
+            return await work(Call).ConfigureAwait(false);
         }
     }
 }

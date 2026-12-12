@@ -79,6 +79,11 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
             if (elsewhere.Row is not { } mesh) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(elsewhere.Error!)}[/]"); return 2; }
             return await SendToPeerAsync(mesh.Machine, target.Trim(), sessions => SendKeysRemote.PickByRow(sessions, mesh), settings.Text, queue).ConfigureAwait(false);
         }
+        // A CLI that is a chat (M.ORCH-T4863) takes the text as a chat message: named by its chat id or folder, or the CLI the
+        // target matched running as the chat's agent.
+        if ((row is null || SendKeysTarget.ResolveSession(row, TermSessions.Enumerate()).Session is null)
+            && SendKeysTarget.ResolveChat(MindAttic.Orchestrator.Chats.ChatIndexFile.Open(), target, row) is { } chat)
+            return await SendKeysRemote.SendToChatAsync(chat, settings.Text).ConfigureAwait(false);
         if (row is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(cliError!)}[/]"); return 1; }
 
         var (session, sessionError) = SendKeysTarget.ResolveSession(row, TermSessions.Enumerate());
@@ -212,6 +217,21 @@ internal static class SendKeysRemote
         return Single(matches, $"agent {row.AgentId ?? "?"} (pid {row.Pid?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"})");
     }
 
+    internal static async Task<int> SendToChatAsync(MindAttic.Orchestrator.Chats.OpenChatEntry chat, string text)
+    {
+        try
+        {
+            await MindAttic.Orchestrator.Chats.ChatHostDirect.SendAsync(chat.ChatId, text).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AnsiConsole.MarkupLine($"[red]Couldn't send to chat {Markup.Escape(chat.Title)}: {Markup.Escape(ex.Message)}.[/]");
+            return 1;
+        }
+        AnsiConsole.MarkupLine($"[green]Sent to chat {Markup.Escape(chat.Title)} ({Markup.Escape(chat.ChatId)}).[/]");
+        return 0;
+    }
+
     private static (RemoteSessionInfo? Session, string? Error) Single(List<RemoteSessionInfo> matches, string what) => matches.Count switch
     {
         0 => (null, $"no hosted CLI there runs {what}: it ended, or isn't a dashboard tab"),
@@ -302,6 +322,20 @@ internal static class SendKeysTarget
 {
     /// <summary>The roster row TARGET names: its pid when it parses as one, else its repo (case-insensitive, exact); null with
     /// why when it matches none or more than one open CLI.</summary>
+    private static bool SameFolder(string a, string b) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The one open chat <paramref name="target"/> names (M.ORCH-T4863): its chat id, else the one chat in
+    /// <paramref name="row"/>'s folder, else the one chat in a folder of that name; null when none or more than one matches.</summary>
+    internal static MindAttic.Orchestrator.Chats.OpenChatEntry? ResolveChat(IReadOnlyList<MindAttic.Orchestrator.Chats.OpenChatEntry> chats, string target, CliRow? row)
+    {
+        var key = target.Trim();
+        if (chats.FirstOrDefault(c => string.Equals(c.ChatId, key, StringComparison.OrdinalIgnoreCase)) is { } byId) return byId;
+        if (row?.Cwd is { Length: > 0 } cwd && chats.Where(c => SameFolder(c.Cwd, cwd)).ToList() is [var byCwd]) return byCwd;
+        return chats.Where(c => string.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(c.Cwd)), key, StringComparison.OrdinalIgnoreCase)).ToList()
+            is [var byFolder] ? byFolder : null;
+    }
+
     internal static (CliRow? Row, string? Error) ResolveCli(IReadOnlyList<CliRow> clis, string target)
     {
         target = target.Trim();
