@@ -6,7 +6,7 @@ export const PRESENCE_REPORT_MS = 5000;
 
 /** This window's own id for its life (M.ORCH-T4851): each of a machine's windows selects on its own, and UiHost names every
  * CLI any of them shows. */
-export const PRESENCE_WINDOW = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+export const PRESENCE_WINDOW = crypto.randomUUID();
 
 /** What cmd.presence.report carries: the CLI tab on screen, every CLI tab open (a chat's tab by its chatId, as a terminal's), and the person's last input. */
 export interface PresenceReport {
