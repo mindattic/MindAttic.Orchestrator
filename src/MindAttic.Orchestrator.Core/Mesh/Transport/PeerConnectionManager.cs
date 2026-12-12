@@ -88,10 +88,13 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
         return held;
     }
 
-    /// <summary>Whether <paramref name="candidate"/> should replace <paramref name="existing"/>: only when it was dialled by the
-    /// lower NodeId of the pair and the existing one wasn't.</summary>
+    /// <summary>Whether <paramref name="candidate"/> should replace <paramref name="existing"/>: a QUIC link replaces a WebSocket
+    /// one (M.ORCH-T4839: a link that came up over the gateway fallback moves to QUIC once a path opens; both ends rank alike);
+    /// between links on the same carrier, only when it was dialled by the lower NodeId of the pair and the existing one wasn't.</summary>
     internal bool Prefer(IPeerLink candidate, IPeerLink existing)
     {
+        var carrier = Rank(candidate).CompareTo(Rank(existing));
+        if (carrier != 0) return carrier > 0;
         var lower = string.CompareOrdinal(self.NodeId, candidate.PeerNodeId) < 0 ? self.NodeId : candidate.PeerNodeId;
         return candidate.DialledBy == lower && existing.DialledBy != lower;
     }
@@ -204,6 +207,8 @@ public sealed class PeerConnectionManager(PeerLinkSecurity self, PeerLinkOptions
         log?.Invoke($"mesh link down to {Short(link.PeerNodeId)}: {reason}");
         LinkDown?.Invoke(link, reason);
     }
+
+    private static int Rank(IPeerLink link) => link.Metrics.Carrier == "quic" ? 1 : 0;
 
     private static string Short(string nodeId) => nodeId.Length > 8 ? nodeId[..8] : nodeId;
 

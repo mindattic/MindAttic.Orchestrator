@@ -60,15 +60,48 @@ public sealed class MeshLinkHost : IAsyncDisposable
         {
             var addresses = await Dns.GetHostAddressesAsync(member.Machine, cancel).ConfigureAwait(false);
             if (addresses.Length == 0 || Candidates.Refused(addresses[0])) throw;
+            IPeerLink fallback;
             try
             {
-                return await WssPeerLink.DialAsync(new UriBuilder("https", member.Machine, gatewayPort).Uri, member.NodeId, PeerPaths.Direct,
+                fallback = await WssPeerLink.DialAsync(new UriBuilder("https", member.Machine, gatewayPort).Uri, member.NodeId, PeerPaths.Direct,
                     manager.Self, manager.Options, cancel).ConfigureAwait(false);
             }
             catch (Exception viaGateway) when (!cancel.IsCancellationRequested)
             {
                 throw new IOException($"{first.Message}; then its gateway's /mesh/link: {viaGateway.Message}", first);
             }
+            _ = UpgradeAsync(paths, member, fallback);
+            return fallback;
+        }
+    }
+
+    /// <summary>While <paramref name="fallback"/> (the gateway WebSocket) is the member's link, retries its QUIC paths on the
+    /// backoff and adopts the first QUIC link that opens, which replaces the fallback (M.ORCH-T4839).</summary>
+    private async Task UpgradeAsync(Func<RosterMember, CancellationToken, Task<IPeerLink>> paths, RosterMember member, IPeerLink fallback)
+    {
+        var attempt = 0;
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(PeerConnectionManager.Backoff(attempt++, TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10), Random.Shared.NextDouble()),
+                    stop.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { return; }
+            if (!fallback.IsOpen || !ReferenceEquals(manager.Link(member.NodeId), fallback)) return;
+            IPeerLink? quic = null;
+            try
+            {
+                quic = await paths(member, stop.Token).ConfigureAwait(false);
+                if (quic.Metrics.Carrier != "quic") { _ = quic.CloseAsync("not a QUIC link"); continue; }
+                if (ReferenceEquals(manager.Adopt(quic), quic))
+                {
+                    log($"mesh links: {member.NodeId[..8]} moved from its gateway's WebSocket to QUIC via {quic.Metrics.Path}");
+                    return;
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception) { if (quic is { IsOpen: true }) _ = quic.CloseAsync("upgrade failed"); }
         }
     }
 
