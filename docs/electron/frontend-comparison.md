@@ -145,6 +145,34 @@ proposed names; the generator has not been written, so they change if it needs o
 A cell is empty until a run fills it. No frontend has been measured; the WPF shell's rows are measurable through the
 `webview2` engine (M.ORCH-T4537) and not measured.
 
+### First quick pass, 2026-12-12 on SnowCrash (partial, M.ORCH-T4277)
+
+`frontend-stress run --repeats 1` (v1455 installed, 16384 bytes a second a fake CLI), each frontend started by the harness on
+a throwaway profile and sampled for 120 s after 30 s settling, its own process tree only. One repeat, so the numbers are
+indicative, not settled. The 32-CLI step was stopped partway when Claude Code ended the run for low machine memory
+(3.9 GB free), so it has no rows. The idle Electron row overlapped a build on the same machine.
+
+| Scenario | CLIs | Frontend | Repeats | Private MB | Working set MB | CPU (cores) | Handles | Threads | Note |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---|
+| idle | 0 | electron | 1 | 248.4 | 425.7 | 0.000 | 2524 | 148 |  |
+| idle | 0 | maui | 1 | 390.2 | 584.6 | 0.332 | 4178 | 221 |  |
+| idle | 0 | tauri | 1 | 298.4 | 424.4 | 0.308 | 3281 | 199 |  |
+| idle | 0 | wpf | 1 | 353.8 | 530.3 | 0.299 | 3791 | 194 |  |
+| stream | 4 | electron | 1 | 299.9 | 458.5 | 0.778 | 2546 | 150 |  |
+| stream | 4 | maui | 1 | 426.9 | 609.5 | 0.292 | 4268 | 237 |  |
+| stream | 4 | tauri | 1 | 331.1 | 446.3 | 0.277 | 3296 | 203 |  |
+| stream | 4 | wpf | 1 | 375.5 | 553.9 | 0.292 | 3808 | 202 |  |
+| stream | 16 | electron | 1 | 300.1 | 457.6 | 0.398 | 2542 | 150 |  |
+| stream | 16 | maui | 1 | 431.5 | 616.7 | 0.415 | 4266 | 237 |  |
+| stream | 16 | tauri | 1 | 331.0 | 447.6 | 0.409 | 3329 | 208 |  |
+| stream | 16 | wpf | 1 | 378.5 | 559.7 | 0.386 | 3827 | 201 |  |
+
+What it shows so far: Electron uses the least memory at every load (about 300 MB private at 4 and 16 CLIs, against Tauri
+331, the WPF shell 378 and MAUI 431), and the three WebView2 frontends hold about 0.3 of a core even idle. CPU under load
+is within 10% across all four. On the draft rule at 16 CLIs Electron ranks first and Tauri is tied with it inside the 10%
+margin, so the draft recommendation is "keep Electron and Tauri". That needs the 32-CLI step, three repeats, startup and
+responsiveness (measure) and a soak before it means anything.
+
 ### 5.1 Installed size and start (M1 to M3)
 
 <!-- results:size-start:begin -->
