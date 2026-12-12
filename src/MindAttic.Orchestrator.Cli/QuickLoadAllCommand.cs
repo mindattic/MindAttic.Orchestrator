@@ -24,10 +24,7 @@ internal sealed class QuickLoadAllCommand : AsyncCommand<QuickLoadAllCommand.Set
     {
         var nonce = QuickLoadAllReport.NewNonce();
         if (!SingleInstance.TryHandOff(SingleInstance.DashboardName, [DashboardRequest.QuickLoadAllArg, nonce]))
-        {
-            AnsiConsole.MarkupLine("[red]No MindAttic.Orchestrator dashboard is running (or it didn't answer), so there are no hosted CLIs to quick load.[/] [grey]Start the dashboard, or run /quickload in each CLI yourself.[/]");
-            return 1;
-        }
+            return await ThroughUiHostAsync();
         AnsiConsole.MarkupLine("[grey]Asked the dashboard to run Quick Load All; waiting for it to finish...[/]");
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(1, settings.Wait));
         while (DateTime.UtcNow < deadline)
@@ -42,6 +39,33 @@ internal sealed class QuickLoadAllCommand : AsyncCommand<QuickLoadAllCommand.Set
         }
         AnsiConsole.MarkupLine($"[yellow]The dashboard took the request but hadn't reported back after {settings.Wait}s; it keeps going there (its toast says what it did).[/]");
         return 2;
+    }
+
+    /// <summary>No WPF dashboard took the pipe: the new frontends' UiHost runs Quick Load All itself (cmd.sessions.quickLoadAll,
+    /// M.ORCH-T4878), and its shared toast says what it resumed.</summary>
+    private static async Task<int> ThroughUiHostAsync()
+    {
+        try
+        {
+            var ran = await MindAttic.Orchestrator.Chats.UiHostDirect.CallAsync("cmd.sessions.quickLoadAll", []);
+            if (ran?.GetValue<bool>() == true)
+            {
+                AnsiConsole.MarkupLine("[green]UiHost ran Quick Load All.[/] [grey]Its toast in the dashboard says what it resumed.[/]");
+                return 0;
+            }
+            AnsiConsole.MarkupLine("[yellow]UiHost didn't run Quick Load All: one is running already.[/]");
+            return 2;
+        }
+        catch (OperationCanceledException)
+        {
+            AnsiConsole.MarkupLine("[yellow]UiHost took Quick Load All but hadn't answered after 30s; it keeps going there (its toast says what it did).[/]");
+            return 2;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or InvalidDataException or System.Net.WebSockets.WebSocketException or UnauthorizedAccessException)
+        {
+            AnsiConsole.MarkupLine($"[red]No MindAttic.Orchestrator dashboard or UiHost is running (or it didn't answer: {Markup.Escape(ex.Message)}), so there are no hosted CLIs to quick load.[/]");
+            return 1;
+        }
     }
 
     private static void Print(QuickLoadAllReport report)

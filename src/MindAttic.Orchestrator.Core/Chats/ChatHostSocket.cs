@@ -23,19 +23,23 @@ public interface IChatHostConnector
 /// <summary>
 /// ChatHost's WebSocket on this machine (UiHost and the Gateway, M.ORCH-T3711): <c>chathost.json</c> in
 /// <see cref="ChatHostLaunches.DiscoveryFolder"/> names its port and path (<c>/bridge</c> when it names none), <c>chathost.token</c>
-/// beside it holds the token. The token is never logged.
+/// beside it holds the token. The token is never logged. UiHost's socket is found the same way under the name <c>uihost</c>
+/// (path <c>/ui</c>, <see cref="UiHost"/>, M.ORCH-T4878).
 /// </summary>
-public sealed class ChatHostSocket(string? folder = null) : IChatHostConnector
+public sealed class ChatHostSocket(string? folder = null, string name = "chathost", string defaultPath = "/bridge") : IChatHostConnector
 {
-    private const string DefaultPath = "/bridge";
+    private readonly string DefaultPath = defaultPath;
 
     private readonly string folder = folder ?? ChatHostLaunches.DiscoveryFolder;
 
+    /// <summary>UiHost's socket on this machine: <c>uihost.json</c> and <c>uihost.token</c> beside ChatHost's.</summary>
+    public static ChatHostSocket UiHost() => new(null, "uihost", "/ui");
+
     public async Task<(IChatHostChannel Channel, string Token)> ConnectAsync(CancellationToken cancel)
     {
-        var discovery = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "chathost.json"), cancel));
-        var token = (await File.ReadAllTextAsync(Path.Combine(folder, "chathost.token"), cancel)).Trim();
-        if (discovery?["port"]?.GetValue<int>() is not (> 0 and var port)) throw new InvalidDataException("chathost.json names no port.");
+        var discovery = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(folder, name + ".json"), cancel));
+        var token = (await File.ReadAllTextAsync(Path.Combine(folder, name + ".token"), cancel)).Trim();
+        if (discovery?["port"]?.GetValue<int>() is not (> 0 and var port)) throw new InvalidDataException($"{name}.json names no port.");
         var path = discovery["path"] is JsonValue p && p.TryGetValue<string>(out var named) && named.Length > 0 ? named : DefaultPath;
         var socket = new ClientWebSocket();
         try

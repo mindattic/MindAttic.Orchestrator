@@ -42,12 +42,17 @@ public static class ChatHostDirect
         }, connector, cancel);
 
     /// <summary>One connection: hello, then <paramref name="work"/>'s calls, then closed.</summary>
-    private static async Task<T> RunAsync<T>(Func<Func<string, JsonObject, Task<JsonNode?>>, Task<T>> work, IChatHostConnector? connector,
-        CancellationToken cancel)
+    private static Task<T> RunAsync<T>(Func<Func<string, JsonObject, Task<JsonNode?>>, Task<T>> work, IChatHostConnector? connector,
+        CancellationToken cancel) => RunAsync(work, connector ?? new ChatHostSocket(), "ChatHost", "daemon", cancel);
+
+    /// <summary>One connection to <paramref name="peer"/> through <paramref name="connector"/>: hello as <paramref name="role"/>,
+    /// then <paramref name="work"/>'s calls, then closed; UiHost's too (<see cref="UiHostDirect"/>).</summary>
+    internal static async Task<T> RunAsync<T>(Func<Func<string, JsonObject, Task<JsonNode?>>, Task<T>> work, IChatHostConnector connector,
+        string peer, string role, CancellationToken cancel)
     {
         using var within = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         within.CancelAfter(Timeout);
-        var (channel, token) = await (connector ?? new ChatHostSocket()).ConnectAsync(within.Token).ConfigureAwait(false);
+        var (channel, token) = await connector.ConnectAsync(within.Token).ConfigureAwait(false);
         await using (channel)
         {
             var next = 0;
@@ -59,11 +64,11 @@ public static class ChatHostDirect
                 while (true)
                 {
                     var text = await channel.ReceiveAsync(within.Token).ConfigureAwait(false)
-                        ?? throw new InvalidOperationException($"ChatHost closed the connection during {method}.");
+                        ?? throw new InvalidOperationException($"{peer} closed the connection during {method}.");
                     if (JsonNode.Parse(text) is not JsonObject reply || reply["id"] is not JsonValue v || !v.TryGetValue<int>(out var got) || got != id)
                         continue;
                     if (reply["error"] is JsonObject error)
-                        throw new InvalidOperationException($"ChatHost refused {method}: {error["message"]?.GetValue<string>() ?? "no reason given"}");
+                        throw new InvalidOperationException($"{peer} refused {method}: {error["message"]?.GetValue<string>() ?? "no reason given"}");
                     return reply["result"];
                 }
             }
@@ -72,7 +77,7 @@ public static class ChatHostDirect
                 ["token"] = token,
                 ["protocolVersion"] = 1,
                 ["client"] = ClientName,
-                ["role"] = "daemon",
+                ["role"] = role,
                 // The kit's NodeHost refuses a hello without a capabilities list (closes 4400); none is needed for one call.
                 ["capabilities"] = new JsonArray(),
             }).ConfigureAwait(false);
