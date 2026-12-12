@@ -99,6 +99,7 @@ export class SessionManager {
       sdkSessionId: params.resume ?? null,
       model: params.model ?? null,
       permissionMode: params.permissionMode ?? null,
+      agentId: params.agentId ?? null,
     };
     index.add(entry);
     if (params.title === undefined) this.#untitled.add(chatId);
@@ -157,6 +158,7 @@ export class SessionManager {
         model: entry.model ?? undefined,
         permissionMode: keptPermissionMode(entry.permissionMode),
         sdkSessionId: entry.sdkSessionId,
+        agentId: entry.agentId,
         firstSeq,
         launch,
         queryFn,

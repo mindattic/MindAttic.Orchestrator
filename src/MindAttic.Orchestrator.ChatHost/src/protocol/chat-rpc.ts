@@ -17,6 +17,11 @@ export const chatCreateParams = z.object({
   title: z.string().min(1).optional(),
   /** A Claude session id (M.ORCH-T4855): the chat's first query resumes that session instead of starting a fresh one. */
   resume: z.uuid().optional(),
+  /** The claim's agent id a dispatched ticket's chat runs as (M.ORCH-T4861): its claude.exe gets it as MINDATTIC_AGENT_ID. */
+  agentId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/)
+    .optional(),
 });
 export type ChatCreateParams = z.infer<typeof chatCreateParams>;
 export interface ChatCreated {

@@ -31,6 +31,8 @@ export interface ChatSessionOptions {
   readonly launch?: ChatLaunch | undefined;
   /** The Claude session a restored chat's first query resumes. */
   readonly sdkSessionId?: string | null | undefined;
+  /** The claim's agent id its claude.exe runs as (MINDATTIC_AGENT_ID, M.ORCH-T4861); none for a chat no ticket started. */
+  readonly agentId?: string | null | undefined;
   /** The seq a restored chat's next event gets; the ones before are in its transcript. */
   readonly firstSeq?: number | undefined;
   readonly queryFn: QueryFn;
@@ -70,9 +72,11 @@ const settingSources: readonly SettingSource[] = ["user", "project", "local"];
 export const chatIdVariable = "MINDATTIC_CHAT_ID";
 /** The variable saying what kind of session a claude.exe is; a chat's is `chat`. */
 export const sessionKindVariable = "MINDATTIC_SESSION_KIND";
+/** The variable naming the agent a claude.exe runs as: a dispatched ticket's claim (M.ORCH-T4861). */
+export const agentIdVariable = "MINDATTIC_AGENT_ID";
 
 /** The process environment with the launch's variables on top (null removes one), marked as chat `chatId`'s. */
-function launchEnvironment(launch: ChatLaunch, chatId: string): Record<string, string | undefined> {
+function launchEnvironment(launch: ChatLaunch, chatId: string, agentId: string | null | undefined): Record<string, string | undefined> {
   const removed = new Set(Object.keys(launch.env).filter((name) => launch.env[name] === null));
   const set = Object.entries(launch.env).filter((entry): entry is [string, string] => entry[1] !== null);
   return Object.fromEntries([
@@ -80,6 +84,7 @@ function launchEnvironment(launch: ChatLaunch, chatId: string): Record<string, s
     ...set,
     [chatIdVariable, chatId],
     [sessionKindVariable, "chat"],
+    ...(agentId ? ([[agentIdVariable, agentId]] satisfies [string, string][]) : []),
   ]);
 }
 
@@ -358,7 +363,7 @@ export class ChatSession {
     const sources = launch.settingSources.filter((s): s is SettingSource => (settingSources as readonly string[]).includes(s));
     const options: Options = {
       cwd: launch.cwd || cwd,
-      env: launchEnvironment(launch, chatId),
+      env: launchEnvironment(launch, chatId, this.#options.agentId),
       pathToClaudeCodeExecutable: launch.claudeExe,
       settingSources: sources.length > 0 ? sources : [...settingSources],
       includePartialMessages: true,

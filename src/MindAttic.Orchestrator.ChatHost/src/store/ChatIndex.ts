@@ -11,6 +11,8 @@ export interface ChatIndexEntry {
   readonly sdkSessionId: string | null;
   readonly model: string | null;
   readonly permissionMode: string | null;
+  /** The claim's agent id it runs as (M.ORCH-T4861); absent or null for a chat no ticket started. */
+  readonly agentId?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly closedAt: string | null;

@@ -89,7 +89,10 @@ public sealed class OrphanWatch(JsonStore store)
         try
         {
             return Term.TermSessions.Enumerate().Any(t => !t.Exited && IsUnder(t.Cwd, directory) &&
-                (ticketId is null || TicketActivity.NamesTicket(t.Title, ticketId)));
+                (ticketId is null || TicketActivity.NamesTicket(t.Title, ticketId)))
+                // A ticket running as a chat (M.ORCH-T4861) is hosted while its chat is open, even while a ChatHost restart has its
+                // claude.exe down until its next message.
+                || Chats.ChatIndexFile.Open().Any(c => IsUnder(c.Cwd, directory) && (ticketId is null || TicketActivity.NamesTicket(c.Title, ticketId)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return false; }
     }
