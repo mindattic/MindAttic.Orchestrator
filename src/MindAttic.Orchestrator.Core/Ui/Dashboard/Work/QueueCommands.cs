@@ -69,7 +69,11 @@ public static class QueueCommands
                 dirs.Prepare(dir);
                 tab = new(dir.Directory, dir.Email);
             }
-            dispatch ??= (q, p, l) => new Dispatcher(new SessionControl(model.Aggregator.Options), model.Store).Dispatch(q, p, login: l);
+            // Where ChatHost is linked a ticket opens as a chat (M.ORCH-T4860), else in a terminal.
+            Func<ChatOpenRequest, string>? openChat = NewCli.TryChatOpener(model, out var open)
+                ? r => Task.Run(() => open(r, CancellationToken.None)).GetAwaiter().GetResult()
+                : null;
+            dispatch ??= (q, p, l) => new Dispatcher(new SessionControl(model.Aggregator.Options), model.Store) { OpenChat = openChat }.Dispatch(q, p, login: l);
             var r = dispatch(item, provider, tab);
             Record(r.Ok, "Dispatch", r.Message);
             model.LoginsFeed.Tick();

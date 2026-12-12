@@ -58,12 +58,18 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
 
     /// <summary>As <see cref="CreateAsync(string, string, string?, CancellationToken)"/>, with <paramref name="resume"/> a Claude
     /// session id the chat's first query resumes (M.ORCH-T4855), or null for a fresh session.</summary>
-    public async Task<string> CreateAsync(string login, string cwd, string? model, string? resume, CancellationToken cancel = default)
+    public Task<string> CreateAsync(string login, string cwd, string? model, string? resume, CancellationToken cancel = default) =>
+        CreateAsync(new MindAttic.Orchestrator.Ui.Dashboard.ChatOpenRequest(login, cwd) { Model = model, Resume = resume }, cancel);
+
+    /// <summary>Opens <paramref name="request"/>'s chat (its prompt is not sent here); answers its chat id.</summary>
+    public async Task<string> CreateAsync(MindAttic.Orchestrator.Ui.Dashboard.ChatOpenRequest request, CancellationToken cancel = default)
     {
         var connection = current ?? throw new InvalidOperationException("ChatHost isn't connected.");
-        var parameters = new JsonObject { ["login"] = login, ["cwd"] = cwd };
-        if (model is not null) parameters["model"] = model;
-        if (resume is not null) parameters["resume"] = resume;
+        var parameters = new JsonObject { ["login"] = request.Login, ["cwd"] = request.Cwd };
+        if (request.Model is not null) parameters["model"] = request.Model;
+        if (request.Resume is not null) parameters["resume"] = request.Resume;
+        if (!string.IsNullOrWhiteSpace(request.Title)) parameters["title"] = request.Title.Trim();
+        if (request.AgentId is not null) parameters["agentId"] = request.AgentId;
         var result = await connection.CallAsync("chat.create", parameters, cancel);
         connection.Relist();
         return result?["chatId"]?.GetValue<string>() ?? throw new ChatHostError("ChatHost opened no chat.");

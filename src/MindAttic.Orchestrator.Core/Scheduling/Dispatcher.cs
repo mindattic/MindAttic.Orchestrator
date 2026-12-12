@@ -137,6 +137,10 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
     /// task that says whether it came up. Tests swap it so no Windows Terminal tab opens.</summary>
     internal Func<string, string, string, string, bool, (string? Error, Task<bool>? CameUp)>? OpenTab { get; init; }
 
+    /// <summary>Opens a ticket's Claude CLI as a chat in ChatHost and gives its chat id (M.ORCH-T4860): set only where a ChatHost link
+    /// is (UiHost, <see cref="Ui.Dashboard.NewCli.TryChatOpener"/>). Unset, as in the daemon, every ticket opens in a TermHost.</summary>
+    internal Func<Ui.Dashboard.ChatOpenRequest, string>? OpenChat { get; init; }
+
     /// <summary>Where <see cref="Open"/> writes a dispatched ticket's <see cref="TermPaneFile"/> sidecar; null is its default
     /// (<see cref="TermSessions.DefaultDirectory"/>), as <c>TerminalsViewModel.PaneDirectory</c> is. Tests point this at a temp
     /// folder so a run never touches the real one.</summary>
@@ -249,6 +253,23 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
         // A TermHost-hosted session (M.ORCH-T2411), not a standalone wt.exe tab (M.ORCH-T2403): registered under the claim's
         // agent id and the assignee's login, so the dashboard's TerminalsViewModel docks it under them the same way a
         // manually-opened Terminals tab already is.
+        // A Claude ticket on a login of its own opens as a chat where ChatHost is linked (M.ORCH-T4860): headless, its output formatted
+        // on the page. Titled for the ticket and running as the claim's agent, so the orphan watch and the claim see it (M.ORCH-T4861).
+        // The API key's login and any failure fall back to a TermHost.
+        if (OpenChat is { } openChat && provider == Providers.Claude && (login?.Email ?? pickedEmail) is { Length: > 0 } chatLogin
+            && !Billing.ApiKeyPerson.Is(chatLogin))
+        {
+            try
+            {
+                var chatId = openChat(new(chatLogin, directory) { Title = title, Prompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt, AgentId = agentId });
+                OrchestratorLog.For("Dispatch").Information("{Title:l}: opened as chat {ChatId:l}", title, chatId);
+                return (null, Task.FromResult(true));
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                OrchestratorLog.For("Dispatch").Warning("{Title:l}: the chat didn't open ({Why:l}); it opens in a terminal", title, ex.Message);
+            }
+        }
         var (id, request, spec) = sessions.TicketLaunch(title, directory, provider, prompt, configDir, login?.Email ?? pickedEmail, agentId);
         // Written before the host starts (TerminalsViewModel.StartHostedAsync's own order), so a dashboard that restarts
         // meanwhile reattaches the tab with its title, badge and login rather than whatever a bare record would guess.

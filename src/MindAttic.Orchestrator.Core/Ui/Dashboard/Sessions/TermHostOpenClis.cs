@@ -193,7 +193,8 @@ public sealed class TermHostOpenClis(DashboardModel model, Func<IReadOnlyList<Te
         var settings = model.Store.LoadSettings();
         if ((NodeAdmission.StartHeld(settings) ?? DiskGuard.StartHeld(settings)) is { } held) throw new InvalidOperationException(held);
         var resume = Guid.TryParse(tab.SessionId, out _) ? tab.SessionId : null;
-        var chatId = Task.Run(() => open(request.Email ?? "", request.Directory, null, null, resume, CancellationToken.None)).GetAwaiter().GetResult();
+        var chatId = Task.Run(() => open(new(request.Email ?? "", request.Directory) { Resume = resume, Title = request.Title }, CancellationToken.None))
+            .GetAwaiter().GetResult();
         var cli = new ChatCli(chatId, send) { Name = request.Title, Directory = request.Directory, Login = request.Email, Request = request,
             HandoffCode = tab.HandoffCode, SessionId = resume };
         if (KeyOf(tab) is { } key) chats[key] = cli;

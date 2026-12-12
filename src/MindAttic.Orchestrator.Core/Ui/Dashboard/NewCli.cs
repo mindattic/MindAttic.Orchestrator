@@ -15,6 +15,20 @@ namespace MindAttic.Orchestrator.Ui.Dashboard;
 /// to that machine's gateway (M.ORCH-T4038), whose own Core starts it with its own guards and lists it in its sidebar section. The
 /// WPF host handles the same command with its own embedded tab instead. A chat page opens in ChatHost through the registered <see cref="ChatOpener"/> (M.ORCH-T4059).
 /// </summary>
+/// <summary>
+/// A chat for ChatHost to open (<see cref="NewCli.ChatOpener"/>): its login email ("" the global login) and folder, with a model id,
+/// a first prompt, a Claude session to resume, a title, and the claim's agent id its claude.exe runs as (M.ORCH-T4860), each
+/// optional.
+/// </summary>
+public sealed record ChatOpenRequest(string Login, string Cwd)
+{
+    public string? Model { get; init; }
+    public string? Prompt { get; init; }
+    public string? Resume { get; init; }
+    public string? Title { get; init; }
+    public string? AgentId { get; init; }
+}
+
 public static class NewCli
 {
     /// <summary>The page kinds a CLI opens as.</summary>
@@ -111,7 +125,7 @@ public static class NewCli
 
     /// <summary>Opens chats in ChatHost for <paramref name="model"/>: login email ("" the global login), folder, model id (or null)
     /// a first prompt to send (or null) and a Claude session id to resume (or null) in, the new chat's id out. Registered by the process holding the ChatHost link (UiHost); none, and a chat page isn't opened.</summary>
-    public delegate Task<string> ChatOpener(string login, string cwd, string? modelId, string? prompt, string? resume, CancellationToken ct);
+    public delegate Task<string> ChatOpener(ChatOpenRequest request, CancellationToken ct);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, ChatOpener> ChatOpeners = [];
 
@@ -165,8 +179,11 @@ public static class NewCli
         else return No($"{p.Login} isn't signed in on this machine");
         try
         {
-            var chatId = await open(login, target.Path, string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(),
-                string.IsNullOrWhiteSpace(p.Prompt) ? null : p.Prompt, null, ct).ConfigureAwait(false);
+            var chatId = await open(new(login, target.Path)
+            {
+                Model = string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(),
+                Prompt = string.IsNullOrWhiteSpace(p.Prompt) ? null : p.Prompt,
+            }, ct).ConfigureAwait(false);
             log.Information("New CLI: opened chat {ChatId:l} in {Repo:l} on {Login:l}", chatId, target.Title, p.Login);
             return true;
         }

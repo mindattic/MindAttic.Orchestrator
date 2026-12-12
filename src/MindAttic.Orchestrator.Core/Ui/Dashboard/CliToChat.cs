@@ -50,7 +50,7 @@ public static class CliToChat
         if (!TabActions.Close(model.Tabs, tabId)) return No("its terminal couldn't be closed");
         try
         {
-            var chatId = await open(cli.Account ?? "", cwd.Trim(), null, null, cli.SessionId, ct).ConfigureAwait(false);
+            var chatId = await open(new(cli.Account ?? "", cwd.Trim()) { Resume = cli.SessionId, Title = tab.Title }, ct).ConfigureAwait(false);
             log.Information("CLI to chat {Tab:l}: session reopened as chat {ChatId:l}", tabId, chatId);
             return chatId;
         }
