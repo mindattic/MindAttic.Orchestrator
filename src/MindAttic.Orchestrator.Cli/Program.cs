@@ -599,6 +599,27 @@ internal sealed class StartCommand : Command<StartCommand.Settings>
         var request = new SessionControl(options).RepoPaneRequest(repo.Name, repo.Path, provider, settings.Resume is null ? settings.Prompt : null, configDir, email,
             resumeSession: settings.Resume);
         if (request.Problem() is { } problem) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem)}[/]"); return 1; }
+        // A local Claude start opens as a chat in ChatHost when it runs (M.ORCH-T4864): headless, shown formatted in every window.
+        // Another machine's start (its gateway reads the TermHost line below), an elevated one, or ChatHost down starts a terminal.
+        if (provider == "Claude" && settings.Peer is null && !request.Elevated && request.CommandLine is null)
+        {
+            try
+            {
+                var chatId = MindAttic.Orchestrator.Chats.ChatHostDirect.OpenAsync(new MindAttic.Orchestrator.Ui.Dashboard.ChatOpenRequest(email ?? "", repo.Path)
+                {
+                    Prompt = settings.Resume is null && !string.IsNullOrWhiteSpace(settings.Prompt) ? settings.Prompt : null,
+                    Resume = settings.Resume,
+                    Title = repo.Name,
+                }).GetAwaiter().GetResult();
+                AnsiConsole.MarkupLine($"{(settings.Resume is null ? "Started" : "Resumed")} [bold]{provider}[/] in {Markup.Escape(repo.Name)} as chat {Markup.Escape(chatId)}" +
+                    (email is null ? "" : $" on {Markup.Escape(email)}'s own login") + ".");
+                return 0;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                AnsiConsole.MarkupLine($"[grey]ChatHost didn't open it as a chat ({Markup.Escape(ex.Message)}); starting a terminal.[/]");
+            }
+        }
         TermSessionRecord started;
         // The tab file goes beside the host's record before it starts (as the dashboard and dispatcher do), so the CLI parks, resumes and keeps its agent id.
         var sessionId = MindAttic.Orchestrator.Term.TermProtocol.NewSessionId();
