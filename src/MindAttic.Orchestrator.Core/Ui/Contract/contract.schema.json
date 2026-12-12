@@ -1422,6 +1422,31 @@
         "type": "boolean"
       }
     },
+    "cmd.cli.toChat": {
+      "description": "A terminal page's Open as chat: an idle Claude CLI's terminal closes and its session reopens as a chat; the chat's id, else null.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
     "cmd.tab.move": {
       "description": "A CLI tab Move to, or a drop on a login; on another machine the CLI starts fresh there, then its tab here closes.",
       "params": {

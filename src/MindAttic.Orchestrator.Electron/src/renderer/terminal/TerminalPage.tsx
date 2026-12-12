@@ -2,6 +2,7 @@ import { Badge, Button, confirm, toast, usePlatform, type BadgeKind } from "@min
 import { Terminal, TerminalSession, type TerminalHandle, type TerminalSize } from "@mindattic/electron-react/rich";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { routePath } from "../../shared/deeplink";
+import { openRoute } from "../app/routes";
 import { host } from "../host";
 import { orchestratorNative } from "../native";
 import { registerShownTerminal } from "../shell/shownTerminal";
@@ -32,6 +33,9 @@ export interface TerminalPageProps {
   readonly login: string;
 }
 
+/** What Open as chat does (cmd.cli.toChat, M.ORCH-T4857). */
+const TO_CHAT_TIP = "Close this terminal and reopen its Claude session as a chat: formatted replies, and a composer that takes text, images and files";
+
 /** What Restart session does (cmd.tab.restart, M.ORCH-T4045). */
 const RESTART_TIP = "Restart this CLI on the same login, resuming the same session at its next idle point";
 
@@ -46,6 +50,12 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
   const restart = host.useHostCall("cmd.tab.restart");
+  const toChat = host.useHostCall("cmd.cli.toChat");
+  const openAsChat = async () => {
+    const chatId = await toChat.call({ tabId: sessionId });
+    if (typeof chatId === "string" && chatId !== "") openRoute({ kind: "cli", tabId: chatId });
+    else toast({ kind: "warning", title: "Not opened as a chat", message: `${title} stays a terminal; it must be an idle Claude CLI. The log says why.` });
+  };
   const restartSession = async () => {
     const ok = await confirm({
       title: "Restart session?",
@@ -312,6 +322,9 @@ export function TerminalPage({ sessionId, title, login }: TerminalPageProps) {
         </div>
       )}
       <div className="orch-terminal-page__bar">
+        <Button size="sm" disabled={toChat.loading} title={TO_CHAT_TIP} onClick={() => void openAsChat()}>
+          Open as chat
+        </Button>
         <Button size="sm" disabled={restart.loading} title={RESTART_TIP} onClick={() => void restartSession()}>
           Restart session
         </Button>

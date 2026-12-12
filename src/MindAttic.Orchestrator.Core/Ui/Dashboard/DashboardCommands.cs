@@ -278,11 +278,13 @@ public sealed class DashboardCommands
         commands.Declare<RenameTabCommand, bool>(RenameTabCommand.Name, "a CLI tab's Rename… (the Rename tab modal)",
             p => [.. Blank(p.TabId, "tab"), .. Blank(p.Title, "name")]);
         commands.Declare<RestartTabCommand, bool>(RestartTabCommand.Name, "a terminal page's Restart session (orchestrator restart)", p => Blank(p.TabId, "tab"));
+        commands.Declare<CliToChatCommand, string?>(CliToChatCommand.Name, "a terminal page's Open as chat (M.ORCH-T4857)", p => Blank(p.TabId, "tab"));
         commands.Declare<ReorderTabCommand, bool>(ReorderTabCommand.Name, "dragging a CLI tab along its strip (MaTabControl.AllowReorder)",
             p => [.. Blank(p.TabId, "tab"), .. p.Before is null ? [] : Blank(p.Before, "tab before"), .. p.After is null ? [] : Blank(p.After, "tab after")]);
         // Declared before TabActions.Add, which handles it: a Handle of an undeclared command throws (M.ORCH-T4307).
         commands.Declare<MoveTabCommand, bool>(MoveTabCommand.Name, "a CLI tab's Move to, dropping a tree CLI on a login (MoveToAccountAsync)", p => MoveTab(model, p));
         TabActions.Add(commands, model);
+        CliToChat.Add(commands, model);
         Presence.BroadcastPause.Add(commands, Presence.BroadcastPause.For(model));
         PresenceModel.Add(commands, model.Presence);
         commands.Declare<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, "tray > Restart Daemon (Tray.RestartDaemon)");

@@ -107,9 +107,9 @@ public static class UiHostStartup
                 services.GetRequiredService<ILogger<Chats.ChatHostLink>>(),
                 services.GetRequiredService<Chats.ChatHostStarter>().EnsureRunning);
             // A chat New CLI's prompt is its first message (M.ORCH-T4853), as a terminal's is its first input.
-            NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), async (login, cwd, model, prompt, ct) =>
+            NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), async (login, cwd, model, prompt, resume, ct) =>
             {
-                var chatId = await link.CreateAsync(login, cwd, model, ct).ConfigureAwait(false);
+                var chatId = await link.CreateAsync(login, cwd, model, resume, ct).ConfigureAwait(false);
                 if (prompt is not null) await link.SendAsync(chatId, prompt, ct).ConfigureAwait(false);
                 return chatId;
             });

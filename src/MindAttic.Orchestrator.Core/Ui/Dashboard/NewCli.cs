@@ -109,13 +109,16 @@ public static class NewCli
     }
 
     /// <summary>Opens chats in ChatHost for <paramref name="model"/>: login email ("" the global login), folder, model id (or null)
-    /// and a first prompt to send (or null) in, the new chat's id out. Registered by the process holding the ChatHost link (UiHost); none, and a chat page isn't opened.</summary>
-    public delegate Task<string> ChatOpener(string login, string cwd, string? modelId, string? prompt, CancellationToken ct);
+    /// a first prompt to send (or null) and a Claude session id to resume (or null) in, the new chat's id out. Registered by the process holding the ChatHost link (UiHost); none, and a chat page isn't opened.</summary>
+    public delegate Task<string> ChatOpener(string login, string cwd, string? modelId, string? prompt, string? resume, CancellationToken ct);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, ChatOpener> ChatOpeners = [];
 
     /// <summary>Has <paramref name="model"/>'s chat New CLIs opened through <paramref name="open"/>.</summary>
     public static void OpenChatsWith(DashboardModel model, ChatOpener open) => ChatOpeners.AddOrUpdate(model, open);
+
+    /// <summary>The chat opener registered for <paramref name="model"/>, if any.</summary>
+    internal static bool TryChatOpener(DashboardModel model, out ChatOpener open) => ChatOpeners.TryGetValue(model, out open!);
 
     /// <summary>Opens <paramref name="p"/>'s chat in ChatHost on this machine with the same login, lock and guard checks as a
     /// terminal's (M.ORCH-T4059); ChatHost's <c>chat.launchEnv</c> trusts the folder and sets the login's environment. It shows as a
@@ -142,7 +145,7 @@ public static class NewCli
         try
         {
             var chatId = await open(login, target.Path, string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(),
-                string.IsNullOrWhiteSpace(p.Prompt) ? null : p.Prompt, ct).ConfigureAwait(false);
+                string.IsNullOrWhiteSpace(p.Prompt) ? null : p.Prompt, null, ct).ConfigureAwait(false);
             log.Information("New CLI: opened chat {ChatId:l} in {Repo:l} on {Login:l}", chatId, target.Title, p.Login);
             return true;
         }
