@@ -14,6 +14,12 @@ public sealed class Sampler(IReadOnlyList<FrontendOptions> frontends, IReadOnlyL
 {
     public const string Frontend = "frontend", Backend = "backend", Hosted = "hosted", Self = "sampler";
 
+    /// <summary>The frontends the harness started, by name: each one's tree is rooted at its own process and its WebView2 found
+    /// by its throwaway profile only, so the person's own window of the same exe is never counted (M.ORCH-T4273). A frontend
+    /// not named here is found by its exe, as before.</summary>
+    public IReadOnlyDictionary<string, (int Pid, string Profile)> Launched { get; init; } =
+        new Dictionary<string, (int Pid, string Profile)>(StringComparer.OrdinalIgnoreCase);
+
     const string WebView2Image = "msedgewebview2.exe";
 
     readonly Dictionary<(int Pid, long CreateTime), string> commandLines = [];
@@ -47,12 +53,16 @@ public sealed class Sampler(IReadOnlyList<FrontendOptions> frontends, IReadOnlyL
         foreach (var frontend in frontends)
         {
             var exe = Path.GetFileName(StressOptions.ExePath(frontend));
-            var tree = snapshot.Tree(snapshot.Named(exe).Select(p => p.Pid), allHosts);
+            var launched = Launched.TryGetValue(frontend.Name, out var root) ? root : ((int Pid, string Profile)?)null;
+            IEnumerable<int> roots = launched is { } one ? (snapshot.Processes.ContainsKey(one.Pid) ? new[] { one.Pid } : Array.Empty<int>()) : snapshot.Named(exe).Select(p => p.Pid);
+            var tree = snapshot.Tree(roots, allHosts);
             if (tree.Count == 0) continue;
 
             // WebView2's browser process is found by parent when the frontend started it, and by the exe name or the user
             // data folder on its command line when it was started for it by another.
-            var own = webViews.Where(p => !tree.Contains(p.Pid) && IsWebViewOf(p, exe, frontend.UserDataFolder)).Select(p => p.Pid);
+            var own = webViews.Where(p => !tree.Contains(p.Pid) && (launched is { } mine
+                ? mine.Profile.Length > 0 && CommandLine(p).Contains(mine.Profile, StringComparison.OrdinalIgnoreCase)
+                : IsWebViewOf(p, exe, frontend.UserDataFolder))).Select(p => p.Pid);
             tree.UnionWith(snapshot.Tree(own, allHosts));
             allFrontends.UnionWith(tree);
             rows.Add(Row(Frontend, frontend.Name, tree));
