@@ -252,7 +252,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 49 | Restore state captured on exit and reselected on start; restore-all on start | service | MVM.Restore, MVM.Save (`RestoreAllOnStartAsync`) | M.ORCH-T3613, M.ORCH-T4290 (restore all on start, in Core) | as Electron (M.ORCH-T4588) |
 | 50 | Stop all timers on shutdown | logic | MVM.TimerShutdown | WPF-only | WPF-only |
 | 51 | Idle parking: park each CLI idle past ParkIdleCliMinutes, one-shot timer to the soonest due | timer | `IdleParker.cs` | M.ORCH-T4871 | ChatHost parks a chat idle past ParkIdleCliMinutes (carried on the `flow.report` answer): its claude.exe ends, its page stays, its next message resumes it |
-| 52 | Launcher respawn: a new Launcher opens when a login's last CLI tab closes | logic | `LauncherRespawn.cs`, `AfterChange.cs` | none | not built |
+| 52 | Launcher respawn: a new Launcher opens when a login's last CLI tab closes | logic | `LauncherRespawn.cs`, `AfterChange.cs` | M.ORCH-T4872 | replaced: a login's page with no CLI shows Start a chat (folder and first message, `cmd.cli.new` as a chat); nothing opens unasked |
 | 53 | UI-thread scheduler and after-notification posting | service | `WpfUiScheduler.cs`, `AfterChange.cs` | WPF-only (M.ORCH-T3762 covers budgets) | WPF-only |
 | 54 | Repo tile and host row updates and per-second ticks | timer | `RepoTileViewModel.cs` (`Tick`, `Update`) | M.ORCH-T3749 | as Electron (M.ORCH-T4588) |
 | 55 | Agent and state colours, accessible palette | logic | `Palette.cs` | M.ORCH-T3648 | as Electron (M.ORCH-T4588) |
