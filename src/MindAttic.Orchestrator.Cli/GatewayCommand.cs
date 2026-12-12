@@ -57,6 +57,14 @@ internal sealed class GatewayCommand : Command<GatewayCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
+        // M.ORCH-T4837: as the gateway branch's default command Spectre leaves its options unbound, so "gateway --transport both"
+        // printed the settings unchanged; an option that didn't bind is refused, naming the form that takes it.
+        if (context.Remaining.Parsed.Count > 0)
+        {
+            var given = string.Join(" ", context.Remaining.Parsed.Select(p => p.Key + (p.FirstOrDefault() is { } v ? $" {v}" : "")));
+            AnsiConsole.MarkupLine($"[red]Not saved: {Markup.Escape(given)} needs \"gateway on\" (or \"off\") before it: orchestrator gateway on {Markup.Escape(given)}.[/]");
+            return 1;
+        }
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
         var g = s.Gateway;
