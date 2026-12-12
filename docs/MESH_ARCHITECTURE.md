@@ -13,6 +13,35 @@ CA, join codes, a rendezvous and relay, QUIC peer links with typed channels), is
 [contracts/MESH_TRANSPORT.md](contracts/MESH_TRANSPORT.md) (M.ORCH-T3693); it runs beside Tailscale until the owner
 signs off the cut-over.
 
+## The design source: Lease-Fenced Agent Mesh (M.ORCH-T4841)
+
+The mesh is the built form of the dissertation *Lease-Fenced Agent Mesh* (LFAM, repo `Dissertation.LeaseFencedAgentMesh`):
+many copies of one application, on the owner's own machines, acting as one by talking to each other all the time over the
+mesh (calls, replicated state, presence, mail) around one serialised writer. LFAM states the rules; this document and the
+code implement them. The traffic runs both ways:
+
+- **LFAM drives the code.** Each rule below is a requirement. A change that would break one is a design change: it changes
+  the dissertation section first, or it isn't made.
+- **The code informs LFAM.** A change to how the mesh behaves, and every measured run, updates the section it implements
+  (or files a docs ticket against it) in the same piece of work, as M.ORCH-T4840 did for the 2026-12-11 two-machine run.
+
+| LFAM rule (section) | What it requires | Where the code implements it |
+|---|---|---|
+| Leaves meet leaves ([3.2](../../Dissertation.LeaseFencedAgentMesh/chapters/03-system-model.md)) | Only tasks are placed, only agents hold them | `Mesh/LeafPlacement.cs`, `Mesh/MeshClaims.cs` |
+| One live holder ([3.2](../../Dissertation.LeaseFencedAgentMesh/chapters/03-system-model.md), [4](../../Dissertation.LeaseFencedAgentMesh/chapters/04-coordination.md)) | A task has one holder per claim generation; a stale holder's close is refused | `Mesh/MeshClaims.cs`, `Mesh/MeshLeases.cs`, `Mesh/LeaseProgress.cs` |
+| Fit and capacity compose ([3.2](../../Dissertation.LeaseFencedAgentMesh/chapters/03-system-model.md)) | A task fits its agent's budget; a node's capacity is its sessions' sum, capped by its memory | `Mesh/NodeCapacity.cs`, `Mesh/Transport/CapacityExchange.cs` |
+| Accounts cross the tree ([3.2](../../Dissertation.LeaseFencedAgentMesh/chapters/03-system-model.md), [6](../../Dissertation.LeaseFencedAgentMesh/chapters/06-pacing.md)) | One account's spending, summed over every machine, stays under its limit | `Mesh/MeshBurn.cs`, `Mesh/MeshPace.cs` |
+| One source; the plan never names hardware ([3.2](../../Dissertation.LeaseFencedAgentMesh/chapters/03-system-model.md)) | Every node reads the shared store before acting; no ticket names a machine | `Mesh/MeshSchema.cs`, section a below |
+| Membership and failure ([5](../../Dissertation.LeaseFencedAgentMesh/chapters/05-membership-and-failure.md)) | Peers are admitted, noticed lost only by an observer not itself cut off, and revoked at their next request | `Mesh/MeshMembers.cs`, `Mesh/MeshPeers.cs`, `Mesh/Transport/RosterGossip.cs`, `Mesh/Transport/RevocationList.cs` |
+| Membership of a network is not a credential ([7.1, 7.2](../../Dissertation.LeaseFencedAgentMesh/chapters/07-security.md)) | Mesh certificates, never an address, decide who a peer is | `Mesh/Transport/MeshCa.cs`, `Mesh/Transport/NodeCertificate.cs`, `Mesh/Transport/PeerValidator.cs` |
+| The peer transport and its fallback ([7.5](../../Dissertation.LeaseFencedAgentMesh/chapters/07-security.md)) | QUIC first, the gateway's TCP WebSocket when UDP is blocked, back to QUIC when it opens | `Mesh/Transport/MeshLinkHost.cs`, `QuicPeerLink.cs`, `WssPeerLink.cs`, `PeerConnectionManager.cs` |
+| One interface on many machines ([10](../../Dissertation.LeaseFencedAgentMesh/chapters/10-interface-state.md)) | Interface state replicated over the single writer, so every node shows the same app | `Mesh/MeshUiState.cs`, `Mesh/MeshUiReplica.cs`, `Mesh/Transport/PeerReplicaSync.cs`, `Mesh/Transport/Hlc.cs` |
+
+**Where the code still departs from LFAM** (each is an open ticket, and LFAM's [Chapter 9](../../Dissertation.LeaseFencedAgentMesh/chapters/09-limitations.md) names it):
+the placement scorer of milestone 2 is not built (M.ORCH-T2573 to T2576); claim request IDs (M.ORCH-T2637) and marked
+transactions across the two databases (M.ORCH-T2642) are open; and the mesh's own transport has carried one two-machine run
+(2026-12-11, LFAM 8.2), not the pre-registered acceptance run (M.ORCH-T4848).
+
 ## Summary: every decision on one screen
 
 1. **Every machine is a full Orchestrator.** Each runs its own daemon, CLIs, gateway and dashboard, and can always work
