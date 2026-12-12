@@ -1,6 +1,6 @@
 import { confirm, ContextMenu, Spinner, TabStrip, toast, type ContextMenuProps, type TabItem } from "@mindattic/electron-react";
 import type { PageProps } from "@mindattic/electron-shell";
-import type { ComponentType, DragEvent } from "react";
+import { useEffect, useState, type ComponentType, type DragEvent } from "react";
 import { renameCli } from "../app/keymap";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
@@ -40,6 +40,18 @@ export function LoginTabs({
   const setColour = host.useHostCall("cmd.tab.setColour");
   const pids = host.useHostCall("cmd.cli.pids");
   const logins = host.useHostState("logins")?.logins ?? [];
+  const undock = host.useHostCall("cmd.tab.undock");
+  const dock = host.useHostCall("cmd.tab.dock");
+  const listUndocked = host.useHostCall("cmd.tab.undocked");
+  const [undocked, setUndocked] = useState<readonly { tabId: string; title: string }[]>([]);
+  const tabIds = entry.tabs.map((tab) => tab.id).join("|");
+  // Dock sessions lists this machine's undocked CLIs, read again whenever this strip's tabs change (an undock or dock does).
+  useEffect(() => {
+    void listUndocked.call({}).then((rows) => {
+      setUndocked(rows ?? []);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read again on the tabs, not on the call's identity
+  }, [tabIds]);
   const moving = useMovingTabs();
   const runDrop = useRunDrop();
 
@@ -122,6 +134,37 @@ export function LoginTabs({
       },
       { id: "tab.rename", label: "Rename...", toolTip: "Give this tab a name of your own (F2 does too)", onSelect: () => void renameCli(tab.id) },
       moveToItem(tab),
+      ...(tab.node === null && tab.kind === "terminal"
+        ? [
+            {
+              id: "tab.undock",
+              label: "Undock",
+              toolTip: "Drop this tab but keep its CLI running headless; Dock sessions or /dock brings it back",
+              onSelect: () => {
+                void undock.call({ tabId: tab.id }).then((done) => {
+                  if (!done) failed(`Couldn't undock ${tab.title}.`);
+                });
+              },
+            },
+          ]
+        : []),
+      {
+        id: "tab.dock",
+        label: "Dock sessions",
+        toolTip: "Bring back a CLI that was undocked: it kept running headless",
+        submenu:
+          undocked.length === 0
+            ? [{ id: "tab.dock.none", label: "No undocked CLIs", enabled: false }]
+            : undocked.map((row) => ({
+                id: `tab.dock.${row.tabId}`,
+                label: row.title,
+                onSelect: () => {
+                  void dock.call({ tabId: row.tabId }).then((done) => {
+                    if (!done) failed(`Couldn't dock ${row.title}.`);
+                  });
+                },
+              })),
+      },
       ...(tab.node === null && tab.kind === "terminal"
         ? [
             {

@@ -215,6 +215,18 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdCliToChat)]
     Task<string?> CmdCliToChatAsync(CmdCliToChatParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A CLI tab's Undock: its tab goes and its CLI runs on headless; true when marked.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTabUndock)]
+    Task<bool> CmdTabUndockAsync(CmdTabUndockParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Dock sessions: an undocked CLI's tab comes back; true when marked.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTabDock)]
+    Task<bool> CmdTabDockAsync(CmdTabDockParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>This machine's undocked CLIs, oldest first, for the tab menu's Dock sessions.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdTabUndocked)]
+    Task<IReadOnlyList<UndockedTab>> CmdTabUndockedAsync(CmdTabUndockedParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A CLI tab's Copy PID and Copy host PID: the tab's process ids, each null when it isn't known.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCliPids)]
     Task<CliPidsResult> CmdCliPidsAsync(CmdCliPidsParams parameters, CancellationToken cancellationToken);

@@ -146,6 +146,12 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
 
     public Task<CliPidsResult> CmdCliPidsAsync(CmdCliPidsParams parameters, CancellationToken cancellationToken) => RunAsync<CliPidsResult>(OrchestratorMethodNames.CmdCliPids, parameters, cancellationToken);
 
+    public Task<bool> CmdTabUndockAsync(CmdTabUndockParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabUndock, parameters, cancellationToken);
+
+    public Task<bool> CmdTabDockAsync(CmdTabDockParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTabDock, parameters, cancellationToken);
+
+    public Task<IReadOnlyList<UndockedTab>> CmdTabUndockedAsync(CmdTabUndockedParams parameters, CancellationToken cancellationToken) => RunAsync<IReadOnlyList<UndockedTab>>(OrchestratorMethodNames.CmdTabUndocked, parameters, cancellationToken);
+
     public Task<bool> CmdDesktopPinAsync(CmdDesktopPinParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdDesktopPin, parameters, cancellationToken);
 
     public Task<bool> CmdTimelapseDueAsync(CmdTimelapseDueParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdTimelapseDue, parameters, cancellationToken);

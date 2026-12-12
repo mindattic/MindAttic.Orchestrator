@@ -280,6 +280,9 @@ public sealed class DashboardCommands
         commands.Declare<RestartTabCommand, bool>(RestartTabCommand.Name, "a terminal page's Restart session (orchestrator restart)", p => Blank(p.TabId, "tab"));
         commands.Declare<CliAllToChatCommand, string>(CliAllToChatCommand.Name, "Dashboard > Open every CLI as a chat (M.ORCH-T4865)", _ => []);
         commands.Declare<CliToChatCommand, string?>(CliToChatCommand.Name, "a terminal page's Open as chat (M.ORCH-T4857)", p => Blank(p.TabId, "tab"));
+        commands.Declare<UndockTabCommand, bool>(UndockTabCommand.Name, "a CLI tab's Undock (M.ORCH-T4870)", p => Blank(p.TabId, "tab"));
+        commands.Declare<DockTabCommand, bool>(DockTabCommand.Name, "the tab menu's Dock sessions (M.ORCH-T4870)", p => Blank(p.TabId, "tab"));
+        commands.Declare<UndockedTabsCommand, IReadOnlyList<Ui.Contract.UndockedTab>>(UndockedTabsCommand.Name, "the undocked CLIs Dock sessions lists (M.ORCH-T4870)", _ => []);
         commands.Declare<CliPidsCommand, Ui.Contract.CliPidsResult>(CliPidsCommand.Name, "a CLI tab's Copy PID and Copy host PID (M.ORCH-T4869)", p => Blank(p.TabId, "tab"));
         commands.Declare<ReorderTabCommand, bool>(ReorderTabCommand.Name, "dragging a CLI tab along its strip (MaTabControl.AllowReorder)",
             p => [.. Blank(p.TabId, "tab"), .. p.Before is null ? [] : Blank(p.Before, "tab before"), .. p.After is null ? [] : Blank(p.After, "tab after")]);
@@ -288,6 +291,7 @@ public sealed class DashboardCommands
         TabActions.Add(commands, model);
         CliToChat.Add(commands, model);
         CliPids.Add(commands, model);
+        TabDock.Add(commands);
         Presence.BroadcastPause.Add(commands, Presence.BroadcastPause.For(model));
         PresenceModel.Add(commands, model.Presence);
         commands.Declare<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, "tray > Restart Daemon (Tray.RestartDaemon)");

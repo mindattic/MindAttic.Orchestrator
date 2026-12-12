@@ -178,9 +178,10 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
         model.MeshFeed.Passed -= MirrorPeers;
     }
 
-    /// <summary>This machine's hosted CLIs and their badges as of the pass.</summary>
+    /// <summary>This machine's hosted CLIs and their badges as of the pass, less the undocked ones (their pane file's
+    /// <see cref="PaneRequest.Undocked"/>, M.ORCH-T4870), which run on headless until docked.</summary>
     public static Func<LoginCardsRead, DateTime, IReadOnlyList<LoginTabs>?> Reader() =>
-        (cards, nowUtc) => Build(TermSessions.Enumerate(), TermActivity.Read(nowUtc), cards);
+        (cards, nowUtc) => Build(TermSessions.Enumerate().Where(s => TermPaneFile.Read(s.Id)?.Undocked != true), TermActivity.Read(nowUtc), cards);
 
     /// <summary>Every running session in <paramref name="sessions"/> as a tab under its login (the global login's when it names
     /// none), by login, each login's in the order they started; its status from its badge in <paramref name="badges"/>.</summary>

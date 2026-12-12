@@ -290,6 +290,18 @@ public sealed record CmdCliAllToChatParams();
 public sealed record CmdCliToChatParams(
     [property: JsonPropertyName("tabId")] string TabId);
 
+public sealed record CmdTabUndockParams(
+    [property: JsonPropertyName("tabId")] string TabId);
+
+public sealed record CmdTabDockParams(
+    [property: JsonPropertyName("tabId")] string TabId);
+
+public sealed record CmdTabUndockedParams();
+
+public sealed record UndockedTab(
+    [property: JsonPropertyName("tabId")] string TabId,
+    [property: JsonPropertyName("title")] string Title);
+
 public sealed record CmdCliPidsParams(
     [property: JsonPropertyName("tabId")] string TabId);
 
@@ -1681,6 +1693,9 @@ public static class OrchestratorMethodNames
     public const string CmdTabRestart = "cmd.tab.restart";
     public const string CmdCliAllToChat = "cmd.cli.allToChat";
     public const string CmdCliToChat = "cmd.cli.toChat";
+    public const string CmdTabUndock = "cmd.tab.undock";
+    public const string CmdTabDock = "cmd.tab.dock";
+    public const string CmdTabUndocked = "cmd.tab.undocked";
     public const string CmdCliPids = "cmd.cli.pids";
     public const string CmdTabMove = "cmd.tab.move";
     public const string CmdTabsReorder = "cmd.tabs.reorder";

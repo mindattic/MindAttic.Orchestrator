@@ -1459,6 +1459,70 @@
         ]
       }
     },
+    "cmd.tab.undock": {
+      "description": "A CLI tab's Undock: its tab goes and its CLI runs on headless; true when marked.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tab.dock": {
+      "description": "Dock sessions: an undocked CLI's tab comes back; true when marked.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "boolean"
+      }
+    },
+    "cmd.tab.undocked": {
+      "description": "This machine's undocked CLIs, oldest first, for the tab menu's Dock sessions.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "tabId": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tabId",
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
     "cmd.cli.pids": {
       "description": "A CLI tab's Copy PID and Copy host PID: the tab's process ids, each null when it isn't known.",
       "params": {
