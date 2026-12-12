@@ -95,14 +95,14 @@ export class SessionManager {
       login: params.login,
       cwd,
       title,
-      sdkSessionId: null,
+      sdkSessionId: params.resume ?? null,
       model: params.model ?? null,
       permissionMode: params.permissionMode ?? null,
     };
     index.add(entry);
     if (params.title === undefined) this.#untitled.add(chatId);
     this.#open(entry, launch, 1);
-    log.info("Chat created", { chatId, login: params.login, cwd, billing: launch.billing });
+    log.info("Chat created", { chatId, login: params.login, cwd, billing: launch.billing, resumes: params.resume !== undefined });
     return { chatId };
   }
 

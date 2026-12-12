@@ -53,11 +53,17 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
     /// <summary>Opens a chat on <paramref name="login"/> ("" the global login) in <paramref name="cwd"/> as <c>chat.create</c>, ChatHost
     /// fetching its launch through <c>chat.launchEnv</c>, then lists again so it shows; answers its chat id.</summary>
     /// <exception cref="InvalidOperationException">ChatHost isn't connected.</exception>
-    public async Task<string> CreateAsync(string login, string cwd, string? model, CancellationToken cancel = default)
+    public async Task<string> CreateAsync(string login, string cwd, string? model, CancellationToken cancel = default) =>
+        await CreateAsync(login, cwd, model, resume: null, cancel).ConfigureAwait(false);
+
+    /// <summary>As <see cref="CreateAsync(string, string, string?, CancellationToken)"/>, with <paramref name="resume"/> a Claude
+    /// session id the chat's first query resumes (M.ORCH-T4855), or null for a fresh session.</summary>
+    public async Task<string> CreateAsync(string login, string cwd, string? model, string? resume, CancellationToken cancel = default)
     {
         var connection = current ?? throw new InvalidOperationException("ChatHost isn't connected.");
         var parameters = new JsonObject { ["login"] = login, ["cwd"] = cwd };
         if (model is not null) parameters["model"] = model;
+        if (resume is not null) parameters["resume"] = resume;
         var result = await connection.CallAsync("chat.create", parameters, cancel);
         connection.Relist();
         return result?["chatId"]?.GetValue<string>() ?? throw new ChatHostError("ChatHost opened no chat.");

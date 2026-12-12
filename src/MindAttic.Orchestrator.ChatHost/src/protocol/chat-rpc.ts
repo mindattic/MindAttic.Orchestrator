@@ -15,6 +15,8 @@ export const chatCreateParams = z.object({
   model: z.string().min(1).optional(),
   permissionMode: z.enum(permissionModes).optional(),
   title: z.string().min(1).optional(),
+  /** A Claude session id (M.ORCH-T4855): the chat's first query resumes that session instead of starting a fresh one. */
+  resume: z.uuid().optional(),
 });
 export type ChatCreateParams = z.infer<typeof chatCreateParams>;
 export interface ChatCreated {
