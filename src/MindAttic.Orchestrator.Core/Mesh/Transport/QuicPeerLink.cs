@@ -56,10 +56,15 @@ public sealed class QuicPeerLink : PeerLink
             IdleTimeout = options.IdleTimeout,
             KeepAliveInterval = options.KeepAlive,
             HandshakeTimeout = options.Handshake,
+            // M.ORCH-T4842: the peer opens streams to the dialler too; .NET's client default of 0 closed the link at once.
+            MaxInboundBidirectionalStreams = MaxInboundStreams,
             ClientAuthenticationOptions = MeshTls.Client(self, peerNodeId),
         }, timeout.Token);
         return new QuicPeerLink(connection, peerNodeId, self.NodeId, path, Stopwatch.GetElapsedTime(started));
     }
+
+    /// <summary>How many bidirectional streams either end may have open from its peer at once (the server's .NET default).</summary>
+    internal const int MaxInboundStreams = 100;
 
     internal static QuicPeerLink Accepted(QuicConnection connection, string path)
     {
