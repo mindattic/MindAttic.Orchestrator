@@ -73,6 +73,8 @@ public static class ChatHostDirect
                 ["protocolVersion"] = 1,
                 ["client"] = ClientName,
                 ["role"] = "daemon",
+                // The kit's NodeHost refuses a hello without a capabilities list (closes 4400); none is needed for one call.
+                ["capabilities"] = new JsonArray(),
             }).ConfigureAwait(false);
             return await work(Call).ConfigureAwait(false);
         }
