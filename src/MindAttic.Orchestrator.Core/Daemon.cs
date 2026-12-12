@@ -373,7 +373,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     {
                         orphans ??= new OrphanWatch(store)
                         {
-                            OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store).Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
+                            OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
                         };
                         // Per org (M.ORCH-T758): handed back only to an /allocate CLI of the ticket's org.
                         var allocateClis = cycler.AllocateClis();
@@ -386,7 +386,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                         {
                             orgReach ??= new OrgReach(store)
                             {
-                                OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store).Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
+                                OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
                             };
                             foreach (var line in orgReach.Tick(plan, s, orgs, allocateClis, cliLogins!, DateTime.UtcNow))
                                 Say(LogEventLevel.Information, line);
@@ -394,7 +394,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                         // A branch the owner assigned to a user (M.ORCH-T2397): each of its tasks in its own tab on their login.
                         assignedDispatch ??= new AssignedDispatch(store)
                         {
-                            OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store).Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
+                            OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
                         };
                         foreach (var line in assignedDispatch.Tick(plan, snapshot, s, options.WorkspaceRoot, DateTime.UtcNow))
                             Say(LogEventLevel.Information, line);
@@ -658,6 +658,11 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// <summary>Opens a standalone TermViewer for each hosted CLI while the dashboard is down (M.ORCH-T960); off everywhere since
     /// M.ORCH-T4850, which retired them: CLIs are headless and the frontends render them.</summary>
     internal bool ShowFallbackViewers { get; init; }
+
+    /// <summary>The daemon's dispatches open a Claude ticket as a chat straight in ChatHost (M.ORCH-T4858), as UiHost's queue does
+    /// (M.ORCH-T4860); with ChatHost down or refusing, the dispatcher falls back to a terminal.</summary>
+    private static string DaemonChat(Ui.Dashboard.ChatOpenRequest request) =>
+        Task.Run(() => Chats.ChatHostDirect.OpenAsync(request)).GetAwaiter().GetResult();
 
     /// <summary>Held by the one daemon that runs the fallback viewers: a second daemon (<c>orchestrator daemon</c> beside the logon
     /// one) waits for it, and takes over if it ends.</summary>
