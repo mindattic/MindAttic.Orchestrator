@@ -130,8 +130,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // row the hooks read, and pushed to every dashboard, as it lands (and by every tick, should the watcher miss one).
         SyncVaultSettings();
         using var vaultWatch = store.WatchVault(() => { if (SyncVaultSettings()) waiter.Poke(); });
-        // The fallback viewers (M.ORCH-T960): while the dashboard is down, every hosted CLI gets its own TermViewer window. On its own
-        // thread, once a second, contained: nothing it does can end this loop.
+        // The fallback viewers (M.ORCH-T960) are retired (M.ORCH-T4850): CLIs are headless, and every frontend renders their text
+        // through UiHost, so the daemon never opens a raw TermViewer window ("Life Raft") for one, whatever the dashboard is doing.
         if (ShowFallbackViewers) StartFallbackViewers(cancel);
         void OnReading(ClaudeMeterProbe probe, ReportedUsage reading) =>
             status?.PublishReadings([Status.MeterReading.Of(probe.Label, reading, signedIn: null, "probe")]);
@@ -655,8 +655,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// <summary>Whether <see cref="Run"/> serves the status stream (M.ORCH-T854); a test's daemon doesn't.</summary>
     internal bool ServeStatus { get; init; } = true;
 
-    /// <summary>Opens a standalone TermViewer for each hosted CLI while the dashboard is down (M.ORCH-T960); off in tests.</summary>
-    internal bool ShowFallbackViewers { get; init; } = true;
+    /// <summary>Opens a standalone TermViewer for each hosted CLI while the dashboard is down (M.ORCH-T960); off everywhere since
+    /// M.ORCH-T4850, which retired them: CLIs are headless and the frontends render them.</summary>
+    internal bool ShowFallbackViewers { get; init; }
 
     /// <summary>Held by the one daemon that runs the fallback viewers: a second daemon (<c>orchestrator daemon</c> beside the logon
     /// one) waits for it, and takes over if it ends.</summary>
