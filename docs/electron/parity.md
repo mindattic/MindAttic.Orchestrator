@@ -71,7 +71,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 25 | `StatusBar`: `HostStatus`, `ConnectedMembersChip`/`Text`, `NoticesButton`, `Announcer` (screen-reader live text) | xaml, cs `NoticesButton_Click`, `Announce` | M.ORCH-T3597, M.ORCH-T3604 | as Electron (M.ORCH-T4588) |
 | 26 | `TouchBar` for phone: `PhoneStatus`, `SayRow` (`MicButton`, `SayBox`, `SayButton`), `TouchKeysPanel` | xaml, `MainWindow.Compact.cs` `TouchKey_Click`, `MicButton_Click`, `Say`, `Sequence` | M.ORCH-T3597, M.ORCH-T4124 (`PhoneStatus`; Compact layout synced through `cmd.layout.compact`) | as Electron (M.ORCH-T4588) |
 | 27 | `Loader` cover with `LoaderSpinner` | xaml | M.ORCH-T3597 | as Electron (M.ORCH-T4588) |
-| 28 | Team Wall button and window | `MainWindow.TeamWall.cs` `TeamWallButton_Click`, `ActivityOf` | M.ORCH-T3607 (not built at v1101) | not built |
+| 28 | Team Wall button and window | `MainWindow.TeamWall.cs` `TeamWallButton_Click`, `ActivityOf` | M.ORCH-T3607 (not built at v1101) | built: panel/wall (`renderer/wall/TeamWall.tsx`), every login's and node's CLIs, terminal and chat, as tiles, those needing the person first |
 | 29 | Pop out (interactive, watch only) of a CLI into a viewer window | cs `AddPopOutItems` | M.ORCH-T3833, M.ORCH-T3866 | own window (M.ORCH-T4600, M.ORCH-T4609) |
 
 ### Modals in MainWindow.xaml
@@ -115,7 +115,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597, M.ORCH-T4870 | Rename..., Move to (with "No other signed-in login"), Undock and Dock sessions on the tab menu (`cmd.tab.undock`, `cmd.tab.dock`, `cmd.tab.undocked`) |
 | 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | M.ORCH-T4869 | the tab menu, through `cmd.cli.pids`; every frontend shares the renderer |
 | 61 | CLI menu: Change Color | `MainWindow.ChangeColor.cs` `PaneColorMenu`, `ColorMenu` | M.ORCH-T3748, M.ORCH-T4283 | as Electron (M.ORCH-T4588) |
-| 62 | CLI menu: Pin to... (agents pinned to a target) | `MainWindow.PinTo.cs` `PinMenuAsync`, `ChangePinAsync` | none | not built |
+| 62 | CLI menu: Pin to... (agents pinned to a target) | `MainWindow.PinTo.cs` `PinMenuAsync`, `ChangePinAsync` | none | deferred with the mesh (M.ORCH-T4873): pins live in the shared mesh database, and the mesh is on hold |
 | 63 | CLI menu: Share with remote viewers, Mask secrets, Pause broadcast, Share all my sessions | cs `AddBroadcastItems` | M.ORCH-T3601 | as Electron (M.ORCH-T4588) |
 | 64 | Login menu: Login, Log out, Lock or Unlock | cs `ShowLoginMenu` | M.ORCH-T3745, M.ORCH-T3773 | as Electron (M.ORCH-T4588) |
 | 65 | Login menu: Open Project..., Commit and push projects..., Refresh projects, Discover projects..., Commit + push all dirty projects... | cs `ShowLoginMenu`, `OpenProjectMenuItem`, `DiscoverProjectsAsync` | M.ORCH-T3742, M.ORCH-T3744 | as Electron (M.ORCH-T4588) |
@@ -170,16 +170,16 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 | 85 | Restore: reattach every CLI still in its own TermHost, reselect each person's last tab, restore all on start from a save state | cs `Loaded` handler, `HostTerminals`, `ListenForStatus` | M.ORCH-T3613; restore all at start in Core (M.ORCH-T4290), saved tabs reopen with `claude --resume` (M.ORCH-T4292); last-tab reselect not done (M.ORCH-T4302) | as Electron (M.ORCH-T4588) |
 | 86 | Term-session resync every 45s while the status stream is down | cs `TermResyncInterval` | M.ORCH-T3622 | as Electron (M.ORCH-T4588) |
 | 87 | Status stream handlers: status, figures, pushed state, agent state, ticket change, show worker | cs `OnStatus`, `OnFigures`, `OnPushedState`, `OnAgentState`, `OnTicketChange`, `OnShowWorker` | M.ORCH-T3622, M.ORCH-T3756 | as Electron (M.ORCH-T4588) |
-| 88 | Refresh timer: no 5-second refresh while hidden or minimized, catches up on show | cs `Retime`, `RefreshInterval`, `OnShownOrHidden` | none | not built |
+| 88 | Refresh timer: no 5-second refresh while hidden or minimized, catches up on show | cs `Retime`, `RefreshInterval`, `OnShownOrHidden` | none | not applicable (M.ORCH-T4874): UiHost pushes each slice as it changes, so the renderer runs no refresh timer to slow while hidden |
 | 89 | Focus stays on the shown CLI (window activate, tab pick, dialog close, toast, page click) | cs `PinTerminalFocus` | M.ORCH-T3601 | as Electron (M.ORCH-T4588) |
 | 90 | Sidebar sizes to content; terminal row sizing | cs `SizeSidebarToContent`, `SizeTerminalRow` | M.ORCH-T3597 | as Electron (M.ORCH-T4588) |
 | 91 | Phone layout on narrow windows and over Remote Desktop, fit to screen, display-settings change | `MainWindow.Compact.cs` | M.ORCH-T3597, M.ORCH-T3823 | as Electron (M.ORCH-T4588) |
 | 92 | Desktop pin and virtual desktops | `DesktopPinPolicy` use in the window | M.ORCH-T3615, M.ORCH-T3754 | OrchestratorWebShell native (M.ORCH-T4585), desktop pin |
 | 93 | Timelapse capture of the window | cs `CaptureRequested` | M.ORCH-T3755 | OrchestratorWebShell native (M.ORCH-T4585), timelapse |
-| 94 | UI stall detector armed by real input (`stalls`) | cs ctor | none | not built |
+| 94 | UI stall detector armed by real input (`stalls`) | cs ctor | none | not applicable (M.ORCH-T4874): a WPF dispatcher probe; the renderer's long tasks are measured by the stress harness (M.ORCH-T3762) |
 | 95 | Theme and font follow the Vault setting live | cs ctor `ThemeChoice.Follow` | M.ORCH-T3748, M.ORCH-T4283 | as Electron (M.ORCH-T4588) |
 | 96 | Presence (`StartPresence`), connected members chip | cs `Loaded` | M.ORCH-T3622 | as Electron (M.ORCH-T4588) |
-| 97 | Automation peer that hides the window's own children from UI Automation | cs `QuietWindowPeer` | none | not built |
+| 97 | Automation peer that hides the window's own children from UI Automation | cs `QuietWindowPeer` | none | not applicable (M.ORCH-T4874): a WPF UI Automation workaround for its HWND children; the renderer is one DOM |
 
 ## Totals for the Main window section
 
@@ -266,14 +266,14 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 58 | Reattach and resync to TermHost sessions at start; orphan watch | service | TVM (`ReattachAsync`, `ResyncAsync`, `WatchForOrphan`) | M.ORCH-T3692 | as Electron (M.ORCH-T4588) |
 | 59 | Session events and watcher events from TermHost | service | TVM (`OnTermSession`, `OnWatchers`) | M.ORCH-T3692 | as Electron (M.ORCH-T4588) |
 | 60 | Typing window and not-sent timers | timer | TVM (`typingTimer`, `notSentTimer`) | M.ORCH-T3602 | as Electron (M.ORCH-T4588) |
-| 61 | Presume-busy timer after input | timer | TVM (`presumeTimer`, `Presume`) | none | not built |
+| 61 | Presume-busy timer after input | timer | TVM (`presumeTimer`, `Presume`) | none | not applicable (M.ORCH-T4874): a chat's turn.start and turn.end say exactly when it works, and a terminal's badge comes from TermActivity |
 | 62 | Prune ended tabs after EndedTabMinutes | timer | TVM (`PruneEnded`) | M.ORCH-T4871 | not needed: the tabs feed drops an exited session at its next pass, so no ended tab lingers |
 | 63 | Publish timer for pane state at 300 ms | timer | TVM (`publishTimer`) | M.ORCH-T3720 | as Electron (M.ORCH-T4588) |
 | 64 | Agent status, remote activity and pushed state applied to a pane | logic | TVM (`ApplyAgentStatus`, `ApplyRemoteActivity`, `ApplyPushedState`) | M.ORCH-T3725, M.ORCH-T3727 | as Electron (M.ORCH-T4588) |
 | 65 | Rename, auto-name, recolour, order and login look | logic | TVM (`Rename`, `ConsiderAutoName`, `Recolor`, `SetOrder`, `ApplyLook`) | M.ORCH-T3725 | as Electron (M.ORCH-T4588) |
 | 66 | Park and unpark a pane | logic | TVM (`MarkParked`, `Unpark`) | M.ORCH-T4871 | a parked chat keeps its page; sending to it is the unpark |
-| 67 | Working sets per pane | logic | TVM (`ApplyWorkingSets`) | none | not built |
-| 68 | Broadcast state read and applied to panes | logic | TVM (`ReadBroadcast`, `SetBroadcast`) | none | not built |
+| 67 | Working sets per pane | logic | TVM (`ApplyWorkingSets`) | none | not applicable (M.ORCH-T4874): WPF trimmed its own panes' memory; chats are parked instead (M.ORCH-T4871) |
+| 68 | Broadcast state read and applied to panes | logic | TVM (`ReadBroadcast`, `SetBroadcast`) | none | built in Core: BroadcastPause and the `broadcast` slice, shown by BroadcastBanner (M.ORCH-T4874 checked) |
 | 69 | Prompt queue sync per session | logic | TVM (`SyncQueues`, `QueueOf`) | M.ORCH-T3605 | as Electron (M.ORCH-T4588) |
 | 70 | Input, selection, bracketed paste and host mode follow | logic | TVM (`WriteInput`, `ReadSelection`, `SetLocalBracketed`, `FollowHostMode`) | M.ORCH-T3601, M.ORCH-T3602 | as Electron (M.ORCH-T4588) |
 
@@ -285,7 +285,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | 72 | Virtual desktop access | service | `Services/VirtualDesktops.cs` (in Core at `Desktop/VirtualDesktops.cs`, M.ORCH-T4065) | M.ORCH-T3754 | OrchestratorWebShell native (M.ORCH-T4585) |
 | 73 | Timelapse frame capture on a timer, frames kept across restarts | timer | `Services/TimelapseCapture.cs` | M.ORCH-T3755 | OrchestratorWebShell native (M.ORCH-T4585) |
 | 74 | Timelapse GIF stitching | service | `Services/TimelapseGif.cs` | M.ORCH-T3755 | OrchestratorWebShell native (M.ORCH-T4585) |
-| 75 | Render fault logging with GPU memory and commit charge | service | `Services/RenderFaults.cs` | none | not built |
+| 75 | Render fault logging with GPU memory and commit charge | service | `Services/RenderFaults.cs` | none | not applicable (M.ORCH-T4874): WPF render thread faults; a renderer crash is reloaded and logged by Electron main (M.ORCH-T3717) |
 | 76 | Restart into session restore after the render thread fails | service | `Services/RenderRestart.cs` | M.ORCH-T3717 | as Electron (M.ORCH-T4588) |
 
 ### Totals for the view models and services section
@@ -299,15 +299,15 @@ Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with 
 | # | WPF item | Source | Electron ticket | WPF shell | Checked on SnowCrash | Checked on Omni |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Chart height: share of frame, floor, cap, phone-layout floor yields | `TerminalChartHeight.cs` | M.ORCH-T3730 | as Electron (M.ORCH-T4588) | | |
-| 2 | Clip native terminal HWND to its scroll view | `TerminalClip.cs` | none (xterm is DOM, no HWND; note on M.ORCH-T3729) | not built | | |
+| 2 | Clip native terminal HWND to its scroll view | `TerminalClip.cs` | none (xterm is DOM, no HWND; note on M.ORCH-T3729) | not applicable | | |
 | 3 | Ctrl+C copies selection else interrupts CLI; Ctrl+X cuts | `TerminalCopy.cs` | M.ORCH-T3729 | as Electron (M.ORCH-T4588) | | |
-| 4 | Go to tab: raise a Launcher host's Windows Terminal window and its tab (UIA) | `TerminalFocus.cs` | none | not built | | |
+| 4 | Go to tab: raise a Launcher host's Windows Terminal window and its tab (UIA) | `TerminalFocus.cs` | none | not applicable: no CLI runs in a Windows Terminal Launcher host under the new frontends; CLIs are chats (M.ORCH-T4853) | | |
 | 5 | Ctrl+V and Shift+Insert paste, CR newlines, bracketed paste, mode tracked | `TerminalPaste.cs`, `Term.Wpf/RelayInput.cs` | M.ORCH-T3729 | as Electron (M.ORCH-T4588) | | |
 | 6 | Multi-line paste confirm | `TerminalPaste.cs` | M.ORCH-T3729 | as Electron (M.ORCH-T4588) | | |
 | 7 | Navigation keys (arrows, Home, End, Page) reach the CLI, not the page scroller | `TerminalKeyboard.cs` | M.ORCH-T3729 | as Electron (M.ORCH-T4588) | | |
 | 8 | Esc and window key bindings stand aside while a terminal holds focus | `TerminalKeyboard.cs` (`GateBindings`, `HoldsFocus`) | M.ORCH-T3753 | as Electron (M.ORCH-T4588) | | |
 | 9 | Ctrl+Left/Right switch CLI tabs, Ctrl+J next waiting CLI, kept chords (Ctrl+Tab, F5) | `TerminalKeyboard.cs` | M.ORCH-T3753 | as Electron (M.ORCH-T4588) | | |
-| 10 | Win32 focus detection inside the renderer HWND | `TerminalKeyboard.cs` | none (DOM focus) | not built | | |
+| 10 | Win32 focus detection inside the renderer HWND | `TerminalKeyboard.cs` | none (DOM focus) | not applicable | | |
 | 11 | Mouse wheel scrolls the terminal under the cursor, no click first | `TerminalMouse.cs` | M.ORCH-T3729 | as Electron (M.ORCH-T4588) | | |
 | 12 | Terminal view swaps hosted relay for in-process fallback; disposes HWNDs | `TerminalView.cs`, `Term.Wpf/TerminalWindows.cs` | M.ORCH-T3731 | terminal over the term relay (M.ORCH-T4585) | | |
 | 13 | Login drag onto another login (Ctrl+drag) switches to it | `LoginDragDrop.cs` | M.ORCH-T3726 | as Electron (M.ORCH-T4588) | | |
@@ -331,7 +331,7 @@ Source paths are under `src/MindAttic.Orchestrator.Wpf/` unless they start with 
 | 31 | Commit project window | `CommitProjectWindow.cs` | M.ORCH-T3744, M.ORCH-T4222 | as Electron (M.ORCH-T4588) | | |
 | 32 | Commit and push projects window, Pick changed | `CommitProjectsWindow.cs` | M.ORCH-T3744 | as Electron (M.ORCH-T4588) | | |
 | 33 | Commit + push all window | `CommitAllWindow.cs` | M.ORCH-T3744 | as Electron (M.ORCH-T4588) | | |
-| 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 (not built at v1101) | not built | | |
+| 34 | Team Wall window: paged grid of read-only terminals, offline gateways, pause when minimized | `TeamWallWindow.cs` | M.ORCH-T3738 (not built at v1101) | built: panel/wall; tiles on screen only are watched (cmd.wall.watch), and a hidden wall watches nothing | | |
 | 35 | Team Wall tile: font fit, click to type or open larger | `TeamWallTile.cs` | M.ORCH-T3738 | as Electron (M.ORCH-T4588) | | |
 | 36 | Tray: hide on close, daemon state tooltip, Exit | `Tray.cs` | M.ORCH-T3751, M.ORCH-T4288 | tray menu and hide-to-tray (M.ORCH-T4531) | | |
 | 37 | Term.Wpf: headless screen model, text view, frame (libghostty) | `Term.Wpf/TermScreen.cs`, `ScreenFrame.cs`, `TerminalTextView.cs`, `ScreenTerminal.cs`, `IScreenSink.cs` | M.ORCH-T3729 | terminal over the term relay (M.ORCH-T4585) | | |
