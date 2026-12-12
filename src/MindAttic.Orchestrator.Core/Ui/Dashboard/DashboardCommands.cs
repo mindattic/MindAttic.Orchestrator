@@ -298,8 +298,19 @@ public sealed class DashboardCommands
         commands.Handle<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, _ =>
         {
             var installer = new MindAttic.Orchestrator.Setup.Installer();
-            installer.EnsureDaemon(installer.InstalledExe);
-            return true;
+            try
+            {
+                installer.EnsureDaemon(installer.InstalledExe);
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+            {
+                // WPF's tray balloon (parity row 81, M.ORCH-T4877), as a shared notice every frontend shows.
+                OrchestratorLog.For("Dashboard").Warning("Restart Daemon failed: {Error:l}", ex.Message);
+                model.Notices.Publish(Guid.NewGuid().ToString("N"),
+                    new Notices.ToastRow("Couldn't restart the daemon", ex.Message, "over", DateTime.UtcNow));
+                return false;
+            }
         });
         commands.Declare<OpenProjectCommand, bool>(OpenProjectCommand.Name, "Projects menu > Open Project…, a login's + Add (OpenProjectWindow)",
             p => [.. Email(p.Login), .. Blank(p.Kind, "provider"), .. p.Repo is null ? [] : Blank(p.Repo, "repo")]);

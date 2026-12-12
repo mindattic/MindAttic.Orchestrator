@@ -163,7 +163,7 @@ State of the keys checked by reading Electron's code against these rows (M.ORCH-
 | 78 | Tray icon: left or double click shows the window, tooltip says daemon running or down | `Tray.cs` | M.ORCH-T3613, M.ORCH-T4288 | tray menu and hide-to-tray (M.ORCH-T4531) |
 | 79 | Tray menu: Daemon status label, Open Dashboard, Restart Daemon, Exit | `Tray.cs` | M.ORCH-T3613, M.ORCH-T4288 | tray menu and hide-to-tray (M.ORCH-T4531) |
 | 80 | Minimize or close hides to the tray; Exit quits for real; an upgrade asks the dashboard to exit | `Tray.cs`, cs `OnClosing` | M.ORCH-T3613 | tray menu and hide-to-tray (M.ORCH-T4531) |
-| 81 | Daemon restart error balloon | `Tray.cs` | M.ORCH-T3613 | not built |
+| 81 | Daemon restart error balloon | `Tray.cs` | M.ORCH-T3613, M.ORCH-T4877 | built: a failed `cmd.daemon.restart` publishes a shared "Couldn't restart the daemon" notice with why, shown by every frontend |
 | 82 | Window title `v{X}` | cs `VersionedTitle` | M.ORCH-T3597, M.ORCH-T4299 (`MindAttic Orchestrator v{N} ({Platform})` in Electron, Tauri and MAUI) | title (M.ORCH-T4588, M.ORCH-T4611) |
 | 83 | Single instance; second start hands its arguments over (`--quickload-all`, capture, replica, show worker, start repo) | cs `QuickLoadAllRequestedAsync`, `CaptureRequested`, `ReplicaRequested`, `StartRepoAsync`, `ShowAsync` | M.ORCH-T3750 | second launch hands over only a route or `orchestrator://` link (M.ORCH-T4601); `--quickload-all`, capture and replica not built |
 | 84 | Taskbar flash on a toast; toast announced to screen readers | cs `OnToastAdded`, `FlashWindowEx`, `Announce` | M.ORCH-T3604 | as Electron (M.ORCH-T4588) |
