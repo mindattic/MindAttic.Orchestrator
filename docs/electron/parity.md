@@ -232,7 +232,7 @@ Most rules already live in Core's dashboard models (M.ORCH-T3679 to T3689, close
 | --- | --- | --- | --- | --- | --- |
 | 30 | The dashboard refresh pass (snapshot read off the UI thread, scoped per login, queued when one is running) and its apply in slices | timer | MVM (`RefreshPassAsync`, `ApplyAsync`), `UiSlices.cs` | M.ORCH-T3771, M.ORCH-T3772 | as Electron (M.ORCH-T4588) |
 | 31 | Pushed state and figures from the stream, live five-hour and weekly numbers | service | MVM.Stream, MVM.State | M.ORCH-T3720, M.ORCH-T3900 | as Electron (M.ORCH-T4588) |
-| 32 | Live-dialed intervals read from the Vault setting at each refresh | logic | `DashboardTimings.cs` | none | not built |
+| 32 | Live-dialed intervals read from the Vault setting at each refresh | logic | `DashboardTimings.cs` | M.ORCH-T4874 | built in Core: LoginCardsFeed reads DashboardPollSeconds from the settings at every pass; a hidden window costs nothing since UiHost pushes |
 | 33 | Mesh dashboard read every MeshDashboardReadSeconds (logins, members, stats, resources, accounts) | timer | MVM.Mesh (`meshTimer`, `MeshTick`) | M.ORCH-T3756 | as Electron (M.ORCH-T4588) |
 | 34 | Mesh UI replica follow: shared colours, tab order, expand state, hints, lost-edit and not-applied toasts | service | MVM.Mesh, MVM.TaskColors, MVM.Terminals, MVM.Expansion | M.ORCH-T3623, M.ORCH-T3756 | as Electron (M.ORCH-T4588) |
 | 35 | Presence mark published every 5 s and read for the sidebar | timer | MVM.Presence (`presenceTimer`), MVM.PresenceSidebar | M.ORCH-T3873 | as Electron (M.ORCH-T4588) |
