@@ -308,6 +308,14 @@ export default defineContract({
       t.nullable(t.string()),
       "A terminal page's Open as chat: an idle Claude CLI's terminal closes and its session reopens as a chat; the chat's id, else null.",
     ),
+    'cmd.cli.pids': command(
+      t.object({ tabId: t.string() }),
+      t.object({
+        pid: t.nullable(t.integer().describe("The CLI's Claude process id, the one other CLIs address it by; null when unknown.")),
+        hostPid: t.nullable(t.integer().describe("Its TermHost's process id; null for a chat or another machine's tab.")),
+      }).named('CliPidsResult'),
+      "A CLI tab's Copy PID and Copy host PID: the tab's process ids, each null when it isn't known.",
+    ),
     'cmd.tab.move': command(
       t.object({
         tabId: t.string(),

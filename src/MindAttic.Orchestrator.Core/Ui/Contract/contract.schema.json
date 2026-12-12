@@ -1459,6 +1459,53 @@
         ]
       }
     },
+    "cmd.cli.pids": {
+      "description": "A CLI tab's Copy PID and Copy host PID: the tab's process ids, each null when it isn't known.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "pid": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "The CLI's Claude process id, the one other CLIs address it by; null when unknown."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hostPid": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Its TermHost's process id; null for a chat or another machine's tab."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pid",
+          "hostPid"
+        ],
+        "additionalProperties": false
+      }
+    },
     "cmd.tab.move": {
       "description": "A CLI tab Move to, or a drop on a login; on another machine the CLI starts fresh there, then its tab here closes.",
       "params": {

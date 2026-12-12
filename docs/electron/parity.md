@@ -113,7 +113,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 57 | Settings > Model submenu per provider, written to the Launcher command | `MainWindow.MainMenu.cs` `ModelMenu`, `ModelItem` | M.ORCH-T4284 | as Electron (M.ORCH-T4588) |
 | 58 | Shells > Command Prompt (Admin), PowerShell (Admin) | `MainWindow.MainMenu.cs`, cs `OpenAdminShell` | M.ORCH-T3612 | OrchestratorWebShell native (M.ORCH-T4585), admin shell |
 | 59 | CLI tab and tree-row menu: Rename..., Undock, Dock sessions, Move to login (and "no other signed-in login") | cs `ShowTerminalMenuAsync`, `AddDockItems`, `OnTerminalTabContextMenu` | M.ORCH-T3597 (not built at v1101 beyond Change Color, row 61) | not built |
-| 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | none | not built |
+| 60 | CLI menu: Copy PID, Copy host PID | cs `AddCopyPidItems`, `CopyPid` | M.ORCH-T4869 | the tab menu, through `cmd.cli.pids`; every frontend shares the renderer |
 | 61 | CLI menu: Change Color | `MainWindow.ChangeColor.cs` `PaneColorMenu`, `ColorMenu` | M.ORCH-T3748, M.ORCH-T4283 | as Electron (M.ORCH-T4588) |
 | 62 | CLI menu: Pin to... (agents pinned to a target) | `MainWindow.PinTo.cs` `PinMenuAsync`, `ChangePinAsync` | none | not built |
 | 63 | CLI menu: Share with remote viewers, Mask secrets, Pause broadcast, Share all my sessions | cs `AddBroadcastItems` | M.ORCH-T3601 | as Electron (M.ORCH-T4588) |

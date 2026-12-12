@@ -37,6 +37,7 @@ export function LoginTabs({
 }) {
   const close = host.useHostCall("cmd.tab.close");
   const setColour = host.useHostCall("cmd.tab.setColour");
+  const pids = host.useHostCall("cmd.cli.pids");
   const moving = useMovingTabs();
   const runDrop = useRunDrop();
 
@@ -68,6 +69,19 @@ export function LoginTabs({
     if (done === undefined) failed(`Couldn't change ${tab.title}'s colour.`);
   };
 
+  /** Copy PID and Copy host PID (WPF AddCopyPidItems, M.ORCH-T4869): asked when picked, since the menu opens synchronously. */
+  const copyPid = async (tab: TabEntry, which: "pid" | "hostPid") => {
+    const known = await pids.call({ tabId: tab.id });
+    const pid = known?.[which];
+    const name = which === "pid" ? "PID" : "host PID";
+    if (pid === null || pid === undefined) {
+      failed(`${tab.title}'s ${name} isn't known yet: it shows up once its first turn starts.`);
+      return;
+    }
+    await navigator.clipboard.writeText(String(pid));
+    toast({ kind: "success", message: `Copied ${tab.title}'s ${name} ${String(pid)}.` });
+  };
+
   const tabMenu: ContextMenuProps["items"] = (event) => {
     const tab = tabUnder(event.target);
     if (!tab) return [];
@@ -84,6 +98,22 @@ export function LoginTabs({
           onSelect: () => void recolour(tab, choice.colour),
         })),
       },
+      ...(tab.node === null && tab.kind === "terminal"
+        ? [
+            {
+              id: "tab.copyPid",
+              label: "Copy PID",
+              toolTip: "This CLI's process id, the one other CLIs address it by (MINDATTIC_CLI_PID): click to copy it",
+              onSelect: () => void copyPid(tab, "pid"),
+            },
+            {
+              id: "tab.copyHostPid",
+              label: "Copy host PID",
+              toolTip: "The process id of the TermHost that hosts this CLI: click to copy it",
+              onSelect: () => void copyPid(tab, "hostPid"),
+            },
+          ]
+        : []),
     ];
   };
 

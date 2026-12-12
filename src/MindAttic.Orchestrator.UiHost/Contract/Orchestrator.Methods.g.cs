@@ -215,6 +215,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdCliToChat)]
     Task<string?> CmdCliToChatAsync(CmdCliToChatParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>A CLI tab's Copy PID and Copy host PID: the tab's process ids, each null when it isn't known.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCliPids)]
+    Task<CliPidsResult> CmdCliPidsAsync(CmdCliPidsParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A CLI tab Move to, or a drop on a login; on another machine the CLI starts fresh there, then its tab here closes.</summary>
     [HostMethod(OrchestratorMethodNames.CmdTabMove)]
     Task<bool> CmdTabMoveAsync(CmdTabMoveParams parameters, CancellationToken cancellationToken);
