@@ -21,6 +21,48 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     private MeshPresence.Publisher? publisher;
     private Task write = Task.CompletedTask;
 
+    /// <summary>One window's last report (M.ORCH-T4851): each of the machine's windows selects on its own, and the row names them all.</summary>
+    private sealed record WindowReport(string? Shown, IReadOnlyList<string> Open, DateTime LastInputUtc, DateTime At);
+
+    private readonly Dictionary<string, WindowReport> windows = new(StringComparer.Ordinal);
+
+    /// <summary>Publishes window <paramref name="window"/>'s report with every other window of this machine that reported within the
+    /// expiry and isn't idle: the row names each CLI one of them shows, so four frontends on one machine each keep their own
+    /// selection and all four are marked on the other nodes (M.ORCH-T4851). A window that closed stops reporting and drops out.</summary>
+    public void PublishWindow(string window, string? shown, IReadOnlyList<string> open, DateTime lastInputUtc, DateTime now)
+    {
+        try
+        {
+            if (read is not { Config: { } config, Settings: var settings }) return;
+            var target = publisher ??= new(ui.Replica, config.Machine);
+            var expiry = TimeSpan.FromSeconds(Math.Max(1, settings.PresenceExpirySeconds));
+            List<WindowReport> live;
+            lock (windows)
+            {
+                windows[window] = new(shown, open, lastInputUtc, now);
+                foreach (var gone in windows.Where(w => now - w.Value.At >= expiry).Select(w => w.Key).ToList()) windows.Remove(gone);
+                live = [.. windows.Values.Where(w => !MeshPresence.Idle(w.LastInputUtc, now, settings.PresenceIdleMinutes))];
+            }
+            var latest = live.OrderByDescending(w => w.LastInputUtc).FirstOrDefault();
+            write = write.ContinueWith(_ =>
+            {
+                try
+                {
+                    if (target.Publish(latest?.Shown ?? live.Select(w => w.Shown).FirstOrDefault(s => s is not null), live.SelectMany(w => w.Open),
+                            live.Count == 0, now, settings.PresenceExpirySeconds, live.Select(w => w.Shown).OfType<string>())) ui.Tick();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
+                }
+            }, TaskScheduler.Default);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
+        }
+    }
+
     /// <summary>The presence slice as <see cref="Snapshot(PresenceMesh?, DateTime, Func{string, string})"/> last worked it out.</summary>
     public UiSliceValue<PresenceSlice> Source { get; } = new(Contract.OrchestratorStatePaths.Presence, PresenceSlice.Empty);
 
@@ -113,7 +155,8 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
         {
             presence.Reported?.Invoke(p.Shown);
             await presence.ReadAsync().WaitAsync(ct);
-            presence.Publish(p.Shown, p.Open, p.LastInputAt.ToUniversalTime(), DateTime.UtcNow);
+            if (string.IsNullOrWhiteSpace(p.Window)) presence.Publish(p.Shown, p.Open, p.LastInputAt.ToUniversalTime(), DateTime.UtcNow);
+            else presence.PublishWindow(p.Window, p.Shown, p.Open, p.LastInputAt.ToUniversalTime(), DateTime.UtcNow);
             return true;
         });
     }
@@ -139,7 +182,7 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
 
 /// <summary><c>cmd.presence.report</c>: tab <see cref="Shown"/> on screen (null for none), every tab in <see cref="Open"/> open, and
 /// the person's last input at <see cref="LastInputAt"/> (M.ORCH-T4057).</summary>
-public sealed record ReportPresenceCommand(string? Shown, IReadOnlyList<string> Open, DateTime LastInputAt)
+public sealed record ReportPresenceCommand(string? Shown, IReadOnlyList<string> Open, DateTime LastInputAt, string? Window = null)
 {
     public const string Name = "cmd.presence.report";
 }

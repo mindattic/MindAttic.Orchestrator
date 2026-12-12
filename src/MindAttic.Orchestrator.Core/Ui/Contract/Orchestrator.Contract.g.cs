@@ -402,7 +402,8 @@ public sealed record CmdAllocateSetParams(
 public sealed record CmdPresenceReportParams(
     [property: JsonPropertyName("open")] IReadOnlyList<string> Open,
     [property: JsonPropertyName("lastInputAt")] string LastInputAt,
-    [property: JsonPropertyName("shown"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Shown = null);
+    [property: JsonPropertyName("shown"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Shown = null,
+    [property: JsonPropertyName("window"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Window = null);
 
 /// <summary>setting: to Desktop 1 only while Default to Desktop 1 is on; desktop1: to Desktop 1 regardless.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DesktopPinMode>))]

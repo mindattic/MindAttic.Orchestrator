@@ -14,15 +14,23 @@ public static class MeshPresence
 {
     /// <summary>One node's published view: the CLI it has on screen (a hosted session id, null when none), the ones it has open,
     /// and when it wrote this (UTC).</summary>
-    public sealed record Entry(string Machine, string? Focused, IReadOnlyList<string> Open, DateTime At);
+    public sealed record Entry(string Machine, string? Focused, IReadOnlyList<string> Open, DateTime At)
+    {
+        /// <summary>Every CLI one of the machine's windows has on screen (M.ORCH-T4851: each window selects on its own); a row
+        /// written before that names only <see cref="Focused"/>.</summary>
+        public IReadOnlyList<string> Shown { get; init; } = Focused is null ? [] : [Focused];
+    }
 
-    private sealed record Wire(string? Focused, string[] Open, DateTime At);
+    private sealed record Wire(string? Focused, string[] Open, DateTime At, string[]? Shown = null);
 
     private static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
 
     /// <summary>The row's JSON value for <paramref name="focused"/> and <paramref name="open"/> written at <paramref name="at"/>.</summary>
-    public static string Value(string? focused, IEnumerable<string> open, DateTime at) =>
-        JsonSerializer.Serialize(new Wire(focused, [.. open.Distinct(StringComparer.Ordinal)], at.ToUniversalTime()), json);
+    public static string Value(string? focused, IEnumerable<string> open, DateTime at, IEnumerable<string>? shown = null)
+    {
+        string[]? all = shown is null ? null : [.. shown.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        return JsonSerializer.Serialize(new Wire(focused, [.. open.Distinct(StringComparer.Ordinal)], at.ToUniversalTime(), all is { Length: > 0 } ? all : null), json);
+    }
 
     /// <summary><paramref name="machine"/>'s entry from its row's value; null for none, a tombstone or one that doesn't parse.</summary>
     public static Entry? Parse(string machine, string? value)
@@ -30,8 +38,9 @@ public static class MeshPresence
         if (string.IsNullOrWhiteSpace(value)) return null;
         try
         {
-            return JsonSerializer.Deserialize<Wire>(value, json) is { } w
-                ? new(machine, string.IsNullOrEmpty(w.Focused) ? null : w.Focused, w.Open ?? [], DateTime.SpecifyKind(w.At, DateTimeKind.Utc)) : null;
+            if (JsonSerializer.Deserialize<Wire>(value, json) is not { } w) return null;
+            var entry = new Entry(machine, string.IsNullOrEmpty(w.Focused) ? null : w.Focused, w.Open ?? [], DateTime.SpecifyKind(w.At, DateTimeKind.Utc));
+            return w.Shown is { Length: > 0 } shown ? entry with { Shown = shown } : entry;
         }
         catch (JsonException) { return null; }
     }
@@ -54,8 +63,8 @@ public static class MeshPresence
 
     /// <summary>The machines that have each CLI on screen, by session id, in machine order.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Viewers(IEnumerable<Entry> entries) =>
-        entries.Where(e => e.Focused is not null).GroupBy(e => e.Focused!, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(e => e.Machine).Order(StringComparer.OrdinalIgnoreCase)], StringComparer.Ordinal);
+        entries.SelectMany(e => e.Shown.Distinct(StringComparer.Ordinal).Select(s => (Session: s, e.Machine))).GroupBy(p => p.Session, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(p => p.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)], StringComparer.Ordinal);
 
     /// <summary>Whether input last came at <paramref name="lastInput"/> more than <paramref name="idleMinutes"/> before <paramref name="now"/>.</summary>
     public static bool Idle(DateTime lastInput, DateTime now, int idleMinutes) => now - lastInput >= TimeSpan.FromMinutes(Math.Max(1, idleMinutes));
@@ -69,6 +78,7 @@ public static class MeshPresence
         private readonly Lock gate = new();
         private string? focused;
         private string[] open = [];
+        private string[] shownAll = [];
         private DateTime at = DateTime.MinValue;
 
         /// <summary>The key it writes.</summary>
@@ -76,17 +86,18 @@ public static class MeshPresence
 
         /// <summary>Publishes <paramref name="shown"/> on screen and <paramref name="opened"/> open as of <paramref name="now"/>, or
         /// clears when <paramref name="idle"/> or showing nothing; true when it wrote.</summary>
-        public bool Publish(string? shown, IEnumerable<string> opened, bool idle, DateTime now, int expirySeconds)
+        public bool Publish(string? shown, IEnumerable<string> opened, bool idle, DateTime now, int expirySeconds, IEnumerable<string>? everyShown = null)
         {
             string[] list = [.. opened.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-            if (idle || (shown is null && list.Length == 0)) return Clear();
+            string[] all = [.. (everyShown ?? (shown is null ? [] : [shown])).Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+            if (idle || (shown is null && list.Length == 0 && all.Length == 0)) return Clear();
             lock (gate)
             {
                 var renewEvery = TimeSpan.FromSeconds(Math.Max(1, expirySeconds) / 3.0);
-                if (replica.Value(Key) is not null && shown == focused && list.SequenceEqual(open) && now - at < renewEvery) return false;
-                (focused, open, at) = (shown, list, now);
+                if (replica.Value(Key) is not null && shown == focused && list.SequenceEqual(open) && all.SequenceEqual(shownAll) && now - at < renewEvery) return false;
+                (focused, open, shownAll, at) = (shown, list, all, now);
             }
-            replica.Edit(Key, Value(shown, list, now));
+            replica.Edit(Key, Value(shown, list, now, all));
             return true;
         }
 
@@ -95,7 +106,7 @@ public static class MeshPresence
         {
             lock (gate)
             {
-                (focused, open, at) = (null, [], DateTime.MinValue);
+                (focused, open, shownAll, at) = (null, [], [], DateTime.MinValue);
                 if (replica.Value(Key) is null) return false;
             }
             replica.Edit(Key, null);

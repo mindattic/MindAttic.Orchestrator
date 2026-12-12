@@ -435,6 +435,7 @@ export default defineContract({
         shown: t.optional(t.string().describe("The CLI tab or chat on screen (a chat by its chatId); none when neither is shown.")),
         open: t.array(t.string()).describe('Every CLI tab and chat this window has open, a chat by its chatId.'),
         lastInputAt: t.string().describe("When the person last typed or clicked in the window (ISO 8601 UTC)."),
+        window: t.optional(t.string().describe("This window's own id for its life, so each of a machine's windows (Electron, Tauri, MAUI, the WPF shell) counts on its own (M.ORCH-T4851).")),
       }),
       done,
       "What this window shows, for the other nodes' presence marks: published, or cleared once it's idle past PresenceIdleMinutes.",

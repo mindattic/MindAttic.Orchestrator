@@ -1998,6 +1998,10 @@
           "lastInputAt": {
             "type": "string",
             "description": "When the person last typed or clicked in the window (ISO 8601 UTC)."
+          },
+          "window": {
+            "type": "string",
+            "description": "This window's own id for its life, so each of a machine's windows (Electron, Tauri, MAUI, the WPF shell) counts on its own (M.ORCH-T4851)."
           }
         },
         "required": [
