@@ -75,7 +75,9 @@
     "leakMbPerHour": 20,
     "echoMs": 50,
     "stallMs": 250,
-    "frameMs": 50
+    "frameMs": 50,
+    // The report's tie margin: frontends this many percent apart or less on a ranking key are tied on it.
+    "tieMarginPercent": 10
   },
 
   // Results go in <resultsRoot>\results\<utc>\<frontend>\. Empty: the workspace temp root (%MINDATTIC_TEMP%Temp, else

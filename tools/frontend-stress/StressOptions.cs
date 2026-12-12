@@ -41,6 +41,8 @@ public sealed class ThresholdOptions
     public double StallMs { get; set; } = 250;
     /// <summary>A frame gap or long task over this many milliseconds is counted.</summary>
     public double FrameMs { get; set; } = 50;
+    /// <summary>Two frontends whose numbers on a ranking key are this many percent apart or less are tied on it (M.ORCH-T4275).</summary>
+    public double TieMarginPercent { get; set; } = 10;
 }
 
 /// <summary>Every count and threshold of the harness (M.ORCH-T4180): the defaults here, then stress.settings.json, then the
@@ -165,6 +167,7 @@ public sealed class StressOptions
         ("--leak-mb-per-hour <n>", "memory growth that fails a run"),
         ("--echo-ms <n>", "input-to-echo p95 that fails a run"),
         ("--stall-ms <n>", "time without an answer that counts as a stall"),
+        ("--tie-margin-percent <n>", "the report's tie margin on a ranking key"),
         ("--frame-ms <n>", "frame gap or long task that is counted"),
         ("--tab-switch-seconds <n>", "seconds between the probe's tab switches"),
         ("--echo-count <n>", "markers each echo probe types and times"),
@@ -259,6 +262,7 @@ public sealed class StressOptions
                 case "--leak-mb-per-hour": ok = Number(value, out var leak); if (ok) Thresholds.LeakMbPerHour = leak; break;
                 case "--echo-ms": ok = Number(value, out var echo); if (ok) Thresholds.EchoMs = echo; break;
                 case "--stall-ms": ok = Number(value, out var stall); if (ok) Thresholds.StallMs = stall; break;
+                case "--tie-margin-percent": ok = Number(value, out var tie); if (ok) Thresholds.TieMarginPercent = tie; break;
                 case "--frame-ms": ok = Number(value, out var frame); if (ok) Thresholds.FrameMs = frame; break;
                 case "--tab-switch-seconds": ok = Number(value, out var tabSwitch); if (ok) TabSwitchSeconds = tabSwitch; break;
                 case "--echo-count": ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var echoCount); if (ok) EchoCount = echoCount; break;

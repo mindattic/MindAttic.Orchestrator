@@ -129,8 +129,9 @@ later key breaks a tie on an earlier one only when the earlier numbers are insid
   - a platform another cannot reach. Today the one named case is that MAUI has no Linux desktop target
     ([maui.md](maui.md)), so a Linux node needs Electron or Tauri whatever the ranking says;
   - a tie: two frontends inside the stated margin on every ranking key.
-- The tie margin is a proposal: no setting for it exists in `stress.settings.json` or `StressOptions.cs` today. It is
-  to be added as a setting with the report generator (M.ORCH-T4275); until then the report cannot name a tie.
+- The tie margin is the setting `thresholds.tieMarginPercent` (`--tie-margin-percent`), added with the report generator
+  (M.ORCH-T4275): `frontend-stress report [run folder] [measure folder]` writes report.md beside run.json with these tables
+  and this rule's outcome.
 - "Crash" has no setting; any exit of the frontend process that the harness did not cause counts.
 
 **Step 4: the report prints the outcome and the reason**, naming the metric and the setting that decided each frontend
