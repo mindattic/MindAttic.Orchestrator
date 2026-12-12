@@ -1422,6 +1422,18 @@
         "type": "boolean"
       }
     },
+    "cmd.cli.allToChat": {
+      "description": "Dashboard > Open every CLI as a chat: every idle local Claude terminal CLI turns into a chat on its session; says how many did and why the rest didn't.",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "string"
+      }
+    },
     "cmd.cli.toChat": {
       "description": "A terminal page's Open as chat: an idle Claude CLI's terminal closes and its session reopens as a chat; the chat's id, else null.",
       "params": {

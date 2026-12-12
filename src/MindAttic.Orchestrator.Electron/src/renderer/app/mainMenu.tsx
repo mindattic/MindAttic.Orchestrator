@@ -46,6 +46,7 @@ interface MenuCalls {
   readonly ticketsApp: () => Promise<boolean>;
   readonly restartDaemon: () => Promise<boolean>;
   readonly quickSaveAll: () => Promise<boolean>;
+  readonly allToChat: () => Promise<string | undefined>;
   readonly quickLoadAll: () => Promise<boolean>;
   readonly vault: () => Promise<boolean>;
   readonly pick: (pick: ProviderPick) => Promise<boolean>;
@@ -70,6 +71,14 @@ export const openTicketsApp = (): Promise<boolean> => calls?.ticketsApp() ?? Pro
 
 /** Shells > Restart Daemon, and the tray's: cmd.daemon.restart, which Core carries out (starts the daemon when none runs). */
 export const restartDaemon = (): Promise<boolean> => calls?.restartDaemon() ?? Promise.resolve(notConnected());
+
+/** Dashboard > Open every CLI as a chat: cmd.cli.allToChat (M.ORCH-T4865), its answer shown in a toast. */
+export const allToChat = async (): Promise<boolean> => {
+  if (!calls) return notConnected();
+  const said = await calls.allToChat();
+  toast({ kind: said === undefined ? "warning" : "info", title: "Open every CLI as a chat", message: said ?? "UiHost didn't answer; the log says why." });
+  return said !== undefined;
+};
 
 /** Dashboard > Quick Save All: cmd.sessions.quickSaveAll, which Core runs and reports in a toast; false when one is running. */
 export const quickSaveAll = (): Promise<boolean> => calls?.quickSaveAll() ?? Promise.resolve(notConnected());
@@ -159,6 +168,7 @@ export function MainMenuHost() {
   const ticketsApp = host.useHostCall("cmd.tickets.app");
   const daemon = host.useHostCall("cmd.daemon.restart");
   const saveAll = host.useHostCall("cmd.sessions.quickSaveAll");
+  const toChats = host.useHostCall("cmd.cli.allToChat");
   const loadAll = host.useHostCall("cmd.sessions.quickLoadAll");
   const vault = host.useHostCall("cmd.settings.openVault");
   const { call: listProviders } = host.useHostCall("cmd.providers.list");
@@ -196,6 +206,7 @@ export function MainMenuHost() {
       ticketsApp: () => ticketsApp.call({}).then(carryOut),
       restartDaemon: () => daemon.call({}).then((ok) => ok === true),
       quickSaveAll: () => saveAll.call({}).then((ok) => ok === true),
+      allToChat: () => toChats.call({}).then((said) => (typeof said === "string" ? said : undefined)),
       quickLoadAll: () => loadAll.call({}).then((ok) => ok === true),
       vault: () => vault.call({}).then((ok) => ok === true),
       pick: (pick) =>
@@ -212,6 +223,6 @@ export function MainMenuHost() {
     return () => {
       if (calls === own) calls = undefined;
     };
-  }, [roadmap, ticketsApp, daemon, saveAll, loadAll, vault, setDefault, setModel, loadProviders, projectSettings, newCli, projects]);
+  }, [roadmap, ticketsApp, daemon, saveAll, toChats, loadAll, vault, setDefault, setModel, loadProviders, projectSettings, newCli, projects]);
   return null;
 }

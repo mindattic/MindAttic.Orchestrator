@@ -207,6 +207,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTabRestart)]
     Task<bool> CmdTabRestartAsync(CmdTabRestartParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Dashboard &gt; Open every CLI as a chat: every idle local Claude terminal CLI turns into a chat on its session; says how many did and why the rest didn't.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCliAllToChat)]
+    Task<string> CmdCliAllToChatAsync(CmdCliAllToChatParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A terminal page's Open as chat: an idle Claude CLI's terminal closes and its session reopens as a chat; the chat's id, else null.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCliToChat)]
     Task<string?> CmdCliToChatAsync(CmdCliToChatParams parameters, CancellationToken cancellationToken);

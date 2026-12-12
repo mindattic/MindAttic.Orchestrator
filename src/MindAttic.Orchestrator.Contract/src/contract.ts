@@ -298,6 +298,11 @@ export default defineContract({
       done,
       'A terminal page Restart session: its CLI restarts on the same login and resumes the same session; true when asked.',
     ),
+    'cmd.cli.allToChat': command(
+      none(),
+      t.string(),
+      "Dashboard > Open every CLI as a chat: every idle local Claude terminal CLI turns into a chat on its session; says how many did and why the rest didn't.",
+    ),
     'cmd.cli.toChat': command(
       t.object({ tabId: t.string() }),
       t.nullable(t.string()),

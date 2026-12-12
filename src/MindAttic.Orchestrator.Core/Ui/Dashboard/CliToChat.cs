@@ -12,6 +12,12 @@ public sealed record CliToChatCommand(string TabId)
     public const string Name = "cmd.cli.toChat";
 }
 
+/// <summary>Turns every idle local Claude terminal CLI into a chat (M.ORCH-T4865); answers what it did.</summary>
+public sealed record CliAllToChatCommand
+{
+    public const string Name = "cmd.cli.allToChat";
+}
+
 /// <summary>
 /// A terminal CLI out of xterm (M.ORCH-T4857): an idle Claude CLI in a TermHost on this machine is closed and its Claude session
 /// reopened in ChatHost on the same login and folder (<c>chat.create</c>'s resume, M.ORCH-T4855), whose page shows its earlier
@@ -20,8 +26,30 @@ public sealed record CliToChatCommand(string TabId)
 /// </summary>
 public static class CliToChat
 {
-    internal static void Add(DashboardCommands commands, DashboardModel model) =>
+    internal static void Add(DashboardCommands commands, DashboardModel model)
+    {
         commands.Handle<CliToChatCommand, string?>(CliToChatCommand.Name, (p, ct) => ConvertAsync(model, p.TabId, ct));
+        commands.Handle<CliAllToChatCommand, string>(CliAllToChatCommand.Name, (_, ct) => ConvertAllAsync(model, ct));
+    }
+
+    /// <summary>Every local terminal CLI, one at a time, as <see cref="ConvertAsync"/> turns one: what turned, and how many stayed busy
+    /// or couldn't (another provider, no live CLI found; the log says which).</summary>
+    public static async Task<string> ConvertAllAsync(DashboardModel model, CancellationToken ct)
+    {
+        var terminals = model.Tabs.Slice().Logins.SelectMany(l => l.Tabs).Where(t => t.Node is null && t.Kind == TabKind.Terminal).ToList();
+        int turned = 0, busy = 0, stayed = 0;
+        foreach (var tab in terminals)
+        {
+            if (tab.Status != TabState.Idle) { busy++; continue; }
+            if (await ConvertAsync(model, tab.Id, ct).ConfigureAwait(false) is not null) turned++;
+            else stayed++;
+        }
+        var said = terminals.Count == 0 ? "No terminal CLIs are open here." : $"{turned} of {terminals.Count} terminal CLI(s) are chats now."
+            + (busy > 0 ? $" {busy} were working or asking: run it again once they're idle." : "")
+            + (stayed > 0 ? $" {stayed} stayed terminals (another provider, or no live Claude CLI found; the log says which)." : "");
+        OrchestratorLog.For("Dashboard").Information("Open every CLI as a chat: {Said:l}", said);
+        return said;
+    }
 
     /// <summary>The chat id tab <paramref name="tabId"/> became; null, with why logged, for no such tab, another machine's, a chat
     /// already, one working or asking, no live Claude CLI found for it, or a close or open that failed.</summary>

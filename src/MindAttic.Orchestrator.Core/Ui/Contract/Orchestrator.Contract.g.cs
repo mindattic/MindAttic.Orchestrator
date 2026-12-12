@@ -285,6 +285,8 @@ public sealed record CmdTabRenameParams(
 public sealed record CmdTabRestartParams(
     [property: JsonPropertyName("tabId")] string TabId);
 
+public sealed record CmdCliAllToChatParams();
+
 public sealed record CmdCliToChatParams(
     [property: JsonPropertyName("tabId")] string TabId);
 
@@ -1670,6 +1672,7 @@ public static class OrchestratorMethodNames
     public const string CmdTabClose = "cmd.tab.close";
     public const string CmdTabRename = "cmd.tab.rename";
     public const string CmdTabRestart = "cmd.tab.restart";
+    public const string CmdCliAllToChat = "cmd.cli.allToChat";
     public const string CmdCliToChat = "cmd.cli.toChat";
     public const string CmdTabMove = "cmd.tab.move";
     public const string CmdTabsReorder = "cmd.tabs.reorder";

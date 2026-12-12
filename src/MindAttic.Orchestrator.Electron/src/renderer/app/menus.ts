@@ -25,6 +25,7 @@ import {
   openProjectSettings,
   openTicketsApp,
   openVault,
+  allToChat,
   quickLoadAll,
   quickSaveAll,
   restartDaemon,
@@ -147,6 +148,12 @@ export const commands: readonly CommandContribution[] = [
     run: toggleBroadcast,
   },
   {
+    id: "orchestrator.cli.allToChat",
+    title: "Open every CLI as a chat",
+    category: "Dashboard",
+    run: () => void allToChat(),
+  },
+  {
     id: "orchestrator.sessions.quickSaveAll",
     title: "Quick Save All",
     category: "Dashboard",
@@ -259,6 +266,7 @@ export const menus: readonly MenuContribution[] = [
     { id: "orchestrator.sessions.quickSaveAll", label: "Quick Save All" },
     { id: "orchestrator.sessions.quicksaveShown", label: "Quicksave shown CLI" },
     { id: "orchestrator.sessions.quickLoadAll", label: "Quick Load All" },
+    { id: "orchestrator.cli.allToChat", label: "Open every CLI as a chat" },
     separator,
     { id: "shell.about", label: "About" },
   ]),

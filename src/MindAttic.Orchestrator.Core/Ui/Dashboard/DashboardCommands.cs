@@ -278,6 +278,7 @@ public sealed class DashboardCommands
         commands.Declare<RenameTabCommand, bool>(RenameTabCommand.Name, "a CLI tab's Rename… (the Rename tab modal)",
             p => [.. Blank(p.TabId, "tab"), .. Blank(p.Title, "name")]);
         commands.Declare<RestartTabCommand, bool>(RestartTabCommand.Name, "a terminal page's Restart session (orchestrator restart)", p => Blank(p.TabId, "tab"));
+        commands.Declare<CliAllToChatCommand, string>(CliAllToChatCommand.Name, "Dashboard > Open every CLI as a chat (M.ORCH-T4865)", _ => []);
         commands.Declare<CliToChatCommand, string?>(CliToChatCommand.Name, "a terminal page's Open as chat (M.ORCH-T4857)", p => Blank(p.TabId, "tab"));
         commands.Declare<ReorderTabCommand, bool>(ReorderTabCommand.Name, "dragging a CLI tab along its strip (MaTabControl.AllowReorder)",
             p => [.. Blank(p.TabId, "tab"), .. p.Before is null ? [] : Blank(p.Before, "tab before"), .. p.After is null ? [] : Blank(p.After, "tab after")]);
