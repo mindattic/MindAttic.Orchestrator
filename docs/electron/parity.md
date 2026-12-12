@@ -86,7 +86,7 @@ in full. Electron ticket names are all `M.ORCH-T`; `none` means no ticket yet an
 | 35 | `PlansModal` and Roadmap | xaml `PlansModal`, Dashboard menu Plans and Roadmap | M.ORCH-T3606 | as Electron (M.ORCH-T4588) |
 | 36 | `NotificationsModal` | xaml `NotificationsModal` | M.ORCH-T3604 | as Electron (M.ORCH-T4588) |
 | 37 | About message box (version, Debug or Release) | `MainWindow.MainMenu.cs` `ShowAbout`, `AboutText`, `VersionedTitle` | M.ORCH-T3612 | OrchestratorWebShell native (M.ORCH-T4585), `app_build` |
-| 38 | Quick Save All and Quick Load All confirm and elapsed-time report | cs `RunQuickAllAsync` | none for the confirm and elapsed-time report; Quick Load All is in Core and toasts what it did (M.ORCH-T4112), which Electron's menu item calls (M.ORCH-T4300) | not built |
+| 38 | Quick Save All and Quick Load All confirm and elapsed-time report | cs `RunQuickAllAsync` | none for the confirm and elapsed-time report; Quick Load All is in Core and toasts what it did (M.ORCH-T4112), which Electron's menu item calls (M.ORCH-T4300) | built (M.ORCH-T4875): each asks first with what it does, Core toasts what it did, and a second toast says how long it took |
 
 ### Menus
 

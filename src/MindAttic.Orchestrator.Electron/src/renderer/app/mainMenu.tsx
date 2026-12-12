@@ -1,4 +1,4 @@
-import { toast } from "@mindattic/electron-react";
+import { confirm, toast } from "@mindattic/electron-react";
 import type { AboutInfo } from "@mindattic/electron-shell";
 import { useCallback, useEffect } from "react";
 import { workspaceRootOf, type AdminShell } from "../../shared/adminShell";
@@ -80,11 +80,30 @@ export const allToChat = async (): Promise<boolean> => {
   return said !== undefined;
 };
 
-/** Dashboard > Quick Save All: cmd.sessions.quickSaveAll, which Core runs and reports in a toast; false when one is running. */
-export const quickSaveAll = (): Promise<boolean> => calls?.quickSaveAll() ?? Promise.resolve(notConnected());
+/**
+ * Quick Save All or Quick Load All as WPF's RunQuickAllAsync (M.ORCH-T4875): asked first with what it does, unless `ask` is
+ * false (a second start's --quickload-all), then run, Core reporting what it did in its own toast and this one how long it
+ * took; false when it wasn't run or one was running.
+ */
+async function quickAll(save: boolean, ask: boolean): Promise<boolean> {
+  if (!calls) return notConnected();
+  const noun = save ? "Quick Save All" : "Quick Load All";
+  const question = save
+    ? "Save everything as one save state? /allocate goes off in every CLI (running subagents finish, nothing new starts), every open CLI quicksaves, and every tab is kept."
+    : "Restore the last save state? Closed tabs reopen and resume, each CLI loads its handoff, and /allocate comes back on where it was.";
+  if (ask && !(await confirm({ title: `${noun}?`, message: question, confirmLabel: save ? "Save all" : "Load all" }))) return false;
+  const started = performance.now();
+  const ran = await (save ? calls.quickSaveAll() : calls.quickLoadAll());
+  const seconds = ((performance.now() - started) / 1000).toFixed(1);
+  toast(ran ? { kind: "info", message: `${noun} took ${seconds}s.` } : { kind: "warning", message: `${noun} didn't run: one is running already.` });
+  return ran;
+}
 
-/** Dashboard > Quick Load All: cmd.sessions.quickLoadAll, which Core runs and reports in a toast; false when one is running. */
-export const quickLoadAll = (): Promise<boolean> => calls?.quickLoadAll() ?? Promise.resolve(notConnected());
+/** Dashboard > Quick Save All: asked, then cmd.sessions.quickSaveAll, which Core runs and reports in a toast. */
+export const quickSaveAll = (ask = true): Promise<boolean> => quickAll(true, ask);
+
+/** Dashboard > Quick Load All: asked, then cmd.sessions.quickLoadAll, which Core runs and reports in a toast. */
+export const quickLoadAll = (ask = true): Promise<boolean> => quickAll(false, ask);
 
 /** Settings > Vault: cmd.settings.openVault, MindAttic.Vault.Desktop at the Orchestrator tab; says so when it didn't open. */
 export async function openVault(): Promise<boolean> {
