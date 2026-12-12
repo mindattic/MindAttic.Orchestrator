@@ -88,7 +88,7 @@ function NewChatOpener({ pending, onDone }: { readonly pending: PendingChat; rea
   return null;
 }
 
-const noPicks: NewCliPicks = { repo: "", kind: "terminal", elevated: false };
+const noPicks: NewCliPicks = { repo: "", kind: "chat", elevated: false };
 
 /**
  * WPF's NewCliWindow on the kit: a login (never the API key unless picked), a provider and its model from the Launcher's

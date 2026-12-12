@@ -106,7 +106,13 @@ public static class UiHostStartup
                 () => Chats.ChatHostLinkOptions.From(store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()),
                 services.GetRequiredService<ILogger<Chats.ChatHostLink>>(),
                 services.GetRequiredService<Chats.ChatHostStarter>().EnsureRunning);
-            NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), link.CreateAsync);
+            // A chat New CLI's prompt is its first message (M.ORCH-T4853), as a terminal's is its first input.
+            NewCli.OpenChatsWith(services.GetRequiredService<DashboardModel>(), async (login, cwd, model, prompt, ct) =>
+            {
+                var chatId = await link.CreateAsync(login, cwd, model, ct).ConfigureAwait(false);
+                if (prompt is not null) await link.SendAsync(chatId, prompt, ct).ConfigureAwait(false);
+                return chatId;
+            });
             return link;
         });
         builder.Services.AddSingleton(services =>

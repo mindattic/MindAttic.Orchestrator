@@ -246,7 +246,7 @@ public sealed record CmdMeshOpenPeerTabParams(
     [property: JsonPropertyName("gateway")] string Gateway,
     [property: JsonPropertyName("sessionId")] string SessionId);
 
-/// <summary>chat only for Claude; none is terminal.</summary>
+/// <summary>chat only for Claude; none is chat for a local Claude CLI (no commandLine, not elevated), else terminal (M.ORCH-T4853).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CliPageKind>))]
 public enum CliPageKind
 {

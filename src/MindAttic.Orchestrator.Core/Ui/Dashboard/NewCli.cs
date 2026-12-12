@@ -52,10 +52,20 @@ public static class NewCli
     {
         commands.Handle<NewCliCommand, bool>(NewCliCommand.Name, (p, ct) =>
             IsPeer(model, p.Machine) ? StartOnPeerAsync(model, p, ct)
-            : p.Kind == Chat ? OpenChatAsync(model, p with { Machine = null }, ct)
+            : KindOf(model, p) == Chat ? OpenChatAsync(model, p with { Machine = null, Kind = Chat }, ct)
             : Task.Run(() => Start(model, p with { Machine = null }), ct));
         commands.Handle<CliProvidersCommand, IReadOnlyList<CliProviderChoice>>(CliProvidersCommand.Name, _ => Providers());
     }
+
+    /// <summary>
+    /// The page <paramref name="p"/> opens as on this machine. A kind given is kept. With none, a Claude CLI opens as a chat
+    /// (M.ORCH-T4853): headless in ChatHost, its output formatted on the page and answered from the composer, never a raw
+    /// terminal. A raw command line, an elevated start, another provider, or a process with no link to ChatHost stays a terminal.
+    /// </summary>
+    internal static string KindOf(DashboardModel model, NewCliCommand p) =>
+        p.Kind ?? (p.CommandLine is null && !p.Elevated
+            && (p.Provider ?? Orchestrator.Providers.Claude).Equals(Orchestrator.Providers.Claude, StringComparison.OrdinalIgnoreCase)
+            && ChatOpeners.TryGetValue(model, out _) ? Chat : Terminal);
 
     /// <summary>Starts <paramref name="p"/>'s CLI headless on this machine; false, with why logged, when it can't.</summary>
     public static bool Start(DashboardModel model, NewCliCommand p)
@@ -98,9 +108,9 @@ public static class NewCli
         return true;
     }
 
-    /// <summary>Opens chats in ChatHost for <paramref name="model"/>: login email ("" the global login), folder and model id (or null)
-    /// in, the new chat's id out. Registered by the process holding the ChatHost link (UiHost); none, and a chat page isn't opened.</summary>
-    public delegate Task<string> ChatOpener(string login, string cwd, string? modelId, CancellationToken ct);
+    /// <summary>Opens chats in ChatHost for <paramref name="model"/>: login email ("" the global login), folder, model id (or null)
+    /// and a first prompt to send (or null) in, the new chat's id out. Registered by the process holding the ChatHost link (UiHost); none, and a chat page isn't opened.</summary>
+    public delegate Task<string> ChatOpener(string login, string cwd, string? modelId, string? prompt, CancellationToken ct);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DashboardModel, ChatOpener> ChatOpeners = [];
 
@@ -131,7 +141,8 @@ public static class NewCli
         else return No($"{p.Login} isn't signed in on this machine");
         try
         {
-            var chatId = await open(login, target.Path, string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(), ct).ConfigureAwait(false);
+            var chatId = await open(login, target.Path, string.IsNullOrWhiteSpace(p.Model) ? null : p.Model.Trim(),
+                string.IsNullOrWhiteSpace(p.Prompt) ? null : p.Prompt, ct).ConfigureAwait(false);
             log.Information("New CLI: opened chat {ChatId:l} in {Repo:l} on {Login:l}", chatId, target.Title, p.Login);
             return true;
         }

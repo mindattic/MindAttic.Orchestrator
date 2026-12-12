@@ -1304,7 +1304,7 @@
               "terminal",
               "chat"
             ],
-            "description": "chat only for Claude; none is terminal."
+            "description": "chat only for Claude; none is chat for a local Claude CLI (no commandLine, not elevated), else terminal (M.ORCH-T4853)."
           },
           "elevated": {
             "type": "boolean"

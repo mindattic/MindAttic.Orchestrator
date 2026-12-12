@@ -274,7 +274,7 @@ export default defineContract({
         prompt: t.optional(t.string()),
         provider: t.optional(t.string().describe('A cmd.cli.providers key; none is Claude.')),
         model: t.optional(t.string()),
-        kind: t.optional(t.enum(['terminal', 'chat']).named('CliPageKind').describe('chat only for Claude; none is terminal.')),
+        kind: t.optional(t.enum(['terminal', 'chat']).named('CliPageKind').describe('chat only for Claude; none is chat for a local Claude CLI (no commandLine, not elevated), else terminal (M.ORCH-T4853).')),
         elevated: t.optional(t.boolean()),
         commandLine: t.optional(
           t.string().describe('A raw Windows command line run in repo in place of a provider CLI, on no login: login is not read.'),
