@@ -750,15 +750,28 @@ that range says nothing about which network it is on.
 | HOA client isolation between the two | none | Ping 1 ms; TCP 445 on 100.72.13.174 connects from SnowCrash. |
 | Omni's mesh ports on its LAN address | closed | TCP 7443 and 22 time out on 100.72.13.174 (old pre-split build; sshd listens on the Tailscale address only, by design). |
 | SnowCrash's gateway on its LAN address | TCP no, UDP yes | TCP 7443 listens on 127.0.0.1 and 100.64.100.7 (Tailscale) only; UDP 7445 (QUIC) and 7447 (LAN announce) listen on all addresses. Firewall: `Ethernet` is Private, and UDP 7445/7447/7448 rules allow Domain and Private. |
-| LAN announce seen both ways | not seen | Omni's old build doesn't announce. SnowCrash's `LanDiscovery` joins 239.255.77.77 and sends without naming an interface, so Windows uses the lowest-metric multicast route: `Radmin VPN` (interface metric 1) ahead of `Ethernet` (25). SnowCrash's announces most likely leave on Radmin VPN, not the LAN. |
+| LAN announce seen both ways | not seen | Omni's old build doesn't announce. SnowCrash's `LanDiscovery` joins 239.255.77.77 and sends without naming an interface, so Windows uses the lowest-metric multicast route: `Radmin VPN` (interface metric 1) ahead of `Ethernet` (25). SnowCrash's announces most likely leave on Radmin VPN, not the LAN. Fixed by M.ORCH-T5501 (join and send per interface, below). |
 | QUIC on the LAN address | not tested | Nothing on Omni answers UDP 7445 until it runs the split builds. |
 | Tailscale on SnowCrash | offline | `tailscale status` can't reach the coordination server, and `mesh doctor` has no pong from omni over the tailnet (M.ORCH-T5198). Omni shows as active on relay `ord`. |
 | Membership | omni stale | `mesh_members`: snowcrash last_seen 2026-12-20 04:59 UTC, omni 2026-12-19 06:27 UTC. `/mesh/paths` is empty. |
 
 So the LAN itself is open between the two PCs and ProtonVPN leaves it alone. What is missing is on the nodes: Omni needs the
-split builds (M.ORCH-T5158), and the LAN announce has to name the LAN interface (multicast join and send per interface)
-before the two can find each other without a rendezvous or Tailscale. The announce-both-ways and QUIC-on-LAN checks are
-repeated once Omni runs the split builds.
+split builds (M.ORCH-T5158). The announce-both-ways and QUIC-on-LAN checks are repeated once Omni runs the split builds.
+
+**The announce names each interface (M.ORCH-T5501).** `LanDiscovery` now joins 239.255.77.77 (and ff02::7747) on every up,
+multicast-capable, non-loopback interface with an address of the family, and sends each announcement once per interface with
+`IP_MULTICAST_IF` set to it, so a low-metric VPN adapter such as Radmin VPN no longer takes the only copy. VPN and tunnel
+adapters get a copy too; the receiver keeps the first copy per NodeId and time and drops the rest as "not newer than the
+last", never by address range (the HOA LAN and the tailnet share 100.64.0.0/10). The interfaces are listed again at every
+announcement (`MeshLanAnnounceSeconds`) and at once on an address change.
+
+**Why the LAN path needs UDP 7445, not TCP 7443 (M.ORCH-T5501).** An announcement carries the QUIC link port (7445), so a
+LAN hint is dialled over QUIC, and the QUIC listener is on every address (`[::]:7445`, dual-mode). The link's channels carry
+what the mesh sends node to node (rpc, term streams, the hub store). TCP 7443 is used on the LAN only by the fallback when
+QUIC fails: `/mesh/link` on the gateway at the member's machine name. The gateway's `Bind` setting stays the owner's choice
+(loopback plus the overlay address on SnowCrash), because widening it opens the gateway's owner-token routes on the LAN,
+not only the certificate-checked `/mesh/link`. A LAN whose firewall drops UDP 7445 needs `Bind` to include the LAN address
+(or `*`) for the fallback to reach it; the HOA LAN allows UDP 7445/7447 (Private profile), so QUIC is enough there.
 
 ### Omni's builds and how to update them (checked 2026-12-20, M.ORCH-T5158)
 
