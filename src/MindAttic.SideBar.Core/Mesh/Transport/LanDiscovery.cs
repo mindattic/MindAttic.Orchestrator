@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -178,7 +179,11 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
 
     /// <summary>Announces every <paramref name="interval"/> and passes each accepted hint to <paramref name="found"/>, on IPv4 and
     /// IPv6 (a family this machine can't use is skipped), until <paramref name="cancel"/>; does nothing when
-    /// <paramref name="enabled"/> is false.</summary>
+    /// <paramref name="enabled"/> is false. The group is joined, and each announcement sent, on every up, multicast-capable,
+    /// non-loopback interface with an address of the family (M.ORCH-T5501): left to the default, Windows sends on the
+    /// lowest-metric multicast route, which can be a VPN adapter (Radmin VPN on SnowCrash) rather than the LAN. VPN and tunnel
+    /// adapters are sent on too; a receiver keeps one copy per NodeId and time (<see cref="Verify"/>). The interfaces are listed
+    /// again at every announcement, and at once when an address changes.</summary>
     public async Task RunAsync(bool enabled, TimeSpan interval, int linkPort, Func<IReadOnlyList<IPAddress>> addresses,
         Action<LanPeerHint> found, CancellationToken cancel)
     {
@@ -205,7 +210,6 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
         {
             client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             client.Client.Bind(new IPEndPoint(family == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any, Port));
-            client.JoinMulticastGroup(group);
             client.MulticastLoopback = false;
             return client;
         }
@@ -231,11 +235,80 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
     private async Task Send(UdpClient client, IPAddress group, TimeSpan interval, int linkPort, Func<IReadOnlyList<IPAddress>> addresses, CancellationToken cancel)
     {
         var to = new IPEndPoint(group, Port);
-        while (!cancel.IsCancellationRequested)
+        var v4 = group.AddressFamily == AddressFamily.InterNetwork;
+        var joined = new HashSet<int>();
+        using var changed = new SemaphoreSlim(0, 1);
+        NetworkAddressChangedEventHandler wake = (_, _) =>
         {
-            try { await client.SendAsync(Announce(linkPort, addresses(), DateTimeOffset.UtcNow), to, cancel).ConfigureAwait(false); }
-            catch (SocketException) { }
-            await Task.Delay(interval, cancel).ConfigureAwait(false);
+            try { changed.Release(); }
+            catch (Exception e) when (e is SemaphoreFullException or ObjectDisposedException) { }
+        };
+        NetworkChange.NetworkAddressChanged += wake;
+        try
+        {
+            while (!cancel.IsCancellationRequested)
+            {
+                var interfaces = Interfaces(group.AddressFamily);
+                Join(client, group, interfaces.Select(i => i.Index).ToList(), joined);
+                var packet = Announce(linkPort, addresses(), DateTimeOffset.UtcNow);
+                foreach (var (index, address) in interfaces)
+                {
+                    try
+                    {
+                        if (v4) client.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, BitConverter.ToInt32(address.GetAddressBytes()));
+                        else client.Client.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.MulticastInterface, index);
+                        await client.SendAsync(packet, to, cancel).ConfigureAwait(false);
+                    }
+                    catch (SocketException) { }
+                }
+                await changed.WaitAsync(interval, cancel).ConfigureAwait(false);
+            }
         }
+        finally { NetworkChange.NetworkAddressChanged -= wake; }
+    }
+
+    /// <summary>Joins <paramref name="group"/> on each interface in <paramref name="indexes"/> not yet in <paramref name="joined"/>,
+    /// first forgetting the ones no longer listed, so an interface that went down and came back is joined again.</summary>
+    private static void Join(UdpClient client, IPAddress group, IReadOnlyList<int> indexes, HashSet<int> joined)
+    {
+        joined.IntersectWith(indexes);
+        foreach (var index in indexes)
+        {
+            if (joined.Contains(index)) continue;
+            try
+            {
+                if (group.AddressFamily == AddressFamily.InterNetwork)
+                    client.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(group, index));
+                else
+                    client.Client.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.AddMembership, new IPv6MulticastOption(group, index));
+                joined.Add(index);
+            }
+            catch (SocketException e) when (e.SocketErrorCode == SocketError.AddressAlreadyInUse) { joined.Add(index); }
+            catch (SocketException) { }
+        }
+    }
+
+    /// <summary>The up, multicast-capable, non-loopback interfaces with an address of <paramref name="family"/>: each one's index
+    /// and that address (for IPv4, what IP_MULTICAST_IF names).</summary>
+    private static List<(int Index, IPAddress Address)> Interfaces(AddressFamily family)
+    {
+        var list = new List<(int, IPAddress)>();
+        NetworkInterface[] all;
+        try { all = NetworkInterface.GetAllNetworkInterfaces(); }
+        catch (NetworkInformationException) { return list; }
+        foreach (var n in all)
+        {
+            try
+            {
+                if (n.OperationalStatus != OperationalStatus.Up || !n.SupportsMulticast || n.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                var properties = n.GetIPProperties();
+                var address = properties.UnicastAddresses.Select(u => u.Address).FirstOrDefault(a => a.AddressFamily == family && !IPAddress.IsLoopback(a));
+                if (address is null) continue;
+                int? index = family == AddressFamily.InterNetwork ? properties.GetIPv4Properties()?.Index : properties.GetIPv6Properties()?.Index;
+                if (index is { } i && !list.Exists(x => x.Item1 == i)) list.Add((i, address));
+            }
+            catch (Exception e) when (e is NetworkInformationException or PlatformNotSupportedException) { }
+        }
+        return list;
     }
 }
