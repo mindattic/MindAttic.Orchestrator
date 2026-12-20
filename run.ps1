@@ -156,6 +156,11 @@
     and the Linux menu entry (~/.local/share/applications/mindattic-orchestrator.desktop). With -DryRun it only prints them.
     On Windows it does nothing.
 
+.PARAMETER NodeBundle
+    Build the headless node bundle for this runtime (linux-x64) into artifacts\node-bundle with scripts\build-node-bundle.ps1
+    (M.ORCH-T5481), then exit: the daemon, CLI, CliHost and gateway self-contained, Node with ChatHost and CliLite, a manifest.
+    Installs and deploys nothing.
+
 .EXAMPLE
     .\run.ps1                              the menu
     .\run.ps1 -Redeploy                    build and install, open nothing (what /deploy runs)
@@ -165,6 +170,7 @@
     .\run.ps1 -LauncherOnly
     .\run.ps1 -CliOnly                     orchestrator (and its sidebar alias) on PATH, nothing else installed
     .\run.ps1 -DashboardOnly               SideBar's dashboard beside the running Orchestrator, on its daemon and UiHost
+    .\run.ps1 -NodeBundle linux-x64        the headless node tarball in artifacts\node-bundle, nothing installed
 #>
 param(
     [switch]$Redeploy,
@@ -192,10 +198,12 @@ param(
     [switch]$Republish,
     [switch]$Launch,
     [switch]$Uninstall,
+    [ValidateSet('linux-x64')][string]$NodeBundle,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$AppArgs = @()
 )
 
 $ErrorActionPreference = 'Stop'
+if ($NodeBundle) { & (Join-Path $PSScriptRoot 'scripts\build-node-bundle.ps1') -Runtime $NodeBundle; exit 0 }
 # The machine's own OS, CPU and exe suffix (M.ORCH-T3973); Windows PowerShell 5.1 has no $IsWindows.
 $onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
 $osName = if ($onWindows) { 'win' } elseif ((Test-Path -LiteralPath '/System/Library') -and -not (Test-Path -LiteralPath '/proc/version')) { 'osx' } else { 'linux' }

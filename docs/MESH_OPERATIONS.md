@@ -441,6 +441,40 @@ node install` with no name does the same for the PCs outside mesh_members that a
 The `.ps1` is `enable-mesh-install.ps1` with this PC's public install key filled in; the `.cmd` only asks for admin
 rights and runs it. `enable-mesh-install.cmd -FromNode <node>` by hand is no longer the documented path.
 
+## A headless node
+
+A rented Linux box runs the headless node shape (docs/plans/MESH-ELECTRON-LINK.md decision 5): the daemon, CliHost and
+the gateway only, with no UiHost, Electron, Scheduler jobs or SQL.
+
+### The node bundle
+
+`.\run.ps1 -NodeBundle linux-x64` on SnowCrash (or `.\scripts\build-node-bundle.ps1 -Runtime linux-x64`) builds it from
+an export of origin/main into `artifacts\node-bundle\` (M.ORCH-T5481). It deploys nothing. Out come
+`mindattic-node-linux-x64-v<N>.tar.gz` and the same `manifest.json` beside it as `<name>.manifest.json`. The tarball
+holds one folder, `MindAttic.Orchestrator/`, laid out as an install:
+
+| Path | What |
+|---|---|
+| `MindAttic.Orchestrator.Daemon` | the daemon, self-contained single file |
+| `Cli/orchestrator` | the CLI (its net10.0 build), self-contained |
+| `TermHost/<version>-<stamp>/` | CliHost, self-contained |
+| `Gateway/<version>-<stamp>/` | the gateway, self-contained |
+| `ChatHost/node`, `ChatHost/chathost.cjs` | the official Node build for linux-x64 (the same version as SnowCrash's Node, checked against nodejs.org's SHASUMS256.txt and cached in `artifacts\node-cache`) and ChatHost's esbuild bundle, run as `node chathost.cjs` |
+| `CliLite/clilite.cjs` | the CliLite terminal client, run with the same `node` |
+| `manifest.json` | the commit, the version, each part's version, and every file's size and SHA-256 |
+
+Every .NET part builds for linux-x64 as it is: the four projects target `net10.0`, and their Windows-only pieces
+(ConPTY, the WPF framework reference, which only the CLI's `net10.0-windows` build takes) are not used on Linux. Not in
+the bundle: the Claude Code executable ChatHost starts (`claudeExe` in a launch; the Agent SDK's
+`@anthropic-ai/claude-agent-sdk-linux-x64` package, or a `claude` install on the box) and the tickets tool.
+
+To check a copy arrived whole, compare each file with the manifest:
+
+```sh
+tar -xzf mindattic-node-linux-x64-v<N>.tar.gz
+cd MindAttic.Orchestrator && jq -r '.files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum -c --quiet
+```
+
 ## The mesh install key
 
 `orchestrator node install` (M.ORCH-T2628) signs in to a new machine over SSH with one key pair, the mesh install key.
