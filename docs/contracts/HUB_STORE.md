@@ -1,0 +1,231 @@
+# Contract: the hub store API
+
+M.ORCH-T5164, part of story M.ORCH-T5161, feature M.ORCH-T5160, epic M.ORCH-T5153.
+
+Owner decision 2026-12-15: SnowCrash is the hub. A spoke (Omni now, rented boxes later) reads and writes shared data only
+through the hub's Gateway over the mesh link. A spoke never opens SQL port 1433 and never holds a SQL login. The hub keeps
+talking to its own local SQL Server directly, as it does today. The decision record is in
+[MESH_ARCHITECTURE.md](../MESH_ARCHITECTURE.md), "Hub model (owner, 2026-12-15)". The link it rides is
+[MESH_TRANSPORT.md](MESH_TRANSPORT.md).
+
+This page is the wire and the rules. It maps every SQL call a node makes today to one hub operation, with its params, its
+answer, its errors and who may call it. A change here is a protocol change. It bumps `store/<n>` in the `store.hello`
+answer, and a spoke refuses a hub whose major version differs from its own.
+
+## 1. Decisions
+
+1. **Carrier: rpc methods on the link's existing `rpc` channel kind, named `store.*`.** It is not a new channel kind.
+   `PeerRpc.Register` already gives each handler the NodeId the link authenticated (`channel.PeerNodeId`), so the caller
+   never says who it is. The Gateway already registers its rpc methods this way (`GatewayPeerRpc.cs`). An rpc channel
+   carries one call, so concurrent calls open concurrent channels, capped per link by `MeshChannelsPerLink`. Every
+   operation is coarse: one call does one whole unit of work, such as a fenced claim, a keeper's whole publish or a batch
+   of activity rows. A chatty per-row protocol would multiply round trips over the relay. The change feeds (`ui.since`,
+   `tickets.changes`) are polled calls, not streams. The existing `ui-live` stream stays as the low-latency poke.
+2. **Process: the hub's Gateway runs the SQL.** It already owns the link manager and its channels. The daemon is not
+   exposed to peers, and adding a hop to it would buy nothing. The Gateway opens a local Windows-auth connection to the hub's
+   own SQL Server, as `MeshDbShare.LocalConnection` does, and runs the same Core code a node runs today (`SqlMeshStore`,
+   below). So the SQL, the transactions and the database clock are unchanged. Only the machine that issues them changes.
+3. **Ownership: a per-NodeId rule enforced by the hub, and still by the database.** The hub maps the link's NodeId to its
+   roster machine, and a revoked or unknown NodeId is refused. Every write takes `machine` from that mapping. A `machine`,
+   `holder` or `from_machine` in the params is ignored on writes. The owner triggers (M.ORCH-T2600, `MeshOwners.cs`) keep
+   working: before it runs a spoke's call, the Gateway sets
+   `sp_set_session_context @key=N'mesh.caller', @value=N'mesh_<machine>', @read_only=1` on the connection. Schema
+   version 19 changes `dbo.mesh_caller()` to `COALESCE(SESSION_CONTEXT(N'mesh.caller'), ORIGINAL_LOGIN())`, and makes
+   `dbo.mesh_caller_is_admin()` false whenever that key is set. The Gateway's Windows login is the database owner, so
+   without this every trigger would wave the hub through. The tables the triggers don't guard today (`mesh_claims`,
+   `mesh_pins`, `mesh_state`, `mesh_meta`, the org tables, and DELETE on `mesh_members`) get their rule in the handler,
+   listed per operation below.
+4. **Request ids.** Every write operation takes a `requestId` (a GUID the caller makes once and reuses on retry). The hub
+   keeps `mesh_hub_requests(request_id PK, node_id, op, answer, at)`. A repeated id from the same NodeId gets the stored
+   answer back and does no work. The same id from a different NodeId is refused with `conflict`. Rows older than
+   `MeshHubRequestKeepMinutes` are pruned. Claims also pass the id as today's `request_id`. Mail uses it as the message
+   id, so a retried insert lands once. Tickets `new` and `close` use the table. Upserts that are already idempotent (the
+   keepers' publishes, `ui.set` by `op_id`) still take an id, but the hub need not store their answers.
+5. **Caps and rate limits** are Vault settings. Each node checks them on its own side (ORCH-LAW-5):
+
+   | Setting | Default | Range | What it limits |
+   |---|---|---|---|
+   | `MeshStoreAccess` | `sql` | `sql`, `hub` | this node's data path; `hub` makes it a spoke |
+   | `MeshHubMachine` | empty | roster machine name | the hub's roster machine; the node it names keeps `sql` whatever `MeshStoreAccess` says |
+   | `MeshHubMaxRequestKb` | 256 | 16 to `MeshChannelMessageKb` | one call's params; bigger is refused with `too-large` before any SQL |
+   | `MeshHubMaxBatchRows` | 500 | 1 to 5000 | rows in one batch (publishes, `activity.append`, `ui.flush`) |
+   | `MeshHubCallsPerMinute` | 600 | 10 to 10000 | calls per caller NodeId per minute; over it the call gets `busy` with a retry-after |
+   | `MeshHubCallTimeoutSeconds` | 15 | 2 to 120 | the spoke's wait for one answer, and the hub's SQL command timeout for it |
+   | `MeshHubRequestKeepMinutes` | 60 | 5 to 1440 | how long a request id's answer is kept |
+
+   The node picks its path from these settings, that is, from its role and config. It never picks it from an IP range or an
+   address.
+6. **HTTPS fallback while Tailscale is kept** (M.ORCH-T5167). The same handlers are served at `POST /mesh/hub/{op}` on the
+   hub Gateway's HTTPS, for a peer-scope token only. The token's machine stands in for the link NodeId, and every check
+   and the audit line are the same. `HubMeshStore` tries the link first. Only under `mesh.transport=both` does it fall
+   back to the hub's recorded Tailscale URL. The route and the fallback are removed when the owner signs off the cut-over.
+7. **Hub down.** The constraint is accepted: a spoke works only while the hub is up. While it can't reach the hub, a spoke
+   does what an unreachable database does today (M.ORCH-T2566):
+   - It takes no new claims.
+   - A held claim is kept only to the end of its lease. A holder that can't renew stops before the lease ends, so it can't
+     act on a lease another node may take.
+   - `may-close` refuses.
+   - The keepers skip their publish and retry on their next pass.
+   - Mail and UI writes stay in their local outbox or replica and flush later by request id or `op_id`.
+   - The tickets CLI reads from its SQLite mirror and refuses writes, naming the hub.
+   - The prompt log spools to `spool.jsonl` and drains on the next call that reaches the hub.
+   - `mesh doctor` reports `hub unreachable` with the path it tried.
+
+## 2. Envelope
+
+A call is JSON-RPC 2.0 on the `rpc` channel, method `store.<op>`. Params are a JSON object. Each node checks the size
+against `MeshHubMaxRequestKb` on its side of the link.
+
+Errors come in `error.data.code`, with the JSON-RPC code -32000:
+
+| code | meaning | what the spoke does |
+|---|---|---|
+| `refused` | the caller may not do this (revoked, not on the roster, another node's row, an admin op) | stops; doesn't retry |
+| `fenced` | a stale generation or someone else's claim | treats it as losing the lease |
+| `conflict` | a request id already used by another node | makes a new id; this is a bug |
+| `too-large` | over the request or batch cap | splits the batch, or drops it with one log line |
+| `busy` | over the call rate; `retryAfterMs` given | waits, then retries with the same id |
+| `schema` | the hub's schema version isn't this build's | stops writes; doctor names both versions |
+| `unavailable` | the hub's SQL is down | as hub down (decision 7) |
+
+The hub writes one audit line per write call: time, NodeId, machine, op, request id, and outcome. It never writes payloads,
+ticket text, mail bodies or prompt content to the audit.
+
+## 3. Operations
+
+"Caller" is the roster machine of the link's NodeId. "Own" means the rows whose machine column is the caller.
+
+### Session and schema
+
+| op | params | answer | who | replaces |
+|---|---|---|---|---|
+| `store.hello` | `{ build, store }` | `{ store, schema, hubMachine, dbNow }` | any member | first `Open()`; `MeshSchema.Read` |
+| `store.schema` | `{}` | `{ version, current }` | any member | `MeshSchema.Read`. A spoke never calls `MeshSchema.Ensure`: the hub runs Ensure once at Gateway start, so no DDL ever runs on a spoke's behalf. |
+| `store.now` | `{}` | `{ dbNow }` | any member | `MeshMembers.DbNow` |
+
+### Claims and leases (M.ORCH-T5168)
+
+All of these run `MeshClaims` on the hub, unchanged: the database clock `SYSUTCDATETIME()`, `generation` with the
+restore-epoch floor, and the grace rule. `holder` is always the caller.
+
+| op | params | answer | who | replaces |
+|---|---|---|---|---|
+| `store.claim` | `{ requestId, ticket, repo, cli, session, login }` | `Grant` | any member; a kept node only for its org's repos | `MeshClaims.Claim`, `MeshLeases.Claim`, `MeshLeases.TakeDumpCommit` |
+| `store.renew` | `{ requestId, ticket, generation }` | `{ ok }` | the holder | `MeshClaims.Renew` |
+| `store.release` | `{ requestId, ticket, generation }` | `{ ok }` | the holder | `MeshClaims.Release`, `MeshLeases.ReleaseDumpCommit` |
+| `store.mayClose` | `{ ticket, generation }` | `{ ok }` | the holder | `MeshClaims.MayClose` |
+| `store.closeRefusal` | `{ ticket, session }` | `{ refusal? }` | any member | `MeshClaims.CloseRefusal` |
+| `store.claims.read` | `{ what: epoch \| heldHere \| holder \| newestProtocol, ticket?, freshSec? }` | the same answers as today | any member; `heldHere` is the caller's own rows | `Epoch`, `HeldHere`, `Holder`, `NewestProtocol` |
+| `store.heartbeat` | `{ requestId, version }` | `{}` | own row | `MeshClaims.Heartbeat`, the keeper's `Pass` |
+| `store.recovered` | `{ requestId }` | `{}` | own node only | `MeshClaims.MarkRecovered` |
+
+`BumpEpoch` is not served: it belongs to the hub's restore runbook and runs on the hub's CLI. The Tickets
+`MeshDumpLease` grants at generation 0, while `MeshClaims` uses the epoch floor. In hub mode it goes through `store.claim`
+with the dump key, so the floor applies; the Tickets side is M.TIX-T1045.
+
+### Node rows (M.ORCH-T5169)
+
+Each publish replaces the caller's own rows in one transaction, as today. A read returns every node's rows.
+
+| op | params | answer | who | replaces |
+|---|---|---|---|---|
+| `store.members.serve` | `{ requestId, url, pin }` | `{}` | own row | `MeshMembers.Serve` |
+| `store.members.nonce` | `{ requestId }` | `{ nonce }` | own row | `MeshMembers.NewJoinNonce`. The nonce is returned to the caller and never logged. |
+| `store.members.nonceMatches` | `{ machine, nonce, windowSec }` | `{ ok }` | any member | `NonceMatches` |
+| `store.members.spendNonce` | `{ requestId, machine, nonce, windowSec }` | `{ ok }` | any member; clears only the nonce | `SpendNonce` |
+| `store.members.read` | `{ machine? }` | rows | any member | `Find`, `List` |
+| `store.agents.publish` | `{ requestId, upsert[], delete[] }` | `{}` | own rows | `MeshAgents.Upsert`, `Delete`, `Keeper.Pass` |
+| `store.agents.read` | `{ by: ready \| sessions \| all \| agent \| folder \| session, key? }` | rows | any member | `Ready`, `Sessions`, `List`, `ByAgent`, `ByFolder`, `BySession` |
+| `store.accounts.publish` / `.read` | `{ requestId, rows[] }` / `{}` | `{ ok }` / rows | own rows / any member | `MeshAccounts.Publish`, `Read` |
+| `store.builds.report` / `.read` | `{ requestId, app, commit, label, dirty, at }` / `{}` | `{ ok }` / rows | own row / any member | `MeshBuilds.Report`, `List` |
+| `store.burn.publishAndRead` | `{ requestId, rows[] }` | snapshot with `dbNow` | own rows | `MeshBurn.PublishAndRead`, `Keeper.Pass` |
+| `store.burn.read` | `{}` | rows with `dbNow` | any member | `MeshBurn.Read` |
+| `store.logins.publish` | `{ requestId, rows[], roster[] }` | `{}` | own rows | `MeshLogins.Publish`, `Keeper.Pass` |
+| `store.logins.usage` | `{ requestId, rows[] }` | `{ ok }` | own rows | `MeshLogins.PublishUsage` |
+| `store.logins.read` | `{}` | rows | any member | `MeshLogins.Read` |
+| `store.stats.publish` / `.read` | `{ requestId, drives[], ramUsed, ramTotal }` / `{}` | `{ ok }` / rows | own row / any member | `MeshStats` |
+| `store.resources.publish` / `.read` | `{ requestId, reading }` / `{}` | `{ ok }` / rows | own row / any member | `MeshResources` and its `PeersFor` |
+| `store.peers.read` | `{}` | `MeshPeers` snapshot | any member | `MeshPeers.Read`: one call for the combined read |
+
+`MeshMembers.Remove` is not served to spokes. Removing a member is the owner's act on the hub (`orchestrator mesh remove`
+there). This closes the gap where any login could delete any member row.
+
+### Mail, pins, pushes (M.ORCH-T5170)
+
+| op | params | answer | who | replaces |
+|---|---|---|---|---|
+| `store.mail.send` | `{ requestId, to, ... }` | `{ id = requestId }` | sender = caller | `MeshMail.Send`. The id is the request id, so a retry lands once. |
+| `store.mail.undelivered` | `{ max }` | messages to the caller | recipient | `Undelivered`, `MeshMailRelay.Pass`'s reads |
+| `store.mail.find` | `{ id }` | the message | its sender or recipient | `Find` |
+| `store.mail.delivered` / `.read` | `{ requestId, id }` | `{ ok }` | the recipient; only while unset | `MarkDelivered`, `MarkRead` |
+| `store.pins.set` / `.clear` | `{ requestId, target, machine, login, hard, forMin }` / `{ requestId, target }` | Pin / `{ ok }` | any of the owner's own nodes; a kept node only for its org's repos | `MeshPins.Set`, `Clear` |
+| `store.pins.read` | `{ what: all \| present \| pinOf \| elsewhereFor, key? }` | as today | any member | `All`, `Present`, `PinOf`, `ElsewhereFor` |
+| `store.pushes.record` / `.latest` | `{ requestId, event }` / `{}` | `{ ok }` / events | own rows; idempotent on `event_id` / any member | `MeshRepoPushes` |
+
+### UI state, org tables, databases (M.ORCH-T5171)
+
+**Choice:** `SqlReplicaSync` goes through the store, `IMeshStore.Ui*`. It does not force `replica.sync=peer` on a spoke,
+so the replica code has one path and peer sync stays the low-latency extra it is today. `mesh_ui_set` and its `op_id`
+dedup run on the hub unchanged, and the `set_by` trigger stamps the caller through the session context.
+
+| op | params | answer | who | replaces |
+|---|---|---|---|---|
+| `store.ui.flush` | `{ rows[] }`, each `{ key, value, mode: lww \| ifUnchanged, rev?, opId }` | `Result` per row | any member; `set_by` = caller | `MeshUiState.Set`, `Delete`, `SetIfUnchanged`, `SqlReplicaSync.Flush` |
+| `store.ui.since` | `{ epoch, rev }` | changes, `epoch`, `snapshot?` | any member | `Epoch`, `Snapshot`, `Since`, `SqlReplicaSync.CatchUp` |
+| `store.org.snapshot` | `{}` | `members`, `organizations`, `org_members`, `agents` | any member | the reads behind `MeshOrgTables.Open`. A spoke never seeds: the hub seeded once. |
+| `store.org.write` | `{ requestId, verb, row }`, verb one of `member.add`, `member.set`, `member.remove`, `orgMember.set`, `orgMember.remove`, `agent.set` | `{ ok }` | the owner's own nodes only; kept and rented nodes are refused | the org writes under `MeshOrgTables.Lock`, which the hub takes |
+| `store.databases.read` | `{ requireSchema }` | rows | any member | `MeshDatabases.List` |
+| `store.databases.upsert` | `{ requestId, name, db, kind, host }` | `{}` | own host, or a paired node's `remote` row, as the trigger says | `MeshDatabases.Upsert` |
+
+### Tickets (M.ORCH-T5173, Tickets side M.TIX-T1045)
+
+The hub's Gateway runs the Tickets library against its own `MindAttic.Tickets` database. The tickets CLI on a spoke is a
+separate process with no link, so every node's Gateway serves a loopback route, `POST /hub/tickets/{op}`, that forwards to
+`store.tickets.<op>` over the link. It uses the same loopback-only rule as `/mesh/paths`. On the hub, the route calls the
+handler directly.
+
+| op | params | answer | who |
+|---|---|---|---|
+| `store.tickets.list`, `.show`, `.queue` | as the CLI verbs | as the CLI's JSON output | any member; a kept node sees only its org's repos |
+| `store.tickets.new`, `.note`, `.link`, `.level`, `.priority`, `.label`, `.describe` | `{ requestId, ...verb args }` | the changed ticket | as above |
+| `store.tickets.close` | `{ requestId, id, ref, session }` | the ticket | as above. The hub runs the close and `MeshFence.CheckSql` in one transaction across the two databases on one instance, so a close is always fenced on the hub. Today a spoke on a different instance only warns. |
+| `store.tickets.changes` | `{ since }` | changed rows and the new version, for the spoke's SQLite mirror | any member |
+
+A spoke never runs Tickets DDL, test-database drops or `CREATE DATABASE`.
+
+### Activity (M.ORCH-T5174, Agency side MAT-T685)
+
+| op | params | answer | who |
+|---|---|---|---|
+| `store.activity.append` | `{ requestId, rows[] }`, each `{ rowId, receivedAtUtc, project, cwd, sessionId, content }` | `{ accepted }` | any member; rows are stamped with the caller's machine |
+
+The hub inserts into `ClaudeActivity.dbo.UserInputLog` through its own Vault Databases entry `ClaudeActivity`. It skips a
+`rowId` it already holds, which makes the spool's at-least-once drain exactly-once. `log-user-input.ps1` posts to the
+loopback route `POST /hub/activity` when `MeshStoreAccess=hub`, and spools as today when the post fails. Content never
+appears in the audit line.
+
+### Not served to a spoke: admin and per-machine operations
+
+These run only on the machine whose server they touch. In hub mode a spoke prints that they don't apply there
+(M.ORCH-T5172, M.ORCH-T5176):
+
+- `MeshSchema.Ensure` (DDL), `MeshClaims.BumpEpoch` and `MeshMembers.Remove`.
+- `MeshDbShare.Grant`, `GrantsSql` and `DatabaseExists`: logins on the hub's own server.
+- `DbLoginsAudit.Read`, `Audit` and `Probe`. On a spoke, `db logins` flags any remote database entry instead.
+- `MeshRepoint`, `MeshSqlLogin` and `MeshTls`. They edit connection files a spoke no longer has.
+- `orchestrator db provision` handing a login to a spoke. It is refused.
+- `MeshDoctor`'s `db` checks. They become `hub` checks: the hub is reachable over the link (or names the fallback URL), the
+  round trip, `store.schema` against this build, and `MeshStoreAccess`.
+
+## 4. The seam in code (M.ORCH-T5165)
+
+Core gets `IMeshStore`, with one method per operation above. It has two implementations:
+
+- `SqlMeshStore` wraps today's classes unchanged. The hub uses it, and so does every node under `MeshStoreAccess=sql`.
+- `HubMeshStore` calls `store.*` over `PeerConnectionManager.Link(hubNodeId)`, with a `MeshHubCallTimeoutSeconds` timeout.
+  Under `mesh.transport=both` it falls back to the HTTPS route. It turns the error codes into the hub-down behaviour of
+  decision 7.
+
+The Gateway's `GatewayHubStore` (M.ORCH-T5166) registers the `store.*` handlers only when `MeshHubMachine` names this
+machine. Each handler resolves the caller, checks revocation, sets the session context, applies the caps and the
+request-id table, calls `SqlMeshStore`, and writes the audit line.

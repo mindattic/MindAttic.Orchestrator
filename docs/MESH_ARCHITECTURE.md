@@ -13,6 +13,12 @@ CA, join codes, a rendezvous and relay, QUIC peer links with typed channels), is
 [contracts/MESH_TRANSPORT.md](contracts/MESH_TRANSPORT.md) (M.ORCH-T3693); it runs beside Tailscale until the owner
 signs off the cut-over.
 
+**The hub model (owner, 2026-12-15, epic M.ORCH-T5153)** replaces "every node opens the shared database itself". SnowCrash
+is the hub. Only the hub talks SQL. A spoke (Omni, and later rented boxes) reaches the shared tables, the tickets and the
+prompt log only through the hub Gateway's store API over the mesh link. The decision is in "Hub model (owner,
+2026-12-15)" at the end, and the wire is in [contracts/HUB_STORE.md](contracts/HUB_STORE.md) (M.ORCH-T5164). It is
+designed but not yet built. Until it is, Omni still writes SnowCrash's SQL over 1433, the stopgap M.ORCH-T5175.
+
 ## The design source: Lease-Fenced Agent Mesh (M.ORCH-T4841)
 
 The mesh is the built form of the dissertation *Lease-Fenced Agent Mesh* (LFAM, repo `Dissertation.LeaseFencedAgentMesh`):
@@ -1302,3 +1308,25 @@ and migration come first. There is no authority machine and no failover to build
 3. **Outage tolerance.** The design stops new claims everywhere when the box is unreachable. Is that acceptable for an
    outage of an hour or more, or does the owner want a warm second box? Not planned, because it costs a second server
    and replication.
+
+## Hub model (owner, 2026-12-15)
+
+Epic M.ORCH-T5153, recorded under M.ORCH-T5164. In the owner's terms: SnowCrash is the hub. A spoke (Omni now, rented
+Linux boxes later) reads and writes shared data only through SnowCrash's Gateway API over the mesh link. It never uses SQL
+port 1433 and never holds a SQL login of its own. Reach is outbound-only from both machines: the rendezvous and relay sit
+on a public host the owner picks, and LAN direct discovery is the fast path when both are home. Tailscale stays the
+fallback until the owner signs off.
+
+- **The shared database stays the single serialised writer. It now sits behind the hub.** LFAM's "one serialised writer"
+  and its fencing rules are unchanged. The hub's Gateway runs the same SQL, with the same database clock, generations and
+  restore-epoch floor, on behalf of the spoke. The owner triggers keep enforcing own rows through the caller set in the
+  connection's session context. This changes who connects, not what is serialised or fenced, so no LFAM rule changes. The
+  LFAM topology text that has every node opening the store gains the hub as the only client. That is noted on the epic's
+  LFAM docs task, and it is updated when the code lands.
+- **Accepted constraint: Omni works only while SnowCrash is up.** While the hub is down, a spoke behaves as an
+  unreachable database does today (M.ORCH-T2566). It takes no new claims, and it stops a held claim before its lease
+  ends. The tickets CLI reads from its mirror. The prompt log spools.
+- **The path is chosen by role and config, never by address.** The Vault settings are `MeshStoreAccess` (`sql`|`hub`,
+  default `sql`) and `MeshHubMachine`. The hub itself always keeps its local SQL path.
+- **The wire and every call site** are in [contracts/HUB_STORE.md](contracts/HUB_STORE.md). They are carried as `store.*` rpc
+  methods on the link, with request ids, caps and the HTTPS fallback.
