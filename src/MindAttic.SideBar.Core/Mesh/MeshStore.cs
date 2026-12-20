@@ -1,0 +1,73 @@
+using System.Text.Json.Nodes;
+using MindAttic.SideBar.Mesh.Transport;
+using MindAttic.SideBar.Settings;
+
+namespace MindAttic.SideBar.Mesh;
+
+/// <summary>
+/// The seam between a node and the shared mesh data (M.ORCH-T5165, docs/contracts/HUB_STORE.md section 4): <see cref="SqlMeshStore"/>
+/// runs today's SQL, the hub's path and every node's under <c>MeshStoreAccess=sql</c>; <see cref="HubMeshStore"/> asks the hub's
+/// Gateway over the mesh link. Callers move onto it one operation at a time; the members read is the first.
+/// </summary>
+public interface IMeshStore
+{
+    /// <summary><c>store.members.read</c>: every member row, or only <paramref name="machine"/>'s.</summary>
+    Task<IReadOnlyList<MeshMembers.Member>> MembersAsync(string? machine = null, CancellationToken cancel = default);
+
+    /// <summary><c>store.heartbeat</c>: stamps the caller's own member row with <paramref name="version"/>.</summary>
+    Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default);
+}
+
+/// <summary>A hub store error (HUB_STORE.md section 2): <see cref="Reason"/> is the <c>error.data.code</c> (<see cref="Refused"/>,
+/// <see cref="Fenced"/> and the rest), <see cref="RetryAfterMs"/> set with <see cref="Busy"/>.</summary>
+public sealed class MeshStoreException(string reason, string message, int? retryAfterMs = null) : PeerRpcException(ErrorCode, message)
+{
+    public const int ErrorCode = -32000;
+    public const string Refused = "refused", Fenced = "fenced", Conflict = "conflict", TooLarge = "too-large", Busy = "busy",
+        Schema = "schema", Unavailable = "unavailable";
+
+    public string Reason { get; } = reason;
+    public int? RetryAfterMs { get; } = retryAfterMs;
+}
+
+/// <summary>The store settings (HUB_STORE.md decision 5): this node's <see cref="Access"/> (<c>sql</c> or <c>hub</c>), the hub's
+/// roster machine, and the caps each side checks.</summary>
+public sealed record MeshHubOptions(string Access, string? HubMachine, int MaxRequestKb, int MaxBatchRows, int CallsPerMinute,
+    int CallTimeoutSeconds, int RequestKeepMinutes)
+{
+    public const string Sql = "sql", Hub = "hub";
+
+    public static MeshHubOptions From(OrchestratorSettings s) => new(NormalizeAccess(s.MeshStoreAccess) ?? Sql,
+        string.IsNullOrWhiteSpace(s.MeshHubMachine) ? null : s.MeshHubMachine.Trim(), s.MeshHubMaxRequestKb, s.MeshHubMaxBatchRows,
+        s.MeshHubCallsPerMinute, s.MeshHubCallTimeoutSeconds, s.MeshHubRequestKeepMinutes);
+
+    public static MeshHubOptions Default { get; } = From(new OrchestratorSettings());
+
+    public static string? NormalizeAccess(string? access) => access?.Trim().ToLowerInvariant() is Sql or Hub ? access.Trim().ToLowerInvariant() : null;
+
+    /// <summary>Whether <paramref name="machine"/> is the hub this names.</summary>
+    public bool IsHub(string machine) => HubMachine is { } h && string.Equals(h, machine, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="machine"/> reads and writes through the hub: <c>hub</c> access, a hub named, and not the hub itself.</summary>
+    public bool IsSpoke(string machine) => Access == Hub && HubMachine is not null && !IsHub(machine);
+
+    public TimeSpan CallTimeout => TimeSpan.FromSeconds(Math.Max(1, CallTimeoutSeconds));
+}
+
+/// <summary>Today's SQL behind <see cref="IMeshStore"/>, unchanged.</summary>
+public sealed class SqlMeshStore(MeshConfig config, int connectTimeoutSeconds = 0) : IMeshStore
+{
+    public MeshConfig Config => config;
+
+    public Task<IReadOnlyList<MeshMembers.Member>> MembersAsync(string? machine = null, CancellationToken cancel = default)
+    {
+        var members = new MeshMembers(config, connectTimeoutSeconds);
+        return Task.FromResult<IReadOnlyList<MeshMembers.Member>>(machine is null ? members.List() : members.Find(machine) is { } m ? [m] : []);
+    }
+
+    public Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default)
+    {
+        new MeshClaims(config, 1, 0, connectTimeoutSeconds).Heartbeat(version);
+        return Task.CompletedTask;
+    }
+}

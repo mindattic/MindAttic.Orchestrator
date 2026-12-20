@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace MindAttic.SideBar.Mesh.Transport;
 
 /// <summary>The peer answered an rpc call with an error.</summary>
-public sealed class PeerRpcException(int code, string message) : IOException(message)
+public class PeerRpcException(int code, string message) : IOException(message)
 {
     public int Code { get; } = code;
 }
@@ -96,8 +96,13 @@ public static class PeerRpc
         if (await channel.ReceiveAsync(cancel) is not { } message) throw new IOException("the peer closed the rpc channel without an answer");
         if (Parse(message) is not { } answer) throw new InvalidDataException("the peer's rpc answer isn't a JSON object");
         if (answer["error"] is JsonObject error)
+        {
+            if (error["data"]?["code"] is JsonValue r && r.TryGetValue<string>(out var reason))
+                throw new MeshStoreException(reason, error["message"] is JsonValue sm && sm.TryGetValue<string>(out var said) ? said : reason,
+                    error["data"]?["retryAfterMs"] is JsonValue ra && ra.TryGetValue<int>(out var after) ? after : null);
             throw new PeerRpcException(error["code"] is JsonValue c && c.TryGetValue<int>(out var code) ? code : InternalError,
                 error["message"] is JsonValue m && m.TryGetValue<string>(out var why) ? why : "the call failed");
+        }
         return answer["result"]?.DeepClone();
     }
 
@@ -109,6 +114,12 @@ public static class PeerRpc
         if (request?["method"] is not JsonValue named || !named.TryGetValue<string>(out var method)) return Error(id, InvalidRequest, "no method named");
         if (!methods.TryGetValue(method, out var run)) return Error(id, MethodNotFound, "no such method");
         try { return new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = await run(peerNodeId, request["params"], cancel) }; }
+        catch (MeshStoreException e)
+        {
+            var error = Error(id, MeshStoreException.ErrorCode, e.Message);
+            error["error"]!["data"] = new JsonObject { ["code"] = e.Reason, ["retryAfterMs"] = e.RetryAfterMs };
+            return error;
+        }
         catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException) { return Error(id, InternalError, "the call failed"); }
     }
 
