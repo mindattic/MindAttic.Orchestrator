@@ -3,9 +3,11 @@ import os from "node:os";
 /** The settings for how many CliLite turns may run at once: the free RAM kept back, and what one working session takes. */
 export const cliLiteReserveMbEnvVar = "MINDATTIC_CLILITE_RESERVE_MB";
 export const cliLiteSessionMbEnvVar = "MINDATTIC_CLILITE_SESSION_MB";
+/** How often waiting turns recheck free RAM, in ms. */
+export const cliLiteRecheckMsEnvVar = "MINDATTIC_CLILITE_RECHECK_MS";
 const defaultReserveMb = 2048;
 const defaultSessionMb = 450;
-const recheckMs = 2_000;
+const defaultRecheckMs = 2_000;
 const mb = 1024 * 1024;
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -20,7 +22,8 @@ interface Waiter {
 /**
  * Caps the CliLite turns running at once from free physical RAM (M.ORCH-T5494): a turn may start while fewer run than
  * max(1, floor((free MB - reserve) / per session)). The rest wait, oldest first, and are let in as turns end and on a
- * short timer.
+ * short timer. Running turns are counted against RAM that already excludes theirs, on purpose: a claude.exe takes seconds to
+ * grow, so a burst of messages must not all be let in before their memory shows.
  */
 export class LiteGate {
   readonly #env: NodeJS.ProcessEnv;
@@ -96,7 +99,7 @@ export class LiteGate {
     } else if (this.#timer === undefined) {
       this.#timer = setInterval(() => {
         this.#admit();
-      }, recheckMs);
+      }, positiveInt(this.#env[cliLiteRecheckMsEnvVar], defaultRecheckMs));
       this.#timer.unref();
     }
   }
