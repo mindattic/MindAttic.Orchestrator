@@ -726,6 +726,19 @@ split builds (M.ORCH-T5158), and the LAN announce has to name the LAN interface 
 before the two can find each other without a rendezvous or Tailscale. The announce-both-ways and QUIC-on-LAN checks are
 repeated once Omni runs the split builds.
 
+### Omni's builds and how to update them (checked 2026-12-20, M.ORCH-T5158)
+
+`orchestrator mesh versions`: Omni runs Orchestrator v163 (commit 6b20497, built dirty), Vault 370ce9c, Tickets 1672dcf,
+Launcher 5e6e6e9 and Scheduler a05a8d3; SnowCrash runs Orchestrator v185 (6ef25ba). Omni's 6b20497 is on this repo's
+main, so its checkout fast-forwards to the split builds. Every automated path to Omni (`node install`, `node update`,
+`node exec`, `mesh deploy`) runs over SSH or the mesh link on the tailnet, and neither reaches Omni while SnowCrash is off
+Tailscale. Either:
+
+- bring SnowCrash back on Tailscale (M.ORCH-T5198), then from SnowCrash run
+  `orchestrator node install omni --check` and `orchestrator mesh deploy --app MindAttic.Orchestrator --transport ssh`; or
+- at Omni, in its MindAttic.Orchestrator checkout (the one at 6b20497), run `git pull --ff-only` and then
+  `.\Setup-Node.cmd -Redeploy`.
+
 ## Sharing a node's own database
 
 A database can stay on the PC that owns it and still be used from the other PCs; it doesn't matter to an app whether a
