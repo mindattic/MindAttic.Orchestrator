@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { BridgeError } from "@mindattic/electron-bridge";
+import { liteProvider } from "../engines/lite.js";
 import type { Logger } from "../log.js";
 import type { ChatCommand, ChatEvent, ChatHistory, ChatModel, ChatSubscribed, ChatTranscriptEvent } from "../protocol/chat-events.js";
 import type {
@@ -30,6 +31,7 @@ import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
 import { importHistory } from "./ImportHistory.js";
+import { LiteGate } from "./LiteGate.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
@@ -99,6 +101,8 @@ export class SessionManager {
   /** The chats made without a title, which take one from their first message. */
   readonly #untitled = new Set<string>();
   readonly #files: FileSearch;
+  /** How many CliLite turns may run at once, from free RAM (M.ORCH-T5494). */
+  readonly #liteGate = new LiteGate();
   #eventsTotal = 0;
   #messagesTotal = 0;
 
@@ -207,6 +211,7 @@ export class SessionManager {
         model: entry.model ?? undefined,
         permissionMode: keptPermissionMode(entry.permissionMode),
         provider: entry.provider,
+        liteGate: entry.provider === liteProvider ? this.#liteGate : undefined,
         sdkSessionId: entry.sdkSessionId,
         agentId: entry.agentId,
         elevated: entry.elevated === true,

@@ -149,6 +149,13 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
       for (const message of event.pending) sent.set(message.messageId, message.text);
       return { ...t, queue: event.pending, sent };
     }
+    case "memory.waiting":
+      return push(t, {
+        kind: "notice",
+        key: `n:${String(event.seq)}`,
+        tone: "info",
+        text: `Waiting for memory: ${String(event.freeMb)} MB free lets ${String(event.allowed)} CliLite turns run at once; this message starts when one ends.`,
+      });
     case "turn.start": {
       let next = t;
       if (event.userMessageId !== null)

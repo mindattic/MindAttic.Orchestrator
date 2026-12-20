@@ -10,6 +10,7 @@ import { redact } from "../redact.js";
 import type { UserContent } from "./Attachments.js";
 import { elevatedSpawn } from "./Elevated.js";
 import { HeldMessages, InputQueue } from "./InputQueue.js";
+import type { LiteGate } from "./LiteGate.js";
 import { Permissions, type PermissionAnswer } from "./Permissions.js";
 import { askUserQuestionTool, Questions, type QuestionAnswer } from "./Questions.js";
 
@@ -30,6 +31,8 @@ export interface ChatSessionOptions {
   readonly permissionMode?: ChatPermissionMode | undefined;
   /** The engine it runs (chat.create's provider); null or absent for Claude. */
   readonly provider?: string | null | undefined;
+  /** The cap a CliLite chat's turns wait on for free RAM (M.ORCH-T5494); none for a chat that is not capped. */
+  readonly liteGate?: LiteGate | undefined;
   /** The launch `chat.create` fetched, used by the first query; a restarted query asks again, as does a restored chat's first. */
   readonly launch?: ChatLaunch | undefined;
   /** The Claude session a restored chat's first query resumes. */
@@ -118,6 +121,11 @@ export class ChatSession {
   readonly #texts = new Map<string, string>();
   readonly #images = new Map<string, NonNullable<ChatMessage["images"]>>();
   #turns = 0;
+  /** The gate slot the chat's turns run in, from its first turn until none runs: taken, or being waited for. */
+  #slot: Promise<void> | undefined;
+  #slotHeld = false;
+  /** Gives up the wait for a slot; set only while waiting. */
+  #slotWait: AbortController | undefined;
   #closed = false;
   /** When a message last went to Claude or a turn last ended: how long the chat has sat idle (M.ORCH-T4871). */
   #activeAt = Date.now();
@@ -184,7 +192,14 @@ export class ChatSession {
       this.#queueChanged();
       return messageId;
     }
-    await this.#deliver(user);
+    const delivering = this.#deliver(user);
+    if (this.#slotWait !== undefined) {
+      delivering.catch((err: unknown) => {
+        this.#undelivered(err);
+      });
+      return messageId;
+    }
+    await delivering;
     return messageId;
   }
 
@@ -237,6 +252,7 @@ export class ChatSession {
    */
   async interrupt(): Promise<void> {
     this.#denyAll("The person interrupted the chat, so the tool was not run.");
+    this.#slotWait?.abort();
     const current = await this.#current();
     await current?.run.query.interrupt();
   }
@@ -306,6 +322,7 @@ export class ChatSession {
     this.#closed = true;
     this.#launch = undefined;
     this.#denyAll("The chat was closed, so the tool was not run.");
+    this.#slotWait?.abort();
     void this.#run?.then(
       (run) => {
         this.#end(run);
@@ -340,7 +357,9 @@ export class ChatSession {
   async #deliver(message: SDKUserMessage): Promise<void> {
     this.#turns++;
     this.#activeAt = Date.now();
+    const slot = this.#takeSlot();
     try {
+      await slot;
       const run = await this.#ensure();
       run.input.push(message);
       if (run.resumes !== null && !run.started) run.unstarted.push(message);
@@ -348,8 +367,47 @@ export class ChatSession {
       this.#options.onDelivered?.();
     } catch (err) {
       if (this.#turns > 0) this.#turns--;
+      if (this.#turns === 0) this.#releaseSlot();
       throw err;
     }
+  }
+
+  /**
+   * The slot in the gate the chat's turns run in (M.ORCH-T5494): the one it holds or waits for, else a new one, taken
+   * now or waited for, the chat saying it waits for memory. None for a chat no gate caps.
+   */
+  #takeSlot(): Promise<void> | undefined {
+    const gate = this.#options.liteGate;
+    if (gate === undefined || this.#slot !== undefined) return this.#slot;
+    if (gate.tryAcquire()) {
+      this.#slotHeld = true;
+      this.#slot = Promise.resolve();
+      return this.#slot;
+    }
+    const wait = new AbortController();
+    this.#slotWait = wait;
+    const { freeMb, allowed } = gate.room;
+    this.events.append({ kind: "memory.waiting", freeMb, allowed });
+    this.#slot = gate.acquire(wait.signal).then(() => {
+      if (wait.signal.aborted || this.#slotWait !== wait) {
+        gate.release();
+        throw new Error("The wait for memory was given up.");
+      }
+      this.#slotWait = undefined;
+      this.#slotHeld = true;
+    });
+    return this.#slot;
+  }
+
+  /** Gives back the chat's gate slot, or gives up waiting for one, once no turn runs. */
+  #releaseSlot(): void {
+    const wait = this.#slotWait;
+    const held = this.#slotHeld;
+    this.#slot = undefined;
+    this.#slotWait = undefined;
+    this.#slotHeld = false;
+    if (held) this.#options.liteGate?.release();
+    else wait?.abort();
   }
 
   /** Sends the oldest held message once no turn runs. One that cannot be sent ends as an `error` and the next follows. */
@@ -359,10 +417,14 @@ export class ChatSession {
     if (next === undefined) return;
     this.#queueChanged();
     this.#deliver(next.content).catch((err: unknown) => {
-      this.#options.log.warn("A held chat message could not be sent", { chatId: this.#options.chatId, error: err });
-      this.events.append({ kind: "error", message: redact(err instanceof Error ? err.message : String(err)), retryable: true });
-      this.#drain();
+      this.#undelivered(err);
     });
+  }
+
+  #undelivered(err: unknown): void {
+    this.#options.log.warn("A held chat message could not be sent", { chatId: this.#options.chatId, error: err });
+    if (!this.#closed) this.events.append({ kind: "error", message: redact(err instanceof Error ? err.message : String(err)), retryable: true });
+    this.#drain();
   }
 
   #queueChanged(): void {
@@ -470,6 +532,7 @@ export class ChatSession {
         if (message.type === "result" && this.#turns > 0) {
           this.#turns--;
           this.#activeAt = Date.now();
+          if (this.#turns === 0) this.#releaseSlot();
           this.#drain();
         }
       }
@@ -494,7 +557,10 @@ export class ChatSession {
       if (this.#run === starting) {
         this.#denyAll("The chat's Claude session ended, so the tool was not run.");
         this.#run = undefined;
-        this.#turns = 0;
+        if (this.#slotWait === undefined) {
+          this.#turns = 0;
+          this.#releaseSlot();
+        }
         if (failed) this.#resend(run.unstarted);
         this.#drain();
       }
