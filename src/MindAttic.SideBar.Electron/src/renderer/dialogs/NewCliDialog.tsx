@@ -9,6 +9,8 @@ import {
   chatIdsOn,
   formProblem,
   isApiKey,
+  isLite,
+  liteProvider,
   loginChoices,
   loginProblem,
   modelsFor,
@@ -17,6 +19,7 @@ import {
   newCliParams,
   newTerminalsOn,
   newTerminalsWaitMs,
+  opensMany,
   resolveForm,
   showsCliWindow,
   startRepos,
@@ -27,9 +30,11 @@ import {
   type NewCliPicks,
 } from "./newCli";
 
-/** The dialog while it's open: the login it opens on, when a login's page opened it (M.ORCH-T4985). */
+/** The dialog while it's open: the login it opens on, when a login's page opened it (M.ORCH-T4985), and whether it's the
+ * sidebar's Open CliLite (M.ORCH-T5497). */
 interface Opening {
   readonly login?: string;
+  readonly lite?: boolean;
 }
 
 let open: Opening | undefined;
@@ -42,6 +47,11 @@ const setOpen = (value: Opening | undefined) => {
 /** Shows the New CLI dialog (Dashboard > New CLI…), on `login` when given (a login's page, M.ORCH-T4985). */
 export const openNewCliDialog = (login?: string): void => {
   setOpen(typeof login === "string" && login ? { login } : {});
+};
+
+/** Shows the dialog as `login`'s Open CliLite (M.ORCH-T5497): only its repos or folders, one CliLite chat started on each. */
+export const openCliLiteDialog = (login: string): void => {
+  setOpen({ login, lite: true });
 };
 
 const subscribe = (listener: () => void) => {
@@ -83,6 +93,7 @@ export function NewCliDialogHost() {
       {opening && (
         <NewCliDialog
           login={opening.login}
+          lite={opening.lite === true}
           onClose={() => { setOpen(undefined); }}
           onChatStarted={setPending}
           onTerminalsStarted={setTerminals}
@@ -147,6 +158,21 @@ function TerminalWindowsOpener({ pending, onDone }: { readonly pending: PendingT
 
 const noPicks: NewCliPicks = { repo: "", kind: "terminal", elevated: false };
 
+/** The repo the last CliLite started in, offered again next time. */
+const LAST_LITE_REPO_KEY = "orch.cliLiteRepo";
+
+/** Open CliLite's picks on `login`: provider Lite with its own default model, as a chat, the last repo it started in typed. */
+const litePicks = (login: string | undefined): NewCliPicks => ({
+  ...noPicks,
+  ...(login ? { login } : {}),
+  provider: liteProvider,
+  model: "",
+  kind: "chat",
+  repo: localStorage.getItem(LAST_LITE_REPO_KEY) ?? "",
+});
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 const kindOptions: { value: CliPageKind; label: string; description: string }[] = [
   { value: "terminal", label: "Terminal", description: "A CLI under its own CliHost, as a tab of its login's window." },
   { value: "chat", label: "Chat", description: "A chat page here, on one repo." },
@@ -158,14 +184,18 @@ const kindOptions: { value: CliPageKind; label: string; description: string }[] 
  * per repo, which starts each CLI headless, and its tab docks once its host registers; a terminal one opens in its login's window
  * unless that's unticked. It always starts on this machine: a CLI runs on the machine whose UI starts it (owner, 2026-12-12,
  * M.ORCH-T4891), so there is no machine pick. Off Windows a CliHost shell can be picked in place of a provider (M.ORCH-T4663).
+ * As Open CliLite (`lite`, M.ORCH-T5497) it asks only for repos or folders, starts a CliLite chat on each one after another,
+ * says in one toast how many opened and which didn't and why, and shows the first that opens.
  */
 export function NewCliDialog({
   login,
+  lite = false,
   onClose,
   onChatStarted,
   onTerminalsStarted,
 }: {
   readonly login?: string | undefined;
+  readonly lite?: boolean;
   readonly onClose: () => void;
   readonly onChatStarted?: (pending: PendingChat) => void;
   readonly onTerminalsStarted?: (pending: PendingTerminals) => void;
@@ -179,11 +209,12 @@ export function NewCliDialog({
   const providersCall = host.useHostCall("cmd.cli.providers");
   const start = host.useHostCall("cmd.cli.new");
   const providers = providersCall.data ?? [];
-  const [picks, setPicks] = useState<NewCliPicks>(() => (login ? { ...noPicks, login } : noPicks));
+  const [picks, setPicks] = useState<NewCliPicks>(() => (lite ? litePicks(login) : login ? { ...noPicks, login } : noPicks));
   const [openWindows, setOpenWindows] = useState(true);
   const [busy, setBusy] = useState(false);
   const form = resolveForm(picks, logins, providers);
   const targets = startRepos(form);
+  const many = opensMany(form);
 
   useEffect(() => {
     void providersCall.call({});
@@ -203,13 +234,42 @@ export function NewCliDialog({
     if (problem || busy) return;
     setBusy(true);
     try {
-      if (form.kind === "chat") {
+      if (form.kind === "chat" && targets.length <= 1) {
         const before = chatIdsOn(chats, form.login);
         const ok = await start.call(newCliParams(form, targets[0]));
         if (ok) {
+          if (lite && targets[0]) localStorage.setItem(LAST_LITE_REPO_KEY, targets[0]);
           onChatStarted?.({ start: ++started, login: form.login, before });
           onClose();
         } else if (ok === false) toast({ kind: "warning", message: `${targets[0] ?? ""} didn't start; the log says why.` });
+        return;
+      }
+      if (form.kind === "chat") {
+        // One CliLite chat per repo, each started once the one before has answered (M.ORCH-T5497); only the first shown.
+        const before = chatIdsOn(chats, form.login);
+        const failed: { readonly repo: string; readonly why: string }[] = [];
+        for (const repo of targets) {
+          try {
+            if ((await start.call(newCliParams(form, repo))) !== true) failed.push({ repo, why: "the log says why" });
+          } catch (error) {
+            failed.push({ repo, why: errorText(error) });
+          }
+        }
+        const count = targets.length - failed.length;
+        const what = isLite(form.provider) ? "CliLite" : form.provider;
+        const first = targets.find((r) => !failed.some((f) => f.repo === r));
+        if (lite && first) localStorage.setItem(LAST_LITE_REPO_KEY, first);
+        if (count > 0) onChatStarted?.({ start: ++started, login: form.login, before });
+        const opened = `Opened ${count.toLocaleString()} of ${targets.length.toLocaleString()} ${what} chats.`;
+        toast({
+          kind: failed.length === 0 ? "success" : count > 0 ? "warning" : "error",
+          message:
+            failed.length === 0
+              ? `Opened ${count.toLocaleString()} ${what} chats; the first shows once it's up.`
+              : `${opened} Not started: ${failed.map((f) => `${f.repo} (${f.why})`).join("; ")}.`,
+        });
+        if (failed.length === 0) onClose();
+        else setPicks((p) => ({ ...p, repos: failed.map((f) => f.repo), repo: "" }));
         return;
       }
       // One cmd.cli.new kind terminal per repo, each its own CliHost CLI on the login (M.ORCH-T4985).
@@ -243,7 +303,7 @@ export function NewCliDialog({
   return (
     <Modal
       open
-      title="New CLI"
+      title={lite ? `Open CliLite on ${loginName}` : "New CLI"}
       size="md"
       onClose={onClose}
       footer={
@@ -259,6 +319,7 @@ export function NewCliDialog({
       }
     >
       <form className="orch-newcli" data-testid="new-cli-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {!lite && (
         <FormRow label="Login" hint={isApiKey(form.login) ? "Bills the API key's credits." : undefined}>
           <Select
             options={loginOptions}
@@ -267,7 +328,8 @@ export function NewCliDialog({
             onValueChange={(login) => { setPicks((p) => ({ ...p, login })); }}
           />
         </FormRow>
-        {shells.length > 0 && (
+        )}
+        {!lite && shells.length > 0 && (
           <FormRow label="Shell" hint={form.shell ? "Runs in the folder in place of a provider's CLI." : undefined}>
             <Select
               options={[{ value: "", label: "None: a provider's CLI" }, ...shells.map((s) => ({ value: s.name, label: s.name, description: s.command }))]}
@@ -276,6 +338,8 @@ export function NewCliDialog({
             />
           </FormRow>
         )}
+        {!lite && (
+          <>
         <FormRow label="Provider">
           <Select
             options={providers.map((p) => ({ value: p.key, label: p.name }))}
@@ -300,9 +364,17 @@ export function NewCliDialog({
             onValueChange={(kind) => { setPicks((p) => ({ ...p, kind })); }}
           />
         </FormRow>
+          </>
+        )}
         <FormRow
           label="Repos or folders"
-          hint={form.kind === "chat" ? "A repo from the list, or a folder's full path." : "Pick several to start one CLI on each."}
+          hint={
+            !many
+              ? "A repo from the list, or a folder's full path."
+              : lite
+                ? "Pick several, or type folders' full paths, to open a CliLite on each."
+                : "Pick several to start one CLI on each."
+          }
         >
           <Combo
             options={repos.map((r) => ({ value: r.name, label: r.name, description: r.path }))}
@@ -311,12 +383,12 @@ export function NewCliDialog({
             placeholder="Repo name or C:\path\to\folder"
             onValueChange={(repo) => { setPicks((p) => ({ ...p, repo })); }}
             onSelectOption={(option) => {
-              if (form.kind === "chat") setPicks((p) => ({ ...p, repo: option.value }));
+              if (!many) setPicks((p) => ({ ...p, repo: option.value }));
               else addRepo(option.value);
             }}
           />
         </FormRow>
-        {form.kind === "terminal" && ((form.repos?.length ?? 0) > 0 || typed !== "") && (
+        {many && ((form.repos?.length ?? 0) > 0 || typed !== "") && (
           <div className="orch-newcli__repos" data-testid="new-cli-repos">
             {form.repos?.map((repo) => (
               <Chip key={repo} onRemove={() => { setPicks((p) => ({ ...p, repos: withoutRepo(p.repos, repo) })); }}>
@@ -337,11 +409,13 @@ export function NewCliDialog({
             </Checkbox>
           </FormRow>
         )}
+        {!lite && (
         <FormRow label="Elevation" hint={form.elevated ? (form.kind === "chat" ? "Windows asks for consent when its first message starts it." : "An elevated CLI opens as a terminal.") : undefined}>
           <Checkbox checked={form.elevated} disabled={form.shell !== undefined} onCheckedChange={(elevated) => { setPicks((p) => ({ ...p, elevated })); }}>
             Run as administrator
           </Checkbox>
         </FormRow>
+        )}
       </form>
     </Modal>
   );

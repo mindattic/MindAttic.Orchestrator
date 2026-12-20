@@ -160,6 +160,9 @@ export function resolveForm(
   };
 }
 
+/** Whether Start opens one per repo picked: a terminal CLI, or a CliLite chat (M.ORCH-T5497); any other chat opens on one repo. */
+export const opensMany = (form: Pick<NewCliForm, "kind" | "provider">): boolean => form.kind === "terminal" || isLite(form.provider);
+
 /** Why Start can't run with these picks, else undefined: a shell needs only a repo. */
 export function formProblem(form: NewCliForm, logins: readonly LoginCard[]): string | undefined {
   const repos = startRepos(form).length;
@@ -172,7 +175,8 @@ export function formProblem(form: NewCliForm, logins: readonly LoginCard[]): str
   if (!form.provider) return "Pick a provider.";
   if (form.kind === "chat" && !supportsChat(form.provider)) return `Only ${chatProviders.join(", ")} open as chats.`;
   if (repos === 0) return "Pick a repo, or type a folder's full path.";
-  if (form.kind === "chat" && repos > 1) return "A chat opens on one repo; pick Terminal to start one on each.";
+  if (form.kind === "chat" && repos > 1 && !opensMany(form))
+    return "A chat opens on one repo; pick Terminal to start one on each.";
   return undefined;
 }
 
