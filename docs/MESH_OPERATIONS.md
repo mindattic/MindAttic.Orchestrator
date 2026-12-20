@@ -704,6 +704,28 @@ A PC can keep an always-on VPN (ProtonVPN or any other WireGuard VPN) and stay i
   tailnet, so the SQL rule names the `Tailscale` adapter instead (`enable-sql-tailnet.ps1`, MAT-T563). `firewall` fails
   when the rule names another adapter, the adapter is missing, or a broad inbound 1433 rule is enabled.
 
+### SnowCrash and Omni on the HOA LAN (checked 2026-12-20, M.ORCH-T5476)
+
+Read-only checks from SnowCrash at about 05:00 UTC, with Omni awake on the HOA LAN. The HOA LAN hands out addresses from
+100.64.0.0/10, the tailnet's range: SnowCrash is 100.72.14.170/22 on `Ethernet`, Omni is 100.72.13.174. An address in
+that range says nothing about which network it is on.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| LAN traffic to Omni bypasses ProtonVPN | yes | `Find-NetRoute 100.72.13.174` picks `Ethernet`, on-link route 100.72.12.0/22; ProtonVPN's 0.0.0.0/0 is less specific. No ProtonVPN change needed. |
+| HOA client isolation between the two | none | Ping 1 ms; TCP 445 on 100.72.13.174 connects from SnowCrash. |
+| Omni's mesh ports on its LAN address | closed | TCP 7443 and 22 time out on 100.72.13.174 (old pre-split build; sshd listens on the Tailscale address only, by design). |
+| SnowCrash's gateway on its LAN address | TCP no, UDP yes | TCP 7443 listens on 127.0.0.1 and 100.64.100.7 (Tailscale) only; UDP 7445 (QUIC) and 7447 (LAN announce) listen on all addresses. Firewall: `Ethernet` is Private, and UDP 7445/7447/7448 rules allow Domain and Private. |
+| LAN announce seen both ways | not seen | Omni's old build doesn't announce. SnowCrash's `LanDiscovery` joins 239.255.77.77 and sends without naming an interface, so Windows uses the lowest-metric multicast route: `Radmin VPN` (interface metric 1) ahead of `Ethernet` (25). SnowCrash's announces most likely leave on Radmin VPN, not the LAN. |
+| QUIC on the LAN address | not tested | Nothing on Omni answers UDP 7445 until it runs the split builds. |
+| Tailscale on SnowCrash | offline | `tailscale status` can't reach the coordination server, and `mesh doctor` has no pong from omni over the tailnet (M.ORCH-T5198). Omni shows as active on relay `ord`. |
+| Membership | omni stale | `mesh_members`: snowcrash last_seen 2026-12-20 04:59 UTC, omni 2026-12-19 06:27 UTC. `/mesh/paths` is empty. |
+
+So the LAN itself is open between the two PCs and ProtonVPN leaves it alone. What is missing is on the nodes: Omni needs the
+split builds (M.ORCH-T5158), and the LAN announce has to name the LAN interface (multicast join and send per interface)
+before the two can find each other without a rendezvous or Tailscale. The announce-both-ways and QUIC-on-LAN checks are
+repeated once Omni runs the split builds.
+
 ## Sharing a node's own database
 
 A database can stay on the PC that owns it and still be used from the other PCs; it doesn't matter to an app whether a
