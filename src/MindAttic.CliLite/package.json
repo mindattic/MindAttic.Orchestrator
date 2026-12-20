@@ -1,0 +1,19 @@
+{
+  "name": "mindattic-clilite",
+  "private": true,
+  "description": "clilite: a terminal client for a ChatHost CliLite session, run in Windows Terminal instead of SideBar's chat page (M.ORCH-T5498)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/clilite.cjs",
+    "start": "node dist/clilite.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
