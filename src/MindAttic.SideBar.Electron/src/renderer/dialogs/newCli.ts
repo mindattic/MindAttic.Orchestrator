@@ -21,7 +21,7 @@ export const isApiKey = (email: string): boolean => email.toLowerCase() === apiK
 /** The provider a CLI runs when none is picked. */
 export const claude = "Claude";
 
-/** ChatHost's in-process Messages loop (M.ORCH-T5342): a chat on the API key's login only, offered as New CliLite (M.ORCH-T5344). */
+/** A CliLite (M.ORCH-T5344, M.ORCH-T5490): a lean ChatHost chat on any login, offered as Open CliLite. */
 export const liteProvider = "Lite";
 
 export const isLite = (provider: string | null | undefined): boolean => provider?.toLowerCase() === liteProvider.toLowerCase();

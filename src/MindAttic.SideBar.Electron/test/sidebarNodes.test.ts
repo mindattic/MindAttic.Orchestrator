@@ -233,7 +233,7 @@ void test("other machines are left out unless peers are asked for, and this mach
   assert.ok(expandedKeysOf({ machines: [{ ...here, expanded: false }] }).has(sidebarKeys.machine(here)));
 });
 
-void test("another node is its own section with its logins, their CLIs and + Add last", () => {
+void test("another node is its own section with its logins, their CLIs and + Open Claude last", () => {
   const peer = sidebarNodes(twoNodes, undefined, undefined, undefined, undefined, withPeers)[1];
   assert.ok(peer);
   assert.equal(peer.label, "PC2");
@@ -244,22 +244,22 @@ void test("another node is its own section with its logins, their CLIs and + Add
   );
   assert.deepEqual(
     belowChart(logins[0]).map((n) => n.label),
-    ["pc2/s1", "pc2/s2", "Add"],
+    ["pc2/s1", "pc2/s2", "Open Claude"],
   );
 });
 
-void test("another node's + Add is disabled while that login is locked or signed out there, and no General Prompt stands in", () => {
+void test("another node's + Open Claude is disabled while that login is locked or signed out there, and no General Prompt stands in", () => {
   const peer = sidebarNodes(twoNodes, undefined, undefined, undefined, undefined, withPeers)[1];
   assert.ok(peer);
   const [, locked, off] = usersOf(peer);
   assert.ok(locked && off);
   assert.deepEqual(
     belowChart(locked).map((n) => [n.label, n.disabled]),
-    [["Add", true]],
+    [["Open Claude", true]],
   );
   assert.deepEqual(
     belowChart(off).map((n) => [n.label, n.disabled]),
-    [["Add", true]],
+    [["Open Claude", true]],
   );
   const row = locked.data;
   assert.ok(row?.kind === "login" && row.login.locked && !row.login.off);

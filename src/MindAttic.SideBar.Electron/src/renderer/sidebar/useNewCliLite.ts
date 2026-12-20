@@ -14,8 +14,8 @@ interface PendingLite {
 }
 
 /**
- * The API key's New CliLite (M.ORCH-T5344): asks for a repo or folder, opens a chat there on provider Lite (ChatHost's
- * in-process Messages loop, billed to the Vault API key) through cmd.cli.new, then shows its chat page once the chats slice
+ * A login's Open CliLite (M.ORCH-T5344, M.ORCH-T5490): asks for a repo or folder, opens a chat there on provider Lite (on a
+ * member's login, Claude Code on that login's plan made lean; on the API key's, ChatHost's in-process Messages loop) through cmd.cli.new, then shows its chat page once the chats slice
  * lists it, or says it didn't show within newChatWaitMs. Given `repo` (a saved layout's restore, M.ORCH-T5353) it starts
  * there without asking and leaves the page where it is. Answers whether it started.
  */
@@ -46,7 +46,7 @@ export function useNewCliLite(): (login: string, repo?: string) => Promise<boole
     const typed =
       given ??
       (await prompt({
-        title: "New CliLite",
+        title: "Open CliLite",
         label: "Repo or folder",
         defaultValue: localStorage.getItem(LAST_REPO_KEY) ?? "",
         confirmLabel: "Start",

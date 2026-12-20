@@ -1,10 +1,10 @@
-using MindAttic.SideBar.Billing;
+﻿using MindAttic.SideBar.Billing;
 using MindAttic.SideBar.Ui.Dashboard;
 using NUnit.Framework;
 
 namespace MindAttic.SideBar.Tests;
 
-/// <summary>M.ORCH-T5344: a Lite CLI is a chat on the API key's login only; never a terminal, a command line or an elevated start.</summary>
+/// <summary>M.ORCH-T5344, M.ORCH-T5490: a Lite CLI is a chat on any login (the API key's needs its Vault key); never a terminal, a command line or an elevated start.</summary>
 public sealed class NewCliLiteTests
 {
     private static readonly IReadOnlyList<CliProviderChoice> NoProviders = [];
@@ -51,11 +51,11 @@ public sealed class NewCliLiteTests
     }
 
     [Test]
-    public void A_Lite_CLI_on_any_other_login_is_refused()
+    public void A_Lite_CLI_on_a_member_login_needs_no_Vault_key()
     {
-        var problems = NewCli.Problems(Lite("a@b.com"), NoProviders).ToList();
-        Assert.That(problems, Has.Count.EqualTo(1));
-        Assert.That(problems[0], Does.Contain("API key").And.Contain(ApiKeyPerson.Email));
+        // M.ORCH-T5490: a member's CliLite runs Claude Code on that login's plan, so neither the API key login nor its key is needed.
+        NewCli.LiteKey = () => null;
+        Assert.That(NewCli.Problems(Lite("a@b.com"), NoProviders), Is.Empty);
     }
 
     [Test]

@@ -42,7 +42,7 @@ import { useIsStuck } from "../stuckWatch";
 import { UsageStrip } from "../../terminal/UsageStrip";
 import { handOffTargets, rankedHandOffs, tabDropPlan } from "../../tabs/drops";
 import { useRunDrop } from "../../tabs/useDrops";
-import { isLite } from "../../dialogs/newCli";
+import { isApiKey, isLite } from "../../dialogs/newCli";
 import { orchestratorNative } from "../../native";
 
 /** The spine connector WPF draws left of each login's child: a tee, or the last child's "L". */
@@ -871,7 +871,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
               +
             </span>
           }
-          label="Add"
+          label="Open Claude"
           className={row.login.addDimmed ? "orch-sidebar-row--dim" : undefined}
           title={
             !row.machine.isThis
@@ -893,14 +893,16 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
           }
           label={
             <>
-              New CliLite
+              Open CliLite
               <LiteMark />
             </>
           }
           className={row.login.addDimmed ? "orch-sidebar-row--dim" : undefined}
           title={
             row.login.canAdd
-              ? "Open a CliLite: a chat on ChatHost's own loop, billed to the Vault API key"
+              ? isApiKey(row.login.email)
+                ? "Open a CliLite: a light chat on ChatHost's own loop, billed per token to the Vault API key"
+                : `Open a CliLite for ${row.login.name}: a light Claude session on ${row.login.name}'s plan`
               : row.login.statusWord || "Can't open a CliLite here now"
           }
         />

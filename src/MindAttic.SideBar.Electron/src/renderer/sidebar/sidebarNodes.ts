@@ -140,7 +140,7 @@ export type SidebarRow =
       readonly elbow: Elbow;
     }
   | { readonly kind: "add"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly elbow: Elbow }
-  // M.ORCH-T5344: the API key's New CliLite, a chat on ChatHost's in-process Lite loop.
+  // M.ORCH-T5344, M.ORCH-T5490: a login's Open CliLite, a lean chat on ChatHost (Claude Code on the login's plan, or the API key's Messages loop).
   | { readonly kind: "addLite"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly elbow: Elbow }
   | { readonly kind: "agents"; readonly login: SidebarLogin; readonly count: number; readonly elbow: Elbow }
   // M.ORCH-T5396: the login's cutoff chart, drawn by the first row over the empty rows after it that keep its room.
@@ -310,12 +310,13 @@ function loginNode(
           },
         ]
       : []),
-    // New CliLite only on this machine's API key (M.ORCH-T5344): the Lite loop bills the Vault API key alone.
-    ...(machine.isThis && isApiKey(login.email)
+    // Open CliLite on every login of this machine (M.ORCH-T5490): a member's runs Claude Code on that login's plan, made lean;
+    // the API key's runs the in-process Messages loop on the Vault key (M.ORCH-T5344).
+    ...(machine.isThis
       ? [
           {
             key: sidebarKeys.addLite(machine, login),
-            label: "New CliLite",
+            label: "Open CliLite",
             disabled: !login.canAdd,
             row: (elbow: Elbow): SidebarRow => ({ kind: "addLite", machine, login, elbow }),
           },
@@ -323,8 +324,8 @@ function loginNode(
       : []),
     {
       key: sidebarKeys.add(machine, login),
-      label: "Add",
-      // Another machine's Add is off: a CLI starts from that machine's own UI (2026-12-12).
+      label: "Open Claude",
+      // Another machine's Open Claude is off: a CLI starts from that machine's own UI (2026-12-12).
       disabled: !login.canAdd || !machine.isThis,
       row: (elbow: Elbow): SidebarRow => ({ kind: "add", machine, login, elbow }),
     },

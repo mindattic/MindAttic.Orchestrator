@@ -44,8 +44,8 @@ public static class NewCli
     public static readonly IReadOnlyList<string> ChatProviders =
         [SideBar.Providers.Claude, SideBar.Providers.Codex, SideBar.Providers.Gemini, ProviderCredentials.Kimi, SideBar.Providers.Lite];
 
-    /// <summary>Whether <paramref name="provider"/> is <see cref="SideBar.Providers.Lite"/>: no Launcher CLI, a chat on the API key's
-    /// login only.</summary>
+    /// <summary>Whether <paramref name="provider"/> is <see cref="SideBar.Providers.Lite"/>: a CliLite, no Launcher CLI, a chat on any
+    /// member's login or the API key's (M.ORCH-T5490).</summary>
     public static bool IsLite(string? provider) => SideBar.Providers.Lite.Equals(provider, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether <paramref name="provider"/> (null for Claude) opens as a chat.</summary>
@@ -71,8 +71,9 @@ public static class NewCli
         if (IsLite(provider))
         {
             if (p.Kind == Terminal || p.CommandLine is not null || p.Elevated) yield return "A Lite CLI opens as a chat only.";
-            if (!ApiKeyPerson.Is(p.Login)) yield return $"A Lite CLI runs on the API key ({ApiKeyPerson.Email}) only.";
-            else if (string.IsNullOrWhiteSpace(LiteKey())) yield return "A Lite CLI bills the Vault's Claude API key, and none is set: add it in MindAttic.Vault, then start it again.";
+            // A CliLite runs on any member's login (Team or Ultra, through Claude Code on that login's plan) or on the API key's,
+            // which bills the Vault key per token and so needs one (M.ORCH-T5490).
+            if (ApiKeyPerson.Is(p.Login) && string.IsNullOrWhiteSpace(LiteKey())) yield return "A CliLite on the API key bills the Vault's Claude API key, and none is set: add it in MindAttic.Vault, then start it again.";
         }
         else if (!(providers ?? Providers()).Any(c => c.Key.Equals(provider, StringComparison.OrdinalIgnoreCase)))
             yield return $"Not a provider: \"{provider}\".";
@@ -279,7 +280,6 @@ public static class NewCli
         // The API key's person opens on its own login, whose launch bills the Vault key (ClaudeLaunchEnv.BillsApiKey), never on
         // the global login, which would bill that login's seat (M.ORCH-T4880).
         var apiKey = ApiKeyPerson.Is(p.Login);
-        if (IsLite(p.Provider) && !apiKey) return No("a Lite CLI runs on the API key only");
         if (!apiKey && AccountDirs.Normalize(p.Login) is { } email && LoginLocks.IsLocked(LoginLocks.Load(model.Store), email))
             return No($"{p.Login} is locked");
         var settings = model.Store.LoadSettings();
