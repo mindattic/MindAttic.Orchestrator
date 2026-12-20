@@ -41,8 +41,8 @@ public static class AgentGate
     /// <summary>Claude Code's limit on the hook; above <see cref="MaxHoldSeconds"/> so a hold is never cut off as a failure.</summary>
     public const int HookTimeoutSeconds = 330;
 
-    /// <summary>The context gate's hooks' timeout: 10s timed out on a pegged machine and dropped the prompt's notes (M.ORCH-T683).</summary>
-    public const int ContextHookTimeoutSeconds = 60;
+    /// <summary>The context gate's hooks' timeout: 10s, then 60s, timed out on a RAM-pegged machine and dropped the prompt's notes (M.ORCH-T683, M.ORCH-T5473).</summary>
+    public const int ContextHookTimeoutSeconds = 300;
 
     /// <summary>How long the context gate's Stop hook lets its slow asks run in all (M.ORCH-T1005), well under
     /// <see cref="ContextHookTimeoutSeconds"/>: Python's start, the save and the answer still fit after it.</summary>
@@ -5514,8 +5514,8 @@ public static class AgentGate
     public const string PreTurnPullName = "pre-turn-pull.py";
 
     /// <summary>Its hook timeout: the script bounds each of its two git network steps (fetch, then merge) to 20 seconds by
-    /// default and always exits 0, so this only stops a hung interpreter.</summary>
-    public const int PreTurnPullTimeoutSeconds = 60;
+    /// default and always exits 0, so this only stops a hung interpreter; 60s still cut it off on a RAM-pegged machine (M.ORCH-T5473).</summary>
+    public const int PreTurnPullTimeoutSeconds = 300;
 
     /// <summary>Where the pre-turn pull hook is run from, in order: the mindattic-agent-standard mirror every login is wired to,
     /// then MindAttic.Agency's own copy (M.ORCH-T3358).</summary>
