@@ -5,6 +5,7 @@ import { QuestionCard } from "./asks/QuestionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
 import { CliWelcome } from "./CliChrome";
 import { CliModeContext, CliVerboseContext } from "./cliContext";
+import { transcriptStatus } from "./cliMode";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
@@ -30,13 +31,19 @@ export interface ChatPageProps {
   readonly login?: string;
   /** Claude-CLI mode (M.ORCH-T5510, the CliLite window): no header or chart, a terminal's look, a status line for a footer. */
   readonly cli?: boolean;
+  /** Told the chat's state whenever it changes (M.ORCH-T5526): busy, asking or idle, from the transcript. */
+  readonly onStatus?: (status: "busy" | "asking" | "idle") => void;
   /** The chat's folder, for CLI mode's status line. */
   readonly cwd?: string;
 }
 
 /** A ChatHost chat (M.ORCH-T4691): its transcript from seq 1, live, in a centred column. */
-export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatPageProps) {
+export function ChatPage({ chatId, title, sent, login, cli = false, cwd, onStatus }: ChatPageProps) {
   const { transcript, error, noteSent, hasOlder, loadOlder } = useTranscript(chatId, sent);
+  const status = transcriptStatus(transcript);
+  useEffect(() => {
+    onStatus?.(status);
+  }, [onStatus, status]);
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
   // Ctrl+O's verbose mode (M.ORCH-T5521): every tool's whole output, until Ctrl+O again.

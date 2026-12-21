@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bashContext, historyMatch, modeWord, withModeSegment, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { bashContext, historyMatch, modeWord, transcriptStatus, withModeSegment, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -128,4 +128,14 @@ void test("the mode goes in after the model, with the line's own separator", () 
   assert.equal(withModeSegment("Opus", "auto"), `Opus | ${esc}[33mauto${esc}[0m`);
   assert.equal(withModeSegment("a | b\nsecond line", null).includes("second"), false);
   assert.equal(modeWord("acceptEdits"), "accept edits");
+});
+
+// M.ORCH-T5526: the window's state comes from its own transcript.
+void test("transcriptStatus is asking while an ask waits, busy while a turn runs, else idle", () => {
+  const ask = { kind: "assistant", key: "t", turnId: "t", blocks: [{ type: "permission", id: "p", decision: null }] } as never;
+  const answered = { kind: "assistant", key: "t", turnId: "t", blocks: [{ type: "permission", id: "p", decision: "allow" }] } as never;
+  assert.equal(transcriptStatus({ items: [ask], streaming: true }), "asking");
+  assert.equal(transcriptStatus({ items: [answered], streaming: true }), "busy");
+  assert.equal(transcriptStatus({ items: [answered], streaming: false }), "idle");
+  assert.equal(transcriptStatus({ items: [], streaming: false }), "idle");
 });

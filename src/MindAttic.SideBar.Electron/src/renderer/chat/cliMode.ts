@@ -1,3 +1,4 @@
+import type { Transcript } from "./model/transcript";
 /**
  * The CliLite window's Claude-CLI mode (M.ORCH-T5510): the window looks and is driven like Claude Code in a terminal. A
  * draggable title bar names the repo; the transcript is monospace on near-black with `>` prompts and `●` bullets; the input
@@ -215,4 +216,19 @@ export function withModeSegment(line: string, mode: string | null | undefined): 
   if (!found) return first.trim() ? `${first} | ${coloured}` : coloured;
   const cut = found.index + found[0].length;
   return `${first.slice(0, cut)}${coloured}${found[0]}${first.slice(cut)}`;
+}
+
+/**
+ * The chat's state from its own transcript (M.ORCH-T5526), as its SideBar row's badge names it: "asking" while a permission
+ * or question waits on you, "busy" while a turn runs, else "idle".
+ */
+export function transcriptStatus(transcript: Pick<Transcript, "items" | "streaming">): "busy" | "asking" | "idle" {
+  const last = transcript.items.at(-1);
+  if (last?.kind === "assistant") {
+    for (const block of last.blocks) {
+      if (block.type === "permission" && block.decision === null) return "asking";
+      if (block.type === "question" && block.answers === undefined) return "asking";
+    }
+  }
+  return transcript.streaming ? "busy" : "idle";
 }
