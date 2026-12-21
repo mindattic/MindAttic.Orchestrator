@@ -40,6 +40,8 @@ import {
 } from "./caret";
 import { CompletionPopup, type CompletionRow } from "./CompletionPopup";
 import { FooterBar } from "./FooterBar";
+import { CliStatusLine, CliWorkingLine, runCliCommand } from "../CliChrome";
+import { parseCliCommand } from "../cliMode";
 import { nextMode } from "./footer";
 import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
 import { changeMode } from "./ModePicker";
@@ -51,6 +53,11 @@ export interface ComposerProps {
   readonly transcript: Transcript;
   /** Called with each message ChatHost took, so its card shows the text. */
   readonly onSent: (message: SentMessage) => void;
+  /** Claude-CLI mode (M.ORCH-T5510): a `>` prompt with no buttons, the working line over it, /model and /plan run here,
+   * and Claude Code's status line under it in place of the pickers. */
+  readonly cli?: boolean;
+  /** The chat's folder, for the status line. */
+  readonly cwd?: string;
 }
 
 /**
@@ -61,7 +68,7 @@ export interface ComposerProps {
  * chat's folder and / at the start lists the session's commands, in a popup over the box (M.ORCH-T3675). Images pasted,
  * dropped or picked, and files dropped or picked, wait as chips above the box and go with the next message (M.ORCH-T3674).
  */
-export function Composer({ chatId, transcript, onSent }: ComposerProps) {
+export function Composer({ chatId, transcript, onSent, cli = false, cwd }: ComposerProps) {
   const client = chatClient(chatId);
   const status = useSyncExternalStore(client.connection.status.subscribe, client.connection.status.getSnapshot);
   const peerReadOnly = useSyncExternalStore(subscribeReadOnly, () => isReadOnly(chatId));
@@ -70,6 +77,8 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
     : composerDisabledReason(status.state);
   const [draft, setDraftState] = useState(() => getDraft(chatId));
   const [error, setError] = useState<string | null>(null);
+  /** The last /model or /plan's answer, shown as Claude Code's "⎿" line until the next message. */
+  const [commandNote, setCommandNote] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const running = transcript.streaming;
@@ -234,6 +243,18 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
 
   const send = () => {
     if (!canSend(draft, disabledReason, attachments.length)) return;
+    const command = cli && attachments.length === 0 ? parseCliCommand(draft) : undefined;
+    if (command) {
+      change("");
+      setError(null);
+      runCliCommand(chatId, command, transcript.model, transcript.permissionMode)
+        .then(setCommandNote)
+        .catch((e: unknown) => {
+          setError(e instanceof Error ? e.message : String(e));
+        });
+      return;
+    }
+    setCommandNote(null);
     const text = draft;
     const sending = attachments;
     change("");
@@ -316,7 +337,14 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
           keepAttachments(removeAttachment(getAttachments(chatId), id));
         }}
       />
+      {cli && running && <CliWorkingLine />}
+      {cli && commandNote && <div className="orch-cli__note">⎿  {commandNote}</div>}
       <div className="orch-composer__box">
+        {cli && (
+          <span className="orch-cli__prompt" aria-hidden>
+            &gt;
+          </span>
+        )}
         {/* No Attach button (owner, 2026-12-12, M.ORCH-T4902): images and files go in by pasting into the box or dropping on it. */}
         {popup && (
           <CompletionPopup
@@ -342,10 +370,10 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
           rows={1}
           maxRows={1000}
           disabled={disabledReason !== null}
-          placeholder={disabledReason ?? (running ? "Queue a message for when Claude finishes" : "Message Claude")}
+          placeholder={disabledReason ?? (cli ? "" : running ? "Queue a message for when Claude finishes" : "Message Claude")}
           aria-label="Message"
         />
-        {running ? (
+        {cli ? null : running ? (
           <Button size="sm" title="Interrupt the running turn (Esc)" onClick={interrupt}>
             Stop
           </Button>
@@ -362,7 +390,11 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
         )}
       </div>
       {(error ?? disabledReason) && <div className="orch-composer__status orch-chat__meta">{error ?? disabledReason}</div>}
-      <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
+      {cli ? (
+        <CliStatusLine model={transcript.model} cwd={cwd} mode={transcript.permissionMode} />
+      ) : (
+        <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
+      )}
     </div>
   );
 }

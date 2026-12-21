@@ -748,3 +748,265 @@
 .orch-question__answers dd {
   margin: 0 0 0 var(--ma-space-3);
 }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+ * M.ORCH-T5510: the CliLite window as Claude Code in Windows Terminal. Cascadia Mono on WT's Campbell black, `>` prompts
+ * on a grey band, `●` before each answer and tool, `⎿` under a tool, the box between two rules, the working line in
+ * Claude's orange over it and the status line under it. Every value is a custom property so a theme can retune it.
+ * ------------------------------------------------------------------------------------------------------------------- */
+.orch-cli {
+  --orch-cli-font: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  --orch-cli-size: 14px;
+  --orch-cli-line: 1.35;
+  --orch-cli-bg: #0c0c0c;
+  --orch-cli-fg: #cccccc;
+  --orch-cli-dim: #8a8a8a;
+  --orch-cli-rule: #7a7a7a;
+  --orch-cli-user-bg: #373737;
+  --orch-cli-bullet: #ffffff;
+  --orch-cli-tool: #16c60c;
+  --orch-cli-error: #e74856;
+  --orch-cli-claude: #d77757;
+  --orch-cli-model: #3b78ff;
+  --orch-cli-plan: #3a96dd;
+  --orch-cli-pad: 10px;
+  background: var(--orch-cli-bg);
+  color: var(--orch-cli-fg);
+  font-family: var(--orch-cli-font);
+  font-size: var(--orch-cli-size);
+  line-height: var(--orch-cli-line);
+}
+
+.orch-cli__titlebar {
+  flex: none;
+  background: #1f1f1f;
+  color: #ffffff;
+  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font-size: 12px;
+}
+
+.orch-cli__icon {
+  color: var(--orch-cli-claude);
+}
+
+.orch-chat--cli {
+  flex: 1;
+  min-height: 0;
+  background: var(--orch-cli-bg);
+}
+
+.orch-chat--cli * {
+  font-family: var(--orch-cli-font);
+}
+
+.orch-chat--cli .orch-chat__column,
+.orch-chat--cli .orch-composer {
+  max-width: none;
+  padding: 0 var(--orch-cli-pad);
+}
+
+.orch-chat--cli .orch-chat__row {
+  padding-bottom: calc(var(--orch-cli-size) * var(--orch-cli-line));
+}
+
+.orch-chat--cli .orch-chat__user {
+  position: relative;
+  padding: 0 0 0 2ch;
+  border: 0;
+  border-radius: 0;
+  background: var(--orch-cli-user-bg);
+  color: var(--orch-cli-fg);
+}
+
+.orch-chat--cli .orch-chat__user::before {
+  position: absolute;
+  left: 0;
+  content: ">";
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-chat__turn {
+  gap: calc(var(--orch-cli-size) * var(--orch-cli-line));
+}
+
+.orch-chat--cli .orch-chat__text {
+  position: relative;
+  padding-left: 2ch;
+  line-height: var(--orch-cli-line);
+}
+
+.orch-chat--cli .orch-chat__turn > .orch-chat__text::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: "●";
+  color: var(--orch-cli-bullet);
+}
+
+.orch-chat--cli .orch-chat__text :is(h1, h2, h3, h4) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.orch-chat--cli .orch-chat__text :is(p, ul, ol, pre) {
+  margin: 0 0 0.35em;
+}
+
+.orch-chat--cli .orch-chat__text code {
+  padding: 0;
+  background: none;
+  color: #9ca0ff;
+}
+
+.orch-chat--cli .orch-tool {
+  position: relative;
+  padding-left: 2ch;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.orch-chat--cli .orch-tool::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: "●";
+  color: var(--orch-cli-tool);
+}
+
+.orch-chat--cli .orch-tool--error::before {
+  color: var(--orch-cli-error);
+}
+
+.orch-chat--cli .orch-tool__header {
+  padding: 0;
+  gap: 0;
+  font-weight: 700;
+}
+
+.orch-chat--cli .orch-tool__icon,
+.orch-chat--cli .orch-tool__state {
+  display: none;
+}
+
+.orch-chat--cli .orch-tool__summary {
+  font-weight: 400;
+  color: var(--orch-cli-fg);
+}
+
+.orch-chat--cli .orch-tool__body {
+  position: relative;
+  padding: 0 0 0 3ch;
+  border: 0;
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-tool__body::before {
+  position: absolute;
+  left: 0;
+  content: "⎿";
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli :is(.orch-tool__code, .orch-tool__result, .orch-bash, .orch-file) {
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.orch-chat--cli .orch-chat__footer,
+.orch-chat--cli .orch-chat__meta,
+.orch-chat--cli .orch-chat__thinking {
+  color: var(--orch-cli-dim);
+  font-size: inherit;
+}
+
+.orch-chat--cli .orch-chat__turn-actions {
+  display: none;
+}
+
+.orch-chat--cli :is(.orch-ask, .orch-question, .orch-plan, .orch-todos) {
+  border: 1px solid var(--orch-cli-rule);
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.orch-chat--cli .orch-composer {
+  gap: 0;
+  margin: 0 0 4px;
+}
+
+.orch-cli__working {
+  padding: 0 0 calc(var(--orch-cli-size) * var(--orch-cli-line));
+  color: var(--orch-cli-claude);
+}
+
+.orch-cli__spinner {
+  display: inline-block;
+  animation: orch-cli-spin 1.2s steps(6) infinite;
+}
+
+@keyframes orch-cli-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orch-cli__note {
+  padding-left: 2ch;
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-composer__box {
+  align-items: flex-start;
+  gap: 1ch;
+  padding: 0;
+  border-top: 1px solid var(--orch-cli-rule);
+  border-bottom: 1px solid var(--orch-cli-rule);
+}
+
+.orch-cli__prompt {
+  flex: none;
+  color: var(--orch-cli-fg);
+}
+
+.orch-chat--cli .orch-composer__box > .ma-textarea,
+.orch-chat--cli .orch-composer__input,
+.orch-chat--cli .orch-composer__box textarea {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--orch-cli-fg);
+  font: inherit;
+  caret-color: var(--orch-cli-fg);
+}
+
+.orch-cli__status {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 2ch 0;
+  color: var(--orch-cli-dim);
+}
+
+.orch-cli__model {
+  color: var(--orch-cli-model);
+}
+
+.orch-cli__sep {
+  color: var(--orch-cli-dim);
+}
+
+.orch-cli__mode--plan {
+  color: var(--orch-cli-plan);
+}
+
+.orch-chat--cli .orch-composer__status {
+  padding: 0 2ch;
+  color: var(--orch-cli-error);
+}

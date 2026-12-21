@@ -26,10 +26,14 @@ export interface ChatPageProps {
   /** This chat's login, for the usage chart under the composer (WPF's TerminalUsageChart); omitted for a peer chat
    * opened from another machine, which has no local chart data (M.ORCH-T4698). */
   readonly login?: string;
+  /** Claude-CLI mode (M.ORCH-T5510, the CliLite window): no header or chart, a terminal's look, a status line for a footer. */
+  readonly cli?: boolean;
+  /** The chat's folder, for CLI mode's status line. */
+  readonly cwd?: string;
 }
 
 /** A ChatHost chat (M.ORCH-T4691): its transcript from seq 1, live, in a centred column. */
-export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
+export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatPageProps) {
   const { transcript, error, noteSent, hasOlder, loadOlder } = useTranscript(chatId, sent);
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
@@ -47,12 +51,12 @@ export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
   }, []);
 
   return (
-    <div className="orch-chat" data-testid="chat-page" ref={page}>
-      <div className="orch-chat__header">
+    <div className={cli ? "orch-chat orch-chat--cli" : "orch-chat"} data-testid="chat-page" ref={page}>
+      {!cli && <div className="orch-chat__header">
         <span className="orch-chat__title">{transcript.title ?? title}</span>
         {transcript.model && <span className="orch-chat__meta">{transcript.model}</span>}
         {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
-      </div>
+      </div>}
       {error ? (
         <EmptyState title="Chat unavailable" description={error} />
       ) : (
@@ -64,8 +68,8 @@ export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
         />
       )}
       <TodoPanel todos={transcript.todos} />
-      <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} />
-      {login && <UsageStrip login={login} height={chartHeight} />}
+      <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} cli={cli} cwd={cwd} />
+      {!cli && login && <UsageStrip login={login} height={chartHeight} />}
     </div>
   );
 }

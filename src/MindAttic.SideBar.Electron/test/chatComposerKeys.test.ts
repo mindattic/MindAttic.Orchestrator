@@ -98,3 +98,16 @@ void test("each chat keeps its own draft", () => {
   setDraft("a", "");
   assert.equal(getDraft("a"), "");
 });
+
+// M.ORCH-T5511: Alt+V pastes the clipboard's image, as Claude Code's Alt+V; never with another modifier or while disconnected.
+test("Alt+V pastes the clipboard's image", () => {
+  assert.equal(composerKeyAction(key("v", { altKey: true }), state()), "pasteImage");
+  assert.equal(composerKeyAction(key("V", { altKey: true }), state()), "pasteImage");
+});
+
+test("Alt+V does nothing with another modifier or while disconnected", () => {
+  assert.equal(composerKeyAction(key("v", { altKey: true, ctrlKey: true }), state()), "default");
+  assert.equal(composerKeyAction(key("v", { altKey: true, shiftKey: true }), state()), "default");
+  assert.equal(composerKeyAction(key("v"), state()), "default");
+  assert.equal(composerKeyAction(key("v", { altKey: true }), state({ disabledReason: "Disconnected" })), "default");
+});
