@@ -1,7 +1,7 @@
 import type { ParamsOf, StateOf } from "@mindattic/electron-bridge/contract";
 import type { TreeNode } from "@mindattic/electron-react";
 import type contract from "@mindattic/orchestrator-contract";
-import { loginProblem, type LoginCard } from "./newCli";
+import { liteProvider, loginProblem, type LoginCard } from "./newCli";
 
 /** A project on the roster (the projects slice, Core's ProjectsModel). */
 export type ProjectEntry = StateOf<typeof contract, "projects">["projects"][number];
@@ -106,3 +106,18 @@ export const discoverHeader = (count: number): string =>
 /** Discover Projects' Add label: "Add", or "Add N project(s)". */
 export const discoverAddLabel = (picked: number): string =>
   picked === 0 ? "Add" : `Add ${String(picked)} project${picked === 1 ? "" : "s"}`;
+
+/** Open Project as Open CliLite (M.ORCH-T5509): the same tree and filter, without General Prompt (a CliLite opens in a repo). */
+export const liteProjectNodes = <T>(projects: readonly TreeNode<T>[]): TreeNode<T>[] => {
+  return [...projects];
+};
+
+/** cmd.cli.new's params for each pick on `login` as a CliLite: provider Lite, as a chat (useNewCliLite's call). */
+export const cliLiteCalls = (login: string, repos: readonly { readonly name: string }[]): { login: string; repo: string; provider: string; kind: "chat" }[] => {
+  return repos.map((r) => ({ login, repo: r.name, provider: liteProvider, kind: "chat" as const }));
+};
+
+/** Open CliLite's hint, naming the login when known. */
+export const liteHint = (name?: string): string => {
+  return `Tick the repos to open a CliLite in for ${name ?? "this login"}, then Add.`;
+};
