@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { chatClient } from "./useTranscript";
 import { AnsiOutput } from "./tools/BashTool";
 import { pickMode, pickModel } from "./composer/footer";
-import { type CliCommand, modeLabel, modelLabel, repoTitle, workingLine } from "./cliMode";
+import { type CliCommand, modelLabel, repoTitle, workingLine, withModeSegment } from "./cliMode";
 
 /** How often the working line's clock ticks. */
 const WORKING_TICK_MS = 1000;
@@ -130,23 +130,13 @@ export function CliStatusLine({
 }) {
   const own = useStatusLine(chatId, `${refreshKey}|${model ?? ""}|${mode ?? ""}`);
   const label = modelLabel(model);
-  const modeText = modeLabel(mode);
+  // One line, MODEL | MODE | REPO | CONTEXT [User] (M.ORCH-T5523): the login's own line with the mode put in after the model.
+  const line = own ?? `\u001b[36m${label || "Claude"}\u001b[0m | ${repoTitle(cwd)}`;
   return (
     <div className="orch-cli__status" data-testid="chat-footer-bar">
-      {own ? (
-        <pre className="orch-cli__statusline">
-          <AnsiOutput text={own} />
-        </pre>
-      ) : (
-        <div>
-          {label && <span className="orch-cli__model">{label}</span>}
-          {label && <span className="orch-cli__sep"> │ </span>}
-          <span>{repoTitle(cwd)}</span>
-        </div>
-      )}
-      <div className={`orch-cli__mode${mode === "plan" ? " orch-cli__mode--plan" : ""}`}>
-        {modeText || "? for shortcuts"}
-      </div>
+      <pre className="orch-cli__statusline">
+        <AnsiOutput text={withModeSegment(line, mode)} />
+      </pre>
     </div>
   );
 }

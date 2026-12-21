@@ -175,3 +175,44 @@ export function historyMatch(history: readonly string[], query: string, skip = 0
   }
   return undefined;
 }
+
+/** The mode's word in the status line (M.ORCH-T5523): default, plan, accept edits, bypass or auto. */
+export function modeWord(mode: string | null | undefined): string {
+  switch (mode) {
+    case "plan":
+      return "plan";
+    case "acceptEdits":
+      return "accept edits";
+    case "bypassPermissions":
+      return "bypass";
+    case "auto":
+      return "auto";
+    default:
+      return "default";
+  }
+}
+
+const modeAnsi: Readonly<Record<string, string>> = {
+  plan: "\u001b[34m",
+  "accept edits": "\u001b[35m",
+  bypass: "\u001b[31m",
+  auto: "\u001b[33m",
+  default: "\u001b[2m",
+};
+
+/** A "|" between status segments, with the spaces and colour codes around it. */
+const separator = new RegExp(`[ \\t]*(?:${String.fromCharCode(27)}\\[[0-9;]*m)*\\|(?:${String.fromCharCode(27)}\\[[0-9;]*m)*[ \\t]*`);
+
+/**
+ * The status line with the mode put in as its second segment (M.ORCH-T5523), so it reads MODEL | MODE | REPO | CONTEXT [User]:
+ * after the line's first "|", with that same separator after it; at the end when the line has no "|". Only its first line is kept.
+ */
+export function withModeSegment(line: string, mode: string | null | undefined): string {
+  const first = line.split(/\r?\n/, 1)[0] ?? "";
+  const word = modeWord(mode);
+  const coloured = `${modeAnsi[word] ?? ""}${word}\u001b[0m`;
+  const found = separator.exec(first);
+  if (!found) return first.trim() ? `${first} | ${coloured}` : coloured;
+  const cut = found.index + found[0].length;
+  return `${first.slice(0, cut)}${coloured}${found[0]}${first.slice(cut)}`;
+}

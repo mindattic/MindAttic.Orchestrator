@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bashContext, historyMatch, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { bashContext, historyMatch, modeWord, withModeSegment, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -116,4 +116,16 @@ void test("historyMatch finds the newest earlier prompt containing the text, the
   assert.equal(historyMatch(history, "build", 2), undefined);
   assert.equal(historyMatch(history, ""), "hello");
   assert.equal(historyMatch([], "x"), undefined);
+});
+
+// M.ORCH-T5523: one status line, MODEL | MODE | REPO | CONTEXT [User].
+void test("the mode goes in after the model, with the line's own separator", () => {
+  const esc = String.fromCharCode(27);
+  const sep = `  ${esc}[2m|${esc}[0m  `;
+  const line = `${esc}[36mOpus 5.5${esc}[0m${sep}CliTest${sep}ctx 4%`;
+  assert.equal(withModeSegment(line, "plan"), `${esc}[36mOpus 5.5${esc}[0m${sep}${esc}[34mplan${esc}[0m${sep}CliTest${sep}ctx 4%`);
+  assert.equal(withModeSegment("Opus | repo", null), `Opus | ${esc}[2mdefault${esc}[0m | repo`);
+  assert.equal(withModeSegment("Opus", "auto"), `Opus | ${esc}[33mauto${esc}[0m`);
+  assert.equal(withModeSegment("a | b\nsecond line", null).includes("second"), false);
+  assert.equal(modeWord("acceptEdits"), "accept edits");
 });
