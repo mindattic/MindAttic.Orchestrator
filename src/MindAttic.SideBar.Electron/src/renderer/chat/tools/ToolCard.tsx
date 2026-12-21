@@ -29,7 +29,7 @@ export function ToolCard({ tool }: { readonly tool: ToolBlock }) {
 
 /**
  * A tool call as Claude Code prints it (M.ORCH-T5510): "● Bash(git status)" with the result's first lines under a "⎿" and
- * "… +N lines (click to expand)"; a click opens the whole result, and a subagent's own calls are listed under its line.
+ * "… +N lines (ctrl+o to expand)", as Claude Code words it; Ctrl+O or a click opens the whole result, and a subagent's own calls are listed under its line.
  */
 function CliToolCard({ tool }: { readonly tool: ToolBlock }) {
   const [opened, setOpen] = useState(false);
@@ -60,7 +60,7 @@ function CliToolCard({ tool }: { readonly tool: ToolBlock }) {
         >
           <pre className="orch-cli-tool__result">{lines.join("\n")}</pre>
           {!open && folded && folded.hidden > 0 && (
-            <div className="orch-cli-tool__more">… +{folded.hidden.toLocaleString()} lines (click to expand)</div>
+            <div className="orch-cli-tool__more">… +{folded.hidden.toLocaleString()} lines (ctrl+o to expand)</div>
           )}
         </div>
       )}
