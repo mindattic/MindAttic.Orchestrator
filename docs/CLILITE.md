@@ -3,6 +3,14 @@
 CliLite is a Claude Code session you can open by the dozen. Each one costs almost no memory until it is working, and it runs
 on a member's Team or Ultra plan with no API key and no API credits.
 
+
+> **Moved (2026-12-21, M.ORCH-T5529):** CliLite is now its own program, **ClaudeCliLite** (repo `ClaudeCliLite`, installed at
+> `R:\Apps\ClaudeCliLite\ClaudeCliLite.exe`). SideBar's Open CliLite starts it with `--repo`, `--login`, `--model` and `--prompt`
+> when it is installed; UiHost follows its engine through `%LOCALAPPDATA%\MindAttic\ClaudeCliLite\claudeclilite.json`, so its
+> sessions are listed under their login and repo (provider `ClaudeCliLite`), and focus and Arrange find each window by the
+> `[chat:<id>]` marker in its title. The API key's CliLite still runs in ChatHost. Its pacing, kickstart and memory work go on in
+> that repo (its docs/SPEC.md and docs/ARCHITECTURE.md).
+
 ## What it is
 
 A CliLite is a ChatHost chat on provider `Lite`. There is no terminal or CliHost per session. It runs one of two engines,

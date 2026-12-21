@@ -61,6 +61,9 @@ public static class NewCli
     public static IReadOnlyList<CliProviderChoice> Providers(string? settingsPath = null) =>
         [.. LauncherProviders.All(settingsPath).Select(p => new CliProviderChoice(p.Key, p.Name, LauncherProviders.ModelsFor(p)))];
 
+    /// <summary>ClaudeCliLite.exe when it is installed (seam; M.ORCH-T5529), else null and a CliLite opens in ChatHost as before.</summary>
+    internal static Func<string?> ClaudeCliLiteExe { get; set; } = () => MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.Exe();
+
     /// <summary>The Vault's Claude API key (seam), read when a Lite CLI is asked for so a missing one is refused with its reason.</summary>
     internal static Func<string?> LiteKey { get; set; } = () => OrchestratorKeys.ForCurrentUser().ClaudeKey();
 
@@ -288,6 +291,18 @@ public static class NewCli
         if (apiKey) login = ApiKeyPerson.Email;
         else if (Dispatcher.LoginOf(p.Login) is { } signedIn) login = signedIn.Email ?? p.Login;
         else return No($"{p.Login} isn't signed in on this machine");
+        // A CliLite on a member's login is ClaudeCliLite, its own program (M.ORCH-T5529), when it is installed: started with flags, it
+        // opens the window itself, and UiHost's link to its engine lists the session here. The API key's CliLite stays ChatHost's.
+        if (IsLite(p.Provider) && !apiKey && ClaudeCliLiteExe() is { } exe)
+        {
+            try
+            {
+                MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.Start(exe, MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.Arguments(login, target.Path, p.Model, p.Prompt));
+                log.Information("New CLI: started ClaudeCliLite in {Repo:l} on {Login:l}", target.Title, p.Login);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { return No($"ClaudeCliLite couldn't start: {ex.Message}"); }
+        }
         // Kimi reads its key only from its config.toml, synced from the Vault before it starts, as for a terminal (M.ORCH-T2042).
         ProviderCredentials.Prepare(ChatProviderOf(p.Provider));
         try

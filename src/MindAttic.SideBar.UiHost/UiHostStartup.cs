@@ -135,6 +135,17 @@ public static class UiHostStartup
         });
         builder.Services.AddHostedService(services => services.GetRequiredService<Chats.ChatHostStarter>());
         builder.Services.AddHostedService(services => services.GetRequiredService<Chats.ChatHostLink>());
+        // M.ORCH-T5529: ClaudeCliLite (its own program, repo ClaudeCliLite) serves ChatHost's protocol from claudeclilite.json, so its
+        // windows' sessions are listed under their login and repo beside ChatHost's chats, with their state, and focus and Arrange
+        // find their windows by the [chat:<id>] title marker. Added as its own IHostedService: AddHostedService keeps one per type.
+        builder.Services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(services =>
+        {
+            var store = services.GetRequiredService<JsonStore>();
+            return new Chats.ChatHostLink(new MindAttic.SideBar.Chats.ChatHostSocket(MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.DiscoveryFolder, "claudeclilite"),
+                services.GetRequiredService<MindAttic.SideBar.Ui.Dashboard.Chats.ChatsModel>(),
+                () => Chats.ChatHostLinkOptions.From(store.TryLoadSettings(out var settings) ? settings : new OrchestratorSettings()),
+                services.GetRequiredService<ILogger<Chats.ChatHostLink>>(), host: "ClaudeCliLite");
+        });
         builder.Services.AddSingleton(services =>
         {
             var sessions = new MindAttic.SideBar.Sessions.ChatSessions();
