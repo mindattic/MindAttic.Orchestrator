@@ -24,6 +24,7 @@ import {
   removeAttachment,
   setAttachments,
   type ComposerAttachment,
+  clipboardImageFiles,
 } from "./attachments";
 import {
   commandPicker,
@@ -288,7 +289,16 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
     else if (action === "popupClose") setDismissed(popupKey);
     else if (action === "send") send();
     else if (action === "interrupt") interrupt();
-    else if (action === "cycleMode") changeMode(chatId, transcript.permissionMode, nextMode(transcript.permissionMode), setError);
+    else if (action === "pasteImage") {
+      clipboardImageFiles()
+        .then((images) => {
+          if (images.length === 0) setError("The clipboard holds no image.");
+          else void attach(images);
+        })
+        .catch((e: unknown) => {
+          setError(`The clipboard couldn't be read: ${e instanceof Error ? e.message : String(e)}`);
+        });
+    } else if (action === "cycleMode") changeMode(chatId, transcript.permissionMode, nextMode(transcript.permissionMode), setError);
     else if (action === "recall" && last) {
       change(last);
       requestAnimationFrame(() => {

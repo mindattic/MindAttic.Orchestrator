@@ -157,3 +157,16 @@ export function setAttachments(chatId: string, list: readonly ComposerAttachment
   if (list.length === 0) kept.delete(chatId);
   else kept.set(chatId, list);
 }
+
+/** The clipboard's images as Files (Alt+V, M.ORCH-T5511), read through the async Clipboard API; [] when it holds none. */
+export async function clipboardImageFiles(clipboard: Pick<Clipboard, "read"> = navigator.clipboard): Promise<File[]> {
+  const files: File[] = [];
+  for (const item of await clipboard.read()) {
+    const type = item.types.find((t) => t.startsWith("image/"));
+    if (!type) continue;
+    const blob = await item.getType(type);
+    const ext = type.slice("image/".length).replace("jpeg", "jpg").replace(/\+.*$/, "");
+    files.push(new File([blob], `pasted-image-${String(files.length + 1)}.${ext}`, { type }));
+  }
+  return files;
+}

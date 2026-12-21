@@ -39,6 +39,8 @@ export type ComposerKeyAction =
   | "interrupt"
   | "recall"
   | "cycleMode"
+  /** Alt+V: the clipboard's image as an attachment chip, as Claude Code's Alt+V (M.ORCH-T5511). */
+  | "pasteImage"
   | "popupUp"
   | "popupDown"
   | "popupPick"
@@ -60,6 +62,11 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       return state.running ? "interrupt" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
+    case "v":
+    case "V":
+      return key.altKey && !key.ctrlKey && !key.shiftKey && !key.metaKey && state.disabledReason === null
+        ? "pasteImage"
+        : "default";
     case "Tab":
       return key.shiftKey && !key.altKey && !key.ctrlKey && !key.metaKey && state.disabledReason === null
         ? "cycleMode"
