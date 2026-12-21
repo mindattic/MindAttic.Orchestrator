@@ -182,6 +182,11 @@ export class ChatClient {
     return this.#call(chatMethods.shell, { chatId, command });
   }
 
+  /** Double-Esc's rewind (M.ORCH-T5519): the chat goes back to just before the prompt `userMessageId`, whose text was `text`. */
+  rewind(chatId: string, userMessageId: string, text: string | null): Promise<void> {
+    return this.#call(chatMethods.rewind, { chatId, userMessageId, text });
+  }
+
   models(chatId: string): Promise<ChatModel[]> {
     return this.#call(chatMethods.models, { chatId });
   }

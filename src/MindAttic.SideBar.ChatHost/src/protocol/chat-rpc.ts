@@ -93,6 +93,14 @@ export const chatShellParams = z.object({
 });
 export type ChatShellParams = z.infer<typeof chatShellParams>;
 
+/** `chat.rewind` (M.ORCH-T5519): go back to just before the prompt `userMessageId`, whose text the page had as `text`. */
+export const chatRewindParams = z.object({
+  chatId: z.string().min(1),
+  userMessageId: z.string().min(1),
+  text: z.string().nullable().optional(),
+});
+export type ChatRewindParams = z.infer<typeof chatRewindParams>;
+
 export const chatSetModeParams = z.object({
   chatId: z.string().min(1),
   mode: z.enum(permissionModes),

@@ -81,6 +81,28 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   const [commandNote, setCommandNote] = useState<string | null>(null);
   /** Ctrl+R's search (M.ORCH-T5518): the text searched for and how many matches back; null when not searching. */
   const [search, setSearch] = useState<{ readonly query: string; readonly skip: number } | null>(null);
+  /** Double-Esc's picker (M.ORCH-T5519): the highlighted earlier prompt, counted from the newest; null when closed. */
+  const [rewindAt, setRewindAt] = useState<number | null>(null);
+  /** When the last Esc that did nothing else was pressed, for double-Esc; 0 for none. */
+  const lastEscape = useRef(0);
+  /** The prompts double-Esc can go back to, newest first. */
+  const rewindable = transcript.items
+    .flatMap((item) => (item.kind === "user" && item.text ? [{ messageId: item.messageId, text: item.text }] : []))
+    .reverse();
+  const rewindTo = (at: number) => {
+    const target = rewindable[at];
+    setRewindAt(null);
+    if (!target) return;
+    client
+      .rewind(chatId, target.messageId, target.text)
+      .then(() => {
+        change(target.text);
+        setCommandNote(null);
+      })
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : String(e));
+      });
+  };
   /** Bash-mode runs (`!command`, M.ORCH-T5515) shown under the transcript and sent with the next message. */
   const [shellRuns, setShellRuns] = useState<readonly ShellRun[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -305,6 +327,15 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   };
 
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (rewindAt !== null) {
+      // The rewind picker has the keys while it is open: Up and Down move, Enter goes back, Esc closes it.
+      event.preventDefault();
+      if (event.key === "ArrowUp") setRewindAt(Math.min(rewindAt + 1, rewindable.length - 1));
+      else if (event.key === "ArrowDown") setRewindAt(Math.max(rewindAt - 1, 0));
+      else if (event.key === "Enter") rewindTo(rewindAt);
+      else if (event.key === "Escape") setRewindAt(null);
+      return;
+    }
     if (search && event.key === "Escape") {
       // Esc leaves the search and puts back what was typed, as Claude Code's Ctrl+R does.
       event.preventDefault();
@@ -331,8 +362,10 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
         popupRows: popup ? rows.length : 0,
         attachments: attachments.length,
         selection: event.currentTarget.selectionStart !== event.currentTarget.selectionEnd,
+        ...(event.key === "Escape" && lastEscape.current > 0 ? { escapeAgoMs: event.timeStamp - lastEscape.current } : {}),
       },
     );
+    lastEscape.current = event.key === "Escape" && action === "default" ? Math.max(1, event.timeStamp) : 0;
     if (action === "default") return;
     event.preventDefault();
     if (action === "popupUp") setActive(moveActive(active, -1, rows.length));
@@ -341,7 +374,9 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     else if (action === "popupClose") setDismissed(popupKey);
     else if (action === "send") send();
     else if (action === "interrupt") interrupt();
-    else if (action === "searchHistory") {
+    else if (action === "rewind") {
+      if (rewindable.length > 0 && !running) setRewindAt(0);
+    } else if (action === "searchHistory") {
       const query = search?.query ?? draft;
       const skip = search ? search.skip + 1 : 0;
       const history = transcript.items.flatMap((item) => (item.kind === "user" && item.text ? [item.text] : []));
@@ -391,6 +426,29 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
         ))}
       {cli && running && <CliWorkingLine />}
       {cli && commandNote && <div className="orch-cli__note">⎿  {commandNote}</div>}
+      {rewindAt !== null && (
+        <div className="orch-cli__rewind" data-testid="chat-rewind" role="listbox" aria-label="Rewind">
+          <div className="orch-cli__note">Rewind: go back to before which message? (↑↓ to pick, Enter to go back, Esc to cancel)</div>
+          {rewindable
+            .slice(0, 12)
+            .map((entry, i) => (
+              <div
+                key={entry.messageId}
+                role="option"
+                aria-selected={i === rewindAt}
+                className={i === rewindAt ? "orch-cli__rewind-row orch-cli__rewind-row--on" : "orch-cli__rewind-row"}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  rewindTo(i);
+                }}
+              >
+                {i === rewindAt ? "❯ " : "  "}
+                {entry.text.split(/\r?\n/, 1)[0]}
+              </div>
+            ))
+            .reverse()}
+        </div>
+      )}
       {search && (
         <div className="orch-cli__note" data-testid="chat-history-search">
           search prompts: {search.query || "…"}

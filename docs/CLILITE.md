@@ -54,7 +54,8 @@ property in `chat.css`.
 - **Status line.** Under the box, the login's own `statusLine` command's output with its colours, as Claude Code prints it
   (M.ORCH-T5514). ChatHost runs the command picked as Claude Code picks it (the project's `settings.local.json`, then its
   `settings.json`, then the login's `settings.json`), with Claude Code's status JSON on stdin (`session_id`,
-  `transcript_path`, `cwd`, `model`, `workspace`, `cost`…), at its `refreshInterval` (never under 5 s) and after each turn.
+  `transcript_path`, `cwd`, `model`, `workspace`, `cost`, and `context_window` (M.ORCH-T5517: the tokens of the last
+  reply over the model's window, so a `ctx %` segment shows)…), at its `refreshInterval` (never under 5 s) and after each turn.
   A hidden or minimised window runs nothing until it is shown again. Without a command it shows the model and the repo.
   Under that, the mode as Claude Code words it (`⏸ plan mode on (shift+tab to cycle)`). There are no pickers and no usage
   chart; the sidebar shows usage.
@@ -72,6 +73,8 @@ property in `chat.css`.
 |---|---|
 | Enter / Shift+Enter | send / new line (a message sent while a turn runs is queued) |
 | Esc | interrupt the running turn |
+| Esc Esc (empty box) | rewind: pick an earlier message (↑↓, Enter); the conversation goes back to just before it and its text returns to the box. The next message resumes the session up to there as a fork (Claude Code's `resumeSessionAt` + `forkSession`); the old session stays on disk (M.ORCH-T5519) |
+| Ctrl+R | search earlier prompts: the newest containing the box's text; Ctrl+R again for older; Esc puts the text back (M.ORCH-T5518) |
 | Ctrl+C | clear a non-empty box (with text selected, copy) |
 | Up (empty box) | bring back the last message |
 | Shift+Tab | step the permission mode |
@@ -220,7 +223,8 @@ The `costUsd` on each turn is the SDK's API-price estimate; nothing is billed pe
 | SideBar's Open CliLite | `src/MindAttic.SideBar.Electron/src/renderer/dialogs/OpenProjectDialog.tsx` (`openCliLiteProjectDialog`), `openProject.ts` (`cliLiteCalls`), `sidebar/SidebarTree.tsx`; start checks in `src/MindAttic.SideBar.Core/Ui/Dashboard/NewCli.cs` |
 | The window's Claude Code look | `src/MindAttic.SideBar.Electron/src/renderer/chat/SoloChat.tsx`, `CliChrome.tsx`, `cliMode.ts`, `cliContext.ts`, `chat.css` (`.orch-cli`, `.orch-chat--cli`); tools in `tools/ToolCard.tsx`, asks in `asks/PermissionCard.tsx` |
 | Alt+V, Ctrl+C | `src/MindAttic.SideBar.Electron/src/renderer/chat/composer/keys.ts` (`pasteImage`, `clearDraft`), `attachments.ts` (`clipboardImageFiles`) |
-| Status line | `src/MindAttic.SideBar.ChatHost/src/sessions/StatusLine.ts` (`chat.statusLine`); `CliChrome.tsx` (`useStatusLine`, `CliStatusLine`) |
+| Status line | `src/MindAttic.SideBar.ChatHost/src/sessions/StatusLine.ts` (`chat.statusLine`, `contextTokensOf`, `contextWindowOf`); `CliChrome.tsx` (`useStatusLine`, `CliStatusLine`) |
+| Ctrl+R, rewind | `cliMode.ts` (`historyMatch`); `composer/keys.ts` (`searchHistory`, `rewind`); `ChatHost/src/sessions/Rewind.ts` (`rewindPoint`), `ChatSession.rewound`, `chat.rewind`; `model/transcript.ts` (`transcript.rewound`) |
 | Bash mode | `src/MindAttic.SideBar.ChatHost/src/sessions/ShellMode.ts` (`chat.shell`); `cliMode.ts` (`withBashContext`), `composer/Composer.tsx` |
 | A window per CliLite | `src/MindAttic.SideBar.Electron/src/renderer/sidebar/liteWindows.ts`, watched in `dialogs/OpenProjectDialog.tsx` |
 | Repo hooks and open chats | `src/MindAttic.SideBar.ChatHost/src/sessions/RepoHooks.ts`, wired in `SessionManager.ts`; Prose's reader in Prose `src/Prose.Hub/HubIdleShutdown.cs` |

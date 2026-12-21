@@ -114,6 +114,8 @@ export class ChatSession {
   readonly #normalizer = new Normalizer();
   /** The model's context window, from the SDK's last result (M.ORCH-T5517); null until one came. */
   #contextWindow: number | null = null;
+  /** After a rewind, the entry the next query resumes the session up to, as a fork (M.ORCH-T5519); null otherwise. */
+  #resumeAt: string | null = null;
   readonly events: ChatEventLog;
   readonly #held = new HeldMessages<SDKUserMessage>();
   readonly #permissions: Permissions;
@@ -394,6 +396,35 @@ export class ChatSession {
     }
   }
 
+  /** The SDK session the chat resumes, null before its first turn. */
+  get sdkSessionId(): string | null {
+    return this.#sdkSessionId;
+  }
+
+  /** Whether a turn runs or a message waits: a rewind waits for neither. */
+  get busy(): boolean {
+    return this.#turns > 0 || this.#held.size > 0;
+  }
+
+  /**
+   * Goes back to just before the prompt `userMessageId` (M.ORCH-T5519): the claude.exe on the session ends, and the next
+   * message resumes the session up to `keepThrough` as a fork (Claude Code's own resumeSessionAt + forkSession, on the chat's
+   * login), or starts a fresh session when `keepThrough` is null (the prompt was the first).
+   */
+  async rewound(userMessageId: string, keepThrough: string | null): Promise<void> {
+    if (this.#closed) throw new Error("The chat is closed.");
+    if (this.busy) throw new Error("The chat is answering; rewind once it has finished.");
+    const current = await this.#current();
+    if (current !== undefined) {
+      current.run.retired = true;
+      this.#end(current.run);
+      if (this.#run === current.starting) this.#run = undefined;
+    }
+    if (keepThrough === null) this.#sdkSessionId = null;
+    this.#resumeAt = keepThrough;
+    this.events.append({ kind: "transcript.rewound", userMessageId, sdkSessionId: this.#sdkSessionId });
+  }
+
   /** The model's context window as the SDK last reported it, for the status line (M.ORCH-T5517); null when not known yet. */
   get contextWindow(): number | null {
     return this.#contextWindow;
@@ -522,6 +553,11 @@ export class ChatSession {
     }
     const resumes = this.#sdkSessionId;
     if (resumes !== null) options.resume = resumes;
+    if (resumes !== null && this.#resumeAt !== null) {
+      options.resumeSessionAt = this.#resumeAt;
+      options.forkSession = true;
+    }
+    this.#resumeAt = null;
     const input = new InputQueue<SDKUserMessage>();
     return {
       input,

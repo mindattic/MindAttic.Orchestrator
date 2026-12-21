@@ -25,6 +25,7 @@ export const chatMethods = {
   commands: "chat.commands",
   statusLine: "chat.statusLine",
   shell: "chat.shell",
+  rewind: "chat.rewind",
 } as const;
 export type ChatMethod = (typeof chatMethods)[keyof typeof chatMethods];
 
@@ -240,6 +241,8 @@ export type ChatEventBody =
       readonly stopReason: string | null;
     }
   | { readonly kind: "error"; readonly message: string; readonly retryable: boolean }
+  /** The chat went back to just before the prompt `userMessageId` (M.ORCH-T5519, double-Esc): it and what came after are gone. */
+  | { readonly kind: "transcript.rewound"; readonly userMessageId: string; readonly sdkSessionId: string | null }
   /** The permission mode now in effect, after `chat.setMode`. */
   | { readonly kind: "mode.changed"; readonly permissionMode: string }
   /** The model the next responses use, after `chat.setModel`. */

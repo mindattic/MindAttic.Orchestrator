@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { BridgeError } from "@mindattic/electron-bridge";
 import { liteProvider } from "../engines/lite.js";
@@ -24,6 +25,7 @@ import type {
   ChatSetModeParams,
   ChatSubscribeParams,
   ChatUnsubscribeParams,
+  ChatRewindParams,
 } from "../protocol/chat-rpc.js";
 import type { ChatIndex, ChatIndexEntry } from "../store/ChatIndex.js";
 import type { TranscriptStore } from "../store/TranscriptStore.js";
@@ -34,6 +36,7 @@ import { configDirOf, findSessionFile, importHistory } from "./ImportHistory.js"
 import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
 import { projectSessionStartCommands, runSessionStartHooks, writeOpenChats } from "./RepoHooks.js";
 import { runShell, type ChatShellResult } from "./ShellMode.js";
+import { rewindPoint } from "./Rewind.js";
 import { contextTokensOf, runStatusLine, statusInput, statusLineSettingFor, type ChatStatusLine } from "./StatusLine.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
@@ -238,6 +241,8 @@ export class SessionManager {
             index.update(chatId, { permissionMode: event.permissionMode });
           } else if (event.kind === "model.changed") {
             index.update(chatId, { model: event.model });
+          } else if (event.kind === "transcript.rewound") {
+            index.update(chatId, { sdkSessionId: event.sdkSessionId });
           } else if (event.kind === "session.resumeFailed") {
             index.update(chatId, { sdkSessionId: null });
           } else if (event.kind === "turn.end") {
@@ -325,6 +330,27 @@ export class SessionManager {
     const result = await runShell(params.command, entry.cwd, envFrom(launch.env));
     this.#options.log.info("Chat shell command ran", { chatId: params.chatId, code: result.code, timedOut: result.timedOut });
     return result;
+  }
+
+  /**
+   * Double-Esc's rewind (M.ORCH-T5519): finds the entry before the prompt `userMessageId` in the chat's session, and the
+   * chat's next message resumes the session up to that entry as a fork (a fresh session when the prompt was the first).
+   * The old session stays on disk, as Claude Code's rewind leaves it.
+   */
+  async rewind(params: ChatRewindParams): Promise<void> {
+    const chat = this.#chat(params.chatId);
+    const entry = this.#options.index.get(params.chatId);
+    if (entry === undefined) throw new BridgeError("notFound", `No chat ${params.chatId} is known.`);
+    if (chat.busy) throw new BridgeError("busy", "The chat is answering; rewind once it has finished.");
+    const sessionId = chat.sdkSessionId ?? entry.sdkSessionId;
+    if (sessionId === null) throw new BridgeError("notFound", "The chat has no conversation to rewind yet.");
+    const launch = await this.#options.launchEnv(entry.login, entry.cwd);
+    const file = await findSessionFile(configDirOf(launch.env), sessionId);
+    if (file === undefined) throw new BridgeError("notFound", `The chat's session ${sessionId} wasn't found on disk.`);
+    const point = rewindPoint(readFileSync(file, "utf8").split(/\r?\n/), params.userMessageId, params.text ?? null);
+    if (point === undefined) throw new BridgeError("notFound", "That prompt isn't in the chat's session.");
+    await chat.rewound(params.userMessageId, point.keepThrough);
+    this.#options.log.info("Chat rewound", { chatId: params.chatId, session: sessionId, keepThrough: point.keepThrough });
   }
 
   commands(params: ChatIdParams): Promise<ChatCommand[]> {

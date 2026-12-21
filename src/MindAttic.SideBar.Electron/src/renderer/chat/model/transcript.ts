@@ -291,6 +291,11 @@ export function reduceTranscript(transcript: Transcript, event: ChatTranscriptEv
     }
     case "error":
       return push(t, { kind: "notice", key: `n:${String(event.seq)}`, tone: "error", text: event.message });
+    case "transcript.rewound": {
+      // The prompt and everything after it are gone (M.ORCH-T5519); with no such prompt on the page, nothing is cut.
+      const at = t.items.findIndex((item) => item.kind === "user" && item.messageId === event.userMessageId);
+      return at < 0 ? { ...t, streaming: false } : { ...truncate(t, at), streaming: false, todos: [] };
+    }
   }
 }
 
@@ -325,6 +330,16 @@ function push(t: Transcript, item: TranscriptItem): Transcript {
     return t;
   }
   return { ...t, items: [...t.items, item] };
+}
+
+/** Keeps the first `length` items. */
+function truncate(t: Transcript, length: number): Transcript {
+  if (t.items === owned) {
+    owned.length = length;
+    ownedChanged = true;
+    return t;
+  }
+  return { ...t, items: t.items.slice(0, length) };
 }
 
 function setItem(t: Transcript, at: number, item: TranscriptItem): Transcript {

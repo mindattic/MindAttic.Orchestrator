@@ -1191,3 +1191,21 @@
   max-height: 40vh;
   overflow-y: auto;
 }
+
+/* Double-Esc's rewind picker (M.ORCH-T5519): the earlier prompts, oldest at the top, the pick marked with ❯. */
+.orch-cli .orch-cli__rewind,
+.orch-composer .orch-cli__rewind {
+  font-family: var(--orch-cli-font, ui-monospace, monospace);
+  padding: 4px 0 6px;
+}
+.orch-cli__rewind-row {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--orch-cli-fg, inherit);
+  cursor: pointer;
+  padding: 0 2px;
+}
+.orch-cli__rewind-row--on {
+  color: var(--orch-cli-plan, #3a96dd);
+}

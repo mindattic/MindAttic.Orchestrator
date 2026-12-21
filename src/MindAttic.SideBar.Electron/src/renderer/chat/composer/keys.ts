@@ -27,7 +27,12 @@ export interface ComposerKeyState {
   readonly selection?: boolean;
   /** Attachment chips waiting to go with the next message (M.ORCH-T3674); a message of attachments alone may be sent. */
   readonly attachments?: number;
+  /** Milliseconds since the last Esc that did nothing else, or absent: a second Esc soon after rewinds (M.ORCH-T5519). */
+  readonly escapeAgoMs?: number;
 }
+
+/** How soon a second Esc must follow the first to rewind, as in Claude Code. */
+export const doubleEscapeMs = 800;
 
 /**
  * What a key does in the composer: `send` the draft, `interrupt` the running turn, `recall` the last message,
@@ -45,6 +50,8 @@ export type ComposerKeyAction =
   | "pasteImage"
   /** Ctrl+C with nothing selected in a non-empty box: clears it, as Claude Code's Ctrl+C (M.ORCH-T5510). */
   | "clearDraft"
+  /** Esc twice on an empty box: pick an earlier prompt to go back to (M.ORCH-T5519). */
+  | "rewind"
   /** Ctrl+R: search earlier prompts (M.ORCH-T5518). */
   | "searchHistory"
   | "popupUp"
@@ -65,7 +72,8 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       if (key.shiftKey || key.altKey || key.ctrlKey || key.metaKey) return "default";
       return canSend(state.draft, state.disabledReason, state.attachments) ? "send" : "block";
     case "Escape":
-      return state.running ? "interrupt" : "default";
+      if (state.running) return "interrupt";
+      return state.draft === "" && state.escapeAgoMs !== undefined && state.escapeAgoMs <= doubleEscapeMs ? "rewind" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
     case "r":

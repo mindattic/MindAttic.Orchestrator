@@ -129,3 +129,12 @@ void test("Ctrl+R searches the prompt history", () => {
   assert.equal(composerKeyAction(key("r"), state({})), "default");
   assert.equal(composerKeyAction(key("r", { ctrlKey: true, shiftKey: true }), state({})), "default");
 });
+
+// M.ORCH-T5519: Esc twice on an empty box rewinds; once, or with text, or while running, it doesn't.
+void test("a second Esc soon after the first, on an empty box, rewinds", () => {
+  assert.equal(composerKeyAction(key("Escape"), state({ draft: "", escapeAgoMs: 300 })), "rewind");
+  assert.equal(composerKeyAction(key("Escape"), state({ draft: "" })), "default");
+  assert.equal(composerKeyAction(key("Escape"), state({ draft: "", escapeAgoMs: 5000 })), "default");
+  assert.equal(composerKeyAction(key("Escape"), state({ draft: "text", escapeAgoMs: 300 })), "default");
+  assert.equal(composerKeyAction(key("Escape"), state({ draft: "", running: true, escapeAgoMs: 300 })), "interrupt");
+});
