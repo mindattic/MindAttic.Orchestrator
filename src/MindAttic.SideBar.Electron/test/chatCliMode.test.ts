@@ -40,9 +40,9 @@ void test("model ids read as Claude Code's status line shows them", () => {
 });
 
 void test("modes read as Claude Code's, the default showing nothing", () => {
-  assert.equal(modeLabel("plan"), "⏸ plan mode on");
-  assert.equal(modeLabel("acceptEdits"), "⏵⏵ accept edits on");
-  assert.equal(modeLabel("auto"), "⏵⏵ auto mode on");
+  assert.equal(modeLabel("plan"), "⏸ plan mode on (shift+tab to cycle)");
+  assert.equal(modeLabel("acceptEdits"), "⏵⏵ accept edits on (shift+tab to cycle)");
+  assert.equal(modeLabel("auto"), "⏵⏵ auto mode on (shift+tab to cycle)");
   assert.equal(modeLabel("default"), "");
   assert.equal(modeLabel(null), "");
 });

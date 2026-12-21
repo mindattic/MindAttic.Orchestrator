@@ -37,17 +37,17 @@ export function modelLabel(model: string | null | undefined): string {
   return `${match[1].charAt(0).toUpperCase()}${match[1].slice(1)} ${String(match[2])}.${String(match[3])}`;
 }
 
-/** The status line's mode part, as Claude Code shows it under its box; "" in the default mode. */
+/** The status line's mode part, as Claude Code shows it under its box ("⏸ plan mode on (shift+tab to cycle)"); "" in the default mode. */
 export function modeLabel(mode: string | null | undefined): string {
   switch (mode) {
     case "plan":
-      return "⏸ plan mode on";
+      return "⏸ plan mode on (shift+tab to cycle)";
     case "acceptEdits":
-      return "⏵⏵ accept edits on";
+      return "⏵⏵ accept edits on (shift+tab to cycle)";
     case "bypassPermissions":
-      return "⏵⏵ bypass permissions on";
+      return "⏵⏵ bypass permissions on (shift+tab to cycle)";
     case "auto":
-      return "⏵⏵ auto mode on";
+      return "⏵⏵ auto mode on (shift+tab to cycle)";
     default:
       return "";
   }
