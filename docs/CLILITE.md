@@ -20,9 +20,50 @@ What CliLite changes is when it runs: Claude Code starts when a message arrives 
 
 ### From SideBar
 
-Every login on this machine has **Open CliLite** (the plain CLI is **Open Claude**). It opens the repo picker: tick one or more
-repos, or type a folder path, and one CliLite opens per repo on that login. A repo has to be on the roster or given as a full
-folder path.
+Every login on this machine has **Open CliLite** (the plain CLI is **Open Claude**). It opens Open Claude's own picker, the
+project tree with its filter box (M.ORCH-T5509): tick one or more repos and Add, and one CliLite opens per repo on that login,
+each in its own window. General Prompt and New Repo aren't offered, since a CliLite opens in a repo.
+
+As it opens, ChatHost runs the repo's own project SessionStart hooks (`.claude/settings.json` and `settings.local.json`), as
+Claude Code runs them when it starts (M.ORCH-T5513). That is what starts Prose's Hub (port 5900) and IdiotProof's Hub (5910)
+with the chat, not at its first message. The hooks run again whenever the chat's claude.exe starts (its first message, and the
+first after each park).
+
+ChatHost lists its open chats in `%LOCALAPPDATA%\MindAttic\Orchestrator\open-chats.json` (`{ pid, at, chats: [{ chatId, cwd,
+provider, login }] }`), rewritten on every open and close. A repo's service reads it to see a CliLite still uses the repo while
+its claude.exe is parked: Prose's Hub stays up while a CliLite is open on Prose (PRS-T1714). A file whose `pid` isn't running
+any more is left over from a ChatHost that died and counts for nothing.
+
+### The window
+
+A CliLite's window is drawn as Claude Code in Windows Terminal (M.ORCH-T5510). Every look value is a `--orch-cli-*` custom
+property in `chat.css`.
+
+- **Title bar.** Draggable (double-click maximises), titled with the repo's folder name, with the window's own buttons. The
+  window's hidden title keeps the `[chat:<id>]` marker SideBar finds it by.
+- **Transcript.** Cascadia Mono 14 px on `#0c0c0c`. Your messages are `>` lines on a grey band. Each answer starts with `●`.
+  A tool is `● Bash(git status)` with its result's first three lines under `⎿` and `… +N lines (click to expand)`. Edit reads
+  as Update and Grep/Glob as Search. A permission ask is a rounded box with `1. Yes`, `2. Yes, and don't ask again`,
+  `3. No, and tell Claude what to do differently`, answered with 1, 2, 3.
+- **Input.** A `>` prompt between two rules, with no buttons. While a turn runs, `✻ Working… (12s · esc to interrupt)` sits
+  over it in Claude's orange.
+- **Status line.** Under the box: the model (`Opus 5.5`), the repo, and the mode (`⏸ plan mode on`, `⏵⏵ accept edits on`).
+  There are no pickers and no usage chart; the sidebar shows usage.
+
+| Key or command | What it does |
+|---|---|
+| Enter / Shift+Enter | send / new line (a message sent while a turn runs is queued) |
+| Esc | interrupt the running turn |
+| Up (empty box) | bring back the last message |
+| Shift+Tab | step the permission mode |
+| Alt+V (or Ctrl+V) | paste the clipboard's image; it goes with the next message (M.ORCH-T5511) |
+| `@` / `/` at the start | file search / the session's commands |
+| `/model` | print the model in use and the ones offered; `/model <id>` switches |
+| `/plan`, `/plan off` | plan mode on / back to the default mode |
+| `/goal …` and every other command | sent to Claude Code, which runs it |
+
+SideBar's **Arrange** lays CliLite windows out with the CLI windows: it opens each chat's window first, then tiles them all
+in the grid beside the sidebar (`CliWindows.Tile`, which finds a chat's window by its marker).
 
 ### From a terminal
 
@@ -70,16 +111,18 @@ covers Read, Write, Edit, Bash and PowerShell, Glob and Grep, Task (subagents), 
 Workflow, Monitor, worktrees and scheduling, plus every user skill: /allocate, /pacing, /goal, /commit, /quicksave,
 /crossrepo, /bughunt, /release and the rest. Hooks run as well: the Orchestrator's prompt hooks answer /pacing.
 
-`clilite --verify` proves this with real turns (M.ORCH-T5505). It opens one CliLite in a scratch fixture repo and runs nine
+`clilite --verify` proves this with real turns (M.ORCH-T5505). It opens one CliLite in a scratch fixture repo and runs eleven
 checks:
 
 | Check | What it proves |
 |---|---|
 | tools | the session carries Claude Code's coding tools (read, write, edit, shell, search, subagents, skills, plan mode) |
 | commands | the 24 most used slash commands are offered (allocate, pacing, goal, commit, compact, clear, context, model, do, quicksave, quickload, crossrepo, switch, pull, test, release, publish, bughunt, code-review, simplify, loop, listen, qq, init) |
+| mcp | MCP servers' tools load (the session keeps them, M.ORCH-T5507) |
 | pacing | /pacing runs, and the Orchestrator's prompt hooks answer it |
 | goal | /goal sets a goal the session works to and meets: it must state the sum of two random numbers |
 | allocate | /allocate's skill loads and runs (turned off, so no work is dispatched) |
+| carry | `/pacing off` survives a park: after the claude.exe is ended, the next one has the mark too (M.ORCH-T5506) |
 | plan-mode | plan mode plans without changing files (the harness turns the plan down) |
 | subagent | the session starts a subagent that reads a file and uses its report |
 | read-code | the session examines code and answers correctly which file, function and percentage apply a discount, changing nothing |
@@ -89,8 +132,13 @@ Results on 2026-12-20, deployed build:
 
 | Login | Result |
 |---|---|
-| Ultra (`ryandebraal@gmail.com`) | 9 of 9 passed |
-| Team, Jordan (`pdftransferjr@mindattic.com`) | 9 of 9 passed (the stronger /goal check) |
+| Ultra (`ryandebraal@gmail.com`) | 9 of 9 passed (before mcp and carry were added) |
+| Team, Jordan (`pdftransferjr@mindattic.com`) | 11 of 11 passed: 58 tools, 133 commands, 25 MCP tools; `/pacing off` carried from pid 23816 to 17392 |
+
+Image input, checked live on the Team login: a CliLite sent a red PNG as an attachment answered "Red".
+
+**Subagents need no extra CliLites.** Task (subagents) and Workflow run inside the chat's own claude.exe, as in Claude Code;
+the subagent check above proves it. `/allocate`'s subagents work the same way.
 
 The run allows permission asks and takes the first option of any question, as a person saying yes would. Plan mode's
 ExitPlanMode is always turned down. The fixture is left in the temp folder, named in the run's first line.
@@ -116,6 +164,8 @@ Environment settings read by ChatHost:
 | `MINDATTIC_CLILITE_RESERVE_MB` | 2048 | free RAM kept back when deciding how many CliLite turns may run |
 | `MINDATTIC_CLILITE_SESSION_MB` | 450 | RAM one working session is counted as |
 | `MINDATTIC_CLILITE_RECHECK_MS` | 2000 | how often waiting turns recheck free RAM |
+| `MINDATTIC_CLILITE_MCP` | on | `0`, `off`, `false` or `no` drops MCP servers from CliLite sessions |
+| `MINDATTIC_CLILITE_HOOK_TIMEOUT_SECONDS` | 120 | how long ChatHost waits for each repo SessionStart hook as a CliLite opens (a hook still running is left to finish) |
 | `MINDATTIC_LITE_MAX_TURNS`, `MINDATTIC_LITE_MAX_TOKENS`, `MINDATTIC_LITE_MAX_REPLY_TOKENS` | | caps for the API key's Messages engine only |
 
 The client reads `CLILITE_PASTE_MS` (default 30): lines that arrive this close together are sent as one pasted message.
@@ -128,10 +178,11 @@ The `costUsd` on each turn is the SDK's API-price estimate; nothing is billed pe
 
 ## Limits
 
-- **No MCP servers.** Tools that come from an MCP server (for example the artifacts server) aren't available in a CliLite.
-  Each server is a process per session, which is the memory CliLite exists to save.
-- **Per-process state resets on a park.** Anything a hook or skill keeps for "this CLI process", such as `/pacing off` or
-  `/allocate` being on, belongs to the claude.exe. After a park the next turn runs a fresh one, so that state starts over.
+- **MCP servers start with each claude.exe.** A CliLite keeps the user's MCP servers (M.ORCH-T5507), so each working
+  session also runs them; set `MINDATTIC_CLILITE_MCP=0` to drop them and save that memory.
+- **Per-process marks are carried across a park.** `/pacing off`, `/allocate`, `/noallocate` and `/crossrepo` belong to a
+  claude.exe. The Orchestrator's gate saves them per chat (`~/.claude/session-context/chat-carry-<chatId>.json`) and gives
+  them to the chat's next claude.exe (M.ORCH-T5506). State a skill keeps by any other means still starts over.
 - **A working session is still Claude Code.** Under plan billing, 210 to 290 MB while working is the floor. An open CliLite is
   cheap; a working one is not.
 - **A turn waiting on a question or permission ask isn't parked.** It keeps its claude.exe until the ask is answered.
@@ -144,9 +195,15 @@ The `costUsd` on each turn is the SDK's API-price estimate; nothing is billed pe
 | API key's Messages engine | `src/MindAttic.SideBar.ChatHost/src/engines/lite.ts`, `liteTools.ts` |
 | After-turn parking | `src/MindAttic.SideBar.ChatHost/src/sessions/ChatSession.ts` (`parkAfterTurnMs`), `LiteGate.ts` (`cliLiteParkMs`) |
 | RAM cap | `src/MindAttic.SideBar.ChatHost/src/sessions/LiteGate.ts` |
-| SideBar's Open CliLite | `src/MindAttic.SideBar.Electron/src/renderer/dialogs/NewCliDialog.tsx`, `sidebar/rows/LeafRow.tsx`; start checks in `src/MindAttic.SideBar.Core/Ui/Dashboard/NewCli.cs` |
+| SideBar's Open CliLite | `src/MindAttic.SideBar.Electron/src/renderer/dialogs/OpenProjectDialog.tsx` (`openCliLiteProjectDialog`), `openProject.ts` (`cliLiteCalls`), `sidebar/SidebarTree.tsx`; start checks in `src/MindAttic.SideBar.Core/Ui/Dashboard/NewCli.cs` |
+| The window's Claude Code look | `src/MindAttic.SideBar.Electron/src/renderer/chat/SoloChat.tsx`, `CliChrome.tsx`, `cliMode.ts`, `cliContext.ts`, `chat.css` (`.orch-cli`, `.orch-chat--cli`); tools in `tools/ToolCard.tsx`, asks in `asks/PermissionCard.tsx` |
+| Alt+V | `src/MindAttic.SideBar.Electron/src/renderer/chat/composer/keys.ts` (`pasteImage`), `attachments.ts` (`clipboardImageFiles`) |
+| Repo hooks and open chats | `src/MindAttic.SideBar.ChatHost/src/sessions/RepoHooks.ts`, wired in `SessionManager.ts`; Prose's reader in Prose `src/Prose.Hub/HubIdleShutdown.cs` |
+| Marks across a park | `src/MindAttic.SideBar.Core/Setup/AgentGate.cs` (`chat_carry_*`) |
+| Arrange | `src/MindAttic.SideBar.Core/Ui/Dashboard/CliWindows.cs` (`Tile`), `CliWindows.Chats.cs` (`ChatWindow`) |
 | Terminal client and `--verify` | `src/MindAttic.CliLite/src/main.ts`, `parity.ts` |
-| Unit tests | `src/MindAttic.SideBar.ChatHost/test/CliLite.test.ts`, `LitePark.test.ts`; `src/MindAttic.CliLite/test/parity.test.ts`, `logins.test.ts` |
+| Unit tests | `src/MindAttic.SideBar.ChatHost/test/CliLite.test.ts`, `LitePark.test.ts`, `RepoHooks.test.ts`; `src/MindAttic.SideBar.Electron/test/chatCliMode.test.ts`, `chatComposerKeys.test.ts` (Alt+V); `src/MindAttic.CliLite/test/parity.test.ts`, `logins.test.ts`; Prose `src/Prose.UnitTests/HubIdleShutdownTests.cs` |
 
 Tickets: M.ORCH-T5474 (the feature), M.ORCH-T5490, M.ORCH-T5493, M.ORCH-T5494, M.ORCH-T5497, M.ORCH-T5498, M.ORCH-T5500,
-M.ORCH-T5503 and M.ORCH-T5505.
+M.ORCH-T5503, M.ORCH-T5505, M.ORCH-T5506, M.ORCH-T5507, M.ORCH-T5508, M.ORCH-T5509, M.ORCH-T5510, M.ORCH-T5511,
+M.ORCH-T5512 and M.ORCH-T5513; Prose PRS-T1714; IdiotProof IP-T805.
