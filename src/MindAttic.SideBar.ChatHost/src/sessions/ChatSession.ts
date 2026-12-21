@@ -403,7 +403,7 @@ export class ChatSession {
       const run = await this.#ensure();
       run.input.push(message);
       if (run.resumes !== null && !run.started) run.unstarted.push(message);
-      if (message.uuid !== undefined) this.#normalizer.sent(message.uuid);
+      if (message.uuid !== undefined) this.#normalizer.sent(message.uuid, isSlashCommand(message));
       this.#options.onDelivered?.();
     } catch (err) {
       if (this.#turns > 0) this.#turns--;
@@ -617,4 +617,20 @@ export class ChatSession {
       });
     }
   }
+}
+
+/** Whether a user message is a slash command: its text starts with "/" (M.ORCH-T5510). */
+export function isSlashCommand(message: SDKUserMessage): boolean {
+  const content = message.message.content;
+  let text: string | undefined;
+  if (typeof content === "string") text = content;
+  else {
+    for (const block of content) {
+      if (block.type === "text") {
+        text = block.text;
+        break;
+      }
+    }
+  }
+  return typeof text === "string" && text.trimStart().startsWith("/");
 }

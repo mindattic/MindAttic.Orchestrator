@@ -67,6 +67,10 @@ export class Normalizer {
   readonly #streams = new Map<string, Stream>();
   readonly #streamed = new Set<string>();
   #pending: string[] = [];
+  /** The sent messages that were slash commands (M.ORCH-T5510): a local command such as /context answers without a model turn. */
+  readonly #slash = new Set<string>();
+  /** The running turn answers a slash command. */
+  #turnSlash = false;
   #turnId: string | null = null;
   #cost = 0;
 
@@ -75,8 +79,9 @@ export class Normalizer {
   }
 
   /** A user message was queued on the query: a turn that names none answers the oldest one. */
-  sent(messageId: string): void {
+  sent(messageId: string, slashCommand = false): void {
     this.#pending.push(messageId);
+    if (slashCommand) this.#slash.add(messageId);
   }
 
   normalize(message: SDKMessage): ChatEventBody[] {
@@ -137,6 +142,9 @@ export class Normalizer {
     let userMessageId = message.user_message_uuid ?? null;
     if (answered.length > 0) this.#pending = this.#pending.filter((id) => !answered.includes(id));
     else userMessageId = this.#pending.shift() ?? null;
+    const ids = answered.length > 0 ? answered : userMessageId === null ? [] : [userMessageId];
+    this.#turnSlash = ids.some((id) => this.#slash.has(id));
+    for (const id of ids) this.#slash.delete(id);
     return [{ kind: "turn.start", turnId: this.#turnId, userMessageId }];
   }
 
@@ -244,6 +252,11 @@ export class Normalizer {
       });
     } else if (message.is_error) {
       out.push({ kind: "error", message: message.result, retryable: true });
+    } else if (message.num_turns === 0 && message.result.trim() !== "" && this.#turnSlash) {
+      // A local slash command's output (/context, /cost…, M.ORCH-T5510): it answers without the model, in the result's text,
+      // and is shown as the turn's answer, as Claude Code prints it.
+      const blockId = `local-${this.#turnId ?? randomUUID()}`;
+      out.push({ kind: "text.delta", blockId, text: message.result, parentToolUseId: null }, { kind: "block.end", blockId });
     } else if (message.num_turns === 0 && message.result.trim() !== "") {
       // The prompt never reached the model (M.ORCH-T4915): a hook blocked it, and the SDK says so only in the result's text,
       // which the page would otherwise never show.
