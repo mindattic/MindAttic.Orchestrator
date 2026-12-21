@@ -36,6 +36,33 @@ clilite --verify [--login <email|name>] [--only a,b] [--keep]
 `clilite` is a thin client of about 30 MB. The session lives in ChatHost, so detaching leaves it running, and SideBar and any
 number of terminals can watch it. See [src/MindAttic.CliLite/README.md](../src/MindAttic.CliLite/README.md) for the keys.
 
+## The parity goal
+
+**CliLite is how the last six months of development keep going unchanged, on fewer resources.** A CliLite on a Claude Team or
+Ultra member login does everything a Claude Code CLI in Windows Terminal does in this workspace, in the same way, so the owner
+can move all day-to-day work onto CliLites without changing a single habit:
+
+1. **Same work.** It picks up a ticket, plans it (plan mode, planner agents, the Nested Hierarchy Abstraction ticket tree),
+   writes and fixes code, runs subagents and Workflows, commits with the ticket ID, lands on main and closes the ticket.
+   `/allocate`, `/goal`, `/pacing`, `/crossrepo`, `/do`, `/commit`, `/release`, `/test` and every other workspace command work
+   as they do in Claude Code, because they *are* Claude Code's: the same skills, hooks, MCP servers and settings load.
+2. **Same rules.** The Orchestrator's pace gate, context gate, memory guard, per-CLI marks and AllocateWaker treat a CliLite
+   exactly as a CLI, across parks (the marks carry to the next claude.exe).
+3. **Same look and keys.** The window is indistinguishable from Claude Code in Windows Terminal except for the icon in its
+   title bar: Cascadia Mono on black, `>` prompts, `●` and `⎿` lines, the box between two rules, the working line, the status
+   line; Enter, Shift+Enter, Esc, Up, Shift+Tab, Alt+V (images), `@` files and `/` commands. The model changes with `/model`,
+   the mode with `/plan` (or Shift+Tab); there are no pickers and no chart (usage is on the sidebar).
+4. **Same place.** Opened from SideBar (Open CliLite, the same project picker as Open Claude), titled with its repo, laid out
+   by SideBar's Arrange like any CLI, its repo's services (Prose Hub, IdiotProof Hub) started as it opens and kept up while it
+   is open.
+5. **Fewer resources.** Idle costs nothing: a chat's claude.exe is ended 10 s after each answer and resumed by the next
+   message, with no terminal, conpty or shell process per chat. Memory is spent only while a turn runs, and the RAM gate caps
+   how many run at once. So hundreds of CliLites can be *open* on one desktop; how many *work at the same time* is set by free
+   RAM (about 250-450 MB each while working).
+
+**Done means:** `clilite --verify` passes every check on a Team and an Ultra login; every item above has a unit test or a
+recorded live check; this document says how each works.
+
 ## What it can do (parity with Claude Code)
 
 On a member login a CliLite reports the same 33 tools and the same slash commands as a Claude Code CLI on this machine. That
