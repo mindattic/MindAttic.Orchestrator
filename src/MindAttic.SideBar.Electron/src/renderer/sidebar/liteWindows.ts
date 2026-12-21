@@ -1,59 +1,22 @@
 /**
- * Open CliLite shows each new CliLite's window at once, as Open Claude shows its CLI's (M.ORCH-T5510). cmd.cli.new answers
- * only whether it started, so the picker notes what it asked for here, and the chats slice's next new Lite chat on that login
- * in that repo is the one to open.
+ * Every CliLite gets its window as it starts, as every Claude CLI gets its terminal window (M.ORCH-T5510): Open CliLite's,
+ * one started by `orchestrator org start`, /research, /amy or any other caller of cmd.cli.new. SideBar watches the chats
+ * slice and opens the window of each Lite chat on this machine it hasn't seen before. The chats there when it first reads
+ * the slice are known already, and a chat stays known for the session, so a ChatHost restart that brings chats back opens
+ * nothing.
  */
 
-/** One CliLite asked for and not yet seen in the chats slice. */
-export interface PendingLite {
-  readonly login: string;
-  /** The repo as the picker named it (a roster name or a folder path). */
-  readonly repo: string;
-  readonly askedAt: number;
-}
-
-/** How long a pending CliLite waits for its chat to appear before it is dropped. */
-export const PENDING_LITE_MS = 60_000;
-
-/** The chat fields the matching reads. */
+/** The chat fields the check reads. */
 export interface LiteChatRow {
   readonly chatId: string;
-  readonly login: string;
-  readonly cwd: string;
   readonly provider?: string | null;
+  /** The mesh machine it runs on; null on this one. */
+  readonly node?: string | null;
 }
 
-/**
- * Pairs new chats with pending asks: each pending ask takes the first chat not in `known`, on its login (case-insensitive), on
- * provider Lite, whose folder is the repo (its last segment matches the repo's last segment). Answers the chat ids to open and
- * the asks still waiting (those not matched and younger than PENDING_LITE_MS at `now`).
- */
-export function matchNewLiteChats(
-  pending: readonly PendingLite[],
-  chats: readonly LiteChatRow[],
-  known: ReadonlySet<string>,
-  now: number,
-): { readonly open: string[]; readonly waiting: PendingLite[] } {
-  const used = new Set<string>();
-  const open: string[] = [];
-  const waiting: PendingLite[] = [];
-  for (const ask of pending) {
-    const chat = chats.find(
-      (c) =>
-        !known.has(c.chatId) &&
-        !used.has(c.chatId) &&
-        (c.provider ?? "").toLowerCase() === "lite" &&
-        c.login.toLowerCase() === ask.login.toLowerCase() &&
-        lastSegment(c.cwd) === lastSegment(ask.repo),
-    );
-    if (chat) {
-      used.add(chat.chatId);
-      open.push(chat.chatId);
-    } else if (now - ask.askedAt < PENDING_LITE_MS) waiting.push(ask);
-  }
-  return { open, waiting };
-}
-
-function lastSegment(folder: string): string {
-  return (folder.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").toLowerCase();
+/** The ids of Lite chats on this machine not in `known`, in the slice's order. */
+export function newLiteChats(chats: readonly LiteChatRow[], known: ReadonlySet<string>): string[] {
+  return chats
+    .filter((c) => !known.has(c.chatId) && (c.provider ?? "").toLowerCase() === "lite" && (c.node ?? null) === null)
+    .map((c) => c.chatId);
 }

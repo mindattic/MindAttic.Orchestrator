@@ -1,5 +1,5 @@
 import { Button, ContextMenu, Modal, Textbox, TreeView, toast, treeFromPaths } from "@mindattic/electron-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
 import { providerChoices } from "../app/providers";
@@ -7,7 +7,7 @@ import { host } from "../host";
 import { openCommitProjectDialog } from "./CommitProjectsDialog";
 import { DiscoverProjectsDialog } from "./DiscoverProjectsDialog";
 import { orchestratorNative } from "../native";
-import { matchNewLiteChats, type PendingLite } from "../sidebar/liteWindows";
+import { newLiteChats } from "../sidebar/liteWindows";
 import { defaultLogin } from "./newCli";
 import {
   cliLiteCalls,
@@ -55,9 +55,6 @@ export const openCliLiteProjectDialog = (email: string): void => {
   setOpenFor(email, true);
 };
 
-/** The CliLites Open CliLite asked for whose windows aren't open yet (M.ORCH-T5510). */
-let pendingLite: readonly PendingLite[] = [];
-
 /** How many times a login menu's Discover projects… was chosen; the host lists the repos (cmd.projects.discover) on each. */
 let discoverAsked = 0;
 
@@ -87,19 +84,17 @@ export function OpenProjectDialogHost() {
   const discover = host.useHostCall("cmd.projects.discover");
   const addProjects = host.useHostCall("cmd.projects.add");
   const [discovered, setDiscovered] = useState<readonly DiscoveredRepo[] | undefined>(undefined);
-  // M.ORCH-T5510: a CliLite's window opens as soon as its chat appears, as Open Claude's CLI window does. The chats already
-  // there when an ask is made are never taken for it.
-  const chats = host.useHostState("chats")?.chats;
-  const [known] = useState(() => new Set<string>());
+  // M.ORCH-T5510: every CliLite's window opens as its chat appears, whoever started it, as every Claude CLI gets its
+  // terminal window. The first reading only learns the chats already there.
+  const chatsState = host.useHostState("chats");
+  const known = useRef<Set<string> | null>(null);
   useEffect(() => {
-    if (!chats) return;
-    if (pendingLite.length > 0) {
-      const { open, waiting } = matchNewLiteChats(pendingLite, chats, known, Date.now());
-      pendingLite = waiting;
-      if (open.length > 0) void orchestratorNative()?.openChatWindow?.(open);
-    }
-    for (const chat of chats) known.add(chat.chatId);
-  }, [chats, known]);
+    if (!chatsState?.available) return;
+    const ids = known.current;
+    const fresh = ids ? newLiteChats(chatsState.chats, ids) : [];
+    known.current = new Set([...(ids ?? []), ...chatsState.chats.map((chat) => chat.chatId)]);
+    if (fresh.length > 0) void orchestratorNative()?.openChatWindow?.(fresh);
+  }, [chatsState]);
   useEffect(() => {
     if (discoverWanted === 0) return;
     void discover.call({}).then((repos) => {
@@ -204,7 +199,6 @@ export function OpenProjectDialog({ email, lite = false, onClose }: { readonly e
     onClose();
     if (lite) {
       for (const params of cliLiteCalls(login.email, picks)) {
-        pendingLite = [...pendingLite, { login: params.login, repo: params.repo, askedAt: Date.now() }];
         const started = await startLite.call(params);
         if (started !== true) toast({ kind: "warning", title: "CliLite not started", message: `${params.repo} didn't open as a CliLite; the log says why.` });
       }
