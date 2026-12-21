@@ -9,6 +9,35 @@ M.ORCH-T5342 to M.ORCH-T5344): an in-process `@anthropic-ai/sdk` loop with its o
 only on the API key's launch (`MINDATTIC_CLAUDE_BILLING=api` plus `ANTHROPIC_API_KEY`). A Claude chat or a terminal CLI is one
 `claude.exe` each.
 
+## Update 2026-12-20: CliLite on member logins (M.ORCH-T5490, M.ORCH-T5500, M.ORCH-T5503)
+
+Since v329 a `Lite` chat on a Team or Ultra login runs Claude Code itself through the Agent SDK on that login's plan
+(`engines/cliLite.ts`): no API key and no API credits, the only way a subscription may be used. It is made lean (no MCP
+servers, no SDK plugins; the login's hooks kept). Only the API key's login still runs the in-process Messages loop below.
+
+Measured on SnowCrash against the deployed ChatHost (v336 and later). A real turn ran on the Team login (Jordan) and on the
+Ultra login. Each chat was opened with `chat.create` (provider `Lite`), and ChatHost plus its descendants were sampled for
+private memory:
+
+| Open CliLite chats | Working at once | ChatHost | `claude.exe` (all) | After the turns |
+|---:|---:|---:|---:|---:|
+| 10 | 0 | 79 MB | none | |
+| 10 | 3 | 81 MB | 632 MB (3) | none, 10 s after |
+| 30 | 0 | 84 MB | none | |
+| 30 | 5 | 86 MB | 1,459 MB (5) | none, 10 s after |
+
+- **An open CliLite chat costs next to nothing**: no `claude.exe` until its first message, and ChatHost's memory does not grow
+  measurably per chat.
+- **A working one costs about 210 to 290 MB** (its `claude.exe`). That is Claude Code itself, which a plan login must run.
+- **It is freed after the turn.** Before M.ORCH-T5503 a used chat kept its `claude.exe` until it closed (still there after 90 s
+  idle), so 50 used chats would have held about 10 GB. Now a CliLite chat parks `MINDATTIC_CLILITE_PARK_SECONDS` (default 10;
+  0 turns it off) after its turn ends, and its next message resumes the same session with its context (checked: a word given
+  before the park was recalled after it). A chat waiting on a permission or question ask is not parked.
+- **So memory scales with chats working, not chats open.** How many may work at once is capped from free RAM by
+  `MINDATTIC_CLILITE_RESERVE_MB` and `MINDATTIC_CLILITE_SESSION_MB` (M.ORCH-T5494). The plan's usage cutoffs still apply.
+
+The rest of this page is the 2026-12-16 study of the API-key engine.
+
 ## The answer
 
 - **Memory.** One more Lite session costs ChatHost about **4 MB** of private memory with a short history and about **15 MB**
