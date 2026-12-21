@@ -45,6 +45,8 @@ export type ComposerKeyAction =
   | "pasteImage"
   /** Ctrl+C with nothing selected in a non-empty box: clears it, as Claude Code's Ctrl+C (M.ORCH-T5510). */
   | "clearDraft"
+  /** Ctrl+R: search earlier prompts (M.ORCH-T5518). */
+  | "searchHistory"
   | "popupUp"
   | "popupDown"
   | "popupPick"
@@ -66,6 +68,11 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       return state.running ? "interrupt" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
+    case "r":
+    case "R":
+      return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey && state.disabledReason === null
+        ? "searchHistory"
+        : "default";
     case "c":
     case "C":
       return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey && !state.selection && state.draft !== ""

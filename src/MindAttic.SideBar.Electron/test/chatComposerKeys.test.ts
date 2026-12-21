@@ -122,3 +122,10 @@ void test("Ctrl+C copies a selection, and does nothing in an empty box", () => {
   assert.equal(composerKeyAction(key("c", { ctrlKey: true }), state({ draft: "" })), "default");
   assert.equal(composerKeyAction(key("c", { ctrlKey: true, shiftKey: true }), state({ draft: "text" })), "default");
 });
+
+// M.ORCH-T5518: Ctrl+R searches earlier prompts; plain R types.
+void test("Ctrl+R searches the prompt history", () => {
+  assert.equal(composerKeyAction(key("r", { ctrlKey: true }), state({})), "searchHistory");
+  assert.equal(composerKeyAction(key("r"), state({})), "default");
+  assert.equal(composerKeyAction(key("r", { ctrlKey: true, shiftKey: true }), state({})), "default");
+});

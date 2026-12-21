@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bashContext, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { bashContext, historyMatch, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -106,4 +106,14 @@ void test("the title's glyph follows the chat's state", () => {
   assert.equal(titleGlyph(undefined), "");
   assert.equal(windowTitle("busy", "D:/Projects/MindAttic/Prose"), "◑ Prose");
   assert.equal(windowTitle(null, "D:/Projects/MindAttic/Prose"), "Prose");
+});
+
+// M.ORCH-T5518: Ctrl+R searches earlier prompts, newest first, each prompt once.
+void test("historyMatch finds the newest earlier prompt containing the text, then older ones", () => {
+  const history = ["fix the build", "run git status", "Fix the BUILD", "fix the build", "hello"];
+  assert.equal(historyMatch(history, "build"), "fix the build");
+  assert.equal(historyMatch(history, "build", 1), "Fix the BUILD");
+  assert.equal(historyMatch(history, "build", 2), undefined);
+  assert.equal(historyMatch(history, ""), "hello");
+  assert.equal(historyMatch([], "x"), undefined);
 });

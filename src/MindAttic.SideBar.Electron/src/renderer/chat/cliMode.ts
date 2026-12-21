@@ -156,3 +156,22 @@ export function windowTitle(status: string | null | undefined, cwd: string | nul
   const glyph = titleGlyph(status);
   return glyph ? `${glyph} ${repoTitle(cwd)}` : repoTitle(cwd);
 }
+
+/**
+ * Ctrl+R's search through earlier prompts (M.ORCH-T5518), as Claude Code's: the `skip`-th newest prompt in `history`
+ * (oldest first) containing `query`, case-insensitive, the same prompt never twice; undefined when there is no such one.
+ */
+export function historyMatch(history: readonly string[], query: string, skip = 0): string | undefined {
+  const needle = query.toLowerCase();
+  const seen = new Set<string>();
+  let left = skip;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const prompt = history[i] ?? "";
+    if (!prompt.trim() || seen.has(prompt)) continue;
+    seen.add(prompt);
+    if (!prompt.toLowerCase().includes(needle)) continue;
+    if (left === 0) return prompt;
+    left--;
+  }
+  return undefined;
+}

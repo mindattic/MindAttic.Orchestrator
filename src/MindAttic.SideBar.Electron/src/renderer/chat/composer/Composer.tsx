@@ -41,7 +41,7 @@ import {
 import { CompletionPopup, type CompletionRow } from "./CompletionPopup";
 import { FooterBar } from "./FooterBar";
 import { CliStatusLine, CliWorkingLine, runCliCommand } from "../CliChrome";
-import { parseCliCommand, withBashContext, type ShellRun } from "../cliMode";
+import { parseCliCommand, withBashContext, type ShellRun, historyMatch } from "../cliMode";
 import { nextMode } from "./footer";
 import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
 import { changeMode } from "./ModePicker";
@@ -79,6 +79,8 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   const [error, setError] = useState<string | null>(null);
   /** The last /model or /plan's answer, shown as Claude Code's "⎿" line until the next message. */
   const [commandNote, setCommandNote] = useState<string | null>(null);
+  /** Ctrl+R's search (M.ORCH-T5518): the text searched for and how many matches back; null when not searching. */
+  const [search, setSearch] = useState<{ readonly query: string; readonly skip: number } | null>(null);
   /** Bash-mode runs (`!command`, M.ORCH-T5515) shown under the transcript and sent with the next message. */
   const [shellRuns, setShellRuns] = useState<readonly ShellRun[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -303,6 +305,14 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   };
 
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (search && event.key === "Escape") {
+      // Esc leaves the search and puts back what was typed, as Claude Code's Ctrl+R does.
+      event.preventDefault();
+      change(search.query);
+      setSearch(null);
+      return;
+    }
+    if (search && !(event.key === "r" || event.key === "R")) setSearch(null);
     const last = lastMessage(transcript.items, transcript.queue);
     const action = composerKeyAction(
       {
@@ -331,7 +341,18 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     else if (action === "popupClose") setDismissed(popupKey);
     else if (action === "send") send();
     else if (action === "interrupt") interrupt();
-    else if (action === "clearDraft") {
+    else if (action === "searchHistory") {
+      const query = search?.query ?? draft;
+      const skip = search ? search.skip + 1 : 0;
+      const history = transcript.items.flatMap((item) => (item.kind === "user" && item.text ? [item.text] : []));
+      const found = historyMatch(history, query, skip);
+      if (found !== undefined) {
+        change(found);
+        setSearch({ query, skip });
+      } else if (!search) {
+        setSearch({ query, skip: -1 });
+      }
+    } else if (action === "clearDraft") {
       change("");
       setCommandNote(null);
     } else if (action === "pasteImage") {
@@ -370,6 +391,12 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
         ))}
       {cli && running && <CliWorkingLine />}
       {cli && commandNote && <div className="orch-cli__note">⎿  {commandNote}</div>}
+      {search && (
+        <div className="orch-cli__note" data-testid="chat-history-search">
+          search prompts: {search.query || "…"}
+          {search.skip < 0 ? " (no match)" : ""}
+        </div>
+      )}
       <div className="orch-composer__box">
         {cli && (
           <span className={draft.trimStart().startsWith("!") ? "orch-cli__prompt orch-cli__prompt--bash" : "orch-cli__prompt"} aria-hidden>
