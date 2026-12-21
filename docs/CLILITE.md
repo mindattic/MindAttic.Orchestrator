@@ -39,8 +39,12 @@ any more is left over from a ChatHost that died and counts for nothing.
 A CliLite's window is drawn as Claude Code in Windows Terminal (M.ORCH-T5510). Every look value is a `--orch-cli-*` custom
 property in `chat.css`.
 
-- **Title bar.** Draggable (double-click maximises), titled with the repo's folder name, with the window's own buttons. The
-  window's hidden title keeps the `[chat:<id>]` marker SideBar finds it by.
+- **Title bar.** Draggable (double-click maximises), titled with the repo's folder name, with the window's own buttons. Its
+  icon is the chat's state, not a Claude symbol (M.ORCH-T5516). It is the same badge, from the same status, as the chat's
+  row in SideBar: a spinner while it works, `?` while it waits on you, zzz when idle.
+- **Window title.** The taskbar and Alt+Tab title carries the state too, as a Claude CLI's terminal title does: `◑ Prose`
+  working, `? Prose` waiting on you, `○ Prose` idle. Main keeps the `[chat:<id>]` marker after it, which is how SideBar and
+  UiHost find the window.
 - **Transcript.** Cascadia Mono 14 px on `#0c0c0c`. Your messages are `>` lines on a grey band. Each answer starts with `●`.
   A tool is `● Bash(git status)` with its result's first three lines under `⎿` and `… +N lines (click to expand)`. Edit reads
   as Update and Grep/Glob as Search. A permission ask is a rounded box with `1. Yes`, `2. Yes, and don't ask again`,
@@ -77,7 +81,7 @@ property in `chat.css`.
 | `/plan`, `/plan off` | plan mode on / back to the default mode |
 | `/exit`, `/quit` | end the chat and close its window |
 | `!command` | bash mode: run it in the repo, no model turn; it goes with the next message |
-| `/goal …` and every other command | sent to Claude Code, which runs it |
+| `/goal …` and every other command | sent to Claude Code, which runs it. `/compact` and `/context` were checked live; a local command's output (`/context`'s table) shows as the answer, not as an error |
 
 SideBar's **Arrange** lays CliLite windows out with the CLI windows: it opens each chat's window first, then tiles them all
 in the grid beside the sidebar (`CliWindows.Tile`, which finds a chat's window by its marker).
