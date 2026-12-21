@@ -31,7 +31,7 @@ import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
 import { importHistory } from "./ImportHistory.js";
-import { LiteGate } from "./LiteGate.js";
+import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
@@ -212,6 +212,8 @@ export class SessionManager {
         permissionMode: keptPermissionMode(entry.permissionMode),
         provider: entry.provider,
         liteGate: entry.provider === liteProvider ? this.#liteGate : undefined,
+        // M.ORCH-T5503: a CliLite chat ends its claude.exe a few seconds after each turn; its next message resumes it.
+        parkAfterTurnMs: entry.provider === liteProvider ? cliLiteParkMs() : undefined,
         sdkSessionId: entry.sdkSessionId,
         agentId: entry.agentId,
         elevated: entry.elevated === true,

@@ -5,6 +5,13 @@ export const cliLiteReserveMbEnvVar = "MINDATTIC_CLILITE_RESERVE_MB";
 export const cliLiteSessionMbEnvVar = "MINDATTIC_CLILITE_SESSION_MB";
 /** How often waiting turns recheck free RAM, in ms. */
 export const cliLiteRecheckMsEnvVar = "MINDATTIC_CLILITE_RECHECK_MS";
+/**
+ * How long a CliLite chat sits idle after a turn before it parks, in seconds (M.ORCH-T5503): parking ends its claude.exe
+ * (about 200 MB) and its next message resumes the session, so an open CliLite costs memory only while it works. 0 turns it
+ * off, leaving UiHost's ParkIdleCliMinutes as for any chat.
+ */
+export const cliLiteParkSecondsEnvVar = "MINDATTIC_CLILITE_PARK_SECONDS";
+const defaultParkSeconds = 10;
 const defaultReserveMb = 2048;
 const defaultSessionMb = 450;
 const defaultRecheckMs = 2_000;
@@ -13,6 +20,13 @@ const mb = 1024 * 1024;
 function positiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** The idle time after a turn that parks a CliLite chat, in ms, from {@link cliLiteParkSecondsEnvVar}; 0 when it is off. */
+export function cliLiteParkMs(env: NodeJS.ProcessEnv = process.env): number {
+  const parsed = Number.parseInt(env[cliLiteParkSecondsEnvVar] ?? "", 10);
+  const seconds = Number.isFinite(parsed) && parsed >= 0 ? parsed : defaultParkSeconds;
+  return seconds * 1000;
 }
 
 interface Waiter {

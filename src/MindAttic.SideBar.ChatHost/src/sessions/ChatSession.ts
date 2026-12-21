@@ -33,6 +33,11 @@ export interface ChatSessionOptions {
   readonly provider?: string | null | undefined;
   /** The cap a CliLite chat's turns wait on for free RAM (M.ORCH-T5494); none for a chat that is not capped. */
   readonly liteGate?: LiteGate | undefined;
+  /**
+   * How long after its last turn ends the chat parks itself (M.ORCH-T5503), in ms: a CliLite chat's claude.exe is ended a few
+   * seconds after it goes idle rather than at UiHost's idle-park minutes. Absent or 0 for a chat that does not.
+   */
+  readonly parkAfterTurnMs?: number | undefined;
   /** The launch `chat.create` fetched, used by the first query; a restarted query asks again, as does a restored chat's first. */
   readonly launch?: ChatLaunch | undefined;
   /** The Claude session a restored chat's first query resumes. */
@@ -129,6 +134,8 @@ export class ChatSession {
   #closed = false;
   /** When a message last went to Claude or a turn last ended: how long the chat has sat idle (M.ORCH-T4871). */
   #activeAt = Date.now();
+  /** The timer that parks the chat once its turns end (M.ORCH-T5503); set only while one is pending. */
+  #afterTurnPark: NodeJS.Timeout | undefined;
 
   constructor(options: ChatSessionOptions) {
     this.#options = options;
@@ -316,10 +323,42 @@ export class ChatSession {
     return true;
   }
 
+  /**
+   * Starts the after-turn park timer (M.ORCH-T5503) when the chat has `parkAfterTurnMs` and no turn is left running: when it
+   * fires, {@link park} with that idle time ends the claude.exe unless a message, ask or turn came in meanwhile.
+   */
+  #scheduleAfterTurnPark(): void {
+    this.#cancelAfterTurnPark();
+    const ms = this.#options.parkAfterTurnMs ?? 0;
+    if (!(ms > 0) || this.#closed || this.#turns > 0) return;
+    const { chatId, log } = this.#options;
+    this.#afterTurnPark = setTimeout(() => {
+      this.#afterTurnPark = undefined;
+      // Idle 0 here: the timer itself is the idle wait, and a message sent meanwhile cancels it (Date.now() can read a
+      // millisecond short of `ms`).
+      this.park(0).then(
+        (parked) => {
+          if (parked) log.info("Parked a CliLite chat after its turn; its next message resumes it", { chatId, ms });
+        },
+        (err: unknown) => {
+          log.warn("A CliLite chat could not be parked after its turn", { chatId, error: err });
+        },
+      );
+    }, ms);
+    this.#afterTurnPark.unref();
+  }
+
+  /** Stops a pending after-turn park: a message went to Claude, or the chat closed. */
+  #cancelAfterTurnPark(): void {
+    clearTimeout(this.#afterTurnPark);
+    this.#afterTurnPark = undefined;
+  }
+
   /** Ends the chat's query and its claude.exe; the chat takes no more messages. */
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
+    this.#cancelAfterTurnPark();
     this.#launch = undefined;
     this.#denyAll("The chat was closed, so the tool was not run.");
     this.#slotWait?.abort();
@@ -357,6 +396,7 @@ export class ChatSession {
   async #deliver(message: SDKUserMessage): Promise<void> {
     this.#turns++;
     this.#activeAt = Date.now();
+    this.#cancelAfterTurnPark();
     const slot = this.#takeSlot();
     try {
       await slot;
@@ -534,6 +574,7 @@ export class ChatSession {
           this.#activeAt = Date.now();
           if (this.#turns === 0) this.#releaseSlot();
           this.#drain();
+          this.#scheduleAfterTurnPark();
         }
       }
       if (this.#cannotResume(run)) {
