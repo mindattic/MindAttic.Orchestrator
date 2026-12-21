@@ -59,3 +59,43 @@ export function workingLine(elapsedMs: number): string {
   const time = seconds < 60 ? `${String(seconds)}s` : `${String(Math.floor(seconds / 60))}m ${String(seconds % 60)}s`;
   return `Working… (${time} · esc to interrupt)`;
 }
+
+/** The longest argument a tool line shows before it is cut with "…". */
+const CLI_TOOL_ARG_MAX = 120;
+
+/** The name Claude Code prints before a tool's argument: Edit is "Update", Grep and Glob are "Search", Task is "Task". */
+export function cliToolName(name: string): string {
+  switch (name) {
+    case "Edit":
+    case "MultiEdit":
+    case "NotebookEdit":
+      return "Update";
+    case "Grep":
+    case "Glob":
+      return "Search";
+    case "WebFetch":
+      return "Fetch";
+    case "WebSearch":
+      return "Web Search";
+    default:
+      return name;
+  }
+}
+
+/** A tool call's line as Claude Code prints it: "Bash(git status)", "Read(src/app.ts)", "Update(src/app.ts)". */
+export function cliToolLine(name: string, input: unknown): string {
+  const record = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+  const keys = ["command", "file_path", "notebook_path", "pattern", "url", "query", "description", "prompt", "skill"];
+  const value = keys.map((key) => record[key]).find((v): v is string => typeof v === "string" && v.trim() !== "");
+  const first = (value ?? "").trim().split(/\r?\n/)[0] ?? "";
+  const arg = first.length > CLI_TOOL_ARG_MAX ? `${first.slice(0, CLI_TOOL_ARG_MAX - 1)}…` : first;
+  return `${cliToolName(name)}(${arg})`;
+}
+
+/** A tool result's lines under its "⎿", as Claude Code folds them: the first `keep` lines, and how many more are hidden. */
+export function cliResultLines(content: string, keep = 3): { readonly lines: readonly string[]; readonly hidden: number } {
+  const lines = content.split(/\r?\n/);
+  while (lines.length > 0 && lines[lines.length - 1]?.trim() === "") lines.pop();
+  if (lines.length === 0) return { lines: ["(No content)"], hidden: 0 };
+  return { lines: lines.slice(0, keep), hidden: Math.max(0, lines.length - keep) };
+}

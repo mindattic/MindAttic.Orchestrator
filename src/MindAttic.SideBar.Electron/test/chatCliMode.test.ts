@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { modeLabel, modelLabel, parseCliCommand, repoTitle, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -52,4 +52,27 @@ test("the working line counts seconds, then minutes", () => {
   assert.equal(workingLine(12_400), "Working… (12s · esc to interrupt)");
   assert.equal(workingLine(83_000), "Working… (1m 23s · esc to interrupt)");
   assert.equal(workingLine(-5), "Working… (0s · esc to interrupt)");
+});
+
+test("a tool's line is Claude Code's Name(argument)", () => {
+  assert.equal(cliToolLine("Bash", { command: "git status\ngit log" }), "Bash(git status)");
+  assert.equal(cliToolLine("Read", { file_path: "src/app.ts" }), "Read(src/app.ts)");
+  assert.equal(cliToolLine("Edit", { file_path: "src/app.ts" }), "Update(src/app.ts)");
+  assert.equal(cliToolLine("Grep", { pattern: "TODO" }), "Search(TODO)");
+  assert.equal(cliToolLine("Task", { description: "Find the bug", prompt: "long" }), "Task(Find the bug)");
+  assert.equal(cliToolLine("TodoWrite", {}), "TodoWrite()");
+  assert.equal(cliToolLine("Bash", { command: "x".repeat(200) }).length, "Bash()".length + 120);
+});
+
+test("a result folds to its first lines and counts the rest", () => {
+  assert.deepEqual(cliResultLines("a\nb\nc\nd\ne\n\n"), { lines: ["a", "b", "c"], hidden: 2 });
+  assert.deepEqual(cliResultLines("only"), { lines: ["only"], hidden: 0 });
+  assert.deepEqual(cliResultLines("\n\n"), { lines: ["(No content)"], hidden: 0 });
+});
+
+test("tool names read as Claude Code's", () => {
+  assert.equal(cliToolName("MultiEdit"), "Update");
+  assert.equal(cliToolName("Glob"), "Search");
+  assert.equal(cliToolName("WebSearch"), "Web Search");
+  assert.equal(cliToolName("Bash"), "Bash");
 });

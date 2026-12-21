@@ -1010,3 +1010,35 @@
   padding: 0 2ch;
   color: var(--orch-cli-error);
 }
+
+/* A tool as Claude Code prints it (M.ORCH-T5510): "● Name(arg)", then "⎿" and the result's first lines, dim. */
+.orch-chat--cli .orch-cli-tool__line {
+  font-weight: 700;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.orch-chat--cli .orch-cli-tool__result {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-tool__body {
+  cursor: pointer;
+}
+
+.orch-chat--cli .orch-cli-tool__result--error .orch-cli-tool__result {
+  color: var(--orch-cli-error);
+}
+
+.orch-chat--cli .orch-cli-tool__more {
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-tool__children {
+  padding-left: 0;
+  border: 0;
+}

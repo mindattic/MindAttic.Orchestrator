@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { PermissionCard } from "./asks/PermissionCard";
 import { QuestionCard } from "./asks/QuestionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
+import { CliModeContext } from "./cliContext";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
@@ -51,26 +52,30 @@ export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatP
   }, []);
 
   return (
-    <div className={cli ? "orch-chat orch-chat--cli" : "orch-chat"} data-testid="chat-page" ref={page}>
-      {!cli && <div className="orch-chat__header">
-        <span className="orch-chat__title">{transcript.title ?? title}</span>
-        {transcript.model && <span className="orch-chat__meta">{transcript.model}</span>}
-        {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
-      </div>}
-      {error ? (
-        <EmptyState title="Chat unavailable" description={error} />
-      ) : (
-        <MessageList
-          items={transcript.items}
-          renderItem={(item) => <ChatRow chatId={chatId} item={item} />}
-          hasOlder={hasOlder}
-          onLoadOlder={loadOlder}
-        />
-      )}
-      <TodoPanel todos={transcript.todos} />
-      <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} cli={cli} cwd={cwd} />
-      {!cli && login && <UsageStrip login={login} height={chartHeight} />}
-    </div>
+    <CliModeContext.Provider value={cli}>
+      <div className={cli ? "orch-chat orch-chat--cli" : "orch-chat"} data-testid="chat-page" ref={page}>
+        {!cli && (
+          <div className="orch-chat__header">
+            <span className="orch-chat__title">{transcript.title ?? title}</span>
+            {transcript.model && <span className="orch-chat__meta">{transcript.model}</span>}
+            {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
+          </div>
+        )}
+        {error ? (
+          <EmptyState title="Chat unavailable" description={error} />
+        ) : (
+          <MessageList
+            items={transcript.items}
+            renderItem={(item) => <ChatRow chatId={chatId} item={item} />}
+            hasOlder={hasOlder}
+            onLoadOlder={loadOlder}
+          />
+        )}
+        <TodoPanel todos={transcript.todos} />
+        <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} cli={cli} cwd={cwd} />
+        {!cli && login && <UsageStrip login={login} height={chartHeight} />}
+      </div>
+    </CliModeContext.Provider>
   );
 }
 
@@ -84,7 +89,12 @@ const ChatRow = memo(function ChatRow({ chatId, item }: { readonly chatId: strin
           {item.images.length > 0 && (
             <div className="orch-chat__user-images">
               {item.images.map((src, i) => (
-                <img key={i} className="orch-chat__user-image" src={src} alt={`Image ${String(i + 1)} sent with this message`} />
+                <img
+                  key={i}
+                  className="orch-chat__user-image"
+                  src={src}
+                  alt={`Image ${String(i + 1)} sent with this message`}
+                />
               ))}
             </div>
           )}
