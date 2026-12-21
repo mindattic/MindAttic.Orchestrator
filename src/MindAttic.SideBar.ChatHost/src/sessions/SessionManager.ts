@@ -32,6 +32,7 @@ import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
 import { importHistory } from "./ImportHistory.js";
 import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
+import { projectSessionStartCommands, runSessionStartHooks, writeOpenChats } from "./RepoHooks.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
@@ -142,6 +143,9 @@ export class SessionManager {
     this.#open(entry, launch, history.length + 1);
     this.#activeAt.set(chatId, Date.now());
     log.info("Chat created", { chatId, provider: entry.provider ?? "Claude", login: params.login, cwd, billing: launch.billing, resumes: params.resume !== undefined, history: history.length });
+    this.#publishOpenChats();
+    // M.ORCH-T5513: a CliLite's repo services start as it opens, not at its first message (Prose's and IdiotProof's Hubs).
+    if (entry.provider === liteProvider) void this.#runRepoHooks(chatId, cwd, launch.env);
     return { chatId };
   }
 
@@ -189,6 +193,7 @@ export class SessionManager {
     }
     if (this.#chats.has(entry.chatId)) return false;
     this.#open(entry, undefined, nextSeqAfter(events));
+    this.#publishOpenChats();
     this.#activeAt.set(entry.chatId, activeAt);
     return true;
   }
@@ -435,6 +440,35 @@ export class SessionManager {
     void this.#options.transcripts.close(params.chatId);
     this.#options.index.update(params.chatId, { closedAt: new Date().toISOString() });
     this.#options.log.info("Chat closed", { chatId: params.chatId });
+    this.#publishOpenChats();
+  }
+
+  /** Writes the open chats for repo services to read (M.ORCH-T5513): a Hub keeps running while a parked CliLite uses its repo. */
+  #publishOpenChats(): void {
+    const open = this.#options.index
+      .list()
+      .filter((entry) => this.#chats.has(entry.chatId))
+      .map((entry) => ({ chatId: entry.chatId, cwd: entry.cwd, provider: entry.provider ?? null, login: entry.login }));
+    try {
+      writeOpenChats(open);
+    } catch (error) {
+      this.#options.log.warn("Open chats not written", { error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  /** Runs the repo's project SessionStart hooks for a CliLite that just opened (M.ORCH-T5513), logging what each did. */
+  async #runRepoHooks(chatId: string, cwd: string, launchEnv: Readonly<Record<string, string | null>>): Promise<void> {
+    const commands = projectSessionStartCommands(cwd);
+    if (commands.length === 0) return;
+    // The login's launch env over ChatHost's own, a null removing a variable, as the chat's claude.exe gets it.
+    const removed = new Set(Object.entries(launchEnv).filter(([, value]) => value === null).map(([key]) => key));
+    const env: NodeJS.ProcessEnv = Object.fromEntries(
+      Object.entries({ ...process.env, ...launchEnv }).filter(
+        (pair): pair is [string, string] => !removed.has(pair[0]) && typeof pair[1] === "string",
+      ),
+    );
+    const codes = await runSessionStartHooks(commands, cwd, chatId, env);
+    this.#options.log.info("Repo SessionStart hooks ran for a CliLite", { chatId, cwd, hooks: commands.length, exitCodes: codes });
   }
 
   /** Ends every chat's query, as ChatHost stops, and resolves once their transcripts and the index are written. */
@@ -446,6 +480,7 @@ export class SessionManager {
     this.#subscribers.clear();
     await Promise.all(ids.map((chatId) => transcripts.close(chatId)));
     await index.flush();
+    this.#publishOpenChats();
   }
 
   #chat(chatId: string): ChatSession {
