@@ -111,3 +111,14 @@ void test("Alt+V does nothing with another modifier or while disconnected", () =
   assert.equal(composerKeyAction(key("v"), state()), "default");
   assert.equal(composerKeyAction(key("v", { altKey: true }), state({ disabledReason: "Disconnected" })), "default");
 });
+
+// M.ORCH-T5510: Ctrl+C clears a non-empty box as Claude Code's does, but copies when text is selected.
+void test("Ctrl+C clears the draft when nothing is selected", () => {
+  assert.equal(composerKeyAction(key("c", { ctrlKey: true }), state({ draft: "half a thought" })), "clearDraft");
+});
+
+void test("Ctrl+C copies a selection, and does nothing in an empty box", () => {
+  assert.equal(composerKeyAction(key("c", { ctrlKey: true }), state({ draft: "text", selection: true })), "default");
+  assert.equal(composerKeyAction(key("c", { ctrlKey: true }), state({ draft: "" })), "default");
+  assert.equal(composerKeyAction(key("c", { ctrlKey: true, shiftKey: true }), state({ draft: "text" })), "default");
+});

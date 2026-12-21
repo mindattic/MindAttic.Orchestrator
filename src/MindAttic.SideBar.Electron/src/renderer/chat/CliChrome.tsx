@@ -14,6 +14,19 @@ export function CliTitleBar({ cwd }: { readonly cwd: string | null | undefined }
   return <TitleBar className="orch-cli__titlebar" title={title} icon={<span className="orch-cli__icon" aria-hidden>✻</span>} />;
 }
 
+/** The box an empty CliLite opens with, as Claude Code's welcome box: its name, the shortcuts hint and the folder. */
+export function CliWelcome({ cwd }: { readonly cwd: string | null | undefined }) {
+  return (
+    <div className="orch-cli__welcome" data-testid="cli-welcome">
+      <div>
+        <span className="orch-cli__icon">✻</span> Welcome to <b>CliLite</b>!
+      </div>
+      <div className="orch-cli__welcome-dim">/ for commands, @ for files, Alt+V to paste an image</div>
+      <div className="orch-cli__welcome-dim">cwd: {cwd ?? ""}</div>
+    </div>
+  );
+}
+
 /** Claude Code's working line over the box while a turn runs: "✻ Working… (12s · esc to interrupt)", ticking each second.
  * Mount it only while the turn runs: the clock starts at mount. */
 export function CliWorkingLine() {

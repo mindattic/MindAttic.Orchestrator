@@ -23,6 +23,8 @@ export interface ComposerKeyState {
   readonly lastMessage: string | null;
   /** The @ file or slash command popup is open with this many rows (M.ORCH-T3675); 0 or absent when it is closed. */
   readonly popupRows?: number;
+  /** Text is selected in the box (Ctrl+C then copies it). */
+  readonly selection?: boolean;
   /** Attachment chips waiting to go with the next message (M.ORCH-T3674); a message of attachments alone may be sent. */
   readonly attachments?: number;
 }
@@ -41,6 +43,8 @@ export type ComposerKeyAction =
   | "cycleMode"
   /** Alt+V: the clipboard's image as an attachment chip, as Claude Code's Alt+V (M.ORCH-T5511). */
   | "pasteImage"
+  /** Ctrl+C with nothing selected in a non-empty box: clears it, as Claude Code's Ctrl+C (M.ORCH-T5510). */
+  | "clearDraft"
   | "popupUp"
   | "popupDown"
   | "popupPick"
@@ -62,6 +66,11 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       return state.running ? "interrupt" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
+    case "c":
+    case "C":
+      return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey && !state.selection && state.draft !== ""
+        ? "clearDraft"
+        : "default";
     case "v":
     case "V":
       return key.altKey && !key.ctrlKey && !key.shiftKey && !key.metaKey && state.disabledReason === null

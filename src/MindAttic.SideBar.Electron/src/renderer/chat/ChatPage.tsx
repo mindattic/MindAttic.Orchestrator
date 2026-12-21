@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { PermissionCard } from "./asks/PermissionCard";
 import { QuestionCard } from "./asks/QuestionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
+import { CliWelcome } from "./CliChrome";
 import { CliModeContext } from "./cliContext";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
@@ -61,7 +62,8 @@ export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatP
             {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
           </div>
         )}
-        {error ? (
+        {cli && !error && transcript.items.length === 0 && <CliWelcome cwd={cwd} />}
+      {error ? (
           <EmptyState title="Chat unavailable" description={error} />
         ) : (
           <MessageList

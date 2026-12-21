@@ -1100,3 +1100,18 @@
   font: inherit;
   color: var(--orch-cli-fg);
 }
+
+/* An empty CliLite's welcome box (M.ORCH-T5510), as Claude Code's: an orange-ruled rounded box. */
+.orch-cli__welcome {
+  flex: none;
+  margin: 4px var(--orch-cli-pad) 12px;
+  padding: 0 1ch;
+  border: 1px solid var(--orch-cli-claude);
+  border-radius: 6px;
+  max-width: 64ch;
+}
+
+.orch-cli__welcome-dim {
+  padding-left: 2ch;
+  color: var(--orch-cli-dim);
+}

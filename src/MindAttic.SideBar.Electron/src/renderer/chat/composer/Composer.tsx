@@ -300,6 +300,7 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
         lastMessage: last,
         popupRows: popup ? rows.length : 0,
         attachments: attachments.length,
+        selection: event.currentTarget.selectionStart !== event.currentTarget.selectionEnd,
       },
     );
     if (action === "default") return;
@@ -310,7 +311,10 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     else if (action === "popupClose") setDismissed(popupKey);
     else if (action === "send") send();
     else if (action === "interrupt") interrupt();
-    else if (action === "pasteImage") {
+    else if (action === "clearDraft") {
+      change("");
+      setCommandNote(null);
+    } else if (action === "pasteImage") {
       clipboardImageFiles()
         .then((images) => {
           if (images.length === 0) setError("The clipboard holds no image.");
