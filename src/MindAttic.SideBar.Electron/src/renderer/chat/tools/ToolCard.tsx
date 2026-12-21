@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ToolBlock } from "../model/transcript";
 import { toolView, type ToolView } from "./registry";
 import { resultPreview } from "./summaries";
-import { useCliMode } from "../cliContext";
+import { useCliMode, useCliVerbose } from "../cliContext";
 import { cliResultLines, cliToolLine } from "../cliMode";
 
 export type ToolState = "writing" | "running" | "done" | "error";
@@ -32,7 +32,9 @@ export function ToolCard({ tool }: { readonly tool: ToolBlock }) {
  * "… +N lines (click to expand)"; a click opens the whole result, and a subagent's own calls are listed under its line.
  */
 function CliToolCard({ tool }: { readonly tool: ToolBlock }) {
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const { verbose } = useCliVerbose();
+  const open = opened || verbose;
   const state = toolState(tool);
   const folded = tool.result ? cliResultLines(tool.result.content) : null;
   const lines = tool.result && open ? tool.result.content.split(/\r?\n/) : (folded?.lines ?? []);

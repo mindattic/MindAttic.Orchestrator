@@ -41,6 +41,7 @@ import {
 import { CompletionPopup, type CompletionRow } from "./CompletionPopup";
 import { FooterBar } from "./FooterBar";
 import { CliStatusLine, CliWorkingLine, runCliCommand } from "../CliChrome";
+import { useCliVerbose } from "../cliContext";
 import { parseCliCommand, withBashContext, type ShellRun, historyMatch } from "../cliMode";
 import { nextMode } from "./footer";
 import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
@@ -83,6 +84,7 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   const [search, setSearch] = useState<{ readonly query: string; readonly skip: number } | null>(null);
   /** Double-Esc's picker (M.ORCH-T5519): the highlighted earlier prompt, counted from the newest; null when closed. */
   const [rewindAt, setRewindAt] = useState<number | null>(null);
+  const verboseMode = useCliVerbose();
   /** When the last Esc that did nothing else was pressed, for double-Esc; 0 for none. */
   const lastEscape = useRef(0);
   /** The prompts double-Esc can go back to, newest first. */
@@ -374,7 +376,10 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     else if (action === "popupClose") setDismissed(popupKey);
     else if (action === "send") send();
     else if (action === "interrupt") interrupt();
-    else if (action === "rewind") {
+    else if (action === "toggleVerbose") {
+      setCommandNote(verboseMode.verbose ? null : "Showing detailed transcript · Ctrl+O to toggle");
+      verboseMode.toggle();
+    } else if (action === "rewind") {
       if (rewindable.length > 0 && !running) setRewindAt(0);
     } else if (action === "searchHistory") {
       const query = search?.query ?? draft;

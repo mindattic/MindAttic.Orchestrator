@@ -74,6 +74,7 @@ property in `chat.css`.
 | Enter / Shift+Enter | send / new line (a message sent while a turn runs is queued) |
 | Esc | interrupt the running turn |
 | Esc Esc (empty box) | rewind: pick an earlier message (↑↓, Enter); the conversation goes back to just before it and its text returns to the box. The next message resumes the session up to there as a fork (Claude Code's `resumeSessionAt` + `forkSession`); the old session stays on disk (M.ORCH-T5519) |
+| Ctrl+O | detailed transcript: every tool's whole output, unfolded; Ctrl+O again folds them (M.ORCH-T5521) |
 | Ctrl+R | search earlier prompts: the newest containing the box's text; Ctrl+R again for older; Esc puts the text back (M.ORCH-T5518) |
 | Ctrl+C | clear a non-empty box (with text selected, copy) |
 | Up (empty box) | bring back the last message |

@@ -1,10 +1,10 @@
 import { Button, EmptyState } from "@mindattic/electron-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PermissionCard } from "./asks/PermissionCard";
 import { QuestionCard } from "./asks/QuestionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
 import { CliWelcome } from "./CliChrome";
-import { CliModeContext } from "./cliContext";
+import { CliModeContext, CliVerboseContext } from "./cliContext";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
@@ -39,6 +39,17 @@ export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatP
   const { transcript, error, noteSent, hasOlder, loadOlder } = useTranscript(chatId, sent);
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
+  // Ctrl+O's verbose mode (M.ORCH-T5521): every tool's whole output, until Ctrl+O again.
+  const [verbose, setVerbose] = useState(false);
+  const verboseValue = useMemo(
+    () => ({
+      verbose,
+      toggle: () => {
+        setVerbose((was) => !was);
+      },
+    }),
+    [verbose],
+  );
 
   useEffect(() => {
     const element = page.current;
@@ -54,6 +65,7 @@ export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatP
 
   return (
     <CliModeContext.Provider value={cli}>
+      <CliVerboseContext.Provider value={verboseValue}>
       <div className={cli ? "orch-chat orch-chat--cli" : "orch-chat"} data-testid="chat-page" ref={page}>
         {!cli && (
           <div className="orch-chat__header">
@@ -77,6 +89,7 @@ export function ChatPage({ chatId, title, sent, login, cli = false, cwd }: ChatP
         <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} cli={cli} cwd={cwd} />
         {!cli && login && <UsageStrip login={login} height={chartHeight} />}
       </div>
+      </CliVerboseContext.Provider>
     </CliModeContext.Provider>
   );
 }

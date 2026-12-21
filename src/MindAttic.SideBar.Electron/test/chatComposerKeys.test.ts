@@ -138,3 +138,9 @@ void test("a second Esc soon after the first, on an empty box, rewinds", () => {
   assert.equal(composerKeyAction(key("Escape"), state({ draft: "text", escapeAgoMs: 300 })), "default");
   assert.equal(composerKeyAction(key("Escape"), state({ draft: "", running: true, escapeAgoMs: 300 })), "interrupt");
 });
+
+// M.ORCH-T5521: Ctrl+O shows or folds every tool's whole output.
+void test("Ctrl+O toggles the detailed transcript", () => {
+  assert.equal(composerKeyAction(key("o", { ctrlKey: true }), state({})), "toggleVerbose");
+  assert.equal(composerKeyAction(key("o"), state({})), "default");
+});

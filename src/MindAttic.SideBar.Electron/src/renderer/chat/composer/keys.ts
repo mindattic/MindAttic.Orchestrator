@@ -52,6 +52,8 @@ export type ComposerKeyAction =
   | "clearDraft"
   /** Esc twice on an empty box: pick an earlier prompt to go back to (M.ORCH-T5519). */
   | "rewind"
+  /** Ctrl+O: show or fold every tool's whole output (M.ORCH-T5521). */
+  | "toggleVerbose"
   /** Ctrl+R: search earlier prompts (M.ORCH-T5518). */
   | "searchHistory"
   | "popupUp"
@@ -76,6 +78,9 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       return state.draft === "" && state.escapeAgoMs !== undefined && state.escapeAgoMs <= doubleEscapeMs ? "rewind" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
+    case "o":
+    case "O":
+      return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey ? "toggleVerbose" : "default";
     case "r":
     case "R":
       return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey && state.disabledReason === null
