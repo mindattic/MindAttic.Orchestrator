@@ -1115,3 +1115,50 @@
   padding-left: 2ch;
   color: var(--orch-cli-dim);
 }
+
+/* Todos and thinking as Claude Code prints them (M.ORCH-T5510): ☐/☒ lines under a ⎿, the one in progress bold; thinking dim. */
+.orch-chat--cli .orch-todos {
+  margin: 0 var(--orch-cli-pad) 4px;
+  border: 0;
+  padding: 0 0 0 2ch;
+}
+
+.orch-chat--cli .orch-todos__header {
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-todos__title {
+  font-weight: 400;
+}
+
+.orch-chat--cli .orch-todos__list {
+  margin: 0;
+  padding: 0 0 0 3ch;
+  list-style: none;
+}
+
+.orch-chat--cli .orch-todos__mark {
+  font-family: inherit;
+}
+
+.orch-chat--cli .orch-todos__item--in_progress {
+  font-weight: 700;
+}
+
+.orch-chat--cli .orch-todos__item--completed {
+  color: var(--orch-cli-dim);
+}
+
+.orch-chat--cli .orch-chat__thinking-row {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--orch-cli-dim);
+  font: inherit;
+  font-style: italic;
+}
+
+.orch-chat--cli .orch-chat__thinking-text {
+  color: var(--orch-cli-dim);
+  font-style: italic;
+}
