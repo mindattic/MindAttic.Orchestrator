@@ -102,6 +102,18 @@ export function cliToolLine(name: string, input: unknown): string {
   return `${cliToolName(name)}(${arg})`;
 }
 
+/**
+ * A Bash call with a description, as Claude Code draws it now (M.ORCH-T5527): the description is the tool's line and
+ * "$ command" sits under its "⎿" while it runs; undefined for any other call, which keeps "Name(arg)".
+ */
+export function cliBashLines(name: string, input: unknown): { readonly head: string; readonly command: string } | undefined {
+  if (name !== "Bash" || typeof input !== "object" || input === null) return undefined;
+  const { description, command } = input as { description?: unknown; command?: unknown };
+  if (typeof description !== "string" || !description.trim() || typeof command !== "string") return undefined;
+  const first = command.trim().split(/\r?\n/)[0] ?? "";
+  return { head: description.trim(), command: `$ ${first.length > CLI_TOOL_ARG_MAX ? `${first.slice(0, CLI_TOOL_ARG_MAX - 1)}…` : first}` };
+}
+
 /** A tool result's lines under its "⎿", as Claude Code folds them: the first `keep` lines, and how many more are hidden. */
 export function cliResultLines(content: string, keep = 3): { readonly lines: readonly string[]; readonly hidden: number } {
   const lines = content.split(/\r?\n/);

@@ -4,7 +4,7 @@ import type { ToolBlock } from "../model/transcript";
 import { toolView, type ToolView } from "./registry";
 import { resultPreview } from "./summaries";
 import { useCliMode, useCliVerbose } from "../cliContext";
-import { cliResultLines, cliToolLine } from "../cliMode";
+import { cliBashLines, cliResultLines, cliToolLine } from "../cliMode";
 
 export type ToolState = "writing" | "running" | "done" | "error";
 
@@ -36,12 +36,13 @@ function CliToolCard({ tool }: { readonly tool: ToolBlock }) {
   const { verbose } = useCliVerbose();
   const open = opened || verbose;
   const state = toolState(tool);
+  const bash = tool.input === undefined ? undefined : cliBashLines(tool.name, tool.input);
   const folded = tool.result ? cliResultLines(tool.result.content) : null;
   const lines = tool.result && open ? tool.result.content.split(/\r?\n/) : (folded?.lines ?? []);
   return (
     <div className={`orch-tool orch-tool--${state} orch-cli-tool`}>
       <div className="orch-cli-tool__line">
-        {tool.input === undefined ? tool.name : cliToolLine(tool.name, tool.input)}
+        {tool.input === undefined ? tool.name : (bash?.head ?? cliToolLine(tool.name, tool.input))}
       </div>
       {tool.children.length > 0 && (
         <div className="orch-tool__children">
@@ -50,7 +51,7 @@ function CliToolCard({ tool }: { readonly tool: ToolBlock }) {
           ))}
         </div>
       )}
-      {state === "running" && <div className="orch-tool__body">Running…</div>}
+      {state === "running" && <div className="orch-tool__body">{bash?.command ?? "Running…"}</div>}
       {tool.result && (
         <div
           className={tool.result.isError ? "orch-tool__body orch-cli-tool__result--error" : "orch-tool__body"}

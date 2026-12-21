@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bashContext, historyMatch, modeWord, transcriptStatus, withModeSegment, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { bashContext, cliBashLines, historyMatch, modeWord, transcriptStatus, withModeSegment, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -138,4 +138,11 @@ void test("transcriptStatus is asking while an ask waits, busy while a turn runs
   assert.equal(transcriptStatus({ items: [answered], streaming: true }), "busy");
   assert.equal(transcriptStatus({ items: [answered], streaming: false }), "idle");
   assert.equal(transcriptStatus({ items: [], streaming: false }), "idle");
+});
+
+// M.ORCH-T5527: a described Bash call is drawn by its description, with "$ command" under it.
+void test("cliBashLines uses the description as the line and the command under it", () => {
+  assert.deepEqual(cliBashLines("Bash", { command: "git status\nmore", description: "Show status" }), { head: "Show status", command: "$ git status" });
+  assert.equal(cliBashLines("Bash", { command: "ls" }), undefined);
+  assert.equal(cliBashLines("Read", { file_path: "x", description: "d" }), undefined);
 });
