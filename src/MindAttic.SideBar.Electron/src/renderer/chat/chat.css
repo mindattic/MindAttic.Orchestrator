@@ -1369,3 +1369,9 @@
 .orch-chat--cli .orch-chat__text ul > li::before {
   content: "- ";
 }
+
+/* Answers in the terminal's own text colour, not the kit's brighter --ma-text (M.ORCH-T5524). */
+.orch-chat--cli .orch-chat__text.ma-md,
+.orch-chat--cli .orch-chat__text {
+  color: var(--orch-cli-fg);
+}
