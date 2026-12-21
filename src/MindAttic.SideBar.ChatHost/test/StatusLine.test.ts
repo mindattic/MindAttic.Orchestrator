@@ -2,7 +2,7 @@
 // and running it. Run only when the owner asks: npm test.
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { modelDisplayName, runStatusLine, statusInput, statusLineSettingFor } from "../src/sessions/StatusLine.js";
+import { contextTokensOf, contextWindowOf, modelDisplayName, runStatusLine, statusInput, statusLineSettingFor } from "../src/sessions/StatusLine.js";
 
 const line = (command: string, extra: Record<string, unknown> = {}) => JSON.stringify({ statusLine: { type: "command", command, ...extra } });
 
@@ -76,5 +76,39 @@ describe("runStatusLine", () => {
     expect(await runStatusLine(`${node} -e "process.exit(2)"`, {}, process.cwd(), process.env)).toBeNull();
     expect(await runStatusLine(`${node} -e ""`, {}, process.cwd(), process.env)).toBeNull();
     expect(await runStatusLine(`${node} -e "setTimeout(()=>{},5000)"`, {}, process.cwd(), process.env, 200)).toBeNull();
+  });
+});
+
+// M.ORCH-T5517: the context gauge, as Claude Code fills context_window in its status JSON.
+describe("context window", () => {
+  const entry = (o: unknown) => JSON.stringify(o);
+  const transcript = [
+    entry({ type: "user", message: { content: "hi" } }),
+    entry({ type: "assistant", message: { usage: { input_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 90 } } }),
+    entry({ type: "assistant", isSidechain: true, message: { usage: { input_tokens: 999999 } } }),
+    "{ broken",
+    "",
+  ].join("\n");
+
+  it("counts the last main-thread reply's input, cache read and cache creation", () => {
+    expect(contextTokensOf("t.jsonl", () => transcript)).toBe(1100);
+  });
+
+  it("is null without a transcript or a reply", () => {
+    expect(contextTokensOf(null)).toBeNull();
+    expect(contextTokensOf("t.jsonl", () => undefined)).toBeNull();
+    expect(contextTokensOf("t.jsonl", () => entry({ type: "user" }))).toBeNull();
+  });
+
+  it("gives Claude Code's context_window when both numbers are known", () => {
+    expect(contextWindowOf(100_000, 400_000)).toEqual({ context_window_size: 400_000, total_input_tokens: 100_000, used_percentage: 25 });
+    expect(contextWindowOf(900, 0)).toBeNull();
+    expect(contextWindowOf(null, 400_000)).toBeNull();
+    expect(contextWindowOf(500_000, 400_000)?.used_percentage).toBe(100);
+  });
+
+  it("puts it in the status JSON", () => {
+    const input = statusInput({ sessionId: "s", transcriptPath: null, cwd: "D:/r", model: null, permissionMode: null, costUsd: 0, durationMs: 0, contextTokens: 36_000, contextWindow: 400_000 });
+    expect(input.context_window).toEqual({ context_window_size: 400_000, total_input_tokens: 36_000, used_percentage: 9 });
   });
 });

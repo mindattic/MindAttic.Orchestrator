@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 import path from "node:path";
 
 /**
@@ -32,6 +32,10 @@ export interface StatusFacts {
   readonly permissionMode: string | null;
   readonly costUsd: number;
   readonly durationMs: number;
+  /** The tokens in context after the last reply, from the transcript; null when unknown (M.ORCH-T5517). */
+  readonly contextTokens?: number | null;
+  /** The model's context window, from the SDK's last result; null when unknown. */
+  readonly contextWindow?: number | null;
 }
 
 /** How long the command may run; Claude Code gives a status line a few seconds. */
@@ -80,6 +84,7 @@ export function statusLineSettingFor(
 
 /** Claude Code's status JSON for the chat. */
 export function statusInput(facts: StatusFacts): Record<string, unknown> {
+  const window = contextWindowOf(facts.contextTokens, facts.contextWindow);
   return {
     hook_event_name: "Status",
     session_id: facts.sessionId ?? "",
@@ -97,7 +102,48 @@ export function statusInput(facts: StatusFacts): Record<string, unknown> {
       total_lines_added: 0,
       total_lines_removed: 0,
     },
-    exceeds_200k_tokens: false,
+    exceeds_200k_tokens: (facts.contextTokens ?? 0) > 200_000,
+    ...(window ? { context_window: window } : {}),
+  };
+}
+
+/** How much of a transcript's end is read to find its last reply's usage. */
+const transcriptTailBytes = 256 * 1024;
+
+/**
+ * The tokens in context after a session's last reply (M.ORCH-T5517), as Claude Code counts them for its status JSON: the last
+ * assistant entry's usage, input + cache read + cache creation. Null when the transcript can't be read or has no reply yet.
+ */
+export function contextTokensOf(transcriptPath: string | null, read: (file: string, tailBytes: number) => string | undefined = readTail): number | null {
+  if (!transcriptPath) return null;
+  const text = read(transcriptPath, transcriptTailBytes);
+  if (text === undefined) return null;
+  const lines = text.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]?.trim();
+    if (!line) continue;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (typeof entry !== "object" || entry === null) continue;
+    const { type, isSidechain, message } = entry as { type?: unknown; isSidechain?: unknown; message?: { usage?: Record<string, unknown> } };
+    if (type !== "assistant" || isSidechain === true || !message?.usage) continue;
+    const n = (key: string) => (typeof message.usage?.[key] === "number" ? message.usage[key] : 0);
+    return n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens");
+  }
+  return null;
+}
+
+/** Claude Code's context_window object: the window, the tokens used and the percentage (0-100, whole); null when unknown. */
+export function contextWindowOf(tokens: number | null | undefined, window: number | null | undefined): Record<string, number> | null {
+  if (tokens === null || tokens === undefined || !window || window <= 0) return null;
+  return {
+    context_window_size: window,
+    total_input_tokens: tokens,
+    used_percentage: Math.min(100, Math.round((100 * tokens) / window)),
   };
 }
 
@@ -161,5 +207,21 @@ function readText(file: string): string | undefined {
     return readFileSync(file, "utf8");
   } catch {
     return undefined;
+  }
+}
+
+function readTail(file: string, tailBytes: number): string | undefined {
+  let fd: number | undefined;
+  try {
+    fd = openSync(file, "r");
+    const size = fstatSync(fd).size;
+    const length = Math.min(size, tailBytes);
+    const buffer = Buffer.alloc(length);
+    readSync(fd, buffer, 0, length, size - length);
+    return buffer.toString("utf8");
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
 }

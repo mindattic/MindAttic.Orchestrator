@@ -112,6 +112,8 @@ function launchEnvironment(launch: ChatLaunch, chatId: string, agentId: string |
 export class ChatSession {
   readonly #options: ChatSessionOptions;
   readonly #normalizer = new Normalizer();
+  /** The model's context window, from the SDK's last result (M.ORCH-T5517); null until one came. */
+  #contextWindow: number | null = null;
   readonly events: ChatEventLog;
   readonly #held = new HeldMessages<SDKUserMessage>();
   readonly #permissions: Permissions;
@@ -392,6 +394,18 @@ export class ChatSession {
     }
   }
 
+  /** The model's context window as the SDK last reported it, for the status line (M.ORCH-T5517); null when not known yet. */
+  get contextWindow(): number | null {
+    return this.#contextWindow;
+  }
+
+  #noteContextWindow(message: { readonly modelUsage?: Readonly<Record<string, { readonly contextWindow?: number }>> }): void {
+    const windows = Object.values(message.modelUsage ?? {})
+      .map((usage) => usage.contextWindow)
+      .filter((size): size is number => typeof size === "number" && size > 0);
+    if (windows.length > 0) this.#contextWindow = Math.max(...windows);
+  }
+
   /** Puts a message on the query; a turn counts as running from the moment it is sent. */
   async #deliver(message: SDKUserMessage): Promise<void> {
     this.#turns++;
@@ -569,6 +583,7 @@ export class ChatSession {
           this.#sdkSessionId = message.session_id;
         }
         for (const body of this.#normalizer.normalize(message)) this.events.append(this.#withText(body));
+        if (message.type === "result") this.#noteContextWindow(message);
         if (message.type === "result" && this.#turns > 0) {
           this.#turns--;
           this.#activeAt = Date.now();

@@ -34,7 +34,7 @@ import { configDirOf, findSessionFile, importHistory } from "./ImportHistory.js"
 import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
 import { projectSessionStartCommands, runSessionStartHooks, writeOpenChats } from "./RepoHooks.js";
 import { runShell, type ChatShellResult } from "./ShellMode.js";
-import { runStatusLine, statusInput, statusLineSettingFor, type ChatStatusLine } from "./StatusLine.js";
+import { contextTokensOf, runStatusLine, statusInput, statusLineSettingFor, type ChatStatusLine } from "./StatusLine.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
@@ -310,6 +310,8 @@ export class SessionManager {
       permissionMode: entry.permissionMode,
       costUsd: 0,
       durationMs: 0,
+      contextTokens: contextTokensOf(transcriptPath),
+      contextWindow: this.#chats.get(params.chatId)?.contextWindow ?? null,
     });
     const text = await runStatusLine(setting.command, input, entry.cwd, envFrom(launch.env));
     return { text, refreshSeconds: setting.refreshInterval ?? null };
