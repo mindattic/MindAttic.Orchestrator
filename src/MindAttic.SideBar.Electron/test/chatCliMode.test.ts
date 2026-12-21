@@ -4,19 +4,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, workingLine } from "../src/renderer/chat/cliMode.ts";
 
-test("/model alone asks for the model; /model <id> switches", () => {
+void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
   assert.deepEqual(parseCliCommand("  /model claude-sonnet-5-5  "), { kind: "model", model: "claude-sonnet-5-5" });
   assert.deepEqual(parseCliCommand("/MODEL opus"), { kind: "model", model: "opus" });
 });
 
-test("/plan turns plan mode on, /plan off turns it off", () => {
+void test("/plan turns plan mode on, /plan off turns it off", () => {
   assert.deepEqual(parseCliCommand("/plan"), { kind: "plan", on: true });
   assert.deepEqual(parseCliCommand("/plan on"), { kind: "plan", on: true });
   assert.deepEqual(parseCliCommand("/plan off"), { kind: "plan", on: false });
 });
 
-test("anything else goes to Claude Code, /goal included", () => {
+void test("anything else goes to Claude Code, /goal included", () => {
   assert.equal(parseCliCommand("/goal ship it"), undefined);
   assert.equal(parseCliCommand("/plan the refactor"), undefined);
   assert.equal(parseCliCommand("/model a b"), undefined);
@@ -25,21 +25,21 @@ test("anything else goes to Claude Code, /goal included", () => {
   assert.equal(parseCliCommand(""), undefined);
 });
 
-test("the title is the repo folder's name", () => {
+void test("the title is the repo folder's name", () => {
   assert.equal(repoTitle("D:\\Projects\\MindAttic\\Prose"), "Prose");
   assert.equal(repoTitle("D:/Projects/MindAttic/IdiotProof/"), "IdiotProof");
   assert.equal(repoTitle(""), "CliLite");
   assert.equal(repoTitle(undefined, "Chat"), "Chat");
 });
 
-test("model ids read as Claude Code's status line shows them", () => {
+void test("model ids read as Claude Code's status line shows them", () => {
   assert.equal(modelLabel("claude-opus-5-5"), "Opus 5.5");
   assert.equal(modelLabel("claude-sonnet-4-5-20250929"), "Sonnet 4.5");
   assert.equal(modelLabel("custom-model"), "custom-model");
   assert.equal(modelLabel(null), "");
 });
 
-test("modes read as Claude Code's, the default showing nothing", () => {
+void test("modes read as Claude Code's, the default showing nothing", () => {
   assert.equal(modeLabel("plan"), "⏸ plan mode on");
   assert.equal(modeLabel("acceptEdits"), "⏵⏵ accept edits on");
   assert.equal(modeLabel("auto"), "⏵⏵ auto mode on");
@@ -47,14 +47,14 @@ test("modes read as Claude Code's, the default showing nothing", () => {
   assert.equal(modeLabel(null), "");
 });
 
-test("the working line counts seconds, then minutes", () => {
+void test("the working line counts seconds, then minutes", () => {
   assert.equal(workingLine(0), "Working… (0s · esc to interrupt)");
   assert.equal(workingLine(12_400), "Working… (12s · esc to interrupt)");
   assert.equal(workingLine(83_000), "Working… (1m 23s · esc to interrupt)");
   assert.equal(workingLine(-5), "Working… (0s · esc to interrupt)");
 });
 
-test("a tool's line is Claude Code's Name(argument)", () => {
+void test("a tool's line is Claude Code's Name(argument)", () => {
   assert.equal(cliToolLine("Bash", { command: "git status\ngit log" }), "Bash(git status)");
   assert.equal(cliToolLine("Read", { file_path: "src/app.ts" }), "Read(src/app.ts)");
   assert.equal(cliToolLine("Edit", { file_path: "src/app.ts" }), "Update(src/app.ts)");
@@ -64,13 +64,13 @@ test("a tool's line is Claude Code's Name(argument)", () => {
   assert.equal(cliToolLine("Bash", { command: "x".repeat(200) }).length, "Bash()".length + 120);
 });
 
-test("a result folds to its first lines and counts the rest", () => {
+void test("a result folds to its first lines and counts the rest", () => {
   assert.deepEqual(cliResultLines("a\nb\nc\nd\ne\n\n"), { lines: ["a", "b", "c"], hidden: 2 });
   assert.deepEqual(cliResultLines("only"), { lines: ["only"], hidden: 0 });
   assert.deepEqual(cliResultLines("\n\n"), { lines: ["(No content)"], hidden: 0 });
 });
 
-test("tool names read as Claude Code's", () => {
+void test("tool names read as Claude Code's", () => {
   assert.equal(cliToolName("MultiEdit"), "Update");
   assert.equal(cliToolName("Glob"), "Search");
   assert.equal(cliToolName("WebSearch"), "Web Search");
