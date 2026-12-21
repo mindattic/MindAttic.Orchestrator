@@ -154,6 +154,7 @@ export async function runCliCommand(chatId: string, command: CliCommand, model: 
     const changed = await pickMode(client, chatId, mode, next, () => Promise.resolve(true));
     return changed ? (command.on ? "Plan mode on" : "Plan mode off") : command.on ? "Already in plan mode" : "Not in plan mode";
   }
+  if (command.kind === "shell") throw new Error("A ! command runs in the composer (bash mode), not here.");
   if (command.model === null) {
     const models = await client.models(chatId);
     const list = models.map((m) => m.value).join(", ");

@@ -24,6 +24,7 @@ export const chatMethods = {
   models: "chat.models",
   commands: "chat.commands",
   statusLine: "chat.statusLine",
+  shell: "chat.shell",
 } as const;
 export type ChatMethod = (typeof chatMethods)[keyof typeof chatMethods];
 
@@ -366,6 +367,14 @@ export interface ChatSubscribed {
 export interface ChatStatusLine {
   readonly text: string | null;
   readonly refreshSeconds: number | null;
+}
+
+/** `chat.shell`'s answer (M.ORCH-T5515): a `!` line's command's output and exit code (null when it timed out or didn't start). */
+export interface ChatShellResult {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly code: number | null;
+  readonly timedOut: boolean;
 }
 
 /** One of `chat.models`'s rows: `value` is what `chat.setModel` takes. */

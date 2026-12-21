@@ -1162,3 +1162,32 @@
   color: var(--orch-cli-dim);
   font-style: italic;
 }
+
+/* Bash mode (M.ORCH-T5515), as Claude Code's: a pink ! prompt, the command and its output under a ⎿. */
+.orch-cli {
+  --orch-cli-bash: #fd5db1;
+}
+
+.orch-cli__prompt--bash,
+.orch-cli__shell-command {
+  color: var(--orch-cli-bash);
+}
+
+.orch-chat--cli .orch-composer__box:has(.orch-cli__prompt--bash) {
+  border-color: var(--orch-cli-bash);
+}
+
+.orch-cli__shell {
+  padding-bottom: calc(var(--orch-cli-size) * var(--orch-cli-line));
+}
+
+.orch-cli__shell-output {
+  margin: 0;
+  padding-left: 2ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--orch-cli-dim);
+  max-height: 40vh;
+  overflow-y: auto;
+}

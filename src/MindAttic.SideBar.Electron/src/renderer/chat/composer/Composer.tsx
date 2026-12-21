@@ -41,7 +41,7 @@ import {
 import { CompletionPopup, type CompletionRow } from "./CompletionPopup";
 import { FooterBar } from "./FooterBar";
 import { CliStatusLine, CliWorkingLine, runCliCommand } from "../CliChrome";
-import { parseCliCommand } from "../cliMode";
+import { parseCliCommand, withBashContext, type ShellRun } from "../cliMode";
 import { nextMode } from "./footer";
 import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
 import { changeMode } from "./ModePicker";
@@ -79,6 +79,8 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   const [error, setError] = useState<string | null>(null);
   /** The last /model or /plan's answer, shown as Claude Code's "⎿" line until the next message. */
   const [commandNote, setCommandNote] = useState<string | null>(null);
+  /** Bash-mode runs (`!command`, M.ORCH-T5515) shown under the transcript and sent with the next message. */
+  const [shellRuns, setShellRuns] = useState<readonly ShellRun[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const running = transcript.streaming;
@@ -244,6 +246,21 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
   const send = () => {
     if (!canSend(draft, disabledReason, attachments.length)) return;
     const command = cli && attachments.length === 0 ? parseCliCommand(draft) : undefined;
+    if (command?.kind === "shell") {
+      change("");
+      setError(null);
+      setCommandNote(null);
+      client
+        .shell(chatId, command.command)
+        .then((result) => {
+          const stderr = result.timedOut ? `${result.stderr}\nCommand timed out` : result.stderr;
+          setShellRuns((runs) => [...runs, { command: command.command, stdout: result.stdout, stderr }]);
+        })
+        .catch((e: unknown) => {
+          setError(e instanceof Error ? e.message : String(e));
+        });
+      return;
+    }
     if (command) {
       change("");
       setError(null);
@@ -255,7 +272,10 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
       return;
     }
     setCommandNote(null);
-    const text = draft;
+    const typed = draft;
+    // Bash-mode runs go to Claude with this message, in the tags Claude Code records them in (M.ORCH-T5515).
+    const text = cli ? withBashContext(shellRuns, typed) : typed;
+    if (cli) setShellRuns([]);
     const sending = attachments;
     change("");
     keepAttachments([]);
@@ -263,14 +283,14 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     client
       .send({ chatId, text, attachments: attachmentsPayload(sending) })
       .then(({ messageId }) => {
-        onSent({ messageId, text });
+        onSent({ messageId, text: typed });
       })
       .catch((e: unknown) => {
         noteForbidden(chatId, e);
         setError(e instanceof Error ? e.message : String(e));
         if (getDraft(chatId) === "") {
-          setDraft(chatId, text);
-          setDraftState((current) => (current === "" ? text : current));
+          setDraft(chatId, typed);
+          setDraftState((current) => (current === "" ? typed : current));
         }
         if (getAttachments(chatId).length === 0) keepAttachments(sending);
       });
@@ -341,12 +361,19 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
           keepAttachments(removeAttachment(getAttachments(chatId), id));
         }}
       />
+      {cli &&
+        shellRuns.map((run, i) => (
+          <div key={i} className="orch-cli__shell">
+            <div className="orch-cli__shell-command">! {run.command}</div>
+            <pre className="orch-cli__shell-output">⎿  {(run.stdout + (run.stderr ? `\n${run.stderr}` : "")).replace(/\s+$/, "") || "(No content)"}</pre>
+          </div>
+        ))}
       {cli && running && <CliWorkingLine />}
       {cli && commandNote && <div className="orch-cli__note">⎿  {commandNote}</div>}
       <div className="orch-composer__box">
         {cli && (
-          <span className="orch-cli__prompt" aria-hidden>
-            &gt;
+          <span className={draft.trimStart().startsWith("!") ? "orch-cli__prompt orch-cli__prompt--bash" : "orch-cli__prompt"} aria-hidden>
+            {draft.trimStart().startsWith("!") ? "!" : ">"}
           </span>
         )}
         {/* No Attach button (owner, 2026-12-12, M.ORCH-T4902): images and files go in by pasting into the box or dropping on it. */}

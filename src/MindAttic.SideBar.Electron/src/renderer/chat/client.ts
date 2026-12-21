@@ -19,6 +19,7 @@ import {
   type ChatIdParams,
   type ChatInfo,
   type ChatModel,
+  type ChatShellResult,
   type ChatStatusLine,
   type ChatModeSet,
   type ChatOk,
@@ -174,6 +175,11 @@ export class ChatClient {
   /** The chat's status line: its login's statusLine command's output (M.ORCH-T5514). */
   statusLine(chatId: string): Promise<ChatStatusLine> {
     return this.#call(chatMethods.statusLine, { chatId });
+  }
+
+  /** Runs a `!` line's command in the chat's folder, with no model turn (M.ORCH-T5515). */
+  shell(chatId: string, command: string): Promise<ChatShellResult> {
+    return this.#call(chatMethods.shell, { chatId, command });
   }
 
   models(chatId: string): Promise<ChatModel[]> {

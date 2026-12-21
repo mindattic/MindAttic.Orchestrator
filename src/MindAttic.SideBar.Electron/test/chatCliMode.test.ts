@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { bashContext, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -81,4 +81,19 @@ void test("/exit and /quit end the chat", () => {
   assert.deepEqual(parseCliCommand("/exit"), { kind: "exit" });
   assert.deepEqual(parseCliCommand(" /QUIT "), { kind: "exit" });
   assert.equal(parseCliCommand("/exit now"), undefined);
+});
+
+// M.ORCH-T5515: bash mode.
+void test("a line starting with ! is a shell command", () => {
+  assert.deepEqual(parseCliCommand("!git status"), { kind: "shell", command: "git status" });
+  assert.deepEqual(parseCliCommand("  ! ls -la  "), { kind: "shell", command: "ls -la" });
+  assert.equal(parseCliCommand("!"), undefined);
+  assert.equal(parseCliCommand("not !this"), undefined);
+});
+
+void test("bash-mode runs reach Claude in Claude Code's tags, before the message", () => {
+  const runs = [{ command: "ls", stdout: "a.txt\nb.txt\n", stderr: "" }];
+  assert.equal(bashContext(runs), "<bash-input>ls</bash-input>\n<bash-stdout>a.txt\nb.txt</bash-stdout><bash-stderr></bash-stderr>");
+  assert.equal(withBashContext(runs, "what changed?"), `${bashContext(runs)}\n\nwhat changed?`);
+  assert.equal(withBashContext([], "hi"), "hi");
 });

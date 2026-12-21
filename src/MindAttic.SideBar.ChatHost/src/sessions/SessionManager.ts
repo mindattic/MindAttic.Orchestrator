@@ -33,6 +33,7 @@ import { FileSearch, type FileMatch } from "./FileSearch.js";
 import { configDirOf, findSessionFile, importHistory } from "./ImportHistory.js";
 import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
 import { projectSessionStartCommands, runSessionStartHooks, writeOpenChats } from "./RepoHooks.js";
+import { runShell, type ChatShellResult } from "./ShellMode.js";
 import { runStatusLine, statusInput, statusLineSettingFor, type ChatStatusLine } from "./StatusLine.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
@@ -312,6 +313,16 @@ export class SessionManager {
     });
     const text = await runStatusLine(setting.command, input, entry.cwd, envFrom(launch.env));
     return { text, refreshSeconds: setting.refreshInterval ?? null };
+  }
+
+  /** Runs a `!` line's command in the chat's folder on its login's env, with no model turn (M.ORCH-T5515). */
+  async shell(params: { readonly chatId: string; readonly command: string }): Promise<ChatShellResult> {
+    const entry = this.#options.index.get(params.chatId);
+    if (entry === undefined) throw new BridgeError("notFound", `No chat ${params.chatId} is known.`);
+    const launch = await this.#options.launchEnv(entry.login, entry.cwd);
+    const result = await runShell(params.command, entry.cwd, envFrom(launch.env));
+    this.#options.log.info("Chat shell command ran", { chatId: params.chatId, code: result.code, timedOut: result.timedOut });
+    return result;
   }
 
   commands(params: ChatIdParams): Promise<ChatCommand[]> {

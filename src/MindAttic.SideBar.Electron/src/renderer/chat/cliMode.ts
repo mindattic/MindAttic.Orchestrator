@@ -12,10 +12,16 @@ export type CliCommand =
   /** `/plan`: plan mode on. `/plan off`: back to the default mode. */
   | { readonly kind: "plan"; readonly on: boolean }
   /** `/exit` or `/quit`: end the chat and close its window, as Claude Code's /exit ends the session. */
-  | { readonly kind: "exit" };
+  | { readonly kind: "exit" }
+  /** `!command`: bash mode, the command run in the chat's folder with no model turn (M.ORCH-T5515). */
+  | { readonly kind: "shell"; readonly command: string };
 
 /** The command `text` is, when the window handles it; undefined for anything Claude Code gets (/goal included). */
 export function parseCliCommand(text: string): CliCommand | undefined {
+  if (text.trimStart().startsWith("!")) {
+    const command = text.trimStart().slice(1).trim();
+    return command ? { kind: "shell", command } : undefined;
+  }
   if (/^\/(exit|quit)\s*$/i.test(text.trim())) return { kind: "exit" };
   const match = /^\/(model|plan)(?:\s+(\S+))?\s*$/i.exec(text.trim());
   if (!match) return undefined;
@@ -101,4 +107,27 @@ export function cliResultLines(content: string, keep = 3): { readonly lines: rea
   while (lines.length > 0 && lines[lines.length - 1]?.trim() === "") lines.pop();
   if (lines.length === 0) return { lines: ["(No content)"], hidden: 0 };
   return { lines: lines.slice(0, keep), hidden: Math.max(0, lines.length - keep) };
+}
+
+/** One `!` command run in bash mode and what it printed. */
+export interface ShellRun {
+  readonly command: string;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/**
+ * The bash-mode runs as Claude Code records them for the model (M.ORCH-T5515): each `<bash-input>` with its
+ * `<bash-stdout>` and `<bash-stderr>`, one after another; "" with none.
+ */
+export function bashContext(runs: readonly ShellRun[]): string {
+  return runs
+    .map((run) => `<bash-input>${run.command}</bash-input>\n<bash-stdout>${run.stdout.replace(/\s+$/, "")}</bash-stdout><bash-stderr>${run.stderr.replace(/\s+$/, "")}</bash-stderr>`)
+    .join("\n");
+}
+
+/** The message sent after bash-mode runs: their record, then the person's text. */
+export function withBashContext(runs: readonly ShellRun[], text: string): string {
+  const context = bashContext(runs);
+  return context ? `${context}\n\n${text}` : text;
 }

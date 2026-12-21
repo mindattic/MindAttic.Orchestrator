@@ -86,6 +86,13 @@ export const chatIdParams = z.object({
 });
 export type ChatIdParams = z.infer<typeof chatIdParams>;
 
+/** `chat.shell` (M.ORCH-T5515): a `!` line's command, run in the chat's folder. */
+export const chatShellParams = z.object({
+  chatId: z.string().min(1),
+  command: z.string().min(1).max(20_000),
+});
+export type ChatShellParams = z.infer<typeof chatShellParams>;
+
 export const chatSetModeParams = z.object({
   chatId: z.string().min(1),
   mode: z.enum(permissionModes),
