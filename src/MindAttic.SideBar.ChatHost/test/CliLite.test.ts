@@ -1,7 +1,7 @@
 import type { Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, it } from "vitest";
 import type { ChatEvent } from "../src/protocol/chat-events.js";
-import { billsApiKey, cliLiteQuery, leanOptions } from "../src/engines/cliLite.js";
+import { billsApiKey, cliLiteKeepsMcp, cliLiteMcpEnvVar, cliLiteQuery, leanOptions } from "../src/engines/cliLite.js";
 import type { Logger } from "../src/log.js";
 import { ChatSession, type ChatQuery, type QueryFn } from "../src/sessions/ChatSession.js";
 
@@ -35,7 +35,8 @@ describe("CliLite engine choice", () => {
     cliLiteQuery(recordingQuery("api", made), recordingQuery("sdk", made))({ prompt, options });
     expect(made).toHaveLength(1);
     expect(made[0]?.label).toBe("sdk");
-    expect(made[0]?.options).toEqual(leanOptions(options));
+    expect(made[0]?.options).toEqual(leanOptions(options, cliLiteKeepsMcp()));
+    expect(made[0]?.options.plugins).toEqual([]);
   });
 
   it("treats a launch with no billing as a member login", () => {
@@ -44,6 +45,14 @@ describe("CliLite engine choice", () => {
 });
 
 describe("leanOptions", () => {
+  it("keeps the login's MCP servers when asked and still drops plugins (M.ORCH-T5507)", () => {
+    const options: Options = { cwd: "D:/repo", mcpServers: { artifacts: { command: "node" } }, plugins: [{ type: "local", path: "D:/plugin" }] };
+    const lean = leanOptions(options, true);
+    expect(lean.mcpServers).toEqual({ artifacts: { command: "node" } });
+    expect(lean.strictMcpConfig).toBeUndefined();
+    expect(lean.plugins).toEqual([]);
+  });
+
   it("drops MCP servers and plugins and keeps everything else", () => {
     const options: Options = {
       cwd: "D:/repo",
@@ -151,6 +160,14 @@ async function until(condition: () => boolean, ms = 2000): Promise<void> {
     await sleep(5);
   }
 }
+
+describe("cliLiteKeepsMcp", () => {
+  it("is on unless the setting turns it off", () => {
+    expect(cliLiteKeepsMcp({})).toBe(true);
+    expect(cliLiteKeepsMcp({ [cliLiteMcpEnvVar]: "1" })).toBe(true);
+    for (const off of ["0", "off", " OFF ", "false", "no"]) expect(cliLiteKeepsMcp({ [cliLiteMcpEnvVar]: off })).toBe(false);
+  });
+});
 
 describe("CliLite after-turn parking", () => {
   it("ends the query parkAfterTurnMs after a turn ends", async () => {

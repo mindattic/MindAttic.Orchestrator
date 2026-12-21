@@ -74,8 +74,8 @@ describe("formatReport", () => {
 });
 
 describe("checks", () => {
-  it("cover the owner's list: tools, commands, pacing, goal, allocate, plan mode, subagent, reading and fixing code", () => {
-    expect(checks.map((check) => check.name)).toEqual(["tools", "commands", "pacing", "goal", "allocate", "plan-mode", "subagent", "read-code", "fix-code"]);
+  it("cover the owner's list: tools, commands, MCP, pacing, goal, allocate, the carry across parks, plan mode, subagent, reading and fixing code", () => {
+    expect(checks.map((check) => check.name)).toEqual(["tools", "commands", "mcp", "pacing", "goal", "allocate", "carry", "plan-mode", "subagent", "read-code", "fix-code"]);
     for (const name of ["allocate", "pacing", "goal", "commit", "compact", "clear", "quicksave", "crossrepo"]) expect(requiredCommands).toContain(name);
   });
 });

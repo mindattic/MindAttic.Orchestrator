@@ -4734,6 +4734,65 @@ public static class AgentGate
             except Exception:
                 pass
         disk_check()
+        # CliLite carry (M.ORCH-T5506): a ChatHost chat (MINDATTIC_CHAT_ID) ends its claude.exe after each turn and the next turn
+        # runs a new one (M.ORCH-T5503), so marks kept per CLI process (/pacing off's unthrottled-<pid>, /allocate,
+        # /allocate off, /crossrepo) would reset every turn. The chat's marks are saved under its chat id as a prompt and a turn
+        # end leave this hook, and a new claude.exe for the chat takes them back at its first hook. Never fails the hook.
+        CHAT_CARRY_KINDS = ("allocate", "noallocate", "crossrepo")
+        def chat_carry_path():
+            # The chat's saved marks (chat-carry-<chat id>.json beside the marks), or None outside a ChatHost chat.
+            chat = re.sub(r"[^A-Za-z0-9-]", "", os.environ.get("MINDATTIC_CHAT_ID") or "")
+            return (DIR / ("chat-carry-" + chat + ".json")) if chat else None
+        def chat_marks_of(pid):
+            # This CLI's carried marks: {"unthrottled": its /pacing off text or None, and each CHAT_CARRY_KINDS kind's value or None}.
+            marks = {}
+            try:
+                f = DIR / ("unthrottled-" + str(pid))
+                marks["unthrottled"] = f.read_text(encoding="utf-8", errors="replace") if f.exists() else None
+            except Exception:
+                marks["unthrottled"] = None
+            for kind in CHAT_CARRY_KINDS:
+                try:
+                    marks[kind] = cli_mark(kind, pid)
+                except Exception:
+                    marks[kind] = None
+            return marks
+        def chat_carry_save():
+            # Saves this CLI's marks under its chat, with its pid, so the chat's next claude.exe can take them back.
+            try:
+                path, pid = chat_carry_path(), my_pid()
+                if path is None or not pid:
+                    return
+                DIR.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps({"pid": int(pid), "at": time.time(), "marks": chat_marks_of(pid)}), encoding="utf-8")
+                os.replace(tmp, path)
+            except Exception:
+                pass
+        def chat_carry_restore():
+            # In a claude.exe new to its chat: puts each mark the chat had on it, unless it set its own; then saves under the new pid.
+            try:
+                path, pid = chat_carry_path(), my_pid()
+                if path is None or not pid or not path.exists():
+                    return
+                saved = json.loads(path.read_text(encoding="utf-8"))
+                if int(saved.get("pid") or 0) == int(pid):
+                    return
+                marks, own = saved.get("marks") or {}, chat_marks_of(pid)
+                if marks.get("unthrottled") is not None and own.get("unthrottled") is None:
+                    DIR.mkdir(parents=True, exist_ok=True)
+                    (DIR / ("unthrottled-" + str(pid))).write_text(str(marks["unthrottled"]))
+                for kind in CHAT_CARRY_KINDS:
+                    if marks.get(kind) is not None and own.get(kind) is None:
+                        set_cli_mark(kind, pid, marks[kind])
+                chat_carry_save()
+            except Exception:
+                pass
+        if event in ("SessionStart", "UserPromptSubmit"):
+            chat_carry_restore()
+        if event == "UserPromptSubmit" or (event == "Stop" and not data.get("agent_id")):
+            import atexit
+            atexit.register(chat_carry_save)
         # A subagent hand-over (M.ORCH-T5333): `orchestrator split --forward-from` names subagents still running in this CLI when
         # their repo went to a new CLI (this CLI's forward mark, agent id -> the new CLI's session). The harness can't reparent
         # them, so when one stops its hand-back report (its SubagentHandback message, else its last words) is saved beside the

@@ -86,6 +86,9 @@ export const requiredCommands: readonly string[] = [
   "switch", "pull", "test", "release", "publish", "bughunt", "code-review", "simplify", "loop", "listen", "qq", "init",
 ];
 
+/** How long the carry check waits after a turn: past the default 10 s park, so the next turn starts a new claude.exe. */
+const parkWaitMs = Number(process.env.CLILITE_VERIFY_PARK_WAIT_MS) || 16_000;
+
 /** How long one check's turn may run before it counts as a failure. */
 const turnTimeoutMs = 6 * 60_000;
 
@@ -205,6 +208,15 @@ export const checks: readonly ParityCheck[] = [
     },
   },
   {
+    name: "mcp",
+    proves: "the login's MCP servers come along (M.ORCH-T5507): at least one mcp__ tool is offered",
+    run: (ctx) => {
+      const mcp = ctx.tools.filter((tool) => tool.startsWith("mcp__"));
+      const servers = [...new Set(mcp.map((tool) => tool.split("__")[1] ?? ""))].filter((name) => name !== "");
+      return Promise.resolve(mcp.length > 0 ? { pass: true, detail: `${String(mcp.length)} MCP tools from ${servers.join(", ")}` } : { pass: false, detail: "no mcp__ tools (is MINDATTIC_CLILITE_MCP off?)" });
+    },
+  },
+  {
     name: "pacing",
     proves: "/pacing runs, and the Orchestrator's prompt hooks answer it (hooks run in a CliLite)",
     run: async (ctx) => {
@@ -230,6 +242,37 @@ export const checks: readonly ParityCheck[] = [
     run: async (ctx) => {
       const turn = await ctx.turn("/allocate off");
       return turnFailure(turn) ?? (/allocat/i.test(turn.text) ? { pass: true, detail: cut(turn.text) } : { pass: false, detail: `no allocate answer: ${cut(turn.text)}` });
+    },
+  },
+  {
+    name: "carry",
+    proves: "/pacing off lasts the chat's life: after a park the next claude.exe still has it (M.ORCH-T5506)",
+    run: async (ctx) => {
+      const marks = path.join(os.homedir(), ".claude", "session-context");
+      const carryFile = path.join(marks, `chat-carry-${ctx.chatId.replace(/[^A-Za-z0-9-]/g, "")}.json`);
+      const read = (): { pid?: number; marks?: { unthrottled?: string | null } } | undefined => {
+        try {
+          return JSON.parse(readFileSync(carryFile, "utf8")) as { pid?: number; marks?: { unthrottled?: string | null } };
+        } catch {
+          return undefined;
+        }
+      };
+      try {
+        const off = await ctx.turn("/pacing off");
+        const failed = turnFailure(off);
+        if (failed) return failed;
+        const before = read();
+        if (before?.marks?.unthrottled == null) return { pass: false, detail: "the chat's carry file has no /pacing off after the turn" };
+        // Past the park (MINDATTIC_CLILITE_PARK_SECONDS, default 10), so the next turn runs a new claude.exe.
+        await new Promise((resolve) => setTimeout(resolve, parkWaitMs));
+        const next = await ctx.turn("Reply with only: ok");
+        const after = read();
+        if (!after?.pid || after.pid === before.pid) return turnFailure(next) ?? { pass: false, detail: `no new claude.exe after the wait (pid ${String(before.pid)}), so the carry wasn't exercised` };
+        const carried = existsSync(path.join(marks, `unthrottled-${String(after.pid)}`));
+        return turnFailure(next) ?? (carried ? { pass: true, detail: `/pacing off went from pid ${String(before.pid)} to ${String(after.pid)}` } : { pass: false, detail: `the new claude.exe (pid ${String(after.pid)}) has no /pacing off mark` });
+      } finally {
+        await ctx.turn("/pacing on").catch(() => undefined);
+      }
     },
   },
   {
