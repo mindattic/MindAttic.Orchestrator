@@ -77,13 +77,16 @@ describe("leanOptions", () => {
 /** One query the fake engine started: the session it resumed, and whether it was closed (its claude.exe ended). */
 interface FakeRun {
   readonly resume: string | undefined;
+  /** The rewind's cut and fork (M.ORCH-T5519), when the query resumed up to an entry. */
+  readonly resumeSessionAt?: string | undefined;
+  readonly forkSession?: boolean | undefined;
   closed: boolean;
 }
 
 /** A QueryFn standing in for Claude Code: init, then a result per message, until its input ends or it is closed. */
-function fakeEngine(runs: FakeRun[]): QueryFn {
+function fakeEngine(runs: FakeRun[], windDownMs = 0): QueryFn {
   return ({ prompt, options }) => {
-    const run: FakeRun = { resume: options.resume, closed: false };
+    const run: FakeRun = { resume: options.resume, resumeSessionAt: options.resumeSessionAt, forkSession: options.forkSession, closed: false };
     runs.push(run);
     const sessionId = options.resume ?? "session-1";
     let stop: (() => void) | undefined;
@@ -93,7 +96,11 @@ function fakeEngine(runs: FakeRun[]): QueryFn {
       let initSent = false;
       for (;;) {
         const next = await Promise.race([iterator.next(), stopped.then(() => ({ done: true, value: undefined }) as const)]);
-        if (next.done || run.closed) return;
+        if (next.done || run.closed) {
+          // A real claude.exe takes a moment to end after it is closed (M.ORCH-T5520).
+          if (windDownMs > 0) await new Promise((resolve) => setTimeout(resolve, windDownMs));
+          return;
+        }
         if (!initSent) {
           initSent = true;
           yield { type: "system", subtype: "init", session_id: sessionId, model: "fake", tools: [], slash_commands: [], permissionMode: "default", cwd: "D:/repo", apiKeySource: "none" } as unknown as SDKMessage;
@@ -131,8 +138,13 @@ function fakeEngine(runs: FakeRun[]): QueryFn {
   };
 }
 
-function chat(runs: FakeRun[], parkAfterTurnMs: number | undefined): { session: ChatSession; turnEnds: () => number } {
+function chat(
+  runs: FakeRun[],
+  parkAfterTurnMs: number | undefined,
+  windDownMs = 0,
+): { session: ChatSession; turnEnds: () => number; errors: () => string[] } {
   let ends = 0;
+  const errors: string[] = [];
   const session = new ChatSession({
     chatId: "chat-1",
     login: "jordan@example.com",
@@ -141,14 +153,15 @@ function chat(runs: FakeRun[], parkAfterTurnMs: number | undefined): { session: 
     provider: "Lite",
     parkAfterTurnMs,
     launch: { claudeExe: "claude.exe", cwd: "D:/repo", env: {}, billing: "login", settingSources: ["user"] },
-    queryFn: fakeEngine(runs),
+    queryFn: fakeEngine(runs, windDownMs),
     launchEnv: () => Promise.resolve({ claudeExe: "claude.exe", cwd: "D:/repo", env: {}, billing: "login", settingSources: ["user"] }),
     onEvent: (event: ChatEvent) => {
       if (event.kind === "turn.end") ends++;
+      if (event.kind === "error") errors.push(event.message);
     },
     log: silent,
   });
-  return { session, turnEnds: () => ends };
+  return { session, turnEnds: () => ends, errors: () => errors };
 }
 
 const message = (text: string) => ({ content: text, text, attachmentCount: 0 });
@@ -214,6 +227,65 @@ describe("CliLite after-turn parking", () => {
     await until(() => turnEnds() === 1);
     await sleep(80);
     expect(runs[0]?.closed).toBe(false);
+    session.close();
+  });
+});
+
+// M.ORCH-T5520: a message sent while a parked or rewound claude.exe is still ending is answered by the next one.
+describe("a retired run winding down", () => {
+  it("leaves a message sent meanwhile to the next run", async () => {
+    const runs: FakeRun[] = [];
+    const { session, turnEnds, errors } = chat(runs, 10, 150);
+    await session.send(message("one"));
+    await until(() => turnEnds() === 1);
+    await until(() => runs[0]?.closed === true);
+    // The first claude.exe is still ending (150 ms) when the next message goes.
+    await session.send(message("two"));
+    await until(() => turnEnds() === 2);
+    await sleep(200);
+    expect(errors()).toEqual([]);
+    expect(runs).toHaveLength(2);
+    session.close();
+  });
+});
+
+// M.ORCH-T5519: a rewind ends the query; the next message resumes the session up to the cut, as a fork.
+describe("rewind", () => {
+  it("resumes up to the cut as a fork, answering the next message", async () => {
+    const runs: FakeRun[] = [];
+    const { session, turnEnds, errors } = chat(runs, undefined, 100);
+    await session.send(message("one"));
+    await until(() => turnEnds() === 1);
+    await session.rewound("m-two", "entry-9");
+    await session.send(message("again"));
+    await until(() => turnEnds() === 2);
+    expect(errors()).toEqual([]);
+    expect(runs[1]?.resume).toBe("session-1");
+    expect(runs[1]?.resumeSessionAt).toBe("entry-9");
+    expect(runs[1]?.forkSession).toBe(true);
+    session.close();
+  });
+
+  it("starts a fresh session when the first prompt is rewound", async () => {
+    const runs: FakeRun[] = [];
+    const { session, turnEnds } = chat(runs, undefined);
+    await session.send(message("one"));
+    await until(() => turnEnds() === 1);
+    await session.rewound("m-one", null);
+    expect(session.sdkSessionId).toBeNull();
+    await session.send(message("again"));
+    await until(() => turnEnds() === 2);
+    expect(runs[1]?.resume).toBeUndefined();
+    expect(runs[1]?.resumeSessionAt).toBeUndefined();
+    session.close();
+  });
+
+  it("is refused while a turn runs", async () => {
+    const runs: FakeRun[] = [];
+    const { session } = chat(runs, undefined);
+    void session.send(message("one"));
+    await until(() => session.busy);
+    await expect(session.rewound("m", "e")).rejects.toThrow();
     session.close();
   });
 });

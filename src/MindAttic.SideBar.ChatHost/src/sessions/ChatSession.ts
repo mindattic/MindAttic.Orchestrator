@@ -610,6 +610,9 @@ export class ChatSession {
     let failed = false;
     try {
       for await (const message of run.query) {
+        // A retired run (parked, rewound, or ended for a mode switch while no turn ran) is winding down: what it still says
+        // is not the chat's any more, and a message sent meanwhile belongs to the next run (M.ORCH-T5520).
+        if (run.retired) break;
         if (message.type === "system" && message.subtype === "init" && !run.started) {
           run.started = true;
           run.unstarted.length = 0;
@@ -628,20 +631,20 @@ export class ChatSession {
           this.#scheduleAfterTurnPark();
         }
       }
-      if (this.#cannotResume(run)) {
+      if (!run.retired && this.#cannotResume(run)) {
         failed = true;
         this.#resumeFailed(run, "The Claude session ended before it started.");
-      } else {
-        if (!this.#closed && !run.retired) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
+      } else if (!run.retired) {
+        if (!this.#closed) log.warn("A chat's query ended; its next message starts one that resumes it", { chatId });
         this.#ended("The chat's Claude session ended before it answered.");
       }
     } catch (err) {
       const reason = redact(err instanceof Error ? err.message : String(err));
-      if (this.#cannotResume(run)) {
+      if (!run.retired && this.#cannotResume(run)) {
         failed = true;
         this.#resumeFailed(run, reason);
-      } else {
-        if (!this.#closed && !run.retired) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
+      } else if (!run.retired) {
+        if (!this.#closed) log.warn("A chat's query failed; its next message starts one that resumes it", { chatId, error: err });
         this.#ended(reason);
       }
     } finally {
