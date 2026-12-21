@@ -1340,3 +1340,32 @@
 .orch-chat--cli .orch-chat__text pre .hljs-strong {
   font-weight: 700;
 }
+
+/* Claude Code prints fenced code plainly (M.ORCH-T5524): no frame, no language bar, no copy button; and lists with "-". */
+.orch-chat--cli .orch-chat__text .ma-md__codeblock {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  margin: 0 0 0.35em;
+  padding: 0;
+  box-shadow: none;
+}
+.orch-chat--cli .orch-chat__text :is(.ma-md__codebar, .ma-md__lang, .ma-md__copy) {
+  display: none;
+}
+.orch-chat--cli .orch-chat__text :is(.ma-md__pre, .ma-md__code) {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.orch-chat--cli .orch-chat__text :is(p, li, td) {
+  font-weight: 400;
+}
+.orch-chat--cli .orch-chat__text ul {
+  list-style: none;
+  padding-left: 0;
+}
+.orch-chat--cli .orch-chat__text ul > li::before {
+  content: "- ";
+}
