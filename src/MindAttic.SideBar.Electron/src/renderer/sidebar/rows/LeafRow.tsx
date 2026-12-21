@@ -891,12 +891,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
               +
             </span>
           }
-          label={
-            <>
-              Open CliLite
-              <LiteMark />
-            </>
-          }
+          label="Open CliLite"
           className={row.login.addDimmed ? "orch-sidebar-row--dim" : undefined}
           title={
             row.login.canAdd
