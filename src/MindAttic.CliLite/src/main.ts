@@ -3,12 +3,14 @@ import path from "node:path";
 import readline from "node:readline";
 import { ChatHostClient, ClientError } from "./chatHost.js";
 import { pickLogin } from "./logins.js";
+import { formatReport, runParity } from "./parity.js";
 
 const usage = `clilite: work a CliLite session (a ChatHost chat on provider Lite) in this terminal.
 
   clilite <repo-or-folder> [--login <email|name>] [--model <id>]   open a new CliLite chat and attach
   clilite --attach <chatId>                                       attach to an open chat
   clilite --list                                                  list the open chats
+  clilite --verify [--login <email|name>] [--only <a,b>] [--keep]  check a CliLite does what Claude Code does (M.ORCH-T5505)
 
 Attached: type and press Enter to send. Esc or Ctrl+C interrupts a turn; Ctrl+C twice when idle, Ctrl+D or /exit
 detaches (the chat keeps running in ChatHost); /close closes the chat.`;
@@ -78,7 +80,7 @@ function parseArgs(argv: readonly string[]): { readonly positional: string[]; re
     }
     const name = arg.slice(2);
     const next = argv[i + 1];
-    if (name !== "list" && name !== "help" && next !== undefined && !next.startsWith("--")) {
+    if (name !== "list" && name !== "help" && name !== "verify" && name !== "keep" && next !== undefined && !next.startsWith("--")) {
       options.set(name, next);
       i++;
     } else options.set(name, true);
@@ -396,7 +398,7 @@ class Session {
 
 async function main(): Promise<void> {
   const { positional, options } = parseArgs(process.argv.slice(2));
-  if (options.has("help") || (positional.length === 0 && !options.has("list") && !options.has("attach"))) {
+  if (options.has("help") || (positional.length === 0 && !options.has("list") && !options.has("attach") && !options.has("verify"))) {
     console.log(usage);
     return;
   }
@@ -406,6 +408,16 @@ async function main(): Promise<void> {
     await list(client);
     client.close();
     return;
+  }
+  if (options.has("verify")) {
+    const wanted = options.get("login");
+    const only = options.get("only");
+    const account = pickLogin(typeof wanted === "string" ? wanted : undefined);
+    console.log(dim(`Verifying CliLite on ${account}...`));
+    const outcomes = await runParity(client, account, { only: typeof only === "string" ? only.split(",") : [], keep: options.has("keep") });
+    console.log(formatReport(outcomes));
+    client.close();
+    process.exit(outcomes.every((o) => o.pass) ? 0 : 1);
   }
   const attach = options.get("attach");
   if (attach !== undefined) {

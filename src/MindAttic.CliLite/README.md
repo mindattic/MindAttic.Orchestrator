@@ -19,6 +19,7 @@ This writes one file, `dist/clilite.cjs` (Node 22.5 or later; no runtime depende
 clilite <repo-or-folder> [--login <email|name>] [--model <id>]   open a new CliLite chat and attach
 clilite --attach <chatId>                                       attach to an open chat (shows its recent transcript)
 clilite --list                                                  list the open chats: id, login, provider, state, title
+clilite --verify [--login <email|name>] [--only <a,b>] [--keep]  prove a CliLite does what Claude Code does
 ```
 
 - The folder is a path, or a repo's name found beside the current folder (or a folder above it).
@@ -34,3 +35,15 @@ clilite --list                                                  list the open ch
 It connects to ChatHost's socket as a local caller with the per-launch token from `chathost.token`, found beside
 `chathost.json` in `%LOCALAPPDATA%\MindAttic\Orchestrator`. When ChatHost is not running it says so and exits; it never
 starts one.
+
+## Verify
+
+`clilite --verify` opens one CliLite in a scratch fixture repo and runs nine checks with real turns: its tools, its slash
+commands, /pacing (hooks), /goal, /allocate, plan mode, a subagent, reading code and fixing a failing test. It prints PASS or
+FAIL per check and exits 1 when any fails. `--only plan-mode,fix-code` runs only those checks, and `--keep` leaves the chat
+open to attach to. What each check proves, and the latest results, are in [docs/CLILITE.md](../../docs/CLILITE.md).
+
+## Tests
+
+`npm test` runs the unit tests (`test/`): the fixture, the checks' judges, the report, and login picking. The owner runs
+suites with /test.
