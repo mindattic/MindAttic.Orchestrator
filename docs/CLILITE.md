@@ -47,19 +47,36 @@ property in `chat.css`.
   `3. No, and tell Claude what to do differently`, answered with 1, 2, 3.
 - **Input.** A `>` prompt between two rules, with no buttons. While a turn runs, `✻ Working… (12s · esc to interrupt)` sits
   over it in Claude's orange.
-- **Status line.** Under the box: the model (`Opus 5.5`), the repo, and the mode (`⏸ plan mode on`, `⏵⏵ accept edits on`).
-  There are no pickers and no usage chart; the sidebar shows usage.
+- **Status line.** Under the box, the login's own `statusLine` command's output with its colours, as Claude Code prints it
+  (M.ORCH-T5514). ChatHost runs the command picked as Claude Code picks it (the project's `settings.local.json`, then its
+  `settings.json`, then the login's `settings.json`), with Claude Code's status JSON on stdin (`session_id`,
+  `transcript_path`, `cwd`, `model`, `workspace`, `cost`…), at its `refreshInterval` (never under 5 s) and after each turn.
+  A hidden or minimised window runs nothing until it is shown again. Without a command it shows the model and the repo.
+  Under that, the mode as Claude Code words it (`⏸ plan mode on (shift+tab to cycle)`). There are no pickers and no usage
+  chart; the sidebar shows usage.
+- **Welcome.** An empty CliLite opens with a box naming CliLite and its folder, as Claude Code opens with its own.
+- **Todos and thinking.** TodoWrite's list reads `☐`/`☒`, the item in progress bold; thinking is dim italic.
+- **Bash mode.** A line starting with `!` runs as a shell command in the chat's folder, on its login's env, through Git
+  Bash as Claude Code's Bash does (`chat.shell`, M.ORCH-T5515). No model turn runs. The window shows it under a pink `!`
+  prompt, and the next message carries it to Claude as `<bash-input>`/`<bash-stdout>`/`<bash-stderr>`, as Claude Code
+  records bash mode.
+- **Its own window, always.** Every CliLite gets its window as it starts, whoever started it: Open CliLite,
+  `orchestrator org start`, `/research` or any other `cmd.cli.new`. That matches every Claude CLI getting its terminal
+  window. Chats already open when SideBar starts, or brought back by a ChatHost restart, don't pop up.
 
 | Key or command | What it does |
 |---|---|
 | Enter / Shift+Enter | send / new line (a message sent while a turn runs is queued) |
 | Esc | interrupt the running turn |
+| Ctrl+C | clear a non-empty box (with text selected, copy) |
 | Up (empty box) | bring back the last message |
 | Shift+Tab | step the permission mode |
 | Alt+V (or Ctrl+V) | paste the clipboard's image; it goes with the next message (M.ORCH-T5511) |
 | `@` / `/` at the start | file search / the session's commands |
 | `/model` | print the model in use and the ones offered; `/model <id>` switches |
 | `/plan`, `/plan off` | plan mode on / back to the default mode |
+| `/exit`, `/quit` | end the chat and close its window |
+| `!command` | bash mode: run it in the repo, no model turn; it goes with the next message |
 | `/goal …` and every other command | sent to Claude Code, which runs it |
 
 SideBar's **Arrange** lays CliLite windows out with the CLI windows: it opens each chat's window first, then tiles them all
@@ -165,6 +182,7 @@ Environment settings read by ChatHost:
 | `MINDATTIC_CLILITE_SESSION_MB` | 450 | RAM one working session is counted as |
 | `MINDATTIC_CLILITE_RECHECK_MS` | 2000 | how often waiting turns recheck free RAM |
 | `MINDATTIC_CLILITE_MCP` | on | `0`, `off`, `false` or `no` drops MCP servers from CliLite sessions |
+| `MINDATTIC_CLILITE_SHELL_TIMEOUT_SECONDS` | 120 | how long a `!` command may run before it is stopped |
 | `MINDATTIC_CLILITE_HOOK_TIMEOUT_SECONDS` | 120 | how long ChatHost waits for each repo SessionStart hook as a CliLite opens (a hook still running is left to finish) |
 | `MINDATTIC_LITE_MAX_TURNS`, `MINDATTIC_LITE_MAX_TOKENS`, `MINDATTIC_LITE_MAX_REPLY_TOKENS` | | caps for the API key's Messages engine only |
 
@@ -197,13 +215,17 @@ The `costUsd` on each turn is the SDK's API-price estimate; nothing is billed pe
 | RAM cap | `src/MindAttic.SideBar.ChatHost/src/sessions/LiteGate.ts` |
 | SideBar's Open CliLite | `src/MindAttic.SideBar.Electron/src/renderer/dialogs/OpenProjectDialog.tsx` (`openCliLiteProjectDialog`), `openProject.ts` (`cliLiteCalls`), `sidebar/SidebarTree.tsx`; start checks in `src/MindAttic.SideBar.Core/Ui/Dashboard/NewCli.cs` |
 | The window's Claude Code look | `src/MindAttic.SideBar.Electron/src/renderer/chat/SoloChat.tsx`, `CliChrome.tsx`, `cliMode.ts`, `cliContext.ts`, `chat.css` (`.orch-cli`, `.orch-chat--cli`); tools in `tools/ToolCard.tsx`, asks in `asks/PermissionCard.tsx` |
-| Alt+V | `src/MindAttic.SideBar.Electron/src/renderer/chat/composer/keys.ts` (`pasteImage`), `attachments.ts` (`clipboardImageFiles`) |
+| Alt+V, Ctrl+C | `src/MindAttic.SideBar.Electron/src/renderer/chat/composer/keys.ts` (`pasteImage`, `clearDraft`), `attachments.ts` (`clipboardImageFiles`) |
+| Status line | `src/MindAttic.SideBar.ChatHost/src/sessions/StatusLine.ts` (`chat.statusLine`); `CliChrome.tsx` (`useStatusLine`, `CliStatusLine`) |
+| Bash mode | `src/MindAttic.SideBar.ChatHost/src/sessions/ShellMode.ts` (`chat.shell`); `cliMode.ts` (`withBashContext`), `composer/Composer.tsx` |
+| A window per CliLite | `src/MindAttic.SideBar.Electron/src/renderer/sidebar/liteWindows.ts`, watched in `dialogs/OpenProjectDialog.tsx` |
 | Repo hooks and open chats | `src/MindAttic.SideBar.ChatHost/src/sessions/RepoHooks.ts`, wired in `SessionManager.ts`; Prose's reader in Prose `src/Prose.Hub/HubIdleShutdown.cs` |
 | Marks across a park | `src/MindAttic.SideBar.Core/Setup/AgentGate.cs` (`chat_carry_*`) |
 | Arrange | `src/MindAttic.SideBar.Core/Ui/Dashboard/CliWindows.cs` (`Tile`), `CliWindows.Chats.cs` (`ChatWindow`) |
 | Terminal client and `--verify` | `src/MindAttic.CliLite/src/main.ts`, `parity.ts` |
-| Unit tests | `src/MindAttic.SideBar.ChatHost/test/CliLite.test.ts`, `LitePark.test.ts`, `RepoHooks.test.ts`; `src/MindAttic.SideBar.Electron/test/chatCliMode.test.ts`, `chatComposerKeys.test.ts` (Alt+V); `src/MindAttic.CliLite/test/parity.test.ts`, `logins.test.ts`; Prose `src/Prose.UnitTests/HubIdleShutdownTests.cs` |
+| Unit tests | `src/MindAttic.SideBar.ChatHost/test/CliLite.test.ts`, `LitePark.test.ts`, `RepoHooks.test.ts`, `StatusLine.test.ts`, `ShellMode.test.ts`; `src/MindAttic.SideBar.Electron/test/chatCliMode.test.ts`,
+`chatComposerKeys.test.ts` (Alt+V, Ctrl+C), `liteWindows.test.ts`; `src/MindAttic.CliLite/test/parity.test.ts`, `logins.test.ts`; Prose `src/Prose.UnitTests/HubIdleShutdownTests.cs` |
 
 Tickets: M.ORCH-T5474 (the feature), M.ORCH-T5490, M.ORCH-T5493, M.ORCH-T5494, M.ORCH-T5497, M.ORCH-T5498, M.ORCH-T5500,
 M.ORCH-T5503, M.ORCH-T5505, M.ORCH-T5506, M.ORCH-T5507, M.ORCH-T5508, M.ORCH-T5509, M.ORCH-T5510, M.ORCH-T5511,
-M.ORCH-T5512 and M.ORCH-T5513; Prose PRS-T1714; IdiotProof IP-T805.
+M.ORCH-T5512, M.ORCH-T5513, M.ORCH-T5514 and M.ORCH-T5515; Prose PRS-T1714; IdiotProof IP-T805.
