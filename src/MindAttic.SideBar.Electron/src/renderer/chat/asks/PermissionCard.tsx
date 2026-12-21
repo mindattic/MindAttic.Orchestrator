@@ -5,6 +5,7 @@ import type { ToolBlock, TurnBlock } from "../model/transcript";
 import { toolView } from "../tools/registry";
 import { chatClient } from "../useTranscript";
 import { AskFrame } from "./AskFrame";
+import { useCliMode } from "../cliContext";
 import { allowAlwaysLabel, answerPermission, decisionText, permissionKeyDecision, type AskKey } from "./permission";
 
 export type PermissionBlock = Extract<TurnBlock, { type: "permission" }>;
@@ -28,6 +29,8 @@ function previewTool(block: PermissionBlock): ToolBlock {
  * A permission.resolved from any page shows the answer and takes the buttons away, so two pages never both answer.
  */
 export function PermissionCard({ chatId, block }: { readonly chatId: string; readonly block: PermissionBlock }) {
+  // M.ORCH-T5510: in a CliLite window the choices read as Claude Code's numbered list.
+  const cli = useCliMode();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function PermissionCard({ chatId, block }: { readonly chatId: string; rea
             autoGrow
             rows={1}
             maxRows={6}
-            placeholder="Tell Claude what to do instead (sent with Deny)"
+            placeholder={cli ? "" : "Tell Claude what to do instead (sent with Deny)"}
             disabled={busy}
           />
           <div className="orch-ask__actions">
@@ -93,7 +96,7 @@ export function PermissionCard({ chatId, block }: { readonly chatId: string; rea
                 answer("allow");
               }}
             >
-              1 Allow
+              {cli ? "1. Yes" : "1 Allow"}
             </Button>
             {block.allowAlways && (
               <Button
@@ -103,7 +106,7 @@ export function PermissionCard({ chatId, block }: { readonly chatId: string; rea
                 onClick={() => {
                   answer("allowAlways");
                 }}
-              >{`2 ${allowAlwaysLabel(block.suggestions)}`}</Button>
+              >{cli ? `2. Yes, and ${allowAlwaysLabel(block.suggestions).replace(/^Allow always/i, "don't ask again")}` : `2 ${allowAlwaysLabel(block.suggestions)}`}</Button>
             )}
             <Button
               disabled={busy}
@@ -111,7 +114,7 @@ export function PermissionCard({ chatId, block }: { readonly chatId: string; rea
                 answer("deny");
               }}
             >
-              3 Deny
+              {cli ? "3. No, and tell Claude what to do differently" : "3 Deny"}
             </Button>
           </div>
           {error && <div className="orch-chat__notice orch-chat__notice--error">{error}</div>}

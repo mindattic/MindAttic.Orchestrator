@@ -923,7 +923,8 @@
   font-size: inherit;
 }
 
-.orch-chat--cli .orch-chat__turn-actions {
+.orch-chat--cli .orch-chat__turn-actions,
+.orch-chat--cli .orch-chat__row:has(> .orch-chat__column > .orch-chat__footer) {
   display: none;
 }
 
@@ -1041,4 +1042,52 @@
 .orch-chat--cli .orch-tool__children {
   padding-left: 0;
   border: 0;
+}
+
+/* A permission ask as Claude Code's (M.ORCH-T5510): a rounded box, the question, then a numbered list answered by 1, 2, 3. */
+.orch-chat--cli :is(.orch-ask, .orch-question, .orch-plan) {
+  padding: 0 1ch;
+  border-radius: 6px;
+  border-color: var(--orch-cli-plan);
+}
+
+.orch-chat--cli .orch-ask__title {
+  font-weight: 700;
+}
+
+.orch-chat--cli .orch-ask__icon {
+  display: none;
+}
+
+.orch-chat--cli .orch-ask__actions {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.orch-chat--cli :is(.orch-ask__actions, .orch-plan__actions, .orch-question__options) .ma-button {
+  height: auto;
+  padding: 0 0 0 2ch;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--orch-cli-fg);
+  font: inherit;
+  text-align: left;
+}
+
+.orch-chat--cli :is(.orch-ask__actions, .orch-plan__actions, .orch-question__options) .ma-button:is(:hover, :focus-visible) {
+  color: var(--orch-cli-plan);
+}
+
+.orch-chat--cli :is(.orch-ask__actions, .orch-plan__actions, .orch-question__options) .ma-button:is(:hover, :focus-visible)::before {
+  margin-left: -2ch;
+  content: "❯ ";
+}
+
+.orch-chat--cli .orch-ask .ma-textarea {
+  border: 0;
+  border-bottom: 1px solid var(--orch-cli-rule);
+  border-radius: 0;
+  background: none;
 }
