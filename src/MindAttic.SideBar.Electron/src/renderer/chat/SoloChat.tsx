@@ -8,7 +8,7 @@ export function SoloChat({ chatId }: { readonly chatId: string }) {
   const chat = host.useHostState("chats")?.chats.find((entry) => entry.chatId === chatId);
   return (
     <div className="orch-cli" style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
-      <CliTitleBar cwd={chat?.cwd} />
+      <CliTitleBar cwd={chat?.cwd} status={chat?.status} />
       <ChatPage chatId={chatId} title={chat?.title ?? "CliLite"} cli cwd={chat?.cwd} />
     </div>
   );

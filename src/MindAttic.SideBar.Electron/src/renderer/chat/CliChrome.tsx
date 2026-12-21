@@ -1,4 +1,5 @@
-import { TitleBar } from "@mindattic/electron-react";
+import { Badge, TitleBar } from "@mindattic/electron-react";
+import { tabStatusKind, tabStatusOf } from "../theme/variants";
 import { useEffect, useState } from "react";
 import { chatClient } from "./useTranscript";
 import { AnsiOutput } from "./tools/BashTool";
@@ -8,10 +9,22 @@ import { type CliCommand, modeLabel, modelLabel, repoTitle, workingLine } from "
 /** How often the working line's clock ticks. */
 const WORKING_TICK_MS = 1000;
 
-/** The CliLite window's draggable title bar (M.ORCH-T5510): the repo's name, and the window's caption buttons. */
-export function CliTitleBar({ cwd }: { readonly cwd: string | null | undefined }) {
+/**
+ * The CliLite window's draggable title bar (M.ORCH-T5510): the repo's name, and the window's caption buttons. Its icon is the
+ * chat's state (M.ORCH-T5516), drawn by the same badge from the same chats-slice status as the chat's row in SideBar: a
+ * spinner while it works, ? while it waits on you, zzz when idle; the chat glyph when the state isn't known.
+ */
+export function CliTitleBar({ cwd, status }: { readonly cwd: string | null | undefined; readonly status?: string | null }) {
   const title = repoTitle(cwd);
-  return <TitleBar className="orch-cli__titlebar" title={title} icon={<span className="orch-cli__icon" aria-hidden>✻</span>} />;
+  const state = tabStatusOf(status);
+  const icon = state ? (
+    <Badge kind={tabStatusKind(state)} />
+  ) : (
+    <span className="orch-cli__icon" aria-label="Chat">
+      {"\u{1F4AC}"}
+    </span>
+  );
+  return <TitleBar className="orch-cli__titlebar" title={title} icon={icon} />;
 }
 
 /** The box an empty CliLite opens with, as Claude Code's welcome box: its name, the shortcuts hint and the folder. */
@@ -19,7 +32,7 @@ export function CliWelcome({ cwd }: { readonly cwd: string | null | undefined })
   return (
     <div className="orch-cli__welcome" data-testid="cli-welcome">
       <div>
-        <span className="orch-cli__icon">✻</span> Welcome to <b>CliLite</b>!
+        Welcome to <b>CliLite</b>!
       </div>
       <div className="orch-cli__welcome-dim">/ for commands, @ for files, Alt+V to paste an image</div>
       <div className="orch-cli__welcome-dim">cwd: {cwd ?? ""}</div>
