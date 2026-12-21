@@ -76,3 +76,9 @@ void test("tool names read as Claude Code's", () => {
   assert.equal(cliToolName("WebSearch"), "Web Search");
   assert.equal(cliToolName("Bash"), "Bash");
 });
+
+void test("/exit and /quit end the chat", () => {
+  assert.deepEqual(parseCliCommand("/exit"), { kind: "exit" });
+  assert.deepEqual(parseCliCommand(" /QUIT "), { kind: "exit" });
+  assert.equal(parseCliCommand("/exit now"), undefined);
+});

@@ -10,10 +10,13 @@ export type CliCommand =
   /** `/model` alone: say the model in use and how to change it. `/model <id>`: switch to it. */
   | { readonly kind: "model"; readonly model: string | null }
   /** `/plan`: plan mode on. `/plan off`: back to the default mode. */
-  | { readonly kind: "plan"; readonly on: boolean };
+  | { readonly kind: "plan"; readonly on: boolean }
+  /** `/exit` or `/quit`: end the chat and close its window, as Claude Code's /exit ends the session. */
+  | { readonly kind: "exit" };
 
 /** The command `text` is, when the window handles it; undefined for anything Claude Code gets (/goal included). */
 export function parseCliCommand(text: string): CliCommand | undefined {
+  if (/^\/(exit|quit)\s*$/i.test(text.trim())) return { kind: "exit" };
   const match = /^\/(model|plan)(?:\s+(\S+))?\s*$/i.exec(text.trim());
   if (!match) return undefined;
   const arg = match[2] ?? null;

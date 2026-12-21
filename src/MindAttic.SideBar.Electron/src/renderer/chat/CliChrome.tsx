@@ -139,11 +139,16 @@ export function CliStatusLine({
 }
 
 /**
- * Runs a command the window handles itself (/model, /plan): switches through ChatHost's setModel/setMode. Answers the line
+ * Runs a command the window handles itself (/model, /plan, /exit): switches through ChatHost's setModel/setMode. Answers the line
  * to show in the transcript's place (as Claude Code prints its "⎿" result line), or throws with why it couldn't.
  */
 export async function runCliCommand(chatId: string, command: CliCommand, model: string | null, mode: string | null): Promise<string> {
   const client = chatClient(chatId);
+  if (command.kind === "exit") {
+    await client.close(chatId);
+    window.close();
+    return "Goodbye!";
+  }
   if (command.kind === "plan") {
     const next = command.on ? "plan" : "default";
     const changed = await pickMode(client, chatId, mode, next, () => Promise.resolve(true));
