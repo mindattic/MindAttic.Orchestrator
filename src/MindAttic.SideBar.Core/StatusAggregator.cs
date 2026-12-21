@@ -40,7 +40,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
 
     private readonly Workspace workspace = new(options.WorkspaceRoot);
     private readonly OpenTicketSource tickets = new();
-    private readonly TranscriptReader transcripts = new(options.ClaudeProjectsDir, options.TranscriptCache);
+    private readonly TranscriptReader transcripts = new(options.ClaudeProjectsDir, options.TranscriptCache) { WatchForChanges = true };
     private Sessions.ContextCycler? cycler;
     private Sessions.ContextCycler contextCycler => cycler ??= new(SessionContextDir) { ProjectsDir = options.ClaudeProjectsDir };
 

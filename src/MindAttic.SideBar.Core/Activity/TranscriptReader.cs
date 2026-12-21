@@ -134,10 +134,14 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
 
         var now = UtcNow();
         LastPollOpened = 0;
-        var fullCheck = now - fullCheckUtc >= FullCheckEvery;
+        // Listing every transcript of every project each poll was about 1M file operations a minute for the Daemon (M.ORCH-T5531):
+        // Defender scanned behind it and the kernel's NTFS and Filter Manager records of all those files filled paged pool all day.
+        // Between full checks only the transcripts still being written and those the watcher saw created or grown are looked at.
+        var watching = Watching();
+        var fullCheck = now - fullCheckUtc >= FullCheckEvery || !watching;
         if (fullCheck) fullCheckUtc = now;
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var info in EnumerateTranscripts())
+        foreach (var info in fullCheck ? EnumerateTranscripts() : Recheck(now))
         {
             present.Add(info.FullName);
             if (!files.TryGetValue(info.FullName, out var state))
@@ -204,7 +208,8 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
             catch (UnauthorizedAccessException) { changed = true; }
         }
 
-        foreach (var gone in files.Keys.Where(k => !present.Contains(k)).ToList())
+        // Only a full listing knows what is gone; a partial one names just the files it looked at.
+        foreach (var gone in fullCheck ? files.Keys.Where(k => !present.Contains(k)).ToList() : [.. Vanished(present)])
         {
             files.Remove(gone);
             dirty = changed = true;
