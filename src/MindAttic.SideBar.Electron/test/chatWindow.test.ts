@@ -2,16 +2,7 @@
 // Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  CHAT_WINDOWS_MAX,
-  chatIdsOf,
-  chatWindowKey,
-  chatWindowMarker,
-  chatWindowTitle,
-  soloChatOf,
-  soloChatRoute,
-  SOLO_CHAT_ROUTE,
-} from "../src/shared/chatWindow.ts";
+import { CHAT_WINDOWS_MAX, SOLO_CHAT_ROUTE, chatIdsOf, chatWindowKey, chatWindowMarker, chatWindowTitle, chatWindowTitleFor, soloChatOf, soloChatRoute } from "../src/shared/chatWindow.ts";
 
 void test("a chat's window title carries its marker, and its key and route name the chat", () => {
   assert.equal(chatWindowMarker("abc-1"), "[chat:abc-1]");
@@ -59,4 +50,10 @@ void test("at most 64 chat ids are opened, the first 64 distinct ones", () => {
   const withBad = chatIdsOf(["!", ...many]);
   assert.equal(withBad.length, 64);
   assert.equal(withBad[0], "c0");
+});
+
+// M.ORCH-T5516: the page names the window with its state and repo; the marker UiHost finds it by always follows.
+void test("the window title keeps the chat's marker after the page's title", () => {
+  assert.equal(chatWindowTitleFor("c1", "◑ Prose"), "◑ Prose [chat:c1]");
+  assert.equal(chatWindowTitleFor("c1", "  "), chatWindowTitle("c1"));
 });

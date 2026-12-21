@@ -131,3 +131,28 @@ export function withBashContext(runs: readonly ShellRun[], text: string): string
   const context = bashContext(runs);
   return context ? `${context}\n\n${text}` : text;
 }
+
+/**
+ * The state glyph before the window's title (M.ORCH-T5516), as a Claude CLI's terminal title carries one: working ◑,
+ * waiting on you ?, idle ○, ChatHost down ·; "" when unknown.
+ */
+export function titleGlyph(status: string | null | undefined): string {
+  switch (status) {
+    case "busy":
+      return "◑";
+    case "asking":
+      return "?";
+    case "idle":
+      return "○";
+    case "unavailable":
+      return "·";
+    default:
+      return "";
+  }
+}
+
+/** The window's title: its state glyph and repo, e.g. "◑ Prose". */
+export function windowTitle(status: string | null | undefined, cwd: string | null | undefined): string {
+  const glyph = titleGlyph(status);
+  return glyph ? `${glyph} ${repoTitle(cwd)}` : repoTitle(cwd);
+}

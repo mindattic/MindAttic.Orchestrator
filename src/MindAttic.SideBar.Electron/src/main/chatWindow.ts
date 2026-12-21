@@ -5,6 +5,7 @@ import {
   chatIdsOf,
   chatWindowKey,
   chatWindowTitle,
+  chatWindowTitleFor,
   soloChatRoute,
   type ChatWindowHandle,
 } from "../shared/chatWindow";
@@ -23,8 +24,10 @@ export function installChatWindows(app: MindAtticApp): void {
     if (fresh) {
       const title = chatWindowTitle(chatId);
       window.setTitle(title);
-      window.on("page-title-updated", (e) => {
+      // The page names the window with its state and repo (M.ORCH-T5516); the marker is always kept after it.
+      window.on("page-title-updated", (e, pageTitle) => {
         e.preventDefault();
+        window.setTitle(chatWindowTitleFor(chatId, pageTitle));
       });
     }
     return { chatId, handle: windowHandleText(window.getNativeWindowHandle()) ?? null };

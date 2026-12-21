@@ -19,8 +19,15 @@ export interface ChatWindowHandle {
 /** The marker in a chat window's title that names its chat; UiHost finds the window by it (M.ORCH-T5352). */
 export const chatWindowMarker = (chatId: string): string => `[chat:${chatId}]`;
 
-/** A chat window's title, which Main keeps fixed so the marker stays in it. */
+/** A chat window's first title, before its page names it. */
 export const chatWindowTitle = (chatId: string): string => `MindAttic CliLite ${chatWindowMarker(chatId)}`;
+
+/**
+ * The window title for the page's own title (M.ORCH-T5516): the page's state glyph and repo, then the marker, which Main
+ * always keeps so UiHost still finds the window; an empty page title keeps the first title.
+ */
+export const chatWindowTitleFor = (chatId: string, pageTitle: string): string =>
+  pageTitle.trim() ? `${pageTitle.trim()} ${chatWindowMarker(chatId)}` : chatWindowTitle(chatId);
 
 /** The window key a chat's window is opened under in the app's windows. */
 export const chatWindowKey = (chatId: string): string => `chat:${chatId}`;

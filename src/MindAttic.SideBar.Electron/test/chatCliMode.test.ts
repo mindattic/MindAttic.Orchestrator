@@ -2,7 +2,7 @@
 // the status line's model and mode, and the working line's clock. Run only when the owner asks: npm test.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bashContext, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
+import { bashContext, titleGlyph, windowTitle, cliResultLines, cliToolLine, cliToolName, modeLabel, modelLabel, parseCliCommand, repoTitle, withBashContext, workingLine } from "../src/renderer/chat/cliMode.ts";
 
 void test("/model alone asks for the model; /model <id> switches", () => {
   assert.deepEqual(parseCliCommand("/model"), { kind: "model", model: null });
@@ -96,4 +96,14 @@ void test("bash-mode runs reach Claude in Claude Code's tags, before the message
   assert.equal(bashContext(runs), "<bash-input>ls</bash-input>\n<bash-stdout>a.txt\nb.txt</bash-stdout><bash-stderr></bash-stderr>");
   assert.equal(withBashContext(runs, "what changed?"), `${bashContext(runs)}\n\nwhat changed?`);
   assert.equal(withBashContext([], "hi"), "hi");
+});
+
+// M.ORCH-T5516: the window's title carries the chat's state, as a Claude CLI's terminal title does.
+void test("the title's glyph follows the chat's state", () => {
+  assert.equal(titleGlyph("busy"), "◑");
+  assert.equal(titleGlyph("asking"), "?");
+  assert.equal(titleGlyph("idle"), "○");
+  assert.equal(titleGlyph(undefined), "");
+  assert.equal(windowTitle("busy", "D:/Projects/MindAttic/Prose"), "◑ Prose");
+  assert.equal(windowTitle(null, "D:/Projects/MindAttic/Prose"), "Prose");
 });
