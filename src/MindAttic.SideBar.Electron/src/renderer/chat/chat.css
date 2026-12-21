@@ -1091,3 +1091,12 @@
   border-radius: 0;
   background: none;
 }
+
+/* The login's own status line (M.ORCH-T5514), its ANSI colours kept, as Claude Code prints it under the box. */
+.orch-cli__statusline {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--orch-cli-fg);
+}

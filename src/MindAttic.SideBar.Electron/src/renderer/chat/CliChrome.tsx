@@ -1,6 +1,7 @@
 import { TitleBar } from "@mindattic/electron-react";
 import { useEffect, useState } from "react";
 import { chatClient } from "./useTranscript";
+import { AnsiOutput } from "./tools/BashTool";
 import { pickMode, pickModel } from "./composer/footer";
 import { type CliCommand, modeLabel, modelLabel, repoTitle, workingLine } from "./cliMode";
 
@@ -36,17 +37,87 @@ export function CliWorkingLine() {
   );
 }
 
-/** The status line under the box, as Claude Code's: the model, the repo and the mode ("⏸ plan mode on"). */
-export function CliStatusLine({ model, cwd, mode }: { readonly model: string | null; readonly cwd: string | null | undefined; readonly mode: string | null }) {
+/** The fewest seconds between two status line runs, whatever the setting says. */
+const STATUS_MIN_REFRESH_S = 5;
+
+/**
+ * The login's own status line for the chat (M.ORCH-T5514): ChatHost runs its statusLine command, as Claude Code does, when
+ * the chat opens, whenever `refreshKey` changes (a turn ended, the model or mode changed) and every refreshInterval seconds.
+ * A hidden window runs none and catches up when shown. Undefined until the first answer; null when the login has no
+ * statusLine command or it printed nothing.
+ */
+export function useStatusLine(chatId: string, refreshKey: string): string | null | undefined {
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A hidden or minimised window runs nothing (a status command is a process each time); it catches up when shown.
+    let missed = false;
+    const run = () => {
+      if (document.hidden) {
+        missed = true;
+        return;
+      }
+      missed = false;
+      chatClient(chatId)
+        .statusLine(chatId)
+        .then((line) => {
+          if (!live) return;
+          setText(line.text);
+          if (line.refreshSeconds !== null)
+            timer = setTimeout(run, Math.max(STATUS_MIN_REFRESH_S, line.refreshSeconds) * 1000);
+        })
+        .catch(() => {
+          if (live) setText(null);
+        });
+    };
+    const shown = () => {
+      if (!document.hidden && missed) run();
+    };
+    document.addEventListener("visibilitychange", shown);
+    run();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", shown);
+    };
+  }, [chatId, refreshKey]);
+  return text;
+}
+
+/**
+ * The status line under the box, as Claude Code's: the login's own statusLine output when it has one (ANSI colours kept),
+ * else the model and the repo; the mode ("⏸ plan mode on (shift+tab to cycle)") under it.
+ */
+export function CliStatusLine({
+  chatId,
+  model,
+  cwd,
+  mode,
+  refreshKey,
+}: {
+  readonly chatId: string;
+  readonly model: string | null;
+  readonly cwd: string | null | undefined;
+  readonly mode: string | null;
+  readonly refreshKey: string;
+}) {
+  const own = useStatusLine(chatId, `${refreshKey}|${model ?? ""}|${mode ?? ""}`);
   const label = modelLabel(model);
   const modeText = modeLabel(mode);
   return (
     <div className="orch-cli__status" data-testid="chat-footer-bar">
-      <div>
-        {label && <span className="orch-cli__model">{label}</span>}
-        {label && <span className="orch-cli__sep"> │ </span>}
-        <span>{repoTitle(cwd)}</span>
-      </div>
+      {own ? (
+        <pre className="orch-cli__statusline">
+          <AnsiOutput text={own} />
+        </pre>
+      ) : (
+        <div>
+          {label && <span className="orch-cli__model">{label}</span>}
+          {label && <span className="orch-cli__sep"> │ </span>}
+          <span>{repoTitle(cwd)}</span>
+        </div>
+      )}
       <div className={`orch-cli__mode${mode === "plan" ? " orch-cli__mode--plan" : ""}`}>
         {modeText || "? for shortcuts"}
       </div>

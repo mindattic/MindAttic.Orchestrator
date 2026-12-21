@@ -169,6 +169,7 @@ host.mapMethod("chat.setModel", async (params) => {
   return {};
 });
 host.mapMethod("chat.models", (params) => chats.models(parse(chatIdParams, params)));
+host.mapMethod("chat.statusLine", (params) => chats.statusLine(parse(chatIdParams, params)));
 host.mapMethod("chat.commands", (params) => chats.commands(parse(chatIdParams, params)));
 for (const name of ["chat.permission.respond", "chat.respond"]) {
   host.mapMethod(name, (params) => {

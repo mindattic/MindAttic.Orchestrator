@@ -391,7 +391,13 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
       </div>
       {(error ?? disabledReason) && <div className="orch-composer__status orch-chat__meta">{error ?? disabledReason}</div>}
       {cli ? (
-        <CliStatusLine model={transcript.model} cwd={cwd} mode={transcript.permissionMode} />
+        <CliStatusLine
+          chatId={chatId}
+          model={transcript.model}
+          cwd={cwd}
+          mode={transcript.permissionMode}
+          refreshKey={`${String(transcript.items.length)}|${String(transcript.streaming)}`}
+        />
       ) : (
         <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
       )}

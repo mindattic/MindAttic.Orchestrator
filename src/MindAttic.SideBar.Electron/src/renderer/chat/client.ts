@@ -19,6 +19,7 @@ import {
   type ChatIdParams,
   type ChatInfo,
   type ChatModel,
+  type ChatStatusLine,
   type ChatModeSet,
   type ChatOk,
   type ChatPermissionRespondParams,
@@ -168,6 +169,11 @@ export class ChatClient {
 
   close(chatId: string): Promise<ChatOk> {
     return this.#call(chatMethods.close, { chatId });
+  }
+
+  /** The chat's status line: its login's statusLine command's output (M.ORCH-T5514). */
+  statusLine(chatId: string): Promise<ChatStatusLine> {
+    return this.#call(chatMethods.statusLine, { chatId });
   }
 
   models(chatId: string): Promise<ChatModel[]> {

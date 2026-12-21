@@ -30,9 +30,10 @@ import type { TranscriptStore } from "../store/TranscriptStore.js";
 import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
-import { importHistory } from "./ImportHistory.js";
+import { configDirOf, findSessionFile, importHistory } from "./ImportHistory.js";
 import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
 import { projectSessionStartCommands, runSessionStartHooks, writeOpenChats } from "./RepoHooks.js";
+import { runStatusLine, statusInput, statusLineSettingFor, type ChatStatusLine } from "./StatusLine.js";
 import { keptPermissionMode, nextSeqAfter, titleFromMessage } from "./Resume.js";
 
 export interface SessionManagerOptions {
@@ -288,6 +289,31 @@ export class SessionManager {
     return this.#chat(params.chatId).models();
   }
 
+  /**
+   * The chat's status line (M.ORCH-T5514): its login's statusLine command run as Claude Code runs it, with the chat's status
+   * JSON on stdin. Null text with no command, or when the command fails or prints nothing.
+   */
+  async statusLine(params: ChatIdParams): Promise<ChatStatusLine> {
+    const entry = this.#options.index.get(params.chatId);
+    if (entry === undefined) throw new BridgeError("notFound", `No chat ${params.chatId} is known.`);
+    const launch = await this.#options.launchEnv(entry.login, entry.cwd);
+    const configDir = configDirOf(launch.env);
+    const setting = statusLineSettingFor(configDir, entry.cwd);
+    if (!setting) return { text: null, refreshSeconds: null };
+    const transcriptPath = entry.sdkSessionId ? ((await findSessionFile(configDir, entry.sdkSessionId)) ?? null) : null;
+    const input = statusInput({
+      sessionId: entry.sdkSessionId,
+      transcriptPath,
+      cwd: entry.cwd,
+      model: entry.model,
+      permissionMode: entry.permissionMode,
+      costUsd: 0,
+      durationMs: 0,
+    });
+    const text = await runStatusLine(setting.command, input, entry.cwd, envFrom(launch.env));
+    return { text, refreshSeconds: setting.refreshInterval ?? null };
+  }
+
   commands(params: ChatIdParams): Promise<ChatCommand[]> {
     return this.#chat(params.chatId).commands();
   }
@@ -461,12 +487,7 @@ export class SessionManager {
     const commands = projectSessionStartCommands(cwd);
     if (commands.length === 0) return;
     // The login's launch env over ChatHost's own, a null removing a variable, as the chat's claude.exe gets it.
-    const removed = new Set(Object.entries(launchEnv).filter(([, value]) => value === null).map(([key]) => key));
-    const env: NodeJS.ProcessEnv = Object.fromEntries(
-      Object.entries({ ...process.env, ...launchEnv }).filter(
-        (pair): pair is [string, string] => !removed.has(pair[0]) && typeof pair[1] === "string",
-      ),
-    );
+    const env = envFrom(launchEnv);
     const codes = await runSessionStartHooks(commands, cwd, chatId, env);
     this.#options.log.info("Repo SessionStart hooks ran for a CliLite", { chatId, cwd, hooks: commands.length, exitCodes: codes });
   }
@@ -488,4 +509,14 @@ export class SessionManager {
     if (chat === undefined) throw new BridgeError("notFound", `No chat ${chatId} is open.`);
     return chat;
   }
+}
+
+/** The login's launch env over ChatHost's own, a null removing a variable, as the chat's claude.exe gets it. */
+function envFrom(launchEnv: Readonly<Record<string, string | null>>): NodeJS.ProcessEnv {
+  const removed = new Set(Object.entries(launchEnv).filter(([, value]) => value === null).map(([key]) => key));
+  return Object.fromEntries(
+    Object.entries({ ...process.env, ...launchEnv }).filter(
+      (pair): pair is [string, string] => !removed.has(pair[0]) && typeof pair[1] === "string",
+    ),
+  );
 }

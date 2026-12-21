@@ -23,6 +23,7 @@ export const chatMethods = {
   close: "chat.close",
   models: "chat.models",
   commands: "chat.commands",
+  statusLine: "chat.statusLine",
 } as const;
 export type ChatMethod = (typeof chatMethods)[keyof typeof chatMethods];
 
@@ -359,6 +360,12 @@ export interface ChatSubscribed {
   readonly nextSeq: number;
   readonly permissions: readonly ChatPermissionRequest[];
   readonly questions: readonly ChatQuestionRequest[];
+}
+
+/** `chat.statusLine`'s answer (M.ORCH-T5514): the login's statusLine command's output, null without one, and how often to ask again. */
+export interface ChatStatusLine {
+  readonly text: string | null;
+  readonly refreshSeconds: number | null;
 }
 
 /** One of `chat.models`'s rows: `value` is what `chat.setModel` takes. */
