@@ -1209,3 +1209,134 @@
 .orch-cli__rewind-row--on {
   color: var(--orch-cli-plan, #3a96dd);
 }
+
+/*
+ * The box's prompt row, centred exactly (M.ORCH-T5522): the ">" and the textarea share one line box (same font, size and
+ * line-height, no padding or margin of their own), and the box has the same space above and below it, so the line's middle
+ * is the box's middle. A draft of several lines keeps the ">" on its first line, as Claude Code does.
+ */
+.orch-chat--cli .orch-composer__box {
+  align-items: flex-start;
+  padding: calc(var(--orch-cli-size) * 0.35) 0;
+}
+.orch-chat--cli .orch-cli__prompt,
+.orch-chat--cli .orch-composer__box > .ma-textarea,
+.orch-chat--cli .orch-composer__box .ma-field__input,
+.orch-chat--cli .orch-composer__box textarea {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  height: auto;
+  font-family: var(--orch-cli-font);
+  font-size: var(--orch-cli-size);
+  line-height: var(--orch-cli-line);
+}
+.orch-chat--cli .orch-cli__prompt {
+  display: block;
+  height: calc(var(--orch-cli-size) * var(--orch-cli-line));
+}
+.orch-chat--cli .orch-composer__box > .ma-textarea {
+  display: flex;
+  align-items: flex-start;
+}
+
+/*
+ * Highlighting by Claude Code's rules (M.ORCH-T5524), in Windows Terminal's Campbell colours: its markdown renderer's inline
+ * code (lavender), headings (# bold italic underlined, the rest bold), quotes (dim italic behind ▎), links, rules and tables;
+ * and cli-highlight's default theme for fenced code, which Claude Code colours code blocks with.
+ */
+.orch-chat--cli .orch-chat__text {
+  --orch-cli-code: #b1b9f9;
+  --orch-cli-blue: #3b78ff;
+  --orch-cli-cyan: #3a96dd;
+  --orch-cli-green: #16c60c;
+  --orch-cli-red: #e74856;
+  --orch-cli-yellow: #f9f1a5;
+  --orch-cli-grey: #767676;
+}
+.orch-chat--cli .orch-chat__text :not(pre) > code {
+  color: var(--orch-cli-code);
+  font: inherit;
+}
+.orch-chat--cli .orch-chat__text h1 {
+  font-style: italic;
+  text-decoration: underline;
+}
+.orch-chat--cli .orch-chat__text :is(strong, b) {
+  font-weight: 700;
+  color: inherit;
+}
+.orch-chat--cli .orch-chat__text :is(em, i) {
+  font-style: italic;
+}
+.orch-chat--cli .orch-chat__text blockquote {
+  margin: 0 0 0.35em;
+  padding: 0 0 0 2ch;
+  border: 0;
+  position: relative;
+  color: var(--orch-cli-dim);
+  font-style: italic;
+}
+.orch-chat--cli .orch-chat__text blockquote::before {
+  content: "▎";
+  position: absolute;
+  left: 0;
+  color: var(--orch-cli-dim);
+  font-style: normal;
+}
+.orch-chat--cli .orch-chat__text a {
+  color: var(--orch-cli-blue);
+  text-decoration: underline;
+}
+.orch-chat--cli .orch-chat__text hr {
+  border: 0;
+  border-top: 1px solid var(--orch-cli-dim);
+  margin: 0.5em 0;
+}
+.orch-chat--cli .orch-chat__text :is(ul, ol) {
+  padding-left: 3ch;
+}
+.orch-chat--cli .orch-chat__text table {
+  border-collapse: collapse;
+  font: inherit;
+}
+.orch-chat--cli .orch-chat__text :is(th, td) {
+  border: 1px solid var(--orch-cli-dim);
+  padding: 0 1ch;
+}
+.orch-chat--cli .orch-chat__text th {
+  font-weight: 700;
+}
+/* Fenced code: plain text on the window's own background, as in the terminal, coloured by cli-highlight's default theme. */
+.orch-chat--cli .orch-chat__text pre,
+.orch-chat--cli .orch-chat__text pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--orch-cli-fg);
+}
+.orch-chat--cli .orch-chat__text pre :is(.hljs-keyword, .hljs-literal, .hljs-class, .hljs-name, .hljs-selector-tag) {
+  color: var(--orch-cli-blue);
+}
+.orch-chat--cli .orch-chat__text pre :is(.hljs-built_in, .hljs-type, .hljs-attr, .hljs-attribute) {
+  color: var(--orch-cli-cyan);
+}
+.orch-chat--cli .orch-chat__text pre :is(.hljs-string, .hljs-regexp, .hljs-deletion) {
+  color: var(--orch-cli-red);
+}
+.orch-chat--cli .orch-chat__text pre :is(.hljs-number, .hljs-comment, .hljs-doctag, .hljs-addition) {
+  color: var(--orch-cli-green);
+}
+.orch-chat--cli .orch-chat__text pre :is(.hljs-title, .hljs-function) {
+  color: var(--orch-cli-yellow);
+}
+.orch-chat--cli .orch-chat__text pre :is(.hljs-meta, .hljs-tag, .hljs-punctuation, .hljs-operator, .hljs-params) {
+  color: var(--orch-cli-grey);
+}
+.orch-chat--cli .orch-chat__text pre .hljs-emphasis {
+  font-style: italic;
+}
+.orch-chat--cli .orch-chat__text pre .hljs-strong {
+  font-weight: 700;
+}
