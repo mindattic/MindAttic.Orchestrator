@@ -1706,7 +1706,7 @@ export default defineContract({
             node: t.nullable(t.string().describe('The mesh machine it runs on; null on this one.')),
             sdkSessionId: t.nullable(t.string()),
             lastActivityAt: t.nullable(t.string().describe('ISO 8601 UTC time of its last event; null when none was seen.')),
-            provider: t.optional(t.nullable(t.string().describe('The engine it runs (Codex, Gemini, Kimi or Lite); null or absent for Claude.'))),
+            provider: t.optional(t.nullable(t.string().describe('The engine it runs (Codex, Gemini or Kimi); null or absent for Claude.'))),
           }).named('ChatRow'),
         ),
       })

@@ -39,8 +39,6 @@ import { TranscriptStore } from "./store/TranscriptStore.js";
 import { UiHostClient } from "./uihost/UiHostClient.js";
 import { acpQuery, antigravity, kimi } from "./engines/acp.js";
 import { codexProvider, codexQuery } from "./engines/codex.js";
-import { liteProvider, liteQuery } from "./engines/lite.js";
-import { cliLiteQuery } from "./engines/cliLite.js";
 
 // The stress harness's fake engine (M.ORCH-T4265): on only with --fake or MINDATTIC_CHATHOST_FAKE=1, never by a setting. A fake
 // ChatHost keeps its own lock, discovery file, token and chats in the stress folder, so it runs beside the real one and neither
@@ -95,7 +93,7 @@ const uiHost = new UiHostClient(uiHostDir);
 const chats = new SessionManager({
   queryFn: fake ? createFakeQuery() : query,
   // Other CLIs run headless behind the same chat protocol (M.ORCH-T4883, feature M.ORCH-T4879).
-  engines: fake ? {} : { [codexProvider]: codexQuery(), [antigravity.provider]: acpQuery(antigravity), [kimi.provider]: acpQuery(kimi), [liteProvider]: cliLiteQuery(liteQuery(path.join(chatsRoot, "lite")), query) },
+  engines: fake ? {} : { [codexProvider]: codexQuery(), [antigravity.provider]: acpQuery(antigravity), [kimi.provider]: acpQuery(kimi) },
   launchEnv: fake ? fakeLaunchEnv : (login, cwd) => uiHost.launchEnv(login, cwd),
   log,
   imagesDir: promptImagesDir(),

@@ -4734,9 +4734,9 @@ public static class AgentGate
             except Exception:
                 pass
         disk_check()
-        # CliLite carry (M.ORCH-T5506): a ChatHost chat (MINDATTIC_CHAT_ID) ends its claude.exe after each turn and the next turn
+        # Chat carry (M.ORCH-T5506): a ChatHost chat (MINDATTIC_CHAT_ID) ends its claude.exe when it parks and its next turn
         # runs a new one (M.ORCH-T5503), so marks kept per CLI process (/pacing off's unthrottled-<pid>, /allocate,
-        # /allocate off, /crossrepo) would reset every turn. The chat's marks are saved under its chat id as a prompt and a turn
+        # /allocate off, /crossrepo) would reset at each park. The chat's marks are saved under its chat id as a prompt and a turn
         # end leave this hook, and a new claude.exe for the chat takes them back at its first hook. Never fails the hook.
         CHAT_CARRY_KINDS = ("allocate", "noallocate", "crossrepo")
         def chat_carry_path():

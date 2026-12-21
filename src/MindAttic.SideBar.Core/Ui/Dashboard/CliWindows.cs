@@ -109,8 +109,6 @@ public static partial class CliWindows
     public static bool Focus(DashboardModel model, string tabId, IReadOnlyCollection<string>? pinned = null)
     {
         if (AdoptedClis.IsAdopted(tabId)) return FocusAdopted(model, tabId);
-        // A CliLite chat's own window (M.ORCH-T5352), which the renderer opened.
-        if (ChatWindow(tabId) is var chat && chat != IntPtr.Zero) return FocusChat(model, tabId, chat);
         if (pinned is not null && TakeSlot(model, tabId, pinned, out var slotted))
         {
             Advertise(model, tabId, slotted);
@@ -152,11 +150,9 @@ public static partial class CliWindows
         return Focus(model, tabId);
     }
 
-    /// <summary>Tab <paramref name="tabId"/>'s window when it is shown (a CliLite chat's own window, else its CLI's), never
-    /// summoned; none when it isn't open.</summary>
+    /// <summary>Tab <paramref name="tabId"/>'s window when it is shown, never summoned; none when it isn't open.</summary>
     private static IntPtr OpenWindowIn(string tabId)
     {
-        if (ChatWindow(tabId) is var chat && chat != IntPtr.Zero) return chat;
         var (shown, window) = CliVisibility.WindowOf(tabId);
         return shown ? OpenWindowOf(tabId, window) : IntPtr.Zero;
     }
@@ -265,12 +261,6 @@ public static partial class CliWindows
                 if (AdoptedWindow(tabId) is var own && own != IntPtr.Zero) windows.Add((tabId, own));
                 continue;
             }
-            // A CliLite chat takes its place with its own window (M.ORCH-T5352), opened by the renderer before it asked.
-            if (ChatWindow(tabId) is var chat && chat != IntPtr.Zero)
-            {
-                windows.Add((tabId, chat));
-                continue;
-            }
             var opened = false;
             if (!CliVisibility.WindowOf(tabId).Shown)
             {
@@ -310,7 +300,7 @@ public static partial class CliWindows
     }
 
     /// <summary>The CLIs an arrangement had no cell for (M.ORCH-T5305): each one's window is closed (the CLI keeps running, its
-    /// row's window mark goes hollow), a hand-opened one's or a CliLite chat's minimised; how many went out of sight.</summary>
+    /// row's window mark goes hollow), a hand-opened one's minimised; how many went out of sight.</summary>
     private static int HideOverflow(DashboardModel model, IReadOnlyList<string> overflow)
     {
         var hidden = 0;
@@ -321,15 +311,6 @@ public static partial class CliWindows
                 if (AdoptedWindow(tabId) is var own && own != IntPtr.Zero && !IsIconic(own))
                 {
                     ShowWindow(own, 6 /* SW_MINIMIZE */);
-                    hidden++;
-                }
-                continue;
-            }
-            if (ChatWindow(tabId) is var chat && chat != IntPtr.Zero)
-            {
-                if (!IsIconic(chat))
-                {
-                    ShowWindow(chat, 6 /* SW_MINIMIZE */);
                     hidden++;
                 }
                 continue;

@@ -5,7 +5,7 @@ import { providerChoices } from "../app/providers";
 import { OPEN_PROJECT_PROVIDER } from "../dialogs/openProject";
 import { host } from "../host";
 import { orchestratorNative } from "../native";
-import { openChatWindowsOf, tileTabsOf } from "./LoginMenu";
+import { terminalTabsOf } from "./LoginMenu";
 import { arrangeOrder, type GridSize } from "./arrange";
 import "./arrangeGrid.css";
 import { cliPrefs, withPins } from "./cliPrefs";
@@ -20,7 +20,6 @@ import {
   type SavedLayout,
 } from "./layouts";
 import { windowShownOf } from "./sidebarNodes";
-import { useNewCliLite } from "./useNewCliLite";
 
 /**
  * The sidebar's Arrange (M.ORCH-T5118), now just its square in the top bar beside Find and the cog (M.ORCH-T5237): a table-size
@@ -32,9 +31,8 @@ import { useNewCliLite } from "./useNewCliLite";
 export function ArrangeSquare() {
   const machines = host.useHostState("sidebar")?.machines;
   const tabs = host.useHostState("tabs");
-  const chats = host.useHostState("chats")?.chats;
   const tile = host.useHostCall("cmd.cli.tile");
-  const tabIds = tileTabsOf(machines, chats);
+  const tabIds = terminalTabsOf(machines);
   /** `quiet`: a re-arrange SideBar does itself (the pin, M.ORCH-T5304) says nothing when there's nothing to place. */
   const arrange = async (cols: number, rows: number, quiet = false) => {
     const { pinned } = cliPrefs();
@@ -54,7 +52,6 @@ export function ArrangeSquare() {
       return;
     }
     remember(LAST_GRID_KEY, JSON.stringify({ cols, rows }));
-    await openChatWindowsOf(order, chats);
     const placed = await tile.call(withPins({ tabIds: order, cols, rows }, pinned));
     if (!quiet && (typeof placed !== "number" || placed === 0))
       toast({ kind: "warning", title: "Arrange", message: "No CLI window could be placed; the log says why." });
@@ -207,16 +204,12 @@ export function SavedLayouts() {
   const tabs = host.useHostState("tabs");
   const tile = host.useHostCall("cmd.cli.tile");
   const open = host.useHostCall("cmd.project.open");
-  const newCliLite = useNewCliLite();
-  const chats = host.useHostState("chats")?.chats;
   const [layouts, setLayouts] = useState<SavedLayout[]>(() => layoutsOf(recall(LAYOUTS_KEY)));
   const [busy, setBusy] = useState<string | undefined>(undefined);
-  const running = runningClis(machines, tabs, chats);
+  const running = runningClis(machines, tabs);
   const latest = useRef(running);
-  const latestChats = useRef(chats);
   useEffect(() => {
     latest.current = running;
-    latestChats.current = chats;
   });
 
   const keep = (next: SavedLayout[]) => {
@@ -249,8 +242,7 @@ export function SavedLayouts() {
     try {
       const kind = providerChoices()?.default ?? OPEN_PROJECT_PROVIDER;
       for (const cli of planRestore(layout, latest.current).start) {
-        if (cli.lite === true) await newCliLite(cli.login, cli.repo);
-        else if ((await open.call({ login: cli.login, repo: cli.repo, kind })) === false)
+        if ((await open.call({ login: cli.login, repo: cli.repo, kind })) === false)
           toast({
             kind: "warning",
             title: "Layouts",
@@ -269,7 +261,6 @@ export function SavedLayouts() {
         toast({ kind: "warning", title: "Layouts", message: "None of its CLIs is running; the log says why." });
         return;
       }
-      await openChatWindowsOf(tabIds, latestChats.current);
       // Pinned windows stay where they are and the grid fills the area left (M.ORCH-T5144), as the square's arrange does; a
       // restore laid its grid over them (bughunt M.ORCH-T5465).
       const { pinned } = cliPrefs();

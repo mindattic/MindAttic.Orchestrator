@@ -15,9 +15,9 @@ export const chatCreateParams = z.object({
   model: z.string().min(1).optional(),
   permissionMode: z.enum(permissionModes).optional(),
   title: z.string().min(1).optional(),
-  /** The CLI the chat runs (M.ORCH-T4883): Claude when absent, else another engine ChatHost has: Codex, Gemini (Antigravity),
-   * Kimi, or Lite, the in-process API-key loop (M.ORCH-T5342). */
-  provider: z.enum(["Claude", "Codex", "Gemini", "Kimi", "Lite"]).optional(),
+  /** The CLI the chat runs (M.ORCH-T4883): Claude when absent, else another engine ChatHost has: Codex, Gemini (Antigravity)
+   * or Kimi. */
+  provider: z.enum(["Claude", "Codex", "Gemini", "Kimi"]).optional(),
   /** Runs the chat's claude.exe elevated (M.ORCH-T4886): Windows asks for consent when its first message starts it. Claude only. */
   elevated: z.boolean().optional(),
   /** A Claude session id (M.ORCH-T4855): the chat's first query resumes that session instead of starting a fresh one. */

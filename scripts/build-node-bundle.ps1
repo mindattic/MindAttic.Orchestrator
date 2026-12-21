@@ -14,7 +14,6 @@
       Gateway\<version>-<stamp>\         the gateway, self-contained
       ChatHost\node, chathost.cjs        Node (this machine's Node version, the official build for the runtime) and ChatHost's
                                          esbuild bundle, run as `node chathost.cjs`
-      CliLite\clilite.cjs                the CliLite terminal client, run with the same node
       manifest.json                      commit, versions, and every file's size and SHA-256
 
     The same manifest is written beside the tarball. No UiHost, Electron, Scheduler or SQL tooling is in it.
@@ -86,7 +85,7 @@ foreach ($part in @(@{ Folder = 'TermHost'; Project = 'MindAttic.SideBar.CliHost
     $components[$part.Folder] = $partVersion
 }
 
-# ChatHost and CliLite: their esbuild bundles, run by the official Node build for the runtime (the same Node version as here,
+# ChatHost: its esbuild bundle, run by the official Node build for the runtime (the same Node version as here,
 # whose SHA-256 is checked against nodejs.org's SHASUMS256.txt). Packages come from the npm cache, as check-electron.ps1's do.
 function Invoke-Npm([string]$Dir, [string[]]$NpmArgs) {
     Push-Location $Dir
@@ -94,7 +93,7 @@ function Invoke-Npm([string]$Dir, [string[]]$NpmArgs) {
     if ($code -ne 0) { throw "npm $($NpmArgs -join ' ') in $Dir exited $code." }
 }
 $scripts = [ordered]@{}
-foreach ($part in @(@{ Folder = 'ChatHost'; Dir = 'MindAttic.SideBar.ChatHost'; File = 'chathost.cjs' }, @{ Folder = 'CliLite'; Dir = 'MindAttic.CliLite'; File = 'clilite.cjs' })) {
+foreach ($part in @(@{ Folder = 'ChatHost'; Dir = 'MindAttic.SideBar.ChatHost'; File = 'chathost.cjs' })) {
     $dir = Join-Path $src $part.Dir
     Write-Host "Building $($part.Dir)" -ForegroundColor Cyan
     Invoke-Npm $dir @('ci', '--offline', '--no-audit', '--no-fund')

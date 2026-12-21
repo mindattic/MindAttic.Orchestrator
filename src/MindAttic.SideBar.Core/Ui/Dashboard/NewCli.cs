@@ -40,13 +40,9 @@ public static class NewCli
     public const string Terminal = "terminal", Chat = "chat";
 
     /// <summary>The providers ChatHost runs headless as chats: Claude (M.ORCH-T4853), Codex (M.ORCH-T4883), Gemini, which runs
-    /// Antigravity (M.ORCH-T4887), and Kimi (M.ORCH-T4888), the last two over the Agent Client Protocol; and Lite (M.ORCH-T5344).</summary>
+    /// Antigravity (M.ORCH-T4887), and Kimi (M.ORCH-T4888), the last two over the Agent Client Protocol.</summary>
     public static readonly IReadOnlyList<string> ChatProviders =
-        [SideBar.Providers.Claude, SideBar.Providers.Codex, SideBar.Providers.Gemini, ProviderCredentials.Kimi, SideBar.Providers.Lite];
-
-    /// <summary>Whether <paramref name="provider"/> is <see cref="SideBar.Providers.Lite"/>: a CliLite, no Launcher CLI, a chat on any
-    /// member's login or the API key's (M.ORCH-T5490).</summary>
-    public static bool IsLite(string? provider) => SideBar.Providers.Lite.Equals(provider, StringComparison.OrdinalIgnoreCase);
+        [SideBar.Providers.Claude, SideBar.Providers.Codex, SideBar.Providers.Gemini, ProviderCredentials.Kimi];
 
     /// <summary>Whether <paramref name="provider"/> (null for Claude) opens as a chat.</summary>
     public static bool IsChatProvider(string? provider) =>
@@ -61,24 +57,11 @@ public static class NewCli
     public static IReadOnlyList<CliProviderChoice> Providers(string? settingsPath = null) =>
         [.. LauncherProviders.All(settingsPath).Select(p => new CliProviderChoice(p.Key, p.Name, LauncherProviders.ModelsFor(p)))];
 
-    /// <summary>ClaudeCliLite.exe when it is installed (seam; M.ORCH-T5529), else null and a CliLite opens in ChatHost as before.</summary>
-    internal static Func<string?> ClaudeCliLiteExe { get; set; } = () => MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.Exe();
-
-    /// <summary>The Vault's Claude API key (seam), read when a Lite CLI is asked for so a missing one is refused with its reason.</summary>
-    internal static Func<string?> LiteKey { get; set; } = () => OrchestratorKeys.ForCurrentUser().ClaudeKey();
-
     /// <summary>What's wrong with <paramref name="p"/>'s provider, page kind and model, beside its login and repo.</summary>
     public static IEnumerable<string> Problems(NewCliCommand p, IReadOnlyList<CliProviderChoice>? providers = null)
     {
         var provider = p.Provider ?? SideBar.Providers.Claude;
-        if (IsLite(provider))
-        {
-            if (p.Kind == Terminal || p.CommandLine is not null || p.Elevated) yield return "A Lite CLI opens as a chat only.";
-            // A CliLite runs on any member's login (Team or Ultra, through Claude Code on that login's plan) or on the API key's,
-            // which bills the Vault key per token and so needs one (M.ORCH-T5490).
-            if (ApiKeyPerson.Is(p.Login) && string.IsNullOrWhiteSpace(LiteKey())) yield return "A CliLite on the API key bills the Vault's Claude API key, and none is set: add it in MindAttic.Vault, then start it again.";
-        }
-        else if (!(providers ?? Providers()).Any(c => c.Key.Equals(provider, StringComparison.OrdinalIgnoreCase)))
+        if (!(providers ?? Providers()).Any(c => c.Key.Equals(provider, StringComparison.OrdinalIgnoreCase)))
             yield return $"Not a provider: \"{provider}\".";
         if (p.Kind is { } kind && kind != Terminal && kind != Chat)
             yield return $"Not a page kind: \"{kind}\" (terminal or chat).";
@@ -291,18 +274,6 @@ public static class NewCli
         if (apiKey) login = ApiKeyPerson.Email;
         else if (Dispatcher.LoginOf(p.Login) is { } signedIn) login = signedIn.Email ?? p.Login;
         else return No($"{p.Login} isn't signed in on this machine");
-        // A CliLite on a member's login is ClaudeCliLite, its own program (M.ORCH-T5529), when it is installed: started with flags, it
-        // opens the window itself, and UiHost's link to its engine lists the session here. The API key's CliLite stays ChatHost's.
-        if (IsLite(p.Provider) && !apiKey && ClaudeCliLiteExe() is { } exe)
-        {
-            try
-            {
-                MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.Start(exe, MindAttic.SideBar.Chats.ClaudeCliLiteLaunch.Arguments(login, target.Path, p.Model, p.Prompt));
-                log.Information("New CLI: started ClaudeCliLite in {Repo:l} on {Login:l}", target.Title, p.Login);
-                return true;
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { return No($"ClaudeCliLite couldn't start: {ex.Message}"); }
-        }
         // Kimi reads its key only from its config.toml, synced from the Vault before it starts, as for a terminal (M.ORCH-T2042).
         ProviderCredentials.Prepare(ChatProviderOf(p.Provider));
         try

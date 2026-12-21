@@ -460,7 +460,6 @@ holds one folder, `MindAttic.Orchestrator/`, laid out as an install:
 | `TermHost/<version>-<stamp>/` | CliHost, self-contained |
 | `Gateway/<version>-<stamp>/` | the gateway, self-contained |
 | `ChatHost/node`, `ChatHost/chathost.cjs` | the official Node build for linux-x64 (the same version as SnowCrash's Node, checked against nodejs.org's SHASUMS256.txt and cached in `artifacts\node-cache`) and ChatHost's esbuild bundle, run as `node chathost.cjs` |
-| `CliLite/clilite.cjs` | the CliLite terminal client, run with the same `node` |
 | `manifest.json` | the commit, the version, each part's version, and every file's size and SHA-256 |
 
 Every .NET part builds for linux-x64 as it is: the four projects target `net10.0`, and their Windows-only pieces

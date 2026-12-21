@@ -1,19 +1,14 @@
 import { Button, ContextMenu, Modal, Textbox, TreeView, toast, treeFromPaths } from "@mindattic/electron-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
 import { providerChoices } from "../app/providers";
 import { host } from "../host";
 import { openCommitProjectDialog } from "./CommitProjectsDialog";
 import { DiscoverProjectsDialog } from "./DiscoverProjectsDialog";
-import { orchestratorNative } from "../native";
-import { newLiteChats } from "../sidebar/liteWindows";
 import { defaultLogin } from "./newCli";
 import {
-  cliLiteCalls,
   emptyText,
-  liteHint,
-  liteProjectNodes,
   filterRepos,
   GENERAL_PROMPT_TIP,
   generalPromptKey,
@@ -32,12 +27,9 @@ import {
 
 /** The login Open Project is open for: an email, "" for the login shown (or the first that can open one), undefined when shut. */
 let openFor: string | undefined;
-/** Whether it is open as Open CliLite (M.ORCH-T5509): the same picker, each ticked repo opened as a CliLite. */
-let openLite = false;
 const listeners = new Set<() => void>();
-const setOpenFor = (email: string | undefined, lite = false) => {
+const setOpenFor = (email: string | undefined) => {
   openFor = email;
-  openLite = email !== undefined && lite;
   for (const listener of listeners) listener();
 };
 const subscribe = (listener: () => void) => {
@@ -48,11 +40,6 @@ const subscribe = (listener: () => void) => {
 /** Shows Open Project for `email` (a login menu's Open Project…), or for the login shown (Projects > Open Project…). */
 export const openOpenProjectDialog = (email?: string): void => {
   setOpenFor(email ?? "");
-};
-
-/** Shows Open Project as `email`'s Open CliLite (M.ORCH-T5509): Open Claude's tree and filter, a CliLite per ticked repo. */
-export const openCliLiteProjectDialog = (email: string): void => {
-  setOpenFor(email, true);
 };
 
 /** How many times a login menu's Discover projects… was chosen; the host lists the repos (cmd.projects.discover) on each. */
@@ -77,24 +64,12 @@ export const refreshProjects = (): void => {
  * host's context. */
 export function OpenProjectDialogHost() {
   const email = useSyncExternalStore(subscribe, () => openFor);
-  const lite = useSyncExternalStore(subscribe, () => openLite);
   const asked = useSyncExternalStore(subscribe, () => refreshAsked);
   const refresh = host.useHostCall("cmd.projects.refresh");
   const discoverWanted = useSyncExternalStore(subscribe, () => discoverAsked);
   const discover = host.useHostCall("cmd.projects.discover");
   const addProjects = host.useHostCall("cmd.projects.add");
   const [discovered, setDiscovered] = useState<readonly DiscoveredRepo[] | undefined>(undefined);
-  // M.ORCH-T5510: every CliLite's window opens as its chat appears, whoever started it, as every Claude CLI gets its
-  // terminal window. The first reading only learns the chats already there.
-  const chatsState = host.useHostState("chats");
-  const known = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    if (!chatsState?.available) return;
-    const ids = known.current;
-    const fresh = ids ? newLiteChats(chatsState.chats, ids) : [];
-    known.current = new Set([...(ids ?? []), ...chatsState.chats.map((chat) => chat.chatId)]);
-    if (fresh.length > 0) void orchestratorNative()?.openChatWindow?.(fresh);
-  }, [chatsState]);
   useEffect(() => {
     if (discoverWanted === 0) return;
     void discover.call({}).then((repos) => {
@@ -123,7 +98,6 @@ export function OpenProjectDialogHost() {
       {email === undefined ? null : (
         <OpenProjectDialog
           email={email}
-          lite={lite}
           onClose={() => {
             setOpenFor(undefined);
           }}
@@ -157,12 +131,11 @@ function shownLogin(): string {
 /** How often an open Open Project reads the roster again (M.ORCH-T5263). */
 const OPEN_PROJECT_REREAD_MS = 10_000;
 
-export function OpenProjectDialog({ email, lite = false, onClose }: { readonly email: string; readonly lite?: boolean; readonly onClose: () => void }) {
+export function OpenProjectDialog({ email, onClose }: { readonly email: string; readonly onClose: () => void }) {
   const logins = host.useHostState("logins")?.logins ?? [];
   const roster = host.useHostState("projects");
   const repos = roster?.projects ?? [];
   const start = host.useHostCall("cmd.project.open");
-  const startLite = host.useHostCall("cmd.cli.new");
   const refresh = host.useHostCall("cmd.projects.refresh");
   const create = host.useHostCall("cmd.project.create");
   // New Repo (M.ORCH-T5239): a name is all it asks; the host makes it on GitHub, clones it and opens a CLI in it.
@@ -187,23 +160,15 @@ export function OpenProjectDialog({ email, lite = false, onClose }: { readonly e
     logins.find((l) => l.email.toLowerCase() === wanted.toLowerCase()) ??
     logins.find((l) => l.email === defaultLogin(logins));
   const shown = filterRepos(repos, filter);
-  const tree = treeFromPaths(shown, (r) => r.name);
-  const nodes = lite ? liteProjectNodes(tree) : openProjectNodes(tree);
+  const nodes = openProjectNodes(treeFromPaths(shown, (r) => r.name));
   const allGroups = groupKeys(nodes);
   const picks = pickedRepos(repos, checked);
-  const general = !lite && checked.has(generalPromptKey);
+  const general = checked.has(generalPromptKey);
   const problem = openProblem(login) ?? (picks.length === 0 && !general ? "Tick a repo to open." : undefined);
 
   const add = async () => {
-    if (problem || !login || start.loading || startLite.loading) return;
+    if (problem || !login || start.loading) return;
     onClose();
-    if (lite) {
-      for (const params of cliLiteCalls(login.email, picks)) {
-        const started = await startLite.call(params);
-        if (started !== true) toast({ kind: "warning", title: "CliLite not started", message: `${params.repo} didn't open as a CliLite; the log says why.` });
-      }
-      return;
-    }
     for (const params of openProjectCalls(login.email, picks, general, providerChoices()?.default)) {
       const started = await start.call(params);
       if (started === false)
@@ -233,34 +198,32 @@ export function OpenProjectDialog({ email, lite = false, onClose }: { readonly e
   return (
     <Modal
       open
-      title={lite ? `Open CliLite on ${login?.displayName ?? "this login"}` : "Open Project"}
+      title="Open Project"
       size="md"
       onClose={onClose}
       footer={
         <>
           <span className="orch-newcli__problem" role="status" data-testid="open-project-problem">
-            {create.loading ? "Making it on GitHub…" : (createProblem ?? start.error?.message ?? startLite.error?.message ?? problem ?? "")}
+            {create.loading ? "Making it on GitHub…" : (createProblem ?? start.error?.message ?? problem ?? "")}
           </span>
-          {!lite && (
-            <Button
-              title="Make a new private repo on GitHub, clone it into the workspace and open a CLI in it"
-              disabled={!login}
-              onClick={() => {
-                setNewRepo((open) => (open === undefined ? "" : undefined));
-                setCreateProblem(undefined);
-              }}
-            >
-              New Repo
-            </Button>
-          )}
-          <Button variant="primary" disabled={problem !== undefined || start.loading || startLite.loading} onClick={() => void add()}>
+          <Button
+            title="Make a new private repo on GitHub, clone it into the workspace and open a CLI in it"
+            disabled={!login}
+            onClick={() => {
+              setNewRepo((open) => (open === undefined ? "" : undefined));
+              setCreateProblem(undefined);
+            }}
+          >
+            New Repo
+          </Button>
+          <Button variant="primary" disabled={problem !== undefined || start.loading} onClick={() => void add()}>
             Add
           </Button>
         </>
       }
     >
       <div className="orch-open-project" data-testid="open-project-dialog">
-        {!lite && newRepo !== undefined && (
+        {newRepo !== undefined && (
           <form
             className="orch-open-project__new"
             onSubmit={(event) => {
@@ -283,7 +246,7 @@ export function OpenProjectDialog({ email, lite = false, onClose }: { readonly e
           </form>
         )}
         <div className="orch-open-project__header">
-          <span className="orch-open-project__hint">{lite ? liteHint(login?.displayName) : openProjectHint(login?.displayName)}</span>
+          <span className="orch-open-project__hint">{openProjectHint(login?.displayName)}</span>
           <Textbox
             aria-label="Filter"
             placeholder="Filter…"

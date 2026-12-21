@@ -1,11 +1,8 @@
 import { Button, EmptyState } from "@mindattic/electron-react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { PermissionCard } from "./asks/PermissionCard";
 import { QuestionCard } from "./asks/QuestionCard";
 import { ThinkingBlock } from "./blocks/ThinkingBlock";
-import { CliWelcome } from "./CliChrome";
-import { CliModeContext, CliVerboseContext } from "./cliContext";
-import { transcriptStatus } from "./cliMode";
 import { Composer } from "./composer/Composer";
 import { turnMarkdown } from "./markdown/links";
 import { StreamingMarkdown } from "./markdown/StreamingMarkdown";
@@ -29,34 +26,13 @@ export interface ChatPageProps {
   /** This chat's login, for the usage chart under the composer (WPF's TerminalUsageChart); omitted for a peer chat
    * opened from another machine, which has no local chart data (M.ORCH-T4698). */
   readonly login?: string;
-  /** Claude-CLI mode (M.ORCH-T5510, the CliLite window): no header or chart, a terminal's look, a status line for a footer. */
-  readonly cli?: boolean;
-  /** Told the chat's state whenever it changes (M.ORCH-T5526): busy, asking or idle, from the transcript. */
-  readonly onStatus?: (status: "busy" | "asking" | "idle") => void;
-  /** The chat's folder, for CLI mode's status line. */
-  readonly cwd?: string;
 }
 
 /** A ChatHost chat (M.ORCH-T4691): its transcript from seq 1, live, in a centred column. */
-export function ChatPage({ chatId, title, sent, login, cli = false, cwd, onStatus }: ChatPageProps) {
+export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
   const { transcript, error, noteSent, hasOlder, loadOlder } = useTranscript(chatId, sent);
-  const status = transcriptStatus(transcript);
-  useEffect(() => {
-    onStatus?.(status);
-  }, [onStatus, status]);
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
-  // Ctrl+O's verbose mode (M.ORCH-T5521): every tool's whole output, until Ctrl+O again.
-  const [verbose, setVerbose] = useState(false);
-  const verboseValue = useMemo(
-    () => ({
-      verbose,
-      toggle: () => {
-        setVerbose((was) => !was);
-      },
-    }),
-    [verbose],
-  );
 
   useEffect(() => {
     const element = page.current;
@@ -71,33 +47,26 @@ export function ChatPage({ chatId, title, sent, login, cli = false, cwd, onStatu
   }, []);
 
   return (
-    <CliModeContext.Provider value={cli}>
-      <CliVerboseContext.Provider value={verboseValue}>
-      <div className={cli ? "orch-chat orch-chat--cli" : "orch-chat"} data-testid="chat-page" ref={page}>
-        {!cli && (
-          <div className="orch-chat__header">
-            <span className="orch-chat__title">{transcript.title ?? title}</span>
-            {transcript.model && <span className="orch-chat__meta">{transcript.model}</span>}
-            {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
-          </div>
-        )}
-        {cli && !error && transcript.items.length === 0 && <CliWelcome cwd={cwd} />}
-      {error ? (
-          <EmptyState title="Chat unavailable" description={error} />
-        ) : (
-          <MessageList
-            items={transcript.items}
-            renderItem={(item) => <ChatRow chatId={chatId} item={item} />}
-            hasOlder={hasOlder}
-            onLoadOlder={loadOlder}
-          />
-        )}
-        <TodoPanel todos={transcript.todos} />
-        <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} cli={cli} cwd={cwd} />
-        {!cli && login && <UsageStrip login={login} height={chartHeight} />}
+    <div className="orch-chat" data-testid="chat-page" ref={page}>
+      <div className="orch-chat__header">
+        <span className="orch-chat__title">{transcript.title ?? title}</span>
+        {transcript.model && <span className="orch-chat__meta">{transcript.model}</span>}
+        {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
       </div>
-      </CliVerboseContext.Provider>
-    </CliModeContext.Provider>
+      {error ? (
+        <EmptyState title="Chat unavailable" description={error} />
+      ) : (
+        <MessageList
+          items={transcript.items}
+          renderItem={(item) => <ChatRow chatId={chatId} item={item} />}
+          hasOlder={hasOlder}
+          onLoadOlder={loadOlder}
+        />
+      )}
+      <TodoPanel todos={transcript.todos} />
+      <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} />
+      {login && <UsageStrip login={login} height={chartHeight} />}
+    </div>
   );
 }
 

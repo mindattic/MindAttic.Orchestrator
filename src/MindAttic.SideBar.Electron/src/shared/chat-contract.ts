@@ -23,8 +23,6 @@ export const chatMethods = {
   close: "chat.close",
   models: "chat.models",
   commands: "chat.commands",
-  statusLine: "chat.statusLine",
-  shell: "chat.shell",
   rewind: "chat.rewind",
 } as const;
 export type ChatMethod = (typeof chatMethods)[keyof typeof chatMethods];
@@ -249,8 +247,6 @@ export type ChatEventBody =
   | { readonly kind: "model.changed"; readonly model: string }
   /** The messages `chat.send` holds while a turn runs, oldest first; each goes to Claude when the turn before it ends. */
   | { readonly kind: "queue.changed"; readonly pending: readonly ChatQueuedMessage[] }
-  /** A CliLite chat's turn waits for free RAM before it starts (M.ORCH-T5494): the MB free, and how many turns may run on it. */
-  | { readonly kind: "memory.waiting"; readonly freeMb: number; readonly allowed: number }
   /** A tool waits for the person's answer, given with `chat.permission.respond`. */
   | {
       readonly kind: "permission.request";
@@ -364,20 +360,6 @@ export interface ChatSubscribed {
   readonly nextSeq: number;
   readonly permissions: readonly ChatPermissionRequest[];
   readonly questions: readonly ChatQuestionRequest[];
-}
-
-/** `chat.statusLine`'s answer (M.ORCH-T5514): the login's statusLine command's output, null without one, and how often to ask again. */
-export interface ChatStatusLine {
-  readonly text: string | null;
-  readonly refreshSeconds: number | null;
-}
-
-/** `chat.shell`'s answer (M.ORCH-T5515): a `!` line's command's output and exit code (null when it timed out or didn't start). */
-export interface ChatShellResult {
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly code: number | null;
-  readonly timedOut: boolean;
 }
 
 /** One of `chat.models`'s rows: `value` is what `chat.setModel` takes. */

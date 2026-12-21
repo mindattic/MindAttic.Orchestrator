@@ -57,8 +57,6 @@ public static class Providers
     public const string Codex = "Codex";
     /// <summary>Google's Gemini CLI.</summary>
     public const string Gemini = "Gemini";
-    /// <summary>ChatHost's in-process Messages loop (M.ORCH-T5342): no CLI, a chat only, billed to the Vault API key alone.</summary>
-    public const string Lite = "Lite";
 
     /// <summary>The Claude CLI's process name: <c>claude</c>, or <c>claude.exe.old.…</c> once its auto-updater has renamed the
     /// running binary to put a new one in place (the CLI keeps running under the old name until it restarts).</summary>

@@ -8,6 +8,7 @@ import {
   composerDisabledReason,
   composerKeyAction,
   getDraft,
+  historyMatch,
   lastMessage,
   queueChipLabel,
   setDraft,
@@ -139,8 +140,12 @@ void test("a second Esc soon after the first, on an empty box, rewinds", () => {
   assert.equal(composerKeyAction(key("Escape"), state({ draft: "", running: true, escapeAgoMs: 300 })), "interrupt");
 });
 
-// M.ORCH-T5521: Ctrl+O shows or folds every tool's whole output.
-void test("Ctrl+O toggles the detailed transcript", () => {
-  assert.equal(composerKeyAction(key("o", { ctrlKey: true }), state({})), "toggleVerbose");
-  assert.equal(composerKeyAction(key("o"), state({})), "default");
+// M.ORCH-T5518: Ctrl+R searches earlier prompts, newest first, each prompt once.
+void test("historyMatch finds the newest earlier prompt containing the text, then older ones", () => {
+  const history = ["fix the build", "run git status", "Fix the BUILD", "fix the build", "hello"];
+  assert.equal(historyMatch(history, "build"), "fix the build");
+  assert.equal(historyMatch(history, "build", 1), "Fix the BUILD");
+  assert.equal(historyMatch(history, "build", 2), undefined);
+  assert.equal(historyMatch(history, ""), "hello");
+  assert.equal(historyMatch([], "x"), undefined);
 });

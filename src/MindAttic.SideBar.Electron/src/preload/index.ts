@@ -18,7 +18,6 @@ import {
   type PickerOpen,
   type PickerSession,
 } from "../shared/arrangePicker";
-import { CHAT_WINDOW_OPEN_CHANNEL, type ChatWindowHandle } from "../shared/chatWindow";
 import { DOCK_LEFT_CHANNEL } from "../shared/dock";
 import { SLIDE_SETTINGS_GET_CHANNEL, SLIDE_SETTINGS_SET_CHANNEL, type SlideSettings } from "../shared/slide";
 import { HOST_INSTRUCTION_CHANNEL } from "../shared/hostInstruction";
@@ -90,7 +89,4 @@ contextBridge.exposeInMainWorld("orchestrator", {
       ipcRenderer.removeListener(ARRANGE_SESSION_EVENT, handler);
     };
   },
-  // M.ORCH-T5351: each chat's own window, opened or brought forward, with its handle.
-  openChatWindow: (chatIds: readonly string[]): Promise<ChatWindowHandle[]> =>
-    ipcRenderer.invoke(CHAT_WINDOW_OPEN_CHANNEL, chatIds),
 });

@@ -1,4 +1,3 @@
-import { useCliMode } from "./cliContext";
 import { Spinner } from "@mindattic/electron-react";
 import type { ChatTodo } from "../../shared/chat-contract";
 import { todoCounts, todoRows } from "./model/todos";
@@ -8,8 +7,6 @@ import { todoCounts, todoRows } from "./model/todos";
  * with a spinner) and completed (struck through), collapsible under its counts. Hidden while the list is empty.
  */
 export function TodoPanel({ todos }: { readonly todos: readonly ChatTodo[] }) {
-  // M.ORCH-T5510: in a CliLite window the list reads as Claude Code's, ☐ to do and ☒ done, the one in progress bold.
-  const cli = useCliMode();
   const rows = todoRows(todos);
   if (rows.length === 0) return null;
   const counts = todoCounts(rows);
@@ -31,9 +28,7 @@ export function TodoPanel({ todos }: { readonly todos: readonly ChatTodo[] }) {
         {rows.map((row, i) => (
           <li key={i} className={`orch-todos__item orch-todos__item--${row.state}`}>
             <span className="orch-todos__mark" aria-hidden>
-              {cli ? (
-                row.state === "completed" ? "☒" : "☐"
-              ) : row.state === "in_progress" ? (
+              {row.state === "in_progress" ? (
                 <Spinner size="xs" label="In progress" />
               ) : row.state === "completed" ? (
                 "\uE73E"

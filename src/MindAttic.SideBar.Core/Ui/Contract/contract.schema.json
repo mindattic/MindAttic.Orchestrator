@@ -8527,7 +8527,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "description": "The engine it runs (Codex, Gemini, Kimi or Lite); null or absent for Claude."
+                    "description": "The engine it runs (Codex, Gemini or Kimi); null or absent for Claude."
                   },
                   {
                     "type": "null"

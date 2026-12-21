@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
 /**
- * Claude Code's bash mode in a CliLite (M.ORCH-T5515): a line starting with `!` runs as a shell command in the chat's folder
+ * Claude Code's bash mode in a chat (M.ORCH-T5515): a line starting with `!` runs as a shell command in the chat's folder
  * on its login's env, with no model turn. Its output is shown, and goes to Claude with the next message in the tags Claude
  * Code records bash mode in.
  */
@@ -17,13 +17,13 @@ export interface ChatShellResult {
 }
 
 /** How long a `!` command may run (Claude Code's Bash default is two minutes). */
-export const shellTimeoutEnvVar = "MINDATTIC_CLILITE_SHELL_TIMEOUT_SECONDS";
+export const shellTimeoutEnvVar = "MINDATTIC_CHAT_SHELL_TIMEOUT_SECONDS";
 const defaultShellTimeoutSeconds = 120;
 
 /** The most output kept per stream. */
 export const shellMaxOutputChars = 30_000;
 
-/** The `!` command's timeout, from MINDATTIC_CLILITE_SHELL_TIMEOUT_SECONDS (a whole number >= 1), else 120 s. */
+/** The `!` command's timeout, from MINDATTIC_CHAT_SHELL_TIMEOUT_SECONDS (a whole number >= 1), else 120 s. */
 export function shellTimeoutMs(env = process.env): number {
   const text = (env[shellTimeoutEnvVar] ?? "").trim();
   const seconds = /^\d+$/.test(text) && Number(text) >= 1 ? Number(text) : defaultShellTimeoutSeconds;

@@ -74,7 +74,7 @@ void test("Start waits for a usable login, a repo, and chat only on Claude", () 
   assert.equal(formProblem({ ...form, login: "" }, logins), "Pick a login.");
   assert.equal(formProblem({ ...form, login: "locked@example.com" }, logins), "locked is locked.");
   assert.equal(formProblem({ ...form, repo: "  " }, logins), "Pick a repo, or type a folder's full path.");
-  assert.equal(formProblem({ ...form, provider: "Ollama", kind: "chat" }, logins), "Only Claude, Codex, Gemini, Kimi, Lite open as chats.");
+  assert.equal(formProblem({ ...form, provider: "Ollama", kind: "chat" }, logins), "Only Claude, Codex, Gemini, Kimi open as chats.");
 });
 
 void test("the API key starts only when picked", () => {

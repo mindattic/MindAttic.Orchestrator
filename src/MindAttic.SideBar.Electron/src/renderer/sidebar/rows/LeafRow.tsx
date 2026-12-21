@@ -42,8 +42,6 @@ import { useIsStuck } from "../stuckWatch";
 import { UsageStrip } from "../../terminal/UsageStrip";
 import { handOffTargets, rankedHandOffs, tabDropPlan } from "../../tabs/drops";
 import { useRunDrop } from "../../tabs/useDrops";
-import { isApiKey, isLite } from "../../dialogs/newCli";
-import { orchestratorNative } from "../../native";
 
 /** The spine connector WPF draws left of each login's child: a tee, or the last child's "L". */
 function Connector({ elbow }: { readonly elbow: Elbow }) {
@@ -681,37 +679,8 @@ function TerminalCliRow({
   );
 }
 
-/** A CliLite's mark (M.ORCH-T5344): it runs ChatHost's Lite loop on the API key, not a Claude Code CLI. */
-function LiteMark() {
-  return (
-    <span
-      className="orch-lite"
-      title="CliLite: ChatHost's own loop on the API key, not a Claude Code CLI"
-      aria-label="CliLite"
-    >
-      lite
-    </span>
-  );
-}
-
-/** A CliLite's "Open in its own window" (M.ORCH-T5351), where the shell can open one. */
-function ownWindowItems(chatId: string): readonly MenuItem[] {
-  const native = orchestratorNative();
-  if (!native?.openChatWindow) return [];
-  return [
-    { id: "cli.ownWindow", label: "Open in its own window", onSelect: () => void native.openChatWindow?.([chatId]) },
-  ];
-}
-
-/** Whether this machine's chat `chatId` runs on provider Lite, from the chats slice. */
-function useIsLiteChat(chatId: string): boolean {
-  const chats = host.useHostState("chats")?.chats;
-  return isLite(chats?.find((chat) => chat.chatId === chatId)?.provider);
-}
-
-/** This machine's chat CLI row: a click opens its chat page; its menu renames or pins it, and a CliLite is marked lite. */
+/** This machine's chat CLI row: a click opens its chat page; its menu renames or pins it. */
 function ChatCliRow({ row, icon }: { readonly row: Extract<SidebarRow, { kind: "cli" }>; readonly icon: ReactNode }) {
-  const lite = useIsLiteChat(row.cli.tabId);
   const pinned = useCliPrefs().pinned.has(row.cli.tabId);
   return (
     <Leaf
@@ -726,7 +695,6 @@ function ChatCliRow({ row, icon }: { readonly row: Extract<SidebarRow, { kind: "
             </span>
           )}
           {row.cli.title}
-          {lite && <LiteMark />}
         </>
       }
       title={
@@ -749,7 +717,6 @@ function ChatCliRow({ row, icon }: { readonly row: Extract<SidebarRow, { kind: "
             togglePin(row.cli.tabId);
           },
         },
-        ...(lite ? ownWindowItems(row.cli.tabId) : []),
       ]}
       menuLabel={`${row.cli.title}'s menu`}
     />
@@ -829,20 +796,9 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
         <Leaf
           elbow={row.elbow}
           icon={status ? <Badge kind={tabStatusKind(status)} /> : chatMark}
-          label={
-            <>
-              {row.chat.title}
-              {isLite(row.chat.provider) && <LiteMark />}
-            </>
-          }
+          label={row.chat.title}
           className={row.chat.status === "unavailable" ? "orch-sidebar-row--dim" : undefined}
           title={row.chat.cwd}
-          menu={
-            row.machine.isThis && isLite(row.chat.provider) && orchestratorNative()?.openChatWindow
-              ? ownWindowItems(row.chat.chatId)
-              : undefined
-          }
-          menuLabel={`${row.chat.title}'s menu`}
           trailing={
             <>
               {status && chatMark}
@@ -879,26 +835,6 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
               : row.login.canAdd
                 ? `Open a new CLI for ${row.login.name}`
                 : row.login.statusWord || "Can't open a CLI here now"
-          }
-        />
-      );
-    case "addLite":
-      return (
-        <Leaf
-          elbow={row.elbow}
-          icon={
-            <span className="orch-sidebar-leaf__add" aria-hidden="true">
-              +
-            </span>
-          }
-          label="Open CliLite"
-          className={row.login.addDimmed ? "orch-sidebar-row--dim" : undefined}
-          title={
-            row.login.canAdd
-              ? isApiKey(row.login.email)
-                ? "Open a CliLite: a light chat on ChatHost's own loop, billed per token to the Vault API key"
-                : `Open a CliLite for ${row.login.name}: a light Claude session on ${row.login.name}'s plan`
-              : row.login.statusWord || "Can't open a CliLite here now"
           }
         />
       );

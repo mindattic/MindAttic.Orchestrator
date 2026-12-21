@@ -5,7 +5,7 @@ import path from "node:path";
 /**
  * A chat's status line, as Claude Code draws it (M.ORCH-T5514): settings.statusLine names a command; Claude Code runs it
  * with its status JSON on stdin and prints the command's first lines under the input box, again every refreshInterval
- * seconds and after each turn. ChatHost runs the chat login's own command the same way, so a CliLite shows the line the
+ * seconds and after each turn. ChatHost runs the chat login's own command the same way, so a chat shows the line the
  * owner's CLIs show (model, repo, context %, login).
  */
 
@@ -93,7 +93,7 @@ export function statusInput(facts: StatusFacts): Record<string, unknown> {
     permission_mode: facts.permissionMode ?? "default",
     model: { id: facts.model ?? "", display_name: modelDisplayName(facts.model) },
     workspace: { current_dir: facts.cwd, project_dir: facts.cwd },
-    version: "clilite",
+    version: "chathost",
     output_style: { name: "default" },
     cost: {
       total_cost_usd: facts.costUsd,

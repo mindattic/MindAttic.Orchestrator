@@ -1,15 +1,12 @@
 import { setPlatform, type Bridge, type ShellApi } from "@mindattic/electron-react";
 import {
   mountApp,
-  restoreTheme,
-  ShellRoot,
   type AppDefinition,
   type AppFrameProps,
   type MountedApp,
   type Registry,
 } from "@mindattic/electron-shell";
 import contract from "@mindattic/orchestrator-contract";
-import { createRoot } from "react-dom/client";
 import { setWindowTitleShell, type WindowTitleShell } from "./hostInfo";
 import { setOrchestratorNative, type OrchestratorNative } from "./native";
 
@@ -98,25 +95,4 @@ export async function mountOrchestrator(
   });
   routeDeepLinks(app.registry);
   return mounted;
-}
-
-/**
- * A CliLite chat's own window (M.ORCH-T5351): the shell around the chat page alone, with no frame, sidebar or menus. Main
- * gave the window its title, which names the chat, so the page leaves it be.
- */
-export async function mountSoloChat(
-  chatId: string,
-  { shell, native, bridge, root = "#root" }: Omit<OrchestratorMount, "title" | "role">,
-): Promise<void> {
-  setPlatform(shell);
-  setOrchestratorNative(native);
-  const [{ app }, { SoloChat }] = await Promise.all([import("./app/app"), import("./chat/SoloChat")]);
-  const element = typeof root === "string" ? document.querySelector(root) : root;
-  if (!element) return;
-  restoreTheme();
-  createRoot(element).render(
-    <ShellRoot app={app} bridge={bridge ?? false} contract={contract} deepLinks={false}>
-      <SoloChat chatId={chatId} />
-    </ShellRoot>,
-  );
 }

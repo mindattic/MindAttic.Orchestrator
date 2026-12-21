@@ -140,8 +140,6 @@ export type SidebarRow =
       readonly elbow: Elbow;
     }
   | { readonly kind: "add"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly elbow: Elbow }
-  // M.ORCH-T5344, M.ORCH-T5490: a login's Open CliLite, a lean chat on ChatHost (Claude Code on the login's plan, or the API key's Messages loop).
-  | { readonly kind: "addLite"; readonly machine: SidebarMachine; readonly login: SidebarLogin; readonly elbow: Elbow }
   | { readonly kind: "agents"; readonly login: SidebarLogin; readonly count: number; readonly elbow: Elbow }
   // M.ORCH-T5396: the login's cutoff chart, drawn by the first row over the empty rows after it that keep its room.
   | { readonly kind: "chart"; readonly login: SidebarLogin; readonly first: boolean }
@@ -179,7 +177,6 @@ export const sidebarKeys = {
   chat: (machine: SidebarMachine, chat: ChatRow) => `h|${machine.nodeId}|${chat.chatId}`,
   generalPrompt: (machine: SidebarMachine, login: SidebarLogin) => `p|${machine.nodeId}|${login.email}`,
   add: (machine: SidebarMachine, login: SidebarLogin) => `a|${machine.nodeId}|${login.email}`,
-  addLite: (machine: SidebarMachine, login: SidebarLogin) => `al|${machine.nodeId}|${login.email}`,
   agents: (machine: SidebarMachine, login: SidebarLogin) => `g|${machine.nodeId}|${login.email}`,
   chart: (machine: SidebarMachine, login: SidebarLogin, row: number) => `ch|${machine.nodeId}|${login.email}|${String(row)}`,
   agent: (machine: SidebarMachine, agent: AgentEntry) => `x|${machine.nodeId}|${agent.id}`,
@@ -307,18 +304,6 @@ function loginNode(
             label: "General Prompt",
             disabled: true,
             row: (elbow: Elbow): SidebarRow => ({ kind: "generalPrompt", machine, login, elbow }),
-          },
-        ]
-      : []),
-    // Open CliLite on every login of this machine (M.ORCH-T5490): a member's runs Claude Code on that login's plan, made lean;
-    // the API key's runs the in-process Messages loop on the Vault key (M.ORCH-T5344).
-    ...(machine.isThis
-      ? [
-          {
-            key: sidebarKeys.addLite(machine, login),
-            label: "Open CliLite",
-            disabled: !login.canAdd,
-            row: (elbow: Elbow): SidebarRow => ({ kind: "addLite", machine, login, elbow }),
           },
         ]
       : []),

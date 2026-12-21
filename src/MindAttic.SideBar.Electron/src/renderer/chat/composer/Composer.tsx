@@ -40,11 +40,8 @@ import {
 } from "./caret";
 import { CompletionPopup, type CompletionRow } from "./CompletionPopup";
 import { FooterBar } from "./FooterBar";
-import { CliStatusLine, CliWorkingLine, runCliCommand } from "../CliChrome";
-import { useCliVerbose } from "../cliContext";
-import { parseCliCommand, withBashContext, type ShellRun, historyMatch } from "../cliMode";
 import { nextMode } from "./footer";
-import { canSend, composerDisabledReason, composerKeyAction, getDraft, lastMessage, setDraft } from "./keys";
+import { canSend, composerDisabledReason, composerKeyAction, getDraft, historyMatch, lastMessage, setDraft } from "./keys";
 import { changeMode } from "./ModePicker";
 import { QueueChips } from "./QueueChips";
 import { isReadOnly, noteForbidden, subscribeReadOnly } from "../peerChat";
@@ -54,11 +51,6 @@ export interface ComposerProps {
   readonly transcript: Transcript;
   /** Called with each message ChatHost took, so its card shows the text. */
   readonly onSent: (message: SentMessage) => void;
-  /** Claude-CLI mode (M.ORCH-T5510): a `>` prompt with no buttons, the working line over it, /model and /plan run here,
-   * and Claude Code's status line under it in place of the pickers. */
-  readonly cli?: boolean;
-  /** The chat's folder, for the status line. */
-  readonly cwd?: string;
 }
 
 /**
@@ -69,7 +61,7 @@ export interface ComposerProps {
  * chat's folder and / at the start lists the session's commands, in a popup over the box (M.ORCH-T3675). Images pasted,
  * dropped or picked, and files dropped or picked, wait as chips above the box and go with the next message (M.ORCH-T3674).
  */
-export function Composer({ chatId, transcript, onSent, cli = false, cwd }: ComposerProps) {
+export function Composer({ chatId, transcript, onSent }: ComposerProps) {
   const client = chatClient(chatId);
   const status = useSyncExternalStore(client.connection.status.subscribe, client.connection.status.getSnapshot);
   const peerReadOnly = useSyncExternalStore(subscribeReadOnly, () => isReadOnly(chatId));
@@ -78,13 +70,10 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     : composerDisabledReason(status.state);
   const [draft, setDraftState] = useState(() => getDraft(chatId));
   const [error, setError] = useState<string | null>(null);
-  /** The last /model or /plan's answer, shown as Claude Code's "⎿" line until the next message. */
-  const [commandNote, setCommandNote] = useState<string | null>(null);
   /** Ctrl+R's search (M.ORCH-T5518): the text searched for and how many matches back; null when not searching. */
   const [search, setSearch] = useState<{ readonly query: string; readonly skip: number } | null>(null);
   /** Double-Esc's picker (M.ORCH-T5519): the highlighted earlier prompt, counted from the newest; null when closed. */
   const [rewindAt, setRewindAt] = useState<number | null>(null);
-  const verboseMode = useCliVerbose();
   /** When the last Esc that did nothing else was pressed, for double-Esc; 0 for none. */
   const lastEscape = useRef(0);
   /** The prompts double-Esc can go back to, newest first. */
@@ -99,14 +88,11 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
       .rewind(chatId, target.messageId, target.text)
       .then(() => {
         change(target.text);
-        setCommandNote(null);
       })
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
       });
   };
-  /** Bash-mode runs (`!command`, M.ORCH-T5515) shown under the transcript and sent with the next message. */
-  const [shellRuns, setShellRuns] = useState<readonly ShellRun[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const running = transcript.streaming;
@@ -271,43 +257,13 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
 
   const send = () => {
     if (!canSend(draft, disabledReason, attachments.length)) return;
-    const command = cli && attachments.length === 0 ? parseCliCommand(draft) : undefined;
-    if (command?.kind === "shell") {
-      change("");
-      setError(null);
-      setCommandNote(null);
-      client
-        .shell(chatId, command.command)
-        .then((result) => {
-          const stderr = result.timedOut ? `${result.stderr}\nCommand timed out` : result.stderr;
-          setShellRuns((runs) => [...runs, { command: command.command, stdout: result.stdout, stderr }]);
-        })
-        .catch((e: unknown) => {
-          setError(e instanceof Error ? e.message : String(e));
-        });
-      return;
-    }
-    if (command) {
-      change("");
-      setError(null);
-      runCliCommand(chatId, command, transcript.model, transcript.permissionMode)
-        .then(setCommandNote)
-        .catch((e: unknown) => {
-          setError(e instanceof Error ? e.message : String(e));
-        });
-      return;
-    }
-    setCommandNote(null);
     const typed = draft;
-    // Bash-mode runs go to Claude with this message, in the tags Claude Code records them in (M.ORCH-T5515).
-    const text = cli ? withBashContext(shellRuns, typed) : typed;
-    if (cli) setShellRuns([]);
     const sending = attachments;
     change("");
     keepAttachments([]);
     setError(null);
     client
-      .send({ chatId, text, attachments: attachmentsPayload(sending) })
+      .send({ chatId, text: typed, attachments: attachmentsPayload(sending) })
       .then(({ messageId }) => {
         onSent({ messageId, text: typed });
       })
@@ -376,10 +332,7 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
     else if (action === "popupClose") setDismissed(popupKey);
     else if (action === "send") send();
     else if (action === "interrupt") interrupt();
-    else if (action === "toggleVerbose") {
-      setCommandNote(verboseMode.verbose ? null : "Showing detailed transcript · Ctrl+O to toggle");
-      verboseMode.toggle();
-    } else if (action === "rewind") {
+    else if (action === "rewind") {
       if (rewindable.length > 0 && !running) setRewindAt(0);
     } else if (action === "searchHistory") {
       const query = search?.query ?? draft;
@@ -394,7 +347,6 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
       }
     } else if (action === "clearDraft") {
       change("");
-      setCommandNote(null);
     } else if (action === "pasteImage") {
       clipboardImageFiles()
         .then((images) => {
@@ -422,18 +374,9 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
           keepAttachments(removeAttachment(getAttachments(chatId), id));
         }}
       />
-      {cli &&
-        shellRuns.map((run, i) => (
-          <div key={i} className="orch-cli__shell">
-            <div className="orch-cli__shell-command">! {run.command}</div>
-            <pre className="orch-cli__shell-output">⎿  {(run.stdout + (run.stderr ? `\n${run.stderr}` : "")).replace(/\s+$/, "") || "(No content)"}</pre>
-          </div>
-        ))}
-      {cli && running && <CliWorkingLine />}
-      {cli && commandNote && <div className="orch-cli__note">⎿  {commandNote}</div>}
       {rewindAt !== null && (
-        <div className="orch-cli__rewind" data-testid="chat-rewind" role="listbox" aria-label="Rewind">
-          <div className="orch-cli__note">Rewind: go back to before which message? (↑↓ to pick, Enter to go back, Esc to cancel)</div>
+        <div className="orch-composer__rewind" data-testid="chat-rewind" role="listbox" aria-label="Rewind">
+          <div className="orch-composer__note">Rewind: go back to before which message? (↑↓ to pick, Enter to go back, Esc to cancel)</div>
           {rewindable
             .slice(0, 12)
             .map((entry, i) => (
@@ -441,7 +384,7 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
                 key={entry.messageId}
                 role="option"
                 aria-selected={i === rewindAt}
-                className={i === rewindAt ? "orch-cli__rewind-row orch-cli__rewind-row--on" : "orch-cli__rewind-row"}
+                className={i === rewindAt ? "orch-composer__rewind-row orch-composer__rewind-row--on" : "orch-composer__rewind-row"}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   rewindTo(i);
@@ -455,17 +398,12 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
         </div>
       )}
       {search && (
-        <div className="orch-cli__note" data-testid="chat-history-search">
+        <div className="orch-composer__note" data-testid="chat-history-search">
           search prompts: {search.query || "…"}
           {search.skip < 0 ? " (no match)" : ""}
         </div>
       )}
       <div className="orch-composer__box">
-        {cli && (
-          <span className={draft.trimStart().startsWith("!") ? "orch-cli__prompt orch-cli__prompt--bash" : "orch-cli__prompt"} aria-hidden>
-            {draft.trimStart().startsWith("!") ? "!" : ">"}
-          </span>
-        )}
         {/* No Attach button (owner, 2026-12-12, M.ORCH-T4902): images and files go in by pasting into the box or dropping on it. */}
         {popup && (
           <CompletionPopup
@@ -491,10 +429,10 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
           rows={1}
           maxRows={1000}
           disabled={disabledReason !== null}
-          placeholder={disabledReason ?? (cli ? "" : running ? "Queue a message for when Claude finishes" : "Message Claude")}
+          placeholder={disabledReason ?? (running ? "Queue a message for when Claude finishes" : "Message Claude")}
           aria-label="Message"
         />
-        {cli ? null : running ? (
+        {running ? (
           <Button size="sm" title="Interrupt the running turn (Esc)" onClick={interrupt}>
             Stop
           </Button>
@@ -511,17 +449,7 @@ export function Composer({ chatId, transcript, onSent, cli = false, cwd }: Compo
         )}
       </div>
       {(error ?? disabledReason) && <div className="orch-composer__status orch-chat__meta">{error ?? disabledReason}</div>}
-      {cli ? (
-        <CliStatusLine
-          chatId={chatId}
-          model={transcript.model}
-          cwd={cwd}
-          mode={transcript.permissionMode}
-          refreshKey={`${String(transcript.items.length)}|${String(transcript.streaming)}`}
-        />
-      ) : (
-        <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
-      )}
+      <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
     </div>
   );
 }

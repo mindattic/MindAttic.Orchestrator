@@ -19,8 +19,6 @@ import {
   type ChatIdParams,
   type ChatInfo,
   type ChatModel,
-  type ChatShellResult,
-  type ChatStatusLine,
   type ChatModeSet,
   type ChatOk,
   type ChatPermissionRespondParams,
@@ -170,16 +168,6 @@ export class ChatClient {
 
   close(chatId: string): Promise<ChatOk> {
     return this.#call(chatMethods.close, { chatId });
-  }
-
-  /** The chat's status line: its login's statusLine command's output (M.ORCH-T5514). */
-  statusLine(chatId: string): Promise<ChatStatusLine> {
-    return this.#call(chatMethods.statusLine, { chatId });
-  }
-
-  /** Runs a `!` line's command in the chat's folder, with no model turn (M.ORCH-T5515). */
-  shell(chatId: string, command: string): Promise<ChatShellResult> {
-    return this.#call(chatMethods.shell, { chatId, command });
   }
 
   /** Double-Esc's rewind (M.ORCH-T5519): the chat goes back to just before the prompt `userMessageId`, whose text was `text`. */

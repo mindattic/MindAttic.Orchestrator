@@ -2,7 +2,6 @@ import type { ResultOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
 import type { AppBuild } from "../../shared/appBuild";
 import type { GridSize, PickerInput, PickerOpen, PickerSession } from "../../shared/arrangePicker";
-import type { ChatWindowHandle } from "../../shared/chatWindow";
 import type { SlideSettings } from "../../shared/slide";
 import type { TerminalScheme } from "../../shared/terminalScheme";
 
@@ -54,8 +53,6 @@ export interface OrchestratorNative {
   /** The kept-warm picker page says it is listening and hears each session Main opens or closes in it (M.ORCH-T5378). */
   readonly arrangePickerReady?: () => Promise<void>;
   readonly onArrangePickerSession?: (listener: (session: PickerSession) => void) => () => void;
-  /** M.ORCH-T5351: opens each chat in its own window, or brings forward the one it has; resolves each window's handle. */
-  readonly openChatWindow?: (chatIds: readonly string[]) => Promise<readonly ChatWindowHandle[]>;
   /**
    * The local paths of dropped files where the shell gives them only through a round trip (M.ORCH-T4607: WebView2 hands a
    * dropped File's path to its host alone); undefined for a file without one. Electron answers through ShellApi.pathForFile.

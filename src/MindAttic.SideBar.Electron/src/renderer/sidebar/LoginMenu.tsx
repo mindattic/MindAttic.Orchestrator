@@ -1,11 +1,10 @@
 import { IconButton, Menu, prompt, toast, type MenuItem } from "@mindattic/electron-react";
 import { useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
-import { isApiKey, isLite, type ChatRow } from "../dialogs/newCli";
+import { isApiKey } from "../dialogs/newCli";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { openDiscoverProjects, openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { UserSettingsModal } from "../people/UserSettingsModal";
 import { host } from "../host";
-import { orchestratorNative } from "../native";
 import { colourChoices, loginMenuEntries, signInOnPeerParams, type LoginCardEntry, type LoginMenuPeer } from "./loginCards";
 import type { SidebarMachine } from "./sidebarNodes";
 import { showOnly, useCliPrefs, withPins } from "./cliPrefs";
@@ -104,10 +103,8 @@ export interface LoginSignIns {
 /** Tile CLIs' send (M.ORCH-T5115): cmd.cli.tile, which lays the CLIs' own windows out in a grid beside SideBar, pinned ones left where they are. */
 export function useTileClis(): (tabIds: readonly string[]) => void {
   const tile = host.useHostCall("cmd.cli.tile");
-  const chats = host.useHostState("chats")?.chats;
   return (tabIds) => {
-    if (tabIds.length > 0)
-      void openChatWindowsOf(tabIds, chats).then(() => tile.call(withPins({ tabIds: [...tabIds] })));
+    if (tabIds.length > 0) void tile.call(withPins({ tabIds: [...tabIds] }));
   };
 }
 
@@ -118,39 +115,13 @@ const thisMachinesClis = (machines: readonly SidebarMachine[] | undefined, email
     .filter((l) => email === undefined || l.email.toLowerCase() === email.toLowerCase())
     .flatMap((l) => l.clis);
 
-/** This machine's terminal CLIs, in the sidebar's order: every login's, or `email`'s alone. */
+/** This machine's terminal CLIs, in the sidebar's order: every login's, or `email`'s alone. A chat has no window to tile. */
 export const terminalTabsOf = (machines: readonly SidebarMachine[] | undefined, email?: string): string[] =>
   thisMachinesClis(machines, email)
     .filter((c) => c.kind !== "chat")
     .map((c) => c.tabId);
 
-/** The CliLite chats among `chats` (M.ORCH-T5352): the only chats with a window of their own to tile. */
-const liteChatIdsOf = (chats: readonly ChatRow[] | undefined): ReadonlySet<string> =>
-  new Set((chats ?? []).filter((c) => isLite(c.provider)).map((c) => c.chatId));
-
-/** What Arrange and Tile lay out, in the sidebar's order: this machine's terminal CLIs and CliLite chats (M.ORCH-T5352), every
- * login's or `email`'s alone. Any other chat has no window to tile. */
-export const tileTabsOf = (
-  machines: readonly SidebarMachine[] | undefined,
-  chats: readonly ChatRow[] | undefined,
-  email?: string,
-): string[] => {
-  const lite = liteChatIdsOf(chats);
-  return thisMachinesClis(machines, email)
-    .filter((c) => c.kind !== "chat" || lite.has(c.tabId))
-    .map((c) => c.tabId);
-};
-
-/** Opens (or reuses) the own window of every CliLite chat among `tabIds` (M.ORCH-T5352), so cmd.cli.tile finds each by its
- * title; nothing where the shell can't open one. */
-export async function openChatWindowsOf(tabIds: readonly string[], chats: readonly ChatRow[] | undefined): Promise<void> {
-  const lite = liteChatIdsOf(chats);
-  const chatIds = tabIds.filter((id) => lite.has(id));
-  const open = orchestratorNative()?.openChatWindow;
-  if (chatIds.length > 0 && open) await open(chatIds);
-}
-
-/** A login menu's Tile its CLIs: its terminal CLIs and CliLite chats on this machine, and the send. */
+/** A login menu's Tile its CLIs: its terminal CLIs on this machine, and the send. */
 export interface LoginTile {
   readonly tabIds: readonly string[];
   readonly run: (tabIds: readonly string[]) => void;
@@ -187,11 +158,10 @@ export function useMessageClis(): (tabIds: readonly string[]) => void {
 /** `email`'s Tile its CLIs, from the sidebar slice. */
 export function useLoginTile(email: string): LoginTile {
   const machines = host.useHostState("sidebar")?.machines;
-  const chats = host.useHostState("chats")?.chats;
   const on = useCliPrefs().onlyLogin === email.toLowerCase();
   const message = useMessageClis();
   return {
-    tabIds: tileTabsOf(machines, chats, email),
+    tabIds: terminalTabsOf(machines, email),
     run: useTileClis(),
     message: () => {
       message(terminalTabsOf(machines, email));

@@ -168,7 +168,6 @@ public static partial class CliWindows
     /// <summary>Whether tab <paramref name="tabId"/>'s window is open and not minimised.</summary>
     private static bool OnScreen(string tabId)
     {
-        if (ChatWindow(tabId) is var chat && chat != IntPtr.Zero) return !IsIconic(chat);
         var (shown, window) = CliVisibility.WindowOf(tabId);
         return shown && OpenWindowOf(tabId, window) is var hwnd && hwnd != IntPtr.Zero && !IsIconic(hwnd);
     }

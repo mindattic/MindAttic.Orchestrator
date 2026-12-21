@@ -158,7 +158,7 @@
 
 .PARAMETER NodeBundle
     Build the headless node bundle for this runtime (linux-x64) into artifacts\node-bundle with scripts\build-node-bundle.ps1
-    (M.ORCH-T5481), then exit: the daemon, CLI, CliHost and gateway self-contained, Node with ChatHost and CliLite, a manifest.
+    (M.ORCH-T5481), then exit: the daemon, CLI, CliHost and gateway self-contained, Node with ChatHost, a manifest.
     Installs and deploys nothing.
 
 .EXAMPLE

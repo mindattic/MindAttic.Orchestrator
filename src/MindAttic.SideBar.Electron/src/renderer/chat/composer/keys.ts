@@ -52,8 +52,6 @@ export type ComposerKeyAction =
   | "clearDraft"
   /** Esc twice on an empty box: pick an earlier prompt to go back to (M.ORCH-T5519). */
   | "rewind"
-  /** Ctrl+O: show or fold every tool's whole output (M.ORCH-T5521). */
-  | "toggleVerbose"
   /** Ctrl+R: search earlier prompts (M.ORCH-T5518). */
   | "searchHistory"
   | "popupUp"
@@ -78,9 +76,6 @@ export function composerKeyAction(key: ComposerKey, state: ComposerKeyState): Co
       return state.draft === "" && state.escapeAgoMs !== undefined && state.escapeAgoMs <= doubleEscapeMs ? "rewind" : "default";
     case "ArrowUp":
       return state.draft === "" && state.lastMessage ? "recall" : "default";
-    case "o":
-    case "O":
-      return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey ? "toggleVerbose" : "default";
     case "r":
     case "R":
       return key.ctrlKey && !key.altKey && !key.shiftKey && !key.metaKey && state.disabledReason === null
@@ -175,4 +170,23 @@ export function getDraft(chatId: string): string {
 export function setDraft(chatId: string, text: string): void {
   if (text === "") drafts.delete(chatId);
   else drafts.set(chatId, text);
+}
+
+/**
+ * Ctrl+R's search through earlier prompts (M.ORCH-T5518), as Claude Code's: the `skip`-th newest prompt in `history`
+ * (oldest first) containing `query`, case-insensitive, the same prompt never twice; undefined when there is no such one.
+ */
+export function historyMatch(history: readonly string[], query: string, skip = 0): string | undefined {
+  const needle = query.toLowerCase();
+  const seen = new Set<string>();
+  let left = skip;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const prompt = history[i] ?? "";
+    if (!prompt.trim() || seen.has(prompt)) continue;
+    seen.add(prompt);
+    if (!prompt.toLowerCase().includes(needle)) continue;
+    if (left === 0) return prompt;
+    left--;
+  }
+  return undefined;
 }

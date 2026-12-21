@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { BridgeError } from "@mindattic/electron-bridge";
-import { liteProvider } from "../engines/lite.js";
 import type { Logger } from "../log.js";
 import type { ChatCommand, ChatEvent, ChatHistory, ChatModel, ChatSubscribed, ChatTranscriptEvent } from "../protocol/chat-events.js";
 import type {
@@ -33,8 +32,7 @@ import { defaultImageMaxBytes, userContent } from "./Attachments.js";
 import { ChatSession, type LaunchEnvFn, type QueryFn } from "./ChatSession.js";
 import { FileSearch, type FileMatch } from "./FileSearch.js";
 import { configDirOf, findSessionFile, importHistory } from "./ImportHistory.js";
-import { cliLiteParkMs, LiteGate } from "./LiteGate.js";
-import { projectSessionStartCommands, runSessionStartHooks, writeOpenChats } from "./RepoHooks.js";
+import { writeOpenChats } from "./RepoHooks.js";
 import { runShell, type ChatShellResult } from "./ShellMode.js";
 import { rewindPoint } from "./Rewind.js";
 import { contextTokensOf, runStatusLine, statusInput, statusLineSettingFor, type ChatStatusLine } from "./StatusLine.js";
@@ -107,8 +105,6 @@ export class SessionManager {
   /** The chats made without a title, which take one from their first message. */
   readonly #untitled = new Set<string>();
   readonly #files: FileSearch;
-  /** How many CliLite turns may run at once, from free RAM (M.ORCH-T5494). */
-  readonly #liteGate = new LiteGate();
   #eventsTotal = 0;
   #messagesTotal = 0;
 
@@ -149,8 +145,6 @@ export class SessionManager {
     this.#activeAt.set(chatId, Date.now());
     log.info("Chat created", { chatId, provider: entry.provider ?? "Claude", login: params.login, cwd, billing: launch.billing, resumes: params.resume !== undefined, history: history.length });
     this.#publishOpenChats();
-    // M.ORCH-T5513: a CliLite's repo services start as it opens, not at its first message (Prose's and IdiotProof's Hubs).
-    if (entry.provider === liteProvider) void this.#runRepoHooks(chatId, cwd, launch.env);
     return { chatId };
   }
 
@@ -221,9 +215,6 @@ export class SessionManager {
         model: entry.model ?? undefined,
         permissionMode: keptPermissionMode(entry.permissionMode),
         provider: entry.provider,
-        liteGate: entry.provider === liteProvider ? this.#liteGate : undefined,
-        // M.ORCH-T5503: a CliLite chat ends its claude.exe a few seconds after each turn; its next message resumes it.
-        parkAfterTurnMs: entry.provider === liteProvider ? cliLiteParkMs() : undefined,
         sdkSessionId: entry.sdkSessionId,
         agentId: entry.agentId,
         elevated: entry.elevated === true,
@@ -508,7 +499,7 @@ export class SessionManager {
     this.#publishOpenChats();
   }
 
-  /** Writes the open chats for repo services to read (M.ORCH-T5513): a Hub keeps running while a parked CliLite uses its repo. */
+  /** Writes the open chats for repo services to read (M.ORCH-T5513): a Hub keeps running while a parked chat uses its repo. */
   #publishOpenChats(): void {
     const open = this.#options.index
       .list()
@@ -519,16 +510,6 @@ export class SessionManager {
     } catch (error) {
       this.#options.log.warn("Open chats not written", { error: error instanceof Error ? error.message : String(error) });
     }
-  }
-
-  /** Runs the repo's project SessionStart hooks for a CliLite that just opened (M.ORCH-T5513), logging what each did. */
-  async #runRepoHooks(chatId: string, cwd: string, launchEnv: Readonly<Record<string, string | null>>): Promise<void> {
-    const commands = projectSessionStartCommands(cwd);
-    if (commands.length === 0) return;
-    // The login's launch env over ChatHost's own, a null removing a variable, as the chat's claude.exe gets it.
-    const env = envFrom(launchEnv);
-    const codes = await runSessionStartHooks(commands, cwd, chatId, env);
-    this.#options.log.info("Repo SessionStart hooks ran for a CliLite", { chatId, cwd, hooks: commands.length, exitCodes: codes });
   }
 
   /** Ends every chat's query, as ChatHost stops, and resolves once their transcripts and the index are written. */

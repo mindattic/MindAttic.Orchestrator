@@ -2,7 +2,7 @@ import { confirm, ContextMenu, toast, type MenuItem } from "@mindattic/electron-
 import type { ResultOf } from "@mindattic/electron-bridge/contract";
 import type contract from "@mindattic/orchestrator-contract";
 import { useEffect, useMemo, useState } from "react";
-import { isApiKey, liteProvider, loginChoices, loginProblem, type LoginCard } from "../dialogs/newCli";
+import { isApiKey, loginProblem, type LoginCard } from "../dialogs/newCli";
 import { host } from "../host";
 import { agoLabel } from "./cliActivity";
 import "./quicksaves.css";
@@ -16,19 +16,13 @@ const REFRESH_MS = 30_000;
 export const handoffLabel = (handoff: QuicksaveHandoff): string =>
   handoff.alias ? `${handoff.alias} · ${handoff.code}` : handoff.code;
 
-/** The cmd.cli.new that resumes `handoff` on `login`: a terminal Claude CLI in its repo running /quickload, or on the API key a
- * CliLite chat there (only ever picked by hand), which has no slash commands and is told to read the handoff file instead. */
+/** The cmd.cli.new that resumes `handoff` on `login`: a terminal Claude CLI in its repo running /quickload. */
 export const quickloadParams = (handoff: QuicksaveHandoff, login: string) => ({
   login,
   repo: handoff.repoPath,
   openWindow: true,
-  ...(isApiKey(login)
-    ? {
-        prompt: `Read the handoff file ${handoff.file} and resume the work it describes, exactly where it left off.`,
-        provider: liteProvider,
-        kind: "chat" as const,
-      }
-    : { prompt: `/quickload ${handoff.code}`, kind: "terminal" as const }),
+  prompt: `/quickload ${handoff.code}`,
+  kind: "terminal" as const,
 });
 
 /** Delete: asks once, then retires the handoff (the runner's consume), which the list's next read drops. */
@@ -39,19 +33,19 @@ export const deleteItem = (handoff: QuicksaveHandoff, remove: () => void): MenuI
   onSelect: remove,
 });
 
-/** Open in CLI as: every login, the people first and the API key (as a CliLite) last, one that can't start a CLI greyed. */
+/** Open in CLI as: every person's login (the API key is not offered), one that can't start a CLI greyed. */
 export function openAsItems(handoff: QuicksaveHandoff, logins: readonly LoginCard[], open: (login: string) => void): MenuItem[] {
   return [
     {
       id: "quicksave.openAs",
       type: "submenu" as const,
       label: "Open in CLI as",
-      toolTip: `Start a CLI in ${handoff.repo} on the login picked and resume ${handoff.code} in it (/quickload, or for the API key a prompt to read its handoff file)`,
-      submenu: loginChoices(logins).map((login) => {
+      toolTip: `Start a CLI in ${handoff.repo} on the login picked and run /quickload ${handoff.code} in it`,
+      submenu: logins.filter((login) => !isApiKey(login.email)).map((login) => {
         const why = loginProblem(login);
         return {
           id: `quicksave.openAs.${login.email}`,
-          label: isApiKey(login.email) ? `${login.displayName} (CliLite)` : login.displayName,
+          label: login.displayName,
           enabled: why === undefined,
           toolTip: why ?? login.email,
           onSelect: () => {

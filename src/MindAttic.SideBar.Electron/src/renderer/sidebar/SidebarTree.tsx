@@ -3,7 +3,7 @@ import { useRoute } from "@mindattic/electron-shell";
 import { useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { openRoute } from "../app/routes";
 import { openPeerChat } from "../chat/peerChat";
-import { openCliLiteProjectDialog as openCliLiteDialog, openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
+import { openOpenProjectDialog } from "../dialogs/OpenProjectDialog";
 import { pointedCli, renameCli } from "../app/keymap";
 import { host } from "../host";
 import { tabDropPlan, treeDropPlan } from "../tabs/drops";
@@ -279,7 +279,6 @@ export function SidebarTree() {
     }
     if (row?.kind === "chat") openRoute({ kind: "cli", tabId: row.chat.chatId });
     if (row?.kind === "add" && row.login.canAdd && row.machine.isThis) openOpenProjectDialog(row.login.email);
-    if (row?.kind === "addLite" && row.login.canAdd && row.machine.isThis) openCliLiteDialog(row.login.email);
   };
 
   const onlyName = onlyNameOf(slice, prefs.onlyLogin);

@@ -432,7 +432,7 @@ Built (registered in `main.ts`):
 - `chat.list` answers `ChatInfo[]`: `{ chatId, login, cwd, title, state, sdkSessionId, model, permissionMode, provider }`.
   `state` is `idle` (no turn), `running` (a turn is running or queued) or `waiting` (a tool waits for its permission
   answer). `sdkSessionId`, `model` and `permissionMode` are null until known or given; `provider` is the engine
-  `chat.create` named (Codex, Gemini, Kimi or Lite), null for Claude.
+  `chat.create` named (Codex, Gemini or Kimi), null for Claude.
 - `chat.send { chatId, text, attachments? }` answers `{ messageId }` once the message is on the chat's query or held.
   A message needs text or at least one attachment, else -32602. See Attachments and Queued messages.
 - `chat.dequeue { chatId, messageId }` answers `{}` once a held message is dropped; it never goes to Claude. 1002 when

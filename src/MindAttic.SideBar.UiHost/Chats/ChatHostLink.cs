@@ -38,11 +38,8 @@ public sealed record ChatHostLinkOptions(TimeSpan ReconnectMin, TimeSpan Reconne
 /// event other than a query starting goes to <see cref="ChatsModel.Seen"/>, so a chat's last activity is known from before UiHost
 /// started (M.ORCH-T5215).
 /// </summary>
-/// <para>With <paramref name="host"/> it links to another chat host the same way (M.ORCH-T5529: ClaudeCliLite, whose engine speaks
-/// ChatHost's protocol): its chats go to <see cref="ChatsModel.Listed(string, IReadOnlyList{ChatInfo})"/> under that name, and it never
-/// closes a chat as stale, since that host manages its own sessions.</para>
 public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats, Func<ChatHostLinkOptions> options, ILogger<ChatHostLink> log,
-    Action? ensureChatHost = null, string? host = null)
+    Action? ensureChatHost = null)
     : BackgroundService
 {
     public const int ProtocolVersion = 1;
@@ -140,7 +137,7 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
                 await RunAsync(() =>
                 {
                     helloed = true;
-                    log.LogInformation("Connected to {Host:l}", host ?? "ChatHost");
+                    log.LogInformation("Connected to ChatHost");
                 }, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -149,11 +146,10 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
             }
             catch (Exception ex)
             {
-                if (helloed) log.LogWarning(ex, "Lost {Host:l}", host ?? "ChatHost");
-                else log.LogDebug(ex, "{Host:l} isn't reachable", host ?? "ChatHost");
+                if (helloed) log.LogWarning(ex, "Lost ChatHost");
+                else log.LogDebug(ex, "ChatHost isn't reachable");
             }
-            if (host is null) chats.Lost();
-            else chats.Lost(host);
+            chats.Lost();
             ensureChatHost?.Invoke();
             var paced = options();
             wait = helloed ? paced.ReconnectMin : TimeSpan.FromTicks(Math.Min(Math.Max(wait.Ticks * 2, paced.ReconnectMin.Ticks), paced.ReconnectMax.Ticks));
@@ -221,12 +217,6 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
     private async Task ListAsync(Connection connection, HashSet<string> subscribed, CancellationToken cancel)
     {
         var listed = (await connection.CallAsync("chat.list", new JsonObject(), cancel)).Deserialize<List<ChatInfo>>(Json) ?? [];
-        if (host is not null)
-        {
-            chats.Listed(host, listed);
-            await SubscribeAllAsync(connection, subscribed, listed, cancel).ConfigureAwait(false);
-            return;
-        }
         chats.Listed(listed);
         var closed = false;
         var paced = options();
@@ -244,12 +234,6 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
             }
         }
         if (closed) connection.Relist();
-        await SubscribeAllAsync(connection, subscribed, listed, cancel).ConfigureAwait(false);
-    }
-
-    /// <summary>Subscribes to each chat of <paramref name="listed"/> not yet followed, and forgets the ones no longer listed.</summary>
-    private async Task SubscribeAllAsync(Connection connection, HashSet<string> subscribed, List<ChatInfo> listed, CancellationToken cancel)
-    {
         subscribed.IntersectWith(listed.Select(c => c.ChatId));
         foreach (var chat in listed.Where(c => !subscribed.Contains(c.ChatId)))
         {
@@ -261,7 +245,7 @@ public sealed class ChatHostLink(IChatHostConnector connector, ChatsModel chats,
             }
             catch (ChatHostError ex)
             {
-                log.LogDebug(ex, "{Host:l} refused chat.subscribe for {ChatId}", host ?? "ChatHost", chat.ChatId);
+                log.LogDebug(ex, "ChatHost refused chat.subscribe for {ChatId}", chat.ChatId);
             }
         }
     }

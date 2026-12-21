@@ -5,6 +5,9 @@ ticket: M.ORCH-T5475
 ---
 # SnowCrash and its nodes after the Electron move: the link, rented servers and CliLite
 
+> CliLite was removed on 2026-12-21 (M.ORCH-T5530, owner: "delete all of it including the old CliLite"). Every step below
+> that makes CliLite a rented node's workload is void until this plan names another one.
+
 Feature M.ORCH-T5475. The owner, 2026-12-19: "start working on the connection to Omni again to expand the available
 resources since its all in Electron now and has sidebar ... with the intention of using [a rental host] to rent out high
 RAM/high GPU servers later to offload this work, still having full decentralized control from this computer."

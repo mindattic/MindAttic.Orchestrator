@@ -276,17 +276,6 @@ body {
   font-weight: 600;
 }
 
-/* A CliLite's mark (M.ORCH-T5344): ChatHost's own loop on the API key, not a Claude Code CLI. */
-.orch-lite {
-  margin-left: 5px;
-  padding: 0 4px;
-  border: 1px solid var(--ma-accent);
-  border-radius: 3px;
-  color: var(--ma-accent);
-  font-size: var(--ma-text-sm);
-  font-weight: 600;
-}
-
 /* The ticket a CLI is on (M.ORCH-T5129), a chip on its row. */
 .orch-ticket-chip {
   flex: none;

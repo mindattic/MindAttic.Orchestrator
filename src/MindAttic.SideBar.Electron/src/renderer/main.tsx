@@ -4,8 +4,7 @@ import "./theme/orchestrator.css";
 import "./theme/settingsCog.css";
 import { createBridge, platform } from "@mindattic/electron-react";
 import { pickerParamsOf } from "../shared/arrangePicker";
-import { soloChatOf } from "../shared/chatWindow";
-import { mountOrchestrator, mountSoloChat } from "./mount";
+import { mountOrchestrator } from "./mount";
 import { electronNative } from "./native";
 import { startTitleTips } from "./tooltips/titleTips";
 
@@ -17,18 +16,9 @@ if (import.meta.env.DEV) void import("./perf/longtasks").then(({ logLongTasks })
 
 // M.ORCH-T5216: Main's Arrange picker window loads this page on the picker's route and shows the picker alone.
 const picker = pickerParamsOf(location.hash) !== undefined;
-// M.ORCH-T5351: a CliLite chat's own window loads it on the solo-chat route and shows that chat alone.
-const soloChat = soloChatOf(location.hash);
 if (picker) {
   void import("./sidebar/ArrangePicker").then(({ mountArrangePicker }) => {
     mountArrangePicker();
-  });
-} else if (soloChat) {
-  const native = electronNative();
-  void mountSoloChat(soloChat, {
-    shell: platform(),
-    ...(native && { native }),
-    bridge: createBridge({ role: "electron" }),
   });
 } else {
   // Electron's entry: the kit's ShellApi over the preload, the preload's native calls and the Bridge through Main.

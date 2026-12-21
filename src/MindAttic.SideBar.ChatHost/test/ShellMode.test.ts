@@ -1,4 +1,4 @@
-// Bash mode in a CliLite (M.ORCH-T5515): the shell a `!` command runs in, its timeout setting, and running it.
+// Bash mode in a chat (M.ORCH-T5515): the shell a `!` command runs in, its timeout setting, and running it.
 // Run only when the owner asks: npm test.
 import { describe, expect, it } from "vitest";
 import { runShell, shellFor, shellTimeoutEnvVar, shellTimeoutMs } from "../src/sessions/ShellMode.js";
