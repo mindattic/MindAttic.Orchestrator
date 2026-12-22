@@ -168,17 +168,15 @@ public sealed class SessionLiveness(
         var states = new Dictionary<string, List<State>>(StringComparer.OrdinalIgnoreCase);
         foreach (var dir in dirs)
         {
-            IEnumerable<string> files;
-            try { files = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.state.json") : []; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-            foreach (var file in files)
+            // One listing, and a file unchanged since it was last read isn't opened again (M.ORCH-T5531).
+            foreach (var info in ContextCycler.ListStates(dir))
             {
-                var id = Path.GetFileName(file)[..^".state.json".Length];
+                var id = info.Name[..^".state.json".Length];
                 // Caught mid-write it's still a recorded session; with no pid read it can't be judged by pid, so it's unknown.
                 var state = new State(null, null);
                 try
                 {
-                    using var doc = JsonDocument.Parse(ReadShared(file));
+                    using var doc = JsonDocument.Parse(ContextCycler.ReadListed(info));
                     var r = doc.RootElement;
                     state = new State(
                         r.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var pid) ? pid : null,

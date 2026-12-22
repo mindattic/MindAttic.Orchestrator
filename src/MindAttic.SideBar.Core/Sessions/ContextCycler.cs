@@ -203,6 +203,17 @@ public sealed class ContextCycler(string? directory = null)
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime WrittenUtc, long Length, string Text)> TextCache =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Every <c>*.state.json</c> in <paramref name="dir"/> with its time and size from one listing (empty when it can't be
+    /// listed); read each with <see cref="ReadListed(FileInfo)"/>, so an unchanged one isn't opened again (M.ORCH-T5531).</summary>
+    internal static IReadOnlyList<FileInfo> ListStates(string dir)
+    {
+        try { return System.IO.Directory.Exists(dir) ? [.. new DirectoryInfo(dir).EnumerateFiles("*" + SessionStates.Suffix)] : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>A listed file's text, read again only when its time or size moved since the last read.</summary>
+    internal static string ReadListed(FileInfo info) => ReadListed(info.FullName, info);
+
     /// <summary>A listed file's text: the copy last read while its time and size are what the listing shows, else read again.</summary>
     private static string ReadListed(string path, FileInfo info)
     {
@@ -420,17 +431,17 @@ public sealed class ContextCycler(string? directory = null)
     {
         if (!System.IO.Directory.Exists(Directory)) return new Dictionary<string, bool>();
         var newest = new Dictionary<int, (string Session, DateTime At, bool Busy)>();
-        foreach (var file in DirectoryFiles("*.state.json"))
+        foreach (var info in ListStates(Directory))
         {
             try
             {
-                var written = File.GetLastWriteTimeUtc(file);
+                var written = info.LastWriteTimeUtc;
                 if (nowUtc - written > TimeSpan.FromDays(1)) continue;
-                using var doc = JsonDocument.Parse(ReadShared(file));
+                using var doc = JsonDocument.Parse(ReadListed(info));
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("pid", out var p) || p.ValueKind != JsonValueKind.Number || !p.TryGetInt32(out var pid)) continue;
                 var busy = root.TryGetProperty("state", out var st) && IsBusyTurn(st.GetString(), DecidingOf(root), nowUtc);
-                var session = Path.GetFileName(file)[..^".state.json".Length];
+                var session = info.Name[..^".state.json".Length];
                 if (!newest.TryGetValue(pid, out var seen) || written > seen.At) newest[pid] = (session, written, busy);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
@@ -465,16 +476,16 @@ public sealed class ContextCycler(string? directory = null)
         var found = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (!System.IO.Directory.Exists(Directory)) return found;
         var newest = new Dictionary<int, (string Session, DateTime At, bool Asking, string? Text)>();
-        foreach (var file in DirectoryFiles("*.state.json"))
+        foreach (var info in ListStates(Directory))
         {
             try
             {
-                var written = File.GetLastWriteTimeUtc(file);
+                var written = info.LastWriteTimeUtc;
                 if (nowUtc - written > TimeSpan.FromDays(1)) continue;
-                using var doc = JsonDocument.Parse(ReadShared(file));
+                using var doc = JsonDocument.Parse(ReadListed(info));
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("pid", out var p) || p.ValueKind != JsonValueKind.Number || !p.TryGetInt32(out var pid)) continue;
-                var session = Path.GetFileName(file)[..^".state.json".Length];
+                var session = info.Name[..^".state.json".Length];
                 if (!newest.TryGetValue(pid, out var seen) || written > seen.At) newest[pid] = (session, written, IsAsking(root), AskingTextOf(root));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
@@ -608,16 +619,16 @@ public sealed class ContextCycler(string? directory = null)
     {
         if (!System.IO.Directory.Exists(Directory)) return auths;
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var file in DirectoryFiles("*.state.json"))
+        foreach (var info in ListStates(Directory))
         {
-            var session = Path.GetFileName(file)[..^".state.json".Length];
+            var session = info.Name[..^".state.json".Length];
             seen.Add(session);
             try
             {
-                var stamp = File.GetLastWriteTimeUtc(file);
+                var stamp = info.LastWriteTimeUtc;
                 if (!auths.TryGetValue(session, out var known) || known.Stamp != stamp)
                 {
-                    using var doc = JsonDocument.Parse(ReadShared(file));
+                    using var doc = JsonDocument.Parse(ReadListed(info));
                     var root = doc.RootElement;
                     known = (stamp, root.TryGetProperty("auth", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null,
                         root.TryGetProperty("config_dir", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null);

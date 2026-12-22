@@ -377,15 +377,16 @@ public sealed class BillingSwitch
     {
         if (!Directory.Exists(SessionContextDir)) return [];
         var newest = new Dictionary<int, (DateTime At, CliBilling Cli)>();
-        foreach (var file in Directory.EnumerateFiles(SessionContextDir, "*.state.json"))
+        // One listing and unchanged files not opened again: this ran every refresh over 500+ state files (M.ORCH-T5531).
+        foreach (var info in Sessions.ContextCycler.ListStates(SessionContextDir))
         {
             try
             {
-                var written = File.GetLastWriteTimeUtc(file);
+                var written = info.LastWriteTimeUtc;
                 if (nowUtc - written > TimeSpan.FromDays(1)) continue;
-                if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject o) continue;
+                if (JsonNode.Parse(Sessions.ContextCycler.ReadListed(info)) is not JsonObject o) continue;
                 if (o["pid"] is not JsonValue p || !p.TryGetValue<int>(out var pid)) continue;
-                var session = Path.GetFileName(file)[..^".state.json".Length];
+                var session = info.Name[..^".state.json".Length];
                 string? Text(string n) => o[n] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
                 var cli = new CliBilling(pid, session, Text("cwd"), Text("auth"), null) { Line = Text("billing"),
                     Account = Accounts.Of(Text("config_dir"))?.Email };
