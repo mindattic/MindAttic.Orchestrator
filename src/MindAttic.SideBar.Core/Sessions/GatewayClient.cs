@@ -377,7 +377,19 @@ public sealed class GatewayClient : IDisposable
 
     /// <summary>The gateway's sessions this member may see. Never throws: an unreachable or refusing gateway comes back
     /// <see cref="GatewayListing.Online"/> false with why.</summary>
-    public async Task<GatewayListing> ListAsync(CancellationToken ct)
+    public Task<GatewayListing> ListAsync(CancellationToken ct) => ListAtAsync("/sessions", null, ct);
+
+    /// <summary>Mesh machine <paramref name="machine"/>'s sessions over its mesh link (M.ORCH-T5479): its <c>/sessions</c> through this
+    /// gateway's <c>/mesh/peers/{machine}/gw</c>, so the client is <see cref="LocalRemote"/>'s. Never throws, as <see cref="ListAsync"/>.</summary>
+    public Task<GatewayListing> ListPeerAsync(string machine, CancellationToken ct) =>
+        ListAtAsync("/mesh/peers/" + Uri.EscapeDataString(machine) + "/gw/sessions", status => status switch
+        {
+            HttpStatusCode.NotFound => $"this machine's gateway runs no mesh links, or its roster doesn't name {machine}",
+            HttpStatusCode.BadGateway => "there is no link to it now",
+            _ => null,
+        }, ct);
+
+    private async Task<GatewayListing> ListAtAsync(string route, Func<HttpStatusCode, string?>? says, CancellationToken ct)
     {
         if (BaseUrl is null) return GatewayListing.Offline("its URL isn't an https address");
         await MintIfDueAsync(ct).ConfigureAwait(false);
@@ -386,13 +398,13 @@ public sealed class GatewayClient : IDisposable
         if (TokenExpiresUtc is { } expires && expires <= DateTime.UtcNow) return GatewayListing.Offline("its token has expired");
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/sessions");
+            using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + route);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
             bounded.CancelAfter(ListTimeout);
             using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Unauthorized) return GatewayListing.Offline("it refused the token (expired or revoked)");
-            if (!response.IsSuccessStatusCode) return GatewayListing.Offline($"it answered {(int)response.StatusCode}");
+            if (!response.IsSuccessStatusCode) return GatewayListing.Offline(says?.Invoke(response.StatusCode) ?? $"it answered {(int)response.StatusCode}");
             var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var sessions = JsonSerializer.Deserialize<List<RemoteSessionInfo>>(body, Json) ?? [];
             return new GatewayListing(true, sessions.Where(s => !string.IsNullOrWhiteSpace(s.Id)).ToList(), null);

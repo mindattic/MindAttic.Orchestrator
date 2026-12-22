@@ -1047,7 +1047,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Seconds a peer tab whose stream dropped waits before trying again without a mesh read (M.ORCH-T4248).</summary>
     [Setting("Peer tab reattach (seconds)", Group = "Scheduler", Order = 11,
-        Help = "Seconds a peer tab whose stream dropped waits before it tries to open it again, when no mesh read came sooner; a mesh read always brings a try. 0 tries only after each mesh read.")]
+        Help = "Seconds a peer tab whose stream dropped waits before it tries to open it again, when no mesh read came sooner; a mesh read always brings a try. 0 tries only after each mesh read. A peer CLI's own window (orchestrator attach machine:session) waits this long too, at least a second.")]
     [SettingRange(0, 3600)]
     public int PeerTermReattachSeconds { get; set; } = 5;
 

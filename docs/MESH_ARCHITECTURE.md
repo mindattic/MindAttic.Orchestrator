@@ -895,6 +895,9 @@ a peer, on purpose and by name: `orchestrator mesh start <machine> <repo> --logi
 Opening it here is `cmd.mesh.openPeerTab` (M.ORCH-T4077, the SideBar form of M.ORCH-T3488): a tab with id `gateway/session`
 in `TabsModel.Peers` while that gateway lists the CLI, attached over UiHost's /term and the peer stream
 (`GatewayClient.ConnectPeerAsync`, M.ORCH-T3882). `MeshMirrorPeerTabs` opens every peer CLI so unasked (M.ORCH-T4181).
+`orchestrator attach <machine>:<session>` (M.ORCH-T5479, `PeerAttach`) makes a console window that CLI's terminal over the
+same peer stream, holding a viewer slot of its own here (`machine:session`); its token goes only in the request's header.
+With `--supervised` a lost link leaves the window waiting, and it attaches again once the machine answers.
 
 **3. What `GET /sessions` lists per CLI.** Only sessions the owner shares with the caller (a paired peer sees every one
 not unshared, M.ORCH-T3547), each as `GatewaySession`, never its command line, folder, config dir, pipe or host pid:

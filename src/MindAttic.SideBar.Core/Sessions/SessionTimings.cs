@@ -55,6 +55,10 @@ public static class SessionTimings
     /// <summary><see cref="OrchestratorSettings.GatewayConnectSeconds"/>.</summary>
     public static TimeSpan GatewayConnectTimeout => TimeSpan.FromSeconds(settings.GatewayConnectSeconds);
 
+    /// <summary><see cref="OrchestratorSettings.PeerTermReattachSeconds"/>, at least a second: how long an attach to a peer's CLI
+    /// whose link dropped waits before it asks again (M.ORCH-T5479).</summary>
+    public static TimeSpan PeerTermReattach => TimeSpan.FromSeconds(Math.Max(1, settings.PeerTermReattachSeconds));
+
     /// <summary><see cref="OrchestratorSettings.GatewayMintMinutes"/>.</summary>
     public static int GatewayMintMinutes => settings.GatewayMintMinutes;
 
