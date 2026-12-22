@@ -27,6 +27,14 @@ public sealed class BorrowedLoginAlerts(JsonStore? store)
     private BorrowedLoginBook? book;
     private readonly Dictionary<string, (DateTime WrittenUtc, long Length, string? Email)> read = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The logins the daemon last saw signed in as another account, and which, for the owner inbox; none when the
+    /// record can't be read.</summary>
+    public static IReadOnlyDictionary<string, string> Standing(JsonStore store)
+    {
+        try { return store.Load<BorrowedLoginBook>(StateName).Alerted; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return new Dictionary<string, string>(); }
+    }
+
     /// <summary>The logins of <paramref name="dirs"/> newly signed in as another account; each is recorded as reported.
     /// Throws when the record can't be read or saved, so the caller tries again rather than losing or repeating an alert.</summary>
     public IReadOnlyList<BorrowedLogin> Check(IEnumerable<AccountDir> dirs)

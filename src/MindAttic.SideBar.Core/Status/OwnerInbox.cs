@@ -58,6 +58,10 @@ public sealed record OwnerInboxInputs(Snapshot Snapshot, SchedulePlan Plan, Date
     /// <summary>The logins whose meter can't be read until the person signs in again (<see cref="UsageReport.NeedingSignIn"/>).</summary>
     public IReadOnlyCollection<string> SignInAgain { get; init; } = [];
 
+    /// <summary>Each login whose folder a sign-in left on another account, and that account (M.ORCH-T5535,
+    /// <see cref="BorrowedLoginAlerts"/>): nothing runs on it until it's signed in as itself.</summary>
+    public IReadOnlyDictionary<string, string> WrongAccounts { get; init; } = new Dictionary<string, string>();
+
     /// <summary>On a member's PC, the host's consent requests on their own CLIs (<c>orchestrator machine consents</c>); empty
     /// when the host wasn't asked.</summary>
     public IReadOnlyList<RemoteConsent> Consents { get; init; } = [];
@@ -88,6 +92,9 @@ public static class OwnerInbox
     /// <summary>A login that must sign in again.</summary>
     public const string SignIn = "sign-in";
 
+    /// <summary>A login signed in as another account (M.ORCH-T5535).</summary>
+    public const string WrongAccount = "wrong-account";
+
     /// <summary>A member's consent request on the host.</summary>
     public const string Consent = "consent";
 
@@ -104,7 +111,7 @@ public static class OwnerInbox
     public delegate IEnumerable<OwnerInboxItem> Provider(OwnerInboxInputs inputs);
 
     /// <summary>Every source, most pressing first: a ticket two of them name is listed once, by the first.</summary>
-    public static IReadOnlyList<Provider> Providers { get; } = [Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths];
+    public static IReadOnlyList<Provider> Providers { get; } = [WrongAccounts, Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths];
 
     /// <summary>The items waiting on the owner, in <paramref name="providers"/>' order (<see cref="Providers"/> when null), each
     /// provider's own order kept; a ticket is listed once and so is a key. A provider that throws adds nothing.</summary>
@@ -143,7 +150,7 @@ public static class OwnerInbox
         return new OwnerInboxInputs(snapshot, plan, nowUtc)
         {
             Settings = settings, Orphans = orphans, SignInAgain = UsageReport.NeedingSignIn(store.Db), Consents = consents ?? [],
-            StaleKeys = TermStaleKeys.Read(staleKeysDirectory, nowUtc),
+            StaleKeys = TermStaleKeys.Read(staleKeysDirectory, nowUtc), WrongAccounts = BorrowedLoginAlerts.Standing(store),
         };
     }
 
@@ -231,6 +238,14 @@ public static class OwnerInbox
         }
     }
 
+    /// <summary>Logins a <c>/login</c> left signed in as another account (M.ORCH-T5535), until each is itself again.</summary>
+    internal static IEnumerable<OwnerInboxItem> WrongAccounts(OwnerInboxInputs i)
+    {
+        foreach (var (login, other) in i.WrongAccounts.OrderBy(w => w.Key, StringComparer.OrdinalIgnoreCase))
+            yield return new OwnerInboxItem(WrongAccount, login, $"{login} is signed in as {other}: nothing runs on it until it's signed in as itself", null, null,
+                $"orchestrator login --account {login}") { Revision = other };
+    }
+
     /// <summary>Logins whose meter can't be read until the person signs in again (M.ORCH-T1119).</summary>
     internal static IEnumerable<OwnerInboxItem> SignIns(OwnerInboxInputs i)
     {
@@ -269,6 +284,7 @@ public static class OwnerInbox
         Stale => "Stale",
         Orphaned => "Orphaned",
         SignIn => "Sign in",
+        WrongAccount => "Wrong account",
         Consent => "Consent",
         StaleKey => "Stale key",
         MilestoneAddition => "Milestone addition",

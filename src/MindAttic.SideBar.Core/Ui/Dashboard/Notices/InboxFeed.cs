@@ -34,13 +34,29 @@ public sealed class InboxFeed(DashboardModel model, Func<LoginCardsRead, DateTim
     {
         try
         {
-            if (readInbox(cards, nowUtc) is { } rows) model.Notices.Inbox = rows;
+            if (readInbox(cards, nowUtc) is { } rows)
+            {
+                model.Notices.Inbox = rows;
+                SayWrongAccounts(rows, nowUtc);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             OrchestratorLog.For("Dashboard").Warning(ex, "The inbox couldn't be worked out");
         }
         Toasts(nowUtc);
+    }
+
+    private HashSet<string> wrongAccounts = [];
+
+    /// <summary>Toasts each login newly in the inbox as signed in as another account (M.ORCH-T5535): the owner may have no Psst or
+    /// notify address set, and an inbox row alone is easily missed. Up for an hour; the row stays until it's put right.</summary>
+    private void SayWrongAccounts(IReadOnlyList<InboxRow> rows, DateTime nowUtc)
+    {
+        var now = rows.Where(r => r.RawKind == OwnerInbox.WrongAccount).ToList();
+        foreach (var row in now.Where(r => !wrongAccounts.Contains(r.Key)))
+            model.Notices.Publish(row.RawKind + "-" + row.Id, new ToastRow("Wrong account signed in", $"{row.Title}. Run: {row.Action}", "over", nowUtc, 3600));
+        wrongAccounts = [.. now.Select(r => r.Key)];
     }
 
     /// <summary>Reads the shared toasts alive at <paramref name="nowUtc"/> into the notifications slice, deletes the expired rows and

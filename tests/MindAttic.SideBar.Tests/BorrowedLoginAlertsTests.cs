@@ -29,6 +29,16 @@ public sealed class BorrowedLoginAlertsTests
         Assert.That(new BorrowedLoginAlerts(null).Check([SignIn("a@x.com", "A@x.com"), SignIn("b@x.com", null)]), Is.Empty);
 
     [Test]
+    public void A_wrong_account_is_in_the_inbox_with_the_command_that_fixes_it()
+    {
+        var inputs = new Status.OwnerInboxInputs(null!, null!, DateTime.UtcNow) { WrongAccounts = new Dictionary<string, string> { ["a@x.com"] = "other@x.com" } };
+        var item = Status.OwnerInbox.Build(inputs, [Status.OwnerInbox.WrongAccounts]).Single();
+        Assert.That(item.Kind, Is.EqualTo(Status.OwnerInbox.WrongAccount));
+        Assert.That(item.Title, Does.Contain("other@x.com"));
+        Assert.That(item.Action, Is.EqualTo("orchestrator login --account a@x.com"));
+    }
+
+    [Test]
     public void Another_account_is_said_once_until_it_is_put_right()
     {
         var alerts = new BorrowedLoginAlerts(null);
