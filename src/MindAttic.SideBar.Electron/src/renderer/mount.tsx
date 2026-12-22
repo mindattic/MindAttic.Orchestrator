@@ -9,6 +9,7 @@ import {
 import contract from "@mindattic/orchestrator-contract";
 import { setWindowTitleShell, type WindowTitleShell } from "./hostInfo";
 import { setOrchestratorNative, type OrchestratorNative } from "./native";
+import { shareMenuCommands } from "./shell/menuCommands";
 
 /** What the shell hosting the renderer gives it (M.ORCH-T4158). */
 export interface OrchestratorMount {
@@ -81,7 +82,7 @@ export async function mountOrchestrator(
   load: () => Promise<OrchestratorParts> = loadOrchestrator,
   mount: typeof mountApp = mountApp,
 ): Promise<MountedApp> {
-  setPlatform(shell);
+  setPlatform(shareMenuCommands(shell));
   setOrchestratorNative(native);
   setWindowTitleShell(title);
   const { app, frame, begin, routeDeepLinks } = await load();
