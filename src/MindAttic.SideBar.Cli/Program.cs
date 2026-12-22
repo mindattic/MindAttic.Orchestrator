@@ -48,7 +48,8 @@ catch (Exception ex)
 }
 finally
 {
-    OrchestratorLog.Stop();
+    if (args.FirstOrDefault() == "daemon") OrchestratorLog.Stop();
+    else OrchestratorLog.StopBriefly();
 }
 
 /// <summary>Every command the CLI has, so tests can run them in-process (see <see cref="Ctx.StoreDirectory"/>).</summary>

@@ -96,7 +96,8 @@ nothing is synced to or from a SQLite file (M.ORCH-T5034):
   `data/orchestrator.db` then shows as deleted in the checkout until that deletion is committed.
 - The engine log (M.ORCH-T5036) is the `MindAttic_Log` table in the same database, written by MindAttic.Log's SQL Server
   sink (`OrchestratorLog`). Each process queues entries in memory (at most `LogQueueMaxEvents`, 10,000 by default; past it
-  new entries are dropped) for a background thread, so a slow or down server never holds up a caller or the daemon. The
+  new entries are dropped) for a background thread, so a slow or down server never holds up a caller or the daemon. A
+  command waits at most `LogExitWaitMs` (2,000 by default) at exit for its last entries, then ends without them. The
   hourly prune deletes this application's rows older than `LogKeepDays` in `DELETE TOP (LogPruneBatchRows)` batches for at
   most `LogPruneMaxSeconds`. The old `MindAttic.Log.db` is not copied whole: the same hourly run copies only its last
   `LogMoveKeepDays` (14 by default) of rows into the table, resumable through `MindAttic.Log.db.moved`, then renames the

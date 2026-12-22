@@ -179,30 +179,50 @@ public static class AttachClosing
     /// name for the caller). It marks the session, then asks the window to close as its close button would. A Windows Terminal
     /// tab's <c>attach --supervised</c> has no window to ask, so only its attach child is ended: the supervisor sees the mark and
     /// exits 0, which is what makes Windows Terminal close the tab. Killing the supervisor itself exits -1, and the tab stays,
-    /// saying "[process exited with code 4294967295 (0xffffffff)]" (M.ORCH-T5536). It is killed only when nothing else ended it.
+    /// saying "[process exited with code 4294967295 (0xffffffff)]" (M.ORCH-T5536), so a supervisor is never killed; any other window
+    /// that didn't close is.
     /// Throws what <see cref="Process"/> throws for a process that is gone or can't be ended.
     /// </summary>
     public static void End(string sessionId, Process window, string site)
     {
         Mark(sessionId);
         if (window.CloseMainWindow() && window.WaitForExit(2000)) return;
-        var children = ProcessTree.Snapshot()
-            .Where(p => p.Value.Parent == window.Id && Path.GetFileNameWithoutExtension(p.Value.Exe)
-                .Equals(window.ProcessName, StringComparison.OrdinalIgnoreCase))
-            .Select(p => p.Key).ToList();
-        foreach (var pid in children)
+        // A supervisor whose attach is already gone is writing its last log entries: a second close must not kill it (M.ORCH-T5563).
+        var supervised = Platform.Processes.ProcessPlatform.Current.CommandLine(window.Id)?.Contains("--supervised", StringComparison.OrdinalIgnoreCase) == true;
+        var until = DateTime.UtcNow + SupervisorExitWait;
+        do
         {
-            try
+            foreach (var pid in AttachChildren(window))
             {
-                using var child = Process.GetProcessById(pid);
-                ProcessReaper.LogEnding(site, child);
-                child.Kill();
+                supervised = true;
+                try
+                {
+                    using var child = Process.GetProcessById(pid);
+                    ProcessReaper.LogEnding(site, child);
+                    child.Kill();
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // gone already
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // gone already
+            if (!supervised) break;
+            if (window.WaitForExit(200)) return;
         }
-        if (children.Count > 0 && window.WaitForExit(SupervisorExitWait)) return;
+        while (DateTime.UtcNow < until);
+        if (supervised)
+        {
+            OrchestratorLog.For("FallbackViewers").Information("{Id:l}'s attach is ended for {Site:l}; its supervisor (pid {Pid}) is still exiting", sessionId, site, window.Id);
+            return;
+        }
         ProcessReaper.LogEnding(site, window);
         window.Kill(entireProcessTree: true);
+    }
+
+    /// <summary>The attach processes <paramref name="window"/> started: its direct children running the same program.</summary>
+    private static List<int> AttachChildren(Process window)
+    {
+        var name = window.ProcessName;
+        return ProcessTree.Snapshot()
+            .Where(p => p.Value.Parent == window.Id && Path.GetFileNameWithoutExtension(p.Value.Exe).Equals(name, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.Key).ToList();
     }
 }
 

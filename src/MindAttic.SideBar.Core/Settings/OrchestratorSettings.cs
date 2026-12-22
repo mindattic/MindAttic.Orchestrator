@@ -1374,6 +1374,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int LogQueueMaxEvents { get; init; } = 10000;
 
+    /// <summary>Milliseconds a CLI command waits at exit for its last log entries to be written; what is left then is dropped, so a
+    /// slow log store never keeps a finished command (or a closing tab's supervisor) alive (M.ORCH-T5563).</summary>
+    [MeshShared]
+    public int LogExitWaitMs { get; init; } = 2000;
+
     /// <summary>Days a finished terminal host's own log file (terms\&lt;id&gt;.log) is kept (M.ORCH-T1611). 0 keeps them for good.</summary>
     [MeshShared]
     public int TermLogKeepDays { get; init; } = 7;

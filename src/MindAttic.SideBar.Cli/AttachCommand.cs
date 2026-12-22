@@ -128,6 +128,8 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
             log.Warning("{Id:l}'s attach was ended from outside (exit {Code}); reattaching", session.Id, code);
             AnsiConsole.MarkupLine($"[yellow]The attach to {Markup.Escape(name)} was ended (exit {code}); reattaching...[/]");
             await Task.Delay(ReattachDelay).ConfigureAwait(false);
+            // Closed on purpose while it waited to reattach (M.ORCH-T5563).
+            if (AttachClosing.IsMarked(session.Id)) return 0;
         }
     }
 

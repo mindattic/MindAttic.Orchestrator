@@ -46,7 +46,9 @@ public static class OrchestratorLog
     {
         var dbPath = DbPath;
         var server = ServerConnection;
-        var queue = new JsonStore().TryLoadSettings(out var s) ? s.LogQueueMaxEvents : new OrchestratorSettings().LogQueueMaxEvents;
+        var settings = new JsonStore().TryLoadSettings(out var s) ? s : new OrchestratorSettings();
+        var queue = settings.LogQueueMaxEvents;
+        exitWait = TimeSpan.FromMilliseconds(Math.Max(0, settings.LogExitWaitMs));
         StartWith(component, server is null ? () => MigrateRolled(dbPath) : () => { }, config => config.WriteToMindAtticLog(new MindAtticLogOptions
         {
             Application = Application,
@@ -295,6 +297,19 @@ public static class OrchestratorLog
 
     /// <summary>Flushes and closes the log; call once, at exit.</summary>
     public static void Stop() => Serilog.Log.CloseAndFlush();
+
+    private static TimeSpan exitWait = TimeSpan.FromMilliseconds(new OrchestratorSettings().LogExitWaitMs);
+
+    /// <summary><see cref="Stop"/> for a one-off command: waits at most <c>LogExitWaitMs</c>, then lets the process end with the rest
+    /// unwritten. A full flush can take over a minute while SQL Server is slow, which kept a closing tab's supervisor alive
+    /// until it was killed (M.ORCH-T5563).</summary>
+    public static void StopBriefly()
+    {
+        // A background thread, so a flush still running doesn't hold the process.
+        var flush = new Thread(() => { try { Stop(); } catch (Exception) { } }) { IsBackground = true, Name = "Log flush at exit" };
+        flush.Start();
+        flush.Join(exitWait);
+    }
 
     /// <summary>Hands entries to <paramref name="inner"/> on a background thread through a queue of at most <paramref name="capacity"/>
     /// entries (<c>LogQueueMaxEvents</c>), so the caller never waits on the store; a full queue drops the entry being written.</summary>

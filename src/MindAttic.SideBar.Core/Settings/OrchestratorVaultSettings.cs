@@ -2286,6 +2286,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(100, 1000000)]
     public int LogQueueMaxEvents { get; set; } = 10000;
 
+    /// <summary>Milliseconds a CLI command waits at exit for its last log entries to be written.</summary>
+    [Setting("Log wait at exit (ms)", Group = "Alerts", Order = 61, Help = "Milliseconds an orchestrator command waits when it finishes for its last log entries to be written; past this they are dropped so the command ends. Read when a process starts.")]
+    [SettingRange(0, 60000)]
+    public int LogExitWaitMs { get; set; } = 2000;
+
     /// <summary>Days a finished terminal host's own log file is kept before the daemon deletes it.</summary>
     [Setting("Keep terminal host logs (days)", Group = "Alerts", Order = 62, Help = "Days a finished terminal host's own log file is kept before the daemon deletes it. 0 keeps them for good.")]
     [SettingRange(0, 100000)]
@@ -3482,6 +3487,7 @@ public sealed class OrchestratorVaultSettings
         LogWalLimitMb = s.LogWalLimitMb,
         LogMoveKeepDays = s.LogMoveKeepDays,
         LogQueueMaxEvents = s.LogQueueMaxEvents,
+        LogExitWaitMs = s.LogExitWaitMs,
         TermLogKeepDays = s.TermLogKeepDays,
         DiskCleanupLogMaxKb = s.DiskCleanupLogMaxKb,
         DiskCleanupLogKeep = s.DiskCleanupLogKeep,
@@ -4017,6 +4023,7 @@ public sealed class OrchestratorVaultSettings
         LogWalLimitMb = LogWalLimitMb,
         LogMoveKeepDays = LogMoveKeepDays,
         LogQueueMaxEvents = LogQueueMaxEvents,
+        LogExitWaitMs = LogExitWaitMs,
         TermLogKeepDays = TermLogKeepDays,
         DiskCleanupLogMaxKb = DiskCleanupLogMaxKb,
         DiskCleanupLogKeep = DiskCleanupLogKeep,
