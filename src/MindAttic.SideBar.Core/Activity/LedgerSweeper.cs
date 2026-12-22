@@ -393,7 +393,10 @@ public static class LedgerSweeper
             run.Keep(source, kind, path, owner, size, $"kept: {why}, but {users}");
             return false;
         }
-        if (files.FirstOrDefault(SessionTempPruner.InUse) is { } open)
+        // A dry run deletes nothing, so it never opens a file to ask whether it's in use (M.ORCH-T5531): opening every file of
+        // every leftover worktree every 10 minutes, to delete none of them, was most of the Daemon's ~1M file operations a minute,
+        // with Defender scanning each open and the kernel's file records filling paged pool all day.
+        if (!run.Options.DryRun && files.FirstOrDefault(SessionTempPruner.InUse) is { } open)
         {
             run.Keep(source, kind, path, owner, size, $"kept: {why}, but {(folder ? Path.GetRelativePath(path, open.FullName) : "it")} is open");
             return false;
@@ -484,7 +487,7 @@ public static class LedgerSweeper
         if (o.Busy?.Invoke(tree.FullName) == true) { Keep($"kept: {stale}, but a build or test runs there"); return; }
         if (run.Liveness.UsedBy(tree.FullName) is { } users) { Keep($"kept: {stale}, but {users}"); return; }
         // A running build or test holds its binaries open; every other file there is rebuilt anyway.
-        if (files.Values.SelectMany(fs => fs).Where(IsBinary).FirstOrDefault(SessionTempPruner.InUse) is { } open)
+        if (!o.DryRun && files.Values.SelectMany(fs => fs).Where(IsBinary).FirstOrDefault(SessionTempPruner.InUse) is { } open)
         {
             Keep($"kept: {stale}, but {Path.GetRelativePath(tree.FullName, open.FullName)} is open");
             return;
