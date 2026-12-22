@@ -169,17 +169,19 @@ public sealed class Installer
     public const string OrchestratorDaemonDefers =
         "another Orchestrator daemon is running here; this one doesn't start beside it (an install over it stops it first)";
 
-    /// <summary>True when another Orchestrator daemon runs on this machine (M.ORCH-T4954): its mutex is held, or a process other than
-    /// this one runs under the daemon exe's name. No second daemon starts beside it; an install over the engine's folder stops it
-    /// first, as the same-name upgrade it is (M.ORCH-T4971).</summary>
+    /// <summary>True when another Orchestrator daemon runs on this machine (M.ORCH-T4954): its mutex is held, or a process in another
+    /// Windows session runs under the daemon exe's name (the mutex is per session). No second daemon starts beside it; an install
+    /// over the engine's folder stops it first, as the same-name upgrade it is (M.ORCH-T4971). In this session only the mutex
+    /// counts (M.ORCH-T5454): the daemon exe is also the installer and <c>--open-ui</c>, so counting its name made the daemon an
+    /// install had just started defer to that very install, still setting up, and none ran (nor read a meter) for hours.</summary>
     public static bool OrchestratorDaemonRunning()
     {
         try { if (Mutex.TryOpenExisting(LegacyDaemonMutex, out var m)) return Dispose(m); }
         catch (UnauthorizedAccessException) { return true; }
         catch (Exception ex) when (ex is PlatformNotSupportedException or IOException) { }
-        // The daemon exe is the engine's name, so this process, when it is the daemon starting, is left out of the count.
+        using var self = Process.GetCurrentProcess();
         var running = Process.GetProcessesByName(SideBarNames.Daemon);
-        var others = running.Count(p => p.Id != Environment.ProcessId);
+        var others = running.Count(p => p.SessionId != self.SessionId);
         foreach (var p in running) p.Dispose();
         return others > 0;
     }
