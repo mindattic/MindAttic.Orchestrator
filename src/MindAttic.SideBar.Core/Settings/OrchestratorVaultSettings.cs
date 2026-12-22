@@ -1172,6 +1172,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 100000)]
     public int TranscriptFullCheckMinutes { get; set; } = OrchestratorSettings.DefaultTranscriptFullCheckMinutes;
 
+    /// <summary>How long one reading of every session-context state file is reused.</summary>
+    [Setting("Session context: reuse a reading for (ms)", Group = "Health", Order = 20,
+        Help = "Every session's state file is read once and reused this long, instead of by each caller each time.")]
+    [SettingRange(1, 60000)]
+    public int ContextLoadCacheMilliseconds { get; set; } = OrchestratorSettings.DefaultContextLoadCacheMilliseconds;
+
     /// <summary>The last tool calls looked at for a loop.</summary>
     [Setting("Loop detector: calls looked at", Group = "Health", Order = 20,
         Help = "How many of a session's most recent tool calls are looked at for a repeated identical call.")]
@@ -3158,6 +3164,7 @@ public sealed class OrchestratorVaultSettings
         WatchdogRecentMinutes = s.WatchdogRecentMinutes,
         TranscriptHotMinutes = s.TranscriptHotMinutes,
         TranscriptFullCheckMinutes = s.TranscriptFullCheckMinutes,
+        ContextLoadCacheMilliseconds = s.ContextLoadCacheMilliseconds,
         LoopDetectorWindow = s.LoopDetectorWindow,
         LoopDetectorThreshold = s.LoopDetectorThreshold,
         ReminderLateMinutes = s.ReminderLateMinutes,
@@ -3679,6 +3686,7 @@ public sealed class OrchestratorVaultSettings
         WatchdogRecentMinutes = WatchdogRecentMinutes,
         TranscriptHotMinutes = TranscriptHotMinutes,
         TranscriptFullCheckMinutes = TranscriptFullCheckMinutes,
+        ContextLoadCacheMilliseconds = ContextLoadCacheMilliseconds,
         LoopDetectorWindow = LoopDetectorWindow,
         LoopDetectorThreshold = LoopDetectorThreshold,
         ReminderLateMinutes = ReminderLateMinutes,

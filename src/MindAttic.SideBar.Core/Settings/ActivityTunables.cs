@@ -21,6 +21,9 @@ public static class ActivityTunables
     /// <summary><see cref="OrchestratorSettings.TranscriptFullCheckMinutes"/> as a span.</summary>
     public static TimeSpan TranscriptFullCheck => TimeSpan.FromMinutes(settings.TranscriptFullCheckMinutes > 0 ? settings.TranscriptFullCheckMinutes : OrchestratorSettings.DefaultTranscriptFullCheckMinutes);
 
+    /// <summary><see cref="OrchestratorSettings.ContextLoadCacheMilliseconds"/> as a span.</summary>
+    public static TimeSpan ContextLoadCache => TimeSpan.FromMilliseconds(settings.ContextLoadCacheMilliseconds > 0 ? settings.ContextLoadCacheMilliseconds : OrchestratorSettings.DefaultContextLoadCacheMilliseconds);
+
     /// <summary><see cref="OrchestratorSettings.LoopDetectorWindow"/>.</summary>
     public static int LoopDetectorWindow => settings.LoopDetectorWindow > 0 ? settings.LoopDetectorWindow : OrchestratorSettings.DefaultLoopDetectorWindow;
 

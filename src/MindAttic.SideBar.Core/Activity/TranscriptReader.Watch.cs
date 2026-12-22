@@ -75,7 +75,8 @@ public sealed partial class TranscriptReader : IDisposable
 
     /// <summary>Between full checks: the known files a partial poll looked at and found missing.</summary>
     private IEnumerable<string> Vanished(HashSet<string> present) =>
-        files.Keys.Where(k => !present.Contains(k) && !File.Exists(k) && (files[k].Restored || UtcNow() - files[k].LastWriteUtc < HotFor)).ToList();
+        // Hot or restored first: File.Exists on every known transcript each poll opened all ~10,000 of them (M.ORCH-T5531).
+        files.Keys.Where(k => !present.Contains(k) && (files[k].Restored || UtcNow() - files[k].LastWriteUtc < HotFor) && !File.Exists(k)).ToList();
 
     public void Dispose()
     {

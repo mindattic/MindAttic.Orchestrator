@@ -2764,6 +2764,13 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="TranscriptFullCheckMinutes"/>.</summary>
     public const int DefaultTranscriptFullCheckMinutes = 5;
 
+    /// <summary>How long one reading of every session-context state file is reused by the next callers (M.ORCH-T5531).</summary>
+    [MeshShared]
+    public int ContextLoadCacheMilliseconds { get; init; } = DefaultContextLoadCacheMilliseconds;
+
+    /// <summary>The default <see cref="ContextLoadCacheMilliseconds"/>.</summary>
+    public const int DefaultContextLoadCacheMilliseconds = 1000;
+
     /// <summary>The last tool calls looked at for a loop. (M.ORCH-T2366 made it a setting).</summary>
     [MeshShared]
     public int LoopDetectorWindow { get; init; } = DefaultLoopDetectorWindow;

@@ -37,6 +37,27 @@ public sealed class ContextCycler(string? directory = null)
     /// <summary>Every session the context gate has a statusline or state file for; empty when the folder doesn't exist.</summary>
     public IEnumerable<SessionContext> Load()
     {
+        // Each of dozens of callers read every state file each time, ~54 reads a second of each of 500+ files (M.ORCH-T5531):
+        // one reading is shared by every caller in the process for ActivityTunables.ContextLoadCache.
+        var key = Path.GetFullPath(Directory);
+        var now = DateTime.UtcNow;
+        // A state file made or removed since is a change to the folder's own time: that reading is dropped at once.
+        var folderUtc = System.IO.Directory.GetLastWriteTimeUtc(Directory);
+        if (LoadCache.TryGetValue(key, out var hit) && hit.FolderUtc == folderUtc && now - hit.AtUtc < ActivityTunables.ContextLoadCache) return hit.Sessions;
+        var sessions = LoadFresh();
+        LoadCache[key] = (now, folderUtc, sessions);
+        return sessions;
+    }
+
+    /// <summary>One shared reading per folder: when it was taken and what it found.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime AtUtc, DateTime FolderUtc, IReadOnlyList<SessionContext> Sessions)> LoadCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Drops the shared reading, so the next <see cref="Load"/> reads the files again.</summary>
+    public static void ForgetLoaded() => LoadCache.Clear();
+
+    private IReadOnlyList<SessionContext> LoadFresh()
+    {
         if (!System.IO.Directory.Exists(Directory)) return [];
         var rows = SessionStates.Rows();
         // A session that hasn't drawn its statusline yet has only the hook's state file.
