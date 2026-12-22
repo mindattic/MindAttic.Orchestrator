@@ -48,6 +48,10 @@ public enum TermFrameKind : byte
     /// <see cref="TermHelloFlags.ScreenText"/> Hello, sent after the host's Hello; the host then closes the pipe.</summary>
     Screen = 10,
 
+    /// <summary>What a person has typed (M.ORCH-T5550, <see cref="TermTyped"/>): the answer to a
+    /// <see cref="TermHelloFlags.Typed"/> Hello, sent after the host's Hello; the host then closes the pipe.</summary>
+    Typed = 11,
+
     // Both ways.
 
     /// <summary>u16 protocol | u16 cols | u16 rows, and from protocol 2 (viewer to host) u8 flags (<see cref="TermHelloFlags"/>)
@@ -91,10 +95,14 @@ public enum TermHelloFlags : byte
     /// <summary>Protocol 3 (M.ORCH-T4071): the viewer only asks for the screen as text. The host answers Hello and a
     /// <see cref="TermFrameKind.Screen"/> frame and closes, without attaching it, replaying or giving it the size.</summary>
     ScreenText = 4,
+    /// <summary>Set with <see cref="ScreenText"/> (M.ORCH-T5550): the viewer only asks what a person has typed. The host answers
+    /// Hello and a <see cref="TermFrameKind.Typed"/> frame and closes. A protocol 3 host from before it answers with its screen
+    /// instead, so asking never attaches to one.</summary>
+    Typed = 8,
 }
 
 /// <summary>A viewer's Hello. A protocol 1 Hello, which has no flags, is interactive with no id and not the owner's.</summary>
-public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false, bool ScreenText = false);
+public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false, bool ScreenText = false, bool Typed = false);
 
 /// <summary>The sticky terminal modes the host tracks from the CLI's output, as the bits of a Modes or Replay frame.</summary>
 [Flags]
@@ -214,6 +222,16 @@ public static class TermProtocol
     /// <summary>A viewer id that names this machine, so every viewer of a session can show whose keyboard it is.</summary>
     public static string ViewerIdOn(string id) => Environment.MachineName + "/" + id;
 
+    /// <summary>What a send-keys viewer's id starts with, after its machine's name: the orchestrator typing, not a person.</summary>
+    public const string SendKeysPrefix = "send-keys-";
+
+    /// <summary>Whether <paramref name="viewerId"/> is a send-keys viewer's (M.ORCH-T5550).</summary>
+    public static bool IsSendKeys(string? viewerId)
+    {
+        var id = LogSafeId(viewerId);
+        return id.AsSpan(id.IndexOf('/') + 1).StartsWith(SendKeysPrefix, StringComparison.Ordinal);
+    }
+
     /// <summary>The protocol a host of <see cref="Version"/> speaks with a viewer that opened with <paramref name="viewerProtocol"/>:
     /// that one when this build speaks it, else null (the host answers with its own and closes).</summary>
     public static ushort? Negotiate(ushort viewerProtocol) => Supported.Contains(viewerProtocol) ? viewerProtocol : null;
@@ -324,7 +342,8 @@ public static class TermProtocol
         var owner = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.Owner) != 0;
         var id = payload.Length > 7 ? Encoding.UTF8.GetString(payload[7..]) : "";
         var screenText = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.ScreenText) != 0;
-        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner, screenText);
+        var typed = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.Typed) != 0;
+        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner, screenText, typed);
     }
 
     /// <summary>A Hello payload; null when it is too short to be one.</summary>

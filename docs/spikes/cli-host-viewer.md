@@ -1180,6 +1180,12 @@ open with `MultiViewer` (2), which every running host speaks.
 - A host with no emulator running answers only Hello. A protocol 2 host answers Hello with 2 and closes. Either way the
   request reads no screen (null) and nothing breaks.
 
+**What was typed (M.ORCH-T5550).** The same Hello with `TermHelloFlags.Typed` (`8`) as well (`TermTyped.Hello`,
+`TermTyped.RequestAsync`) gets **Typed** (`11`, host to viewer) in place of Screen: `i64 unix ms a person last typed (0: never) |
+u8 1 while text typed since the last Enter, Escape or cleared line is unsent`. A `send-keys-*` viewer isn't a person. The protocol
+stays 3: a protocol 3 host from before it answers with its Screen and a protocol 2 one with its Hello, and both read as unknown
+(null), never as nothing typed.
+
 ## Sources
 
 - Decompiled: `CI.Microsoft.Terminal.Wpf` 1.25.260303002 (`ITerminalConnection`, `TerminalControl`, `TerminalContainer`) and `EasyWindowsTerminalControl` 1.0.38 (`EasyTerminalControl`, `TermPTY`), from `%USERPROFILE%\.nuget\packages`.

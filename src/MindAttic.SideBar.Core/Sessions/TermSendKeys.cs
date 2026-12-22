@@ -26,7 +26,7 @@ public static partial class TermSendKeys
 
     /// <summary>How this CLI names itself in its Hello (the host logs it): with this machine's name (<see cref="TermProtocol.ViewerIdOn"/>),
     /// so keys sent from another mesh node through its gateway show as that node's typing (M.ORCH-T2809).</summary>
-    public static string ViewerId => TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"send-keys-{Environment.ProcessId}"));
+    public static string ViewerId => TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"{TermProtocol.SendKeysPrefix}{Environment.ProcessId}"));
 
     /// <summary>Types <paramref name="text"/> into session <paramref name="sessionId"/>'s CLI, then presses Enter.</summary>
     public static Task SendAsync(string sessionId, string text) => SendAsync(TermProtocol.PipeName(sessionId), text, ConnectPipeAsync);

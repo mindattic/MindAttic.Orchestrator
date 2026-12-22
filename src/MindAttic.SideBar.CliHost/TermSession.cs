@@ -379,13 +379,19 @@ internal sealed class TermSession
                 await mine.Writer.ConfigureAwait(false);
                 return;
             }
+            if (h.Typed && agreed >= TermProtocol.ScreenTextVersion)
+            {
+                await AnswerTypedAsync(pipe, id, agreed.Value).ConfigureAwait(false);
+                return;
+            }
             if (h.ScreenText && agreed >= TermProtocol.ScreenTextVersion)
             {
                 await AnswerScreenTextAsync(pipe, id, agreed.Value).ConfigureAwait(false);
                 return;
             }
             bool owns;
-            lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows, TermProtocol.MachineOf(h.ViewerId, Environment.MachineName), h.Owner);
+            lock (gate) owns = policy.Join(mine.Id, h.Interactive, h.Cols, h.Rows, TermProtocol.MachineOf(h.ViewerId, Environment.MachineName), h.Owner,
+                person: !TermProtocol.IsSendKeys(h.ViewerId));
             log.Write($"viewer {mine.Id} connected: protocol {agreed}, {(h.Interactive ? "interactive" : "read-only")}{(h.Owner ? ", the owner's" : "")}" +
                       (h.ViewerId.Length > 0 ? $", id {TermProtocol.LogSafeId(h.ViewerId)}" : "") + (owns ? ", owns the size" : ""));
             // The owner's size first, so the replay below is taken at it. Read from the policy, not this Hello (M.ORCH-T2281): an
@@ -501,6 +507,20 @@ internal sealed class TermSession
         log.Write($"viewer {id}: screen text {(text is null ? "not available (no emulator)" : $"{text.Lines.Count} row(s)")}");
     }
 
+    /// <summary>Answers what a person has typed (M.ORCH-T5550): the Hello, then <see cref="ViewerPolicy.Typed"/>, then the pipe
+    /// closes. Like a screen text request it never joins the viewers.</summary>
+    private async Task AnswerTypedAsync(NamedPipeServerStream pipe, long id, ushort protocol)
+    {
+        using var link = new ViewerLink(pipe, log, flow) { Id = id, Protocol = protocol };
+        ushort c, r;
+        TermTyped typed;
+        lock (gate) { c = cols; r = rows; typed = policy.Typed; }
+        link.Post(TermFrameKind.Hello, TermProtocol.Hello(protocol, c, r));
+        link.Post(TermFrameKind.Typed, typed.Payload());
+        link.Complete();
+        await link.Writer.ConfigureAwait(false);
+    }
+
     /// <summary>What a screen text request gets from <paramref name="screen"/>: null when it isn't running or fails
     /// (<paramref name="failed"/> is told).</summary>
     internal static TermScreenText? ScreenText(HeadlessScreen? screen, bool asking, Action<Exception> failed)
@@ -604,6 +624,7 @@ internal sealed class TermSession
                 // Keys from a viewer that doesn't hold the keyboard go nowhere, nor do its terminal's replies.
                 return;
             }
+            if (verdict.Accept) policy.Keys(link.Id, typed, DateTime.UtcNow);
             // After any typing in this frame the sender owns the size, so its replies here pass with it.
             write = !hasReplies || policy.Owner is null || policy.Owner == link.Id ? payload : typed;
         }

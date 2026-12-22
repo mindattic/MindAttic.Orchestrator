@@ -29,6 +29,22 @@ internal sealed class ViewerPolicy
         public long Active;
         public string Label = "";
         public bool Owner;
+        public bool Person;
+    }
+
+    private readonly TypedDraft draft = new();
+    private DateTime? personTyped;
+
+    /// <summary>When a person's viewer last typed, one that has left included, and whether what it typed is unsent (M.ORCH-T5550).</summary>
+    public TermTyped Typed => new(personTyped, draft.Unsent);
+
+    /// <summary>The keys of an Input frame from <paramref name="id"/> that <see cref="Input(long, DateTime, TimeSpan)"/> accepted, its
+    /// terminal's replies already stripped. A send-keys viewer's aren't a person's, but its Enter sends whatever is in the line.</summary>
+    public void Keys(long id, ReadOnlySpan<byte> keys, DateTime now)
+    {
+        if (!viewers.TryGetValue(id, out var sender)) return;
+        if (sender.Person) { if (draft.Feed(keys)) personTyped = now; }
+        else if (keys.SequenceEqual("\r"u8)) draft.Clear();
     }
 
     private readonly Dictionary<long, Entry> viewers = [];
@@ -61,11 +77,11 @@ internal sealed class ViewerPolicy
     /// <summary>Adds a viewer with the size its Hello asked for. True when it took the size: nobody held it, or the owner only
     /// joined and connected after this one (M.ORCH-T2281: ids follow the order viewers connected, while their Hellos are read
     /// side by side, so the first to connect can join second; it still takes the size, as nobody has used it yet). A 0x0 Hello
-    /// (the gateway's watcher, even at protocol 1) never takes it.</summary>
-    public bool Join(long id, bool interactive, ushort cols, ushort rows, string label = "", bool owner = false)
+    /// (the gateway's watcher, even at protocol 1) never takes it. <paramref name="person"/> is false for a send-keys viewer.</summary>
+    public bool Join(long id, bool interactive, ushort cols, ushort rows, string label = "", bool owner = false, bool person = true)
     {
         (cols, rows) = Clamp(cols, rows);
-        viewers[id] = new Entry { Interactive = interactive, Cols = cols, Rows = rows, Active = ++clock, Label = label, Owner = owner };
+        viewers[id] = new Entry { Interactive = interactive, Cols = cols, Rows = rows, Active = ++clock, Label = label, Owner = owner, Person = person };
         if (!interactive || cols == 0 || rows == 0) return false;
         if (Owner is { } current && !(ownerByJoin && id < current)) return false;
         Owner = id;
