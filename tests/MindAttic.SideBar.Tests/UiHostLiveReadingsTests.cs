@@ -24,7 +24,7 @@ public sealed class UiHostLiveReadingsTests
     public void TearDown() => temps.DeleteAll();
 
     [Test]
-    public async Task A_pushed_reading_newer_than_the_snapshot_shows_on_its_login_card()
+    public async Task A_pushed_reading_newer_than_the_snapshot_shows_on_its_login_card_from_the_next_pass()
     {
         var dir = temps.New();
         var now = DateTime.UtcNow;
@@ -34,11 +34,13 @@ public sealed class UiHostLiveReadingsTests
             Kind = StatusMessage.Usage, AtUtc = now, Pid = 1,
             Readings = [new MeterReading { Email = "bob@example.com", WeekPercent = 82, WeekResetUtc = now.AddDays(2), ReadUtc = now.AddSeconds(5) }],
         };
+        // A push draws nothing itself (M.ORCH-T5539), so the first pass waits for it here rather than a whole poll interval.
+        using var pushed = new ManualResetEventSlim();
         await using var host = await UiHostTestHost.StartAsync(builder => builder.Services.AddSingleton(
             new DashboardModel(new ThreadPoolUiScheduler(), new JsonStore(Path.Combine(dir, "store")), new OrchestratorOptions { WorkspaceRoot = dir })
             {
-                ReadMesh = static _ => null, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadPresence = static _ => null, ReadLoginCards = _ => read,
-                FollowStatus = (on, _) => { on(message); return Task.CompletedTask; },
+                ReadMesh = static _ => null, ReadTabs = static (_, _) => null, ReadHostStatus = static (_, _) => null, ReadNotices = static (_, _) => null, ReadInbox = static (_, _) => null, ReadConsents = static _ => [], ReadPresence = static _ => null, ReadLoginCards = _ => { pushed.Wait(TimeSpan.FromSeconds(5)); return read; },
+                FollowStatus = (on, _) => { on(message); pushed.Set(); return Task.CompletedTask; },
             }));
         var state = host.Service<IElectronState>();
 

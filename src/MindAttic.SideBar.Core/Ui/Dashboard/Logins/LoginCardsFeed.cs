@@ -81,20 +81,13 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
         }
     }
 
-    /// <summary>Lays a status stream message's meter readings (M.ORCH-T4051) over the cards at once, as WPF's tabs take them: each
-    /// login's newest reading is kept and, while it's newer than the snapshot, its 5-hour and weekly figures show. Never throws.</summary>
+    /// <summary>Keeps a status stream message's meter readings (M.ORCH-T4051) for the next pass, which lays each login's newest over
+    /// its 5-hour and weekly figures while it's newer than the snapshot. The cards and charts aren't drawn for it: they change once
+    /// every poll interval, however often readings are pushed (M.ORCH-T5539).</summary>
     public void ApplyStatus(StatusMessage message)
     {
         if (message.Readings.Count == 0) return;
-        try
-        {
-            lock (passing) readings.Apply(message.Readings);
-            Update(null, DateTime.UtcNow);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            OrchestratorLog.For("Dashboard").Warning(ex, "A pushed meter reading couldn't be laid over the login cards");
-        }
+        lock (passing) readings.Apply(message.Readings);
     }
 
     /// <summary>Rebuilds the cards from <paramref name="read"/>, a new read (only <see cref="Tick"/> gives one), else from the newest
