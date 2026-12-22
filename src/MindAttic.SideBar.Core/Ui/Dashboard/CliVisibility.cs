@@ -175,15 +175,8 @@ public static class CliVisibility
             try
             {
                 if (window.HasExited) return;
-                // Marked first, so the tab's supervised attach doesn't reattach (M.ORCH-T5459). Asked to close first, as its own
-                // close button would; ended with its attach child when it doesn't (an attach in a Windows Terminal tab has no
-                // window of its own, so it is ended, and its tab closes). The CLI's host is untouched.
-                AttachClosing.Mark(tabId);
-                if (!window.CloseMainWindow() || !window.WaitForExit(2000))
-                {
-                    ProcessReaper.LogEnding("Show CLI off (CliVisibility.Hide)", window);
-                    window.Kill(entireProcessTree: true);
-                }
+                // The CLI's host is untouched.
+                AttachClosing.End(tabId, window, "Show CLI off (CliVisibility.Hide)");
                 log.Information("Show CLI {Tab:l}: its own window is closed; the CLI runs on headless", tabId);
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)

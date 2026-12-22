@@ -165,29 +165,20 @@ internal static partial class CliWindows
     internal static bool Hide(TermSessionRecord session)
     {
         AskUiHost("cmd.cli.visible", new JsonObject { ["tabId"] = session.Id, ["visible"] = false });
-        if (StateOf(session) is { Pid: { } pid })
-        {
-            AttachClosing.Mark(session.Id);
-            Close(pid);
-        }
+        if (StateOf(session) is { Pid: { } pid }) Close(session.Id, pid);
         var freed = DateTime.UtcNow + SlotWait;
         while (TermViewerSlot.IsHeld(session.Id) && DateTime.UtcNow < freed) Thread.Sleep(50);
         return !StateOf(session).Shown;
     }
 
-    /// <summary>Asks window process <paramref name="pid"/> to close as its close button would, and ends it when it doesn't (an
-    /// attach in a Windows Terminal tab has no window of its own: ended with its attach child, its tab closes). The CLI's host is
-    /// never touched. The caller marks the session as closing on purpose first (<see cref="AttachClosing"/>).</summary>
-    private static void Close(int pid)
+    /// <summary>Closes <paramref name="sessionId"/>'s window process <paramref name="pid"/> on purpose
+    /// (<see cref="AttachClosing.End"/>). The CLI's host is never touched.</summary>
+    private static void Close(string sessionId, int pid)
     {
         try
         {
             using var p = Process.GetProcessById(pid);
-            if (!p.CloseMainWindow() || !p.WaitForExit(2000))
-            {
-                ProcessReaper.LogEnding("clis window close", p);
-                p.Kill(entireProcessTree: true);
-            }
+            AttachClosing.End(sessionId, p, "clis window close");
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception or NotSupportedException) { }
     }
@@ -234,7 +225,7 @@ internal static partial class CliWindows
         if (window is { } pid)
         {
             Thread.Sleep(1000);
-            Close(pid);
+            Close(session.Id, pid);
         }
         return stopped;
     }

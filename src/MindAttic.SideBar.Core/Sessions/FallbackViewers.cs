@@ -170,6 +170,40 @@ public static class AttachClosing
         try { File.Delete(PathOf(sessionId, directory)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>How long a supervisor gets to exit once its attach child was ended.</summary>
+    private static readonly TimeSpan SupervisorExitWait = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Ends <paramref name="sessionId"/>'s own <paramref name="window"/> process on purpose, for <paramref name="site"/> (the log's
+    /// name for the caller). It marks the session, then asks the window to close as its close button would. A Windows Terminal
+    /// tab's <c>attach --supervised</c> has no window to ask, so only its attach child is ended: the supervisor sees the mark and
+    /// exits 0, which is what makes Windows Terminal close the tab. Killing the supervisor itself exits -1, and the tab stays,
+    /// saying "[process exited with code 4294967295 (0xffffffff)]" (M.ORCH-T5536). It is killed only when nothing else ended it.
+    /// Throws what <see cref="Process"/> throws for a process that is gone or can't be ended.
+    /// </summary>
+    public static void End(string sessionId, Process window, string site)
+    {
+        Mark(sessionId);
+        if (window.CloseMainWindow() && window.WaitForExit(2000)) return;
+        var children = ProcessTree.Snapshot()
+            .Where(p => p.Value.Parent == window.Id && Path.GetFileNameWithoutExtension(p.Value.Exe)
+                .Equals(window.ProcessName, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.Key).ToList();
+        foreach (var pid in children)
+        {
+            try
+            {
+                using var child = Process.GetProcessById(pid);
+                ProcessReaper.LogEnding(site, child);
+                child.Kill();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // gone already
+        }
+        if (children.Count > 0 && window.WaitForExit(SupervisorExitWait)) return;
+        ProcessReaper.LogEnding(site, window);
+        window.Kill(entireProcessTree: true);
+    }
 }
 
 /// <summary>
