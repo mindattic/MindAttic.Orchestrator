@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { TIMELAPSE_CHECK_MS } from "../../shared/timelapse";
 import { host } from "../host";
 import { hasCapability } from "../hostInfo";
 import { orchestratorNative } from "../native";
+import { everyPoll } from "../shared/poll";
 
 /**
- * WPF's TimelapseCapture for Electron's own window (M.ORCH-T4068): every TIMELAPSE_CHECK_MS it asks cmd.timelapse.due (which also
+ * WPF's TimelapseCapture for Electron's own window (M.ORCH-T4068): at each poll it asks cmd.timelapse.due (which also
  * stitches each finished 5-hour window into its GIF) and, when a frame is due, has Main capture the window and hands the PNG to
  * cmd.timelapse.frame. Mounted once as a status item; renders nothing.
  */
@@ -38,10 +38,7 @@ export function TimelapseRecorder() {
       }
     };
     void tick();
-    const timer = window.setInterval(() => void tick(), TIMELAPSE_CHECK_MS);
-    return () => {
-      window.clearInterval(timer);
-    };
+    return everyPoll(tick);
   }, [on]);
 
   return null;

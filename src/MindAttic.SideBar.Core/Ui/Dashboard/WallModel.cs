@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Pipes;
 using MindAttic.SideBar.Sessions;
+using MindAttic.SideBar.Settings;
 using MindAttic.SideBar.Term;
 using MindAttic.SideBar.Ui.Contract;
 using MindAttic.SideBar.Platform.Ipc;
@@ -17,9 +18,9 @@ public sealed record WatchWallCommand(IReadOnlyList<string> TabIds)
 /// The team wall's terminal snapshots (M.ORCH-T4072): the visible screen text of the tabs a client watches, published at the wall
 /// slice as one tile per tab. It is cheap by design: only watched tabs are read, each through its CliHost's screen text request
 /// (<see cref="TermScreenText.RequestAsync"/>, a one-shot that never joins the host's viewers) at most
-/// <see cref="OrchestratorSettings.WallReadsPerSecond"/> times a second, a tab whose read is still out isn't asked again, a tile is
+/// <see cref="OrchestratorSettings.WallReadsPerSecond"/> times a second and no sooner than the poll interval (<see cref="BackgroundPoll"/>) after its last read, a tab whose read is still out isn't asked again, a tile is
 /// replaced only when its text or asking state changed, and the changes of one burst are published together. With nothing
-/// watched no timer runs.
+/// watched nothing polls.
 /// </summary>
 public sealed class WallModel
 {
@@ -32,18 +33,21 @@ public sealed class WallModel
     private readonly Func<int> readsPerSecond;
     private readonly CoalescedRun publish;
     private readonly bool timed;
+    private readonly Func<TimeSpan> atLeast;
     private TimeSpan interval;
-    private CancellationTokenSource? loop;
+    private BackgroundPoll? poll;
     private readonly object ownerGate = new();
     private CancellationTokenRegistration ownerGone;
 
     /// <summary>A wall publishing on <paramref name="scheduler"/>. <paramref name="read"/> reads one tab's screen (null when its
     /// host has none to give); the default asks the tab's CliHost. <paramref name="readsPerSecond"/> is asked each time the
-    /// watched tabs change. With <paramref name="timed"/> false nothing ticks on its own: the caller drives
+    /// watched tabs change. <paramref name="atLeast"/> is the shortest time between two reads of a tab, whatever
+    /// the rate says. With <paramref name="timed"/> false nothing ticks on its own: the caller drives
     /// <see cref="TickAsync"/>.</summary>
     public WallModel(IUiScheduler scheduler, Func<int> readsPerSecond, Func<string, CancellationToken, Task<TermScreenText?>>? read = null,
-        bool timed = true)
+        bool timed = true, Func<TimeSpan>? atLeast = null)
     {
+        this.atLeast = atLeast ?? (() => TimeSpan.Zero);
         this.readsPerSecond = readsPerSecond;
         this.read = read ?? ReadHostAsync;
         this.timed = timed;
@@ -52,7 +56,8 @@ public sealed class WallModel
 
     /// <summary><paramref name="model"/>'s one wall, reading at the rate its settings give; made on first use.</summary>
     public static WallModel For(DashboardModel model) => Owned.GetValue(model, m =>
-        new(m.Scheduler, () => (m.Store.TryLoadSettings(out var s) ? s : new()).WallReadsPerSecond));
+        new(m.Scheduler, () => (m.Store.TryLoadSettings(out var s) ? s : new()).WallReadsPerSecond,
+            atLeast: () => ActivityTunables.SideBarPoll));
 
     /// <summary>The wall slice.</summary>
     public UiSliceValue<WallSlice> Source { get; } = new(OrchestratorStatePaths.Wall, new([]));
@@ -78,7 +83,7 @@ public sealed class WallModel
     }
 
     /// <summary>Makes <paramref name="tabIds"/> the watched tabs: a tab no longer named is dropped with its tile, a new one is
-    /// read at the next tick, and none at all stops the reading. Whether the set changed.</summary>
+    /// read at once, and none at all stops the reading. Whether the set changed.</summary>
     public bool Watch(IReadOnlyList<string> tabIds)
     {
         var ids = tabIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -89,17 +94,15 @@ public sealed class WallModel
             foreach (var id in ids) watched.TryAdd(id, new());
             order.Clear();
             order.AddRange(ids);
-            interval = TimeSpan.FromSeconds(1.0 / Math.Clamp(readsPerSecond(), 1, 20));
+            interval = Interval();
             if (order.Count == 0)
             {
-                loop?.Cancel();
-                loop = null;
+                poll?.Dispose();
+                poll = null;
             }
-            else if (timed && loop is null)
-            {
-                loop = new();
-                _ = RunAsync(loop.Token);
-            }
+            else if (!timed) { }
+            else if (poll is null) poll = new(Pass, Interval);
+            else poll.Soon();
         }
         publish.Request();
         return true;
@@ -134,19 +137,16 @@ public sealed class WallModel
         return Task.WhenAll(reads);
     }
 
-    private async Task RunAsync(CancellationToken ct)
+    private void Pass()
     {
-        try
-        {
-            while (!ct.IsCancellationRequested)
-            {
-                _ = TickAsync(DateTime.UtcNow, ct);
-                TimeSpan wait;
-                lock (gate) wait = interval;
-                await Task.Delay(wait, ct).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException) { }
+        lock (gate) interval = Interval();
+        _ = TickAsync(DateTime.UtcNow);
+    }
+
+    private TimeSpan Interval()
+    {
+        var rate = TimeSpan.FromSeconds(1.0 / Math.Clamp(readsPerSecond(), 1, 20));
+        return atLeast() is var least && least > rate ? least : rate;
     }
 
     private async Task ReadAsync(string id, Watched tab, DateTime nowUtc, CancellationToken ct)

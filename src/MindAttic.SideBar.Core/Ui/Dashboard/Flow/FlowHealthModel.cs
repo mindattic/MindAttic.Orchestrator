@@ -14,7 +14,7 @@ public sealed class FlowHealthModel(Func<FlowHealthInputs> inputs, Func<FlowHeal
     private readonly Lock gate = new();
     private FlowHealthSlice current = Of(new FlowHealthReport(
         new Dictionary<string, FlowGrade>(), new Dictionary<string, FlowGrade>(), new Dictionary<string, FlowGrade>()));
-    private ITimer? timer;
+    private IDisposable? timer;
     private Action? unfollow;
 
     /// <summary>The last grading; healthy and empty before the first.</summary>
@@ -56,7 +56,7 @@ public sealed class FlowHealthModel(Func<FlowHealthInputs> inputs, Func<FlowHeal
                 metrics.Changed -= OnChanged;
             };
             timer?.Dispose();
-            timer = (clock ?? TimeProvider.System).CreateTimer(_ => Refresh(), null, period, period);
+            timer = clock is null ? new BackgroundPoll(() => Refresh(), () => period, now: false) : clock.CreateTimer(_ => Refresh(), null, period, period);
         }
     }
 

@@ -24,7 +24,7 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
     private readonly DaemonFlow daemon;
     private readonly Func<IReadOnlyList<FlowPeer>> peers;
     private readonly object gate = new(), reading = new();
-    private readonly Timer timer;
+    private readonly BackgroundPoll poll;
     private FlowProcesses running;
     private FlowTopologySlice local, current;
 
@@ -46,7 +46,7 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
         registry.Changed += Refresh;
         this.gateway.Changed += Refresh;
         this.daemon.Changed += Refresh;
-        timer = new(_ => ReadProcesses(), null, registry.Options.RateWindow, registry.Options.RateWindow);
+        poll = new(ReadProcesses, () => registry.Options.RateWindow, now: false);
     }
 
     /// <summary>The graph as it was last worked out.</summary>
@@ -61,7 +61,7 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
         get { lock (gate) return local; }
     }
 
-    /// <summary>Raised after a node or an edge came or went, on the thread that took or dropped its counter or the timer's.</summary>
+    /// <summary>Raised after a node or an edge came or went, on the thread that took or dropped its counter or the poll's.</summary>
     public event Action? Changed;
 
     string IUiSliceSource.StatePath => OrchestratorStatePaths.FlowTopology;
@@ -73,7 +73,7 @@ public sealed class FlowTopologyModel : IUiSliceSource, IDisposable
         registry.Changed -= Refresh;
         gateway.Changed -= Refresh;
         daemon.Changed -= Refresh;
-        timer.Dispose();
+        poll.Dispose();
     }
 
     /// <summary>Reads the machine's processes again and republishes when they differ; a tick that finds the last one still

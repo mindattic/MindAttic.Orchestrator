@@ -9,12 +9,12 @@ import "../sidebar/loginCard.css";
 /**
  * The strip above the Flow graph (M.ORCH-T3979): each machine's RAM and CPU bars with its memory guard level (hostStats),
  * then each login's 5-hour and weekly bars with its cutoffs and reset countdowns (logins and charts), the countdowns
- * ticking here once a second. The bars are the Resources card's and the login card's own.
+ * moving on here at each poll. The bars are the Resources card's and the login card's own.
  */
 export function ResourceStrip() {
   const nodes = stripNodes(host.useHostState("hostStats"));
   const logins = stripLogins(host.useHostState("logins"), host.useHostState("charts")?.charts);
-  const nowMs = useNow(1000);
+  const nowMs = useNow();
   if (nodes.length === 0 && logins.length === 0) return null;
   return (
     <div className="orch-flow-strip" data-testid="flow-resources">

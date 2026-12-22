@@ -2,6 +2,7 @@ import { Card, EmptyState, IconButton } from "@mindattic/electron-react";
 import { useEffect, useState } from "react";
 import { openRoute } from "../app/routes";
 import { host } from "../host";
+import { everyPoll } from "../shared/poll";
 import { isOverdue, overdueText, span, type LiveActivityRow } from "./live";
 
 const playGlyph = "";
@@ -37,13 +38,10 @@ export function LiveActivityList({ rows, nowMs }: { readonly rows: readonly Live
   );
 }
 
-/** The time now, read again every 30 seconds so the run lengths and the overdue flag move on. */
-export function useNow(everyMs = 30_000): number {
+/** The time now, read again at each poll so the run lengths, countdowns and the overdue flag move on. */
+export function useNow(): number {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => { setNow(Date.now()); }, everyMs);
-    return () => { clearInterval(timer); };
-  }, [everyMs]);
+  useEffect(() => everyPoll(() => { setNow(Date.now()); }), []);
   return now;
 }
 

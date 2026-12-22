@@ -11,7 +11,7 @@ import { admissionBadge, resumeText, stateBadge } from "./unattended";
 /** Each login's unattended state and, when something times it, the countdown to its resume, ticking on this machine's clock. */
 function LoginStates() {
   const unattended = host.useHostState("unattended");
-  const nowMs = useNow(15_000);
+  const nowMs = useNow();
   return (
     <Card title="Logins" data-testid="unattended-logins">
       {!unattended ? (

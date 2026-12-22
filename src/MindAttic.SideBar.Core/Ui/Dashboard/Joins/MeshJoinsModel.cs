@@ -6,7 +6,7 @@ namespace MindAttic.SideBar.Ui.Dashboard.Joins;
 /// <summary>
 /// The machines waiting to join the mesh on this node's codes (M.ORCH-T4989), as UiHost publishes them at meshJoins: each pending
 /// join <see cref="Enrolment.Waiting"/> lists in <see cref="Enrolment.DefaultFile"/>, as <c>orchestrator mesh approve</c> with no
-/// key lists them, read every <see cref="Every"/> while something listens and again after an invite, approve or refuse
+/// key lists them, read as a <see cref="BackgroundPoll"/> while something listens and again after an invite, approve or refuse
 /// (<see cref="MeshJoinCommands"/>). Answering one is <see cref="EnrolIssuer.Answer"/>'s, so the slice and the CLI sign the same way.
 /// </summary>
 public sealed class MeshJoinsModel(Func<DateTimeOffset, IReadOnlyList<PendingJoin>>? read = null) : IUiSliceSource
@@ -19,10 +19,7 @@ public sealed class MeshJoinsModel(Func<DateTimeOffset, IReadOnlyList<PendingJoi
     private readonly Lock gate = new();
     private MeshJoinsSlice current = new([]);
     private Action? changed;
-    private Timer? timer;
-
-    /// <summary>How often a listened-to model reads again.</summary>
-    public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(5);
+    private BackgroundPoll? poll;
 
     /// <summary>The clock (a test's fake one).</summary>
     public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
@@ -42,7 +39,7 @@ public sealed class MeshJoinsModel(Func<DateTimeOffset, IReadOnlyList<PendingJoi
             lock (gate)
             {
                 changed += value;
-                timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Every);
+                poll ??= new(() => Tick());
             }
         }
         remove
@@ -51,8 +48,8 @@ public sealed class MeshJoinsModel(Func<DateTimeOffset, IReadOnlyList<PendingJoi
             {
                 changed -= value;
                 if (changed is not null) return;
-                timer?.Dispose();
-                timer = null;
+                poll?.Dispose();
+                poll = null;
             }
         }
     }

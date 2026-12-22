@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using MindAttic.Components.Electron.Host;
 using MindAttic.SideBar.Flow;
+using MindAttic.SideBar.Ui.Dashboard;
 using KitSession = MindAttic.Components.Electron.Host.HostSession;
 
 namespace MindAttic.SideBar.UiHost;
@@ -36,14 +37,10 @@ internal sealed class UiSessionFlow(HostSessions sessions, FlowRegistry? registr
         return base.StartAsync(cancellationToken);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => BackgroundPoll.RunAsync(() =>
     {
-        using var timer = new PeriodicTimer(registry.Options.RateWindow);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            foreach (var (session, counter) in counters) Report(session, counter);
-        }
-    }
+        foreach (var (session, counter) in counters) Report(session, counter);
+    }, stoppingToken, () => registry.Options.RateWindow, now: false);
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {

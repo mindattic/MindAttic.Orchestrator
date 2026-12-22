@@ -1,5 +1,6 @@
 using System.Net.NetworkInformation;
 using MindAttic.SideBar.Settings;
+using MindAttic.SideBar.Ui.Dashboard;
 
 namespace MindAttic.SideBar.Mesh;
 
@@ -72,7 +73,7 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
 {
     private readonly Dictionary<string, List<double>> samples = new(StringComparer.OrdinalIgnoreCase);
     private readonly object gate = new();
-    private Timer? timer;
+    private BackgroundPoll? poll;
     private IReadOnlyDictionary<string, Slowness> slow = new Dictionary<string, Slowness>(StringComparer.OrdinalIgnoreCase);
 
     private sealed record Slowness(double Ms, int ThresholdMs, bool ProtonOff);
@@ -93,16 +94,14 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
         return found is null ? null : MeshLinkWarning.SlowLine(name, found.Ms, found.ThresholdMs, found.ProtonOff);
     }
 
-    /// <summary>Reads now and then every <c>MeshSlowLinkSampleSeconds</c>.</summary>
-    public void Start() => timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    /// <summary>Reads now and then as a <see cref="BackgroundPoll"/>, every <c>MeshSlowLinkSampleSeconds</c> when that is longer.</summary>
+    public void Start() => poll ??= new(Tick, () => TimeSpan.FromSeconds(settings().MeshSlowLinkSampleSeconds), overNetwork: true);
 
     private void Tick()
     {
-        var seconds = 10;
         try
         {
             var s = settings();
-            seconds = Math.Max(2, s.MeshSlowLinkSampleSeconds);
             var inMesh = MeshConfig.Load() is not null && MeshPaths.UsesTransport(s.Gateway.MeshTransport);
             var links = inMesh ? MeshPaths.Fetch(s.Gateway.Port, TimeSpan.FromSeconds(3)) : null;
             int? adapterMtu = inMesh ? MeshLinkWarning.TailscaleMtu() : null;
@@ -111,10 +110,6 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             OrchestratorLog.For("Dashboard").Warning(ex, "The slow-link warning couldn't read the mesh links");
-        }
-        finally
-        {
-            try { timer?.Change(TimeSpan.FromSeconds(seconds), Timeout.InfiniteTimeSpan); } catch (ObjectDisposedException) { }
         }
     }
 
@@ -149,7 +144,7 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
 
     public void Dispose()
     {
-        timer?.Dispose();
-        timer = null;
+        poll?.Dispose();
+        poll = null;
     }
 }

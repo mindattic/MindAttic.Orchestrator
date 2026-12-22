@@ -18,6 +18,11 @@ public sealed record FlowOptions(TimeSpan RateWindow, int HistoryLength)
         return new(TimeSpan.FromMilliseconds(windowMs), (int)Math.Max(1, Math.Ceiling(s.FlowHistoryMinutes * 60_000.0 / windowMs)));
     }
 
+    /// <summary>UiHost's options (M.ORCH-T5539): <paramref name="s"/>'s, sampled no more often than its other polls. The daemon and the
+    /// CliHosts keep FlowSampleMs.</summary>
+    public static FlowOptions ForSideBar(OrchestratorSettings s) =>
+        From(s with { FlowSampleMs = (int)Math.Max(s.FlowSampleMs, OrchestratorSettings.SecondsSpan(s.SideBarPollSeconds, 0.1).TotalMilliseconds) });
+
     public static FlowOptions Default { get; } = From(new OrchestratorSettings());
 }
 

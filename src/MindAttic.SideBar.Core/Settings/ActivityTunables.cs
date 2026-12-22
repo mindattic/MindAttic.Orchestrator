@@ -33,6 +33,13 @@ public static class ActivityTunables
     /// <summary><see cref="OrchestratorSettings.ArrangeMinHeight"/>.</summary>
     public static int ArrangeMinHeight => settings.ArrangeMinHeight > 0 ? settings.ArrangeMinHeight : OrchestratorSettings.DefaultArrangeMinHeight;
 
+    /// <summary><see cref="OrchestratorSettings.SideBarPollSeconds"/> as a span.</summary>
+    public static TimeSpan SideBarPoll => OrchestratorSettings.SecondsSpan(settings.SideBarPollSeconds > 0 ? settings.SideBarPollSeconds : OrchestratorSettings.DefaultSideBarPollSeconds, 0.1);
+
+    /// <summary><see cref="OrchestratorSettings.SideBarPollPriority"/>; anything unknown is the lowest.</summary>
+    public static ThreadPriority SideBarPollPriority =>
+        Enum.TryParse<ThreadPriority>(settings.SideBarPollPriority, ignoreCase: true, out var priority) && priority <= ThreadPriority.Normal ? priority : ThreadPriority.Lowest;
+
     /// <summary><see cref="OrchestratorSettings.LoopDetectorWindow"/>.</summary>
     public static int LoopDetectorWindow => settings.LoopDetectorWindow > 0 ? settings.LoopDetectorWindow : OrchestratorSettings.DefaultLoopDetectorWindow;
 

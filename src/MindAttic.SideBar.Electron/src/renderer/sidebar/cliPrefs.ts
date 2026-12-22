@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useMemo } from "react";
+import { everyPoll } from "../shared/poll";
 
 // The slide-in sidebar's own preferences about CLIs (M.ORCH-T5129), kept in this window's localStorage: which CLIs are pinned
 // to the top of their person, which are snoozed (no notification, no glow, skipped by the next-waiting hotkey) and until when,
@@ -273,21 +274,21 @@ export const snooze = (tabId: string, on: boolean, now = Date.now(), length: Sno
   setCliPrefs({ snoozed: withSnooze(current.snoozed, now, tabId, on ? snoozeUntil(length, now) : undefined) });
 };
 
-// A snooze ends on its own: one shared minute tick looks again for every row (review fix, M.ORCH-T5129).
-const minuteListeners = new Set<() => void>();
-let minuteTicker: ReturnType<typeof setInterval> | undefined;
+// A snooze ends on its own: one shared poll looks again for every row (review fix, M.ORCH-T5129).
+const snoozeListeners = new Set<() => void>();
+let stopTicking: (() => void) | undefined;
 const subscribeSnoozes = (listener: () => void): (() => void) => {
   const stop = onCliPrefs(listener);
-  minuteListeners.add(listener);
-  minuteTicker ??= setInterval(() => {
-    for (const each of minuteListeners) each();
-  }, 60_000);
+  snoozeListeners.add(listener);
+  stopTicking ??= everyPoll(() => {
+    for (const each of snoozeListeners) each();
+  });
   return () => {
     stop();
-    minuteListeners.delete(listener);
-    if (minuteListeners.size === 0 && minuteTicker !== undefined) {
-      clearInterval(minuteTicker);
-      minuteTicker = undefined;
+    snoozeListeners.delete(listener);
+    if (snoozeListeners.size === 0) {
+      stopTicking?.();
+      stopTicking = undefined;
     }
   };
 };

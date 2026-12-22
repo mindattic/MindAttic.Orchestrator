@@ -150,8 +150,8 @@ an edge's grade never colours its nodes.
 
 - **Counters are always on.** Each edge's owner keeps totals with `Interlocked` adds, as `PeerLink` does today: bytes and
   messages each way, errors, last-activity ticks, current queue depth. No allocation, no lock, no timer per message.
-- **Sampling only while watched.** UiHost samples counters into rates every **`FlowSampleMs`** (proposed setting,
-  default 1000) only while at least one client is subscribed to `flow.metrics`; with no subscriber the sampler is
+- **Sampling only while watched.** UiHost samples counters into rates every **`SideBarPollSeconds`** (20, or
+  `FlowSampleMs` when that is longer; the daemon and the CliHosts count over `FlowSampleMs`, 1000) only while at least one client is subscribed to `flow.metrics`; with no subscriber the sampler is
   stopped and nothing is computed. Totals keep counting either way, so the first sample after a subscribe is right.
 - **Health does not need a Flow tab.** UiHost's `FlowHealthModel` grades `flow.health` when the topology or metrics
   change and on its own timer every `RateWindow` (M.ORCH-T4715), so grades keep up with no Flow tab open.
@@ -173,17 +173,17 @@ Built so far (M.ORCH-T3948): `flow.topology` and `flow.metrics` are in the contr
 (`Core/Ui/Dashboard/Flow/FlowTopologyModel.cs`, `FlowMetricsModel.cs`, `UiHost/FlowMetricsSampler.cs`) from its own
 `FlowRegistry`: its `ui`, `term`, `term-pipe` and `bus` edges and the nodes at their ends, an edge's end that is a bare node
 id (a `mesh` edge's) standing for that machine, `m:<nodeId>`. The topology is published again only when the registry gains
-or drops an edge. The sampler's timer ticks every `FlowSampleMs` but samples only while a `/ui` session is subscribed to
+or drops an edge. The sampler ticks every rate window but samples only while a `/ui` session is subscribed to
 `flow.metrics`; with none the slice keeps its last value. A metrics row has no per-minute error rate (it carries the
 errors since the edge was first counted) and its `queue` is null, since no edge's owner reports one. Nodes carry no RAM or
-CPU. `flow.health` is declared in the contract (M.ORCH-T4702: `status`, and `nodes`, `edges` and `logins` of `{ grade, reason }`) and the Flow graph colours by it. UiHost publishes it (M.ORCH-T4715, `Core/Ui/Dashboard/Flow/FlowHealthModel.cs`): `FlowHealth.Grade` of the current `flow.topology` and `flow.metrics`, this machine's memory guard level, each login's 5-hour and weekly use against its cutoffs (the `logins` and `charts` slices), ChatHost's running turns, the stale peers and this UiHost and its ChatHost as expected hosts, on the `Flow*` settings' lines; graded again on each topology or metrics change and once per `FlowSampleMs`, since a restart, a stall and a silent chat grade by time, and published only when a grade or a reason changes.
+CPU. `flow.health` is declared in the contract (M.ORCH-T4702: `status`, and `nodes`, `edges` and `logins` of `{ grade, reason }`) and the Flow graph colours by it. UiHost publishes it (M.ORCH-T4715, `Core/Ui/Dashboard/Flow/FlowHealthModel.cs`): `FlowHealth.Grade` of the current `flow.topology` and `flow.metrics`, this machine's memory guard level, each login's 5-hour and weekly use against its cutoffs (the `logins` and `charts` slices), ChatHost's running turns, the stale peers and this UiHost and its ChatHost as expected hosts, on the `Flow*` settings' lines; graded again on each topology or metrics change and once per rate window, since a restart, a stall and a silent chat grade by time, and published only when a grade or a reason changes.
 
 The processes UiHost counts no edge to are in the topology too (M.ORCH-T4428, `Core/Ui/Dashboard/Flow/FlowProcesses.cs`):
 `uihost` and `chathost` when the pid in their discovery file runs, `gateway` when the pid in `gateway.json` runs, `daemon`
 while its mutex is held, `electron` when an Electron process no other Electron process started is in the process tree (main
 writes no file; a dev run under `electron.exe` is not seen), and for each session `TermSessions` lists its `clihost` node,
 its CLI and the `cli` edge between them, so a CLI just started is there with no terminal page open. That edge has no
-metrics row until someone counts it. The model reads these once per `FlowSampleMs` on its own timer, watched or not, and
+metrics row until someone counts it. The model reads these once per rate window, watched or not, and
 publishes only when a node or an edge came or went.
 
 The Gateway's edges are in both slices (M.ORCH-T4430, `Core/Ui/Dashboard/Flow/GatewayFlow.cs`): each sample, so only while

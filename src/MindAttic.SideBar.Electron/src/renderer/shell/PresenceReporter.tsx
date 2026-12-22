@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { host } from "../host";
 import type { TabsSlice } from "../notices/toastBridge";
+import { everyPoll } from "../shared/poll";
 import { PRESENCE_REPORT_MS, presenceReport, type PresenceReport } from "./presence";
 
 /** When the person last pressed a key or clicked in this window. */
@@ -17,9 +18,9 @@ const send = ({ tabs, call }: Latest) => {
 
 /**
  * WPF's presence publishing (MainViewModel.PublishPresence) for Electron (M.ORCH-T4057): reports the CLI tab on screen, every
- * tab open and the person's last key or click through cmd.presence.report when the route or the tabs change and every
- * PRESENCE_REPORT_MS, so the other nodes see which CLI this window shows and the row clears once the person is idle. Mounted
- * once as a status item; renders nothing.
+ * tab open and the person's last key or click through cmd.presence.report when the route or the tabs change and at
+ * each poll, at most PRESENCE_REPORT_MS apart so the row never lapses, so the other nodes see which CLI this window shows and
+ * the row clears once the person is idle. Mounted once as a status item; renders nothing.
  */
 export function PresenceReporter() {
   const tabs = host.useHostState("tabs");
@@ -38,12 +39,12 @@ export function PresenceReporter() {
     window.addEventListener("keydown", onInput, true);
     window.addEventListener("pointerdown", onInput, true);
     window.addEventListener("hashchange", onRoute);
-    const timer = window.setInterval(onRoute, PRESENCE_REPORT_MS);
+    const stop = everyPoll(onRoute, PRESENCE_REPORT_MS);
     return () => {
       window.removeEventListener("keydown", onInput, true);
       window.removeEventListener("pointerdown", onInput, true);
       window.removeEventListener("hashchange", onRoute);
-      window.clearInterval(timer);
+      stop();
     };
   }, []);
 

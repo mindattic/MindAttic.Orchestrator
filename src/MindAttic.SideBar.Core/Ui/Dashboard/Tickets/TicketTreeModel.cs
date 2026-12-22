@@ -17,9 +17,6 @@ public sealed class TicketTreeModel(string? workspaceRoot = null, Func<string, s
     private TicketTreeSlice current = TicketTreeSlice.Empty;
     private long? version;
 
-    /// <summary>How often <see cref="WatchAsync"/> looks at the store's change version.</summary>
-    public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(15);
-
     /// <summary>The slice as last built.</summary>
     public TicketTreeSlice Current => Volatile.Read(ref current);
 
@@ -59,19 +56,13 @@ public sealed class TicketTreeModel(string? workspaceRoot = null, Func<string, s
         return true;
     }
 
-    /// <summary>Calls <see cref="Refresh()"/> every <see cref="Every"/> until <paramref name="cancellationToken"/> ends it; a read
+    /// <summary>Calls <see cref="Refresh()"/> as a <see cref="BackgroundPoll"/> until <paramref name="cancellationToken"/> ends it; a read
     /// that fails is tried again next time.</summary>
-    public async Task WatchAsync(CancellationToken cancellationToken)
+    public Task WatchAsync(CancellationToken cancellationToken) => BackgroundPoll.RunAsync(() =>
     {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try { await Task.Run(Refresh, cancellationToken).ConfigureAwait(false); }
-            catch (OperationCanceledException) { return; }
-            catch (Exception e) when (e is not OutOfMemoryException) { OrchestratorLog.For("TicketTree").Warning("Ticket tree not read: {Message}", e.Message); }
-            try { await Task.Delay(Every, cancellationToken).ConfigureAwait(false); }
-            catch (OperationCanceledException) { return; }
-        }
-    }
+        try { Refresh(); }
+        catch (Exception e) when (e is not OutOfMemoryException) { OrchestratorLog.For("TicketTree").Warning("Ticket tree not read: {Message}", e.Message); }
+    }, cancellationToken);
 
     /// <summary>Expands repo or ticket <paramref name="id"/> for <paramref name="login"/> (null: the global login); whether it
     /// wasn't already.</summary>

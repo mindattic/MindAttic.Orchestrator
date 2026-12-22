@@ -4,6 +4,7 @@ import "./dialogs.css";
 import { parseRoute } from "../../shared/deeplink";
 import { providerChoices } from "../app/providers";
 import { host } from "../host";
+import { everyPoll } from "../shared/poll";
 import { openCommitProjectDialog } from "./CommitProjectsDialog";
 import { DiscoverProjectsDialog } from "./DiscoverProjectsDialog";
 import { defaultLogin } from "./newCli";
@@ -125,12 +126,9 @@ function shownLogin(): string {
 /**
  * WPF's OpenProjectWindow on the kit: a filter (narrows by name from the first character), then a check-box tree of General Prompt, a
  * divider and the roster (the projects slice) grouped by "."; Add opens General Prompt and every ticked repo on this login through
- * cmd.project.open (on Settings > Provider's default), and the roster reads itself again through cmd.projects.refresh as it opens and every 10 seconds (M.ORCH-T5263, M.ORCH-T5391). A right click on a
+ * cmd.project.open (on Settings > Provider's default), and the roster reads itself again through cmd.projects.refresh as it opens and at each poll (M.ORCH-T5263, M.ORCH-T5391). A right click on a
  * project cloned here offers Commit…, which shows Commit project for it without ticking it.
  */
-/** How often an open Open Project reads the roster again (M.ORCH-T5263). */
-const OPEN_PROJECT_REREAD_MS = 10_000;
-
 export function OpenProjectDialog({ email, onClose }: { readonly email: string; readonly onClose: () => void }) {
   const logins = host.useHostState("logins")?.logins ?? [];
   const roster = host.useHostState("projects");
@@ -144,15 +142,12 @@ export function OpenProjectDialog({ email, onClose }: { readonly email: string; 
   const [filter, setFilter] = useState("");
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string> | undefined>(undefined);
-  // M.ORCH-T5263: no Refresh button. The list reads itself again as it opens and every 10 seconds while open (a repo tagged or
+  // M.ORCH-T5263: no Refresh button. The list reads itself again as it opens and at each poll while open (a repo tagged or
   // untagged on GitHub), and the host re-reads it the moment a repo folder appears or goes; it changes only when the list does.
   const { call: reread } = refresh;
   useEffect(() => {
     void reread({});
-    const every = setInterval(() => void reread({}), OPEN_PROJECT_REREAD_MS);
-    return () => {
-      clearInterval(every);
-    };
+    return everyPoll(() => reread({}));
   }, [reread]);
 
   const wanted = email || shownLogin();

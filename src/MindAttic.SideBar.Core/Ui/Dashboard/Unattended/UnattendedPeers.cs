@@ -15,14 +15,11 @@ public sealed class UnattendedPeers(JsonStore store, Func<Sidebar.MeshDashboardR
     private DateTime startedUtc = DateTime.MinValue;
     private int reading;
 
-    /// <summary>How long after one read starts before the next may.</summary>
-    public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(15);
-
     /// <summary>The peers' CLIs as last read, each naming its machine. Starts a read when none runs and the last started
-    /// <see cref="Every"/> ago or more; one that changes them raises <c>changed</c>.</summary>
+    /// <see cref="ActivityTunables.SideBarPoll"/> ago or more; one that changes them raises <c>changed</c>.</summary>
     public IReadOnlyList<UnattendedCli> Current(DateTime nowUtc)
     {
-        if (nowUtc - startedUtc >= Every && Interlocked.CompareExchange(ref reading, 1, 0) == 0)
+        if (nowUtc - startedUtc >= ActivityTunables.SideBarPoll && Interlocked.CompareExchange(ref reading, 1, 0) == 0)
         {
             startedUtc = nowUtc;
             _ = Task.Run(async () =>

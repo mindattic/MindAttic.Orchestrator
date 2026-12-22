@@ -7,13 +7,12 @@ namespace MindAttic.SideBar.Ui.Dashboard.Sidebar;
 
 /// <summary>
 /// The mesh read in Core (M.ORCH-T4030), so UiHost lays out the sidebar's other machines and the login cards take the other nodes'
-/// roster readings with no WPF: once started, a read every <see cref="OrchestratorSettings.MeshDashboardReadSeconds"/>, each one
-/// scheduled when the last is done, kept as <see cref="Last"/> and raised as <see cref="Passed"/>. Outside a mesh nothing is read.
+/// roster readings with no WPF: once started, a <see cref="BackgroundPoll"/> reading every
+/// <see cref="OrchestratorSettings.MeshDashboardReadSeconds"/>, or the poll interval when that is longer, kept as <see cref="Last"/> and raised as <see cref="Passed"/>. Outside a mesh nothing is read.
 /// </summary>
 public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardRead?> read) : IDisposable
 {
-    private Timer? timer;
-    private int disposed;
+    private BackgroundPoll? poll;
     private volatile MeshDashboardRead? last;
 
     /// <summary>The last read that landed; null outside a mesh or before the first.</summary>
@@ -29,7 +28,7 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
     public event Action<MeshDashboardRead>? Passed;
 
     /// <summary>Reads now and then every read interval.</summary>
-    public void Start() => timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    public void Start() => poll ??= new(Tick, Interval, overNetwork: true);
 
     /// <summary>One read. Never throws; a read that fails keeps the last one and starts <see cref="DownSince"/>'s clock.</summary>
     public void Tick()
@@ -51,20 +50,13 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
         {
             OrchestratorLog.For("Dashboard").Warning(ex, "The mesh couldn't be read");
         }
-        if (Volatile.Read(ref disposed) == 0)
-            try { timer?.Change(Interval(), Timeout.InfiniteTimeSpan); }
-            catch (ObjectDisposedException) { }
     }
 
     private TimeSpan Interval() =>
         OrchestratorSettings.SecondsSpan(model.Store.TryLoadSettings(out var s) ? s.MeshDashboardReadSeconds : new OrchestratorSettings().MeshDashboardReadSeconds, 1);
 
     /// <summary>Stops the reads.</summary>
-    public void Dispose()
-    {
-        if (Interlocked.Exchange(ref disposed, 1) == 1) return;
-        timer?.Dispose();
-    }
+    public void Dispose() => poll?.Dispose();
 
     /// <summary>The mesh as <paramref name="model"/>'s machine is configured for it, catching the shared UI state up first; null with
     /// no mesh config, so a host outside a mesh reads no mesh database and makes no shared UI replica. While the WPF dashboard isn't

@@ -1,8 +1,8 @@
 import { parseRoute } from "../../shared/deeplink";
 import type { TabsSlice } from "../notices/toastBridge";
 
-/** How often the window reports what it shows, as WPF's presence timer ticks; a report also renews the row before it expires. */
-export const PRESENCE_REPORT_MS = 5000;
+/** The longest between two reports of what the window shows, whatever the poll interval: a report also renews the row before it expires. */
+export const PRESENCE_REPORT_MS = 20_000;
 
 /** This window's own id for its life (M.ORCH-T4851): each of a machine's windows selects on its own, and UiHost names every
  * CLI any of them shows. */

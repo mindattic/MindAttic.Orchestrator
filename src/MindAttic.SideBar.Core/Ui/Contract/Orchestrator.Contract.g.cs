@@ -1667,19 +1667,21 @@ public sealed record LoginCliWindows(
     [property: JsonPropertyName("login")] string Login,
     [property: JsonPropertyName("show")] bool Show);
 
-/// <summary>The dashboard's theme, font, bar labels, Show CLI windows and tooltip delay as the settings hold them on this machine (Core's PreferencesModel).</summary>
+/// <summary>The dashboard's theme, font, bar labels, Show CLI windows, tooltip delay and poll interval as the settings hold them on this machine (Core's PreferencesModel).</summary>
 /// <param name="Theme">Light or Dark.</param>
 /// <param name="SymbolTabLabels">The login bars' labels: Σ and λ when true (the default), wk and 5h when false (SymbolTabLabels).</param>
 /// <param name="ShowCliWindows">Whether a CLI started on this machine also opens its own window (ShowCliWindows); off runs it headless.</param>
 /// <param name="CliWindowsByLogin">Each login's own Show CLI windows choice, which wins over showCliWindows; a login not listed follows it.</param>
 /// <param name="TooltipDelayMs">Milliseconds a hover waits before a tooltip opens; 0 (the default) opens it at once (CliTooltipDelayMs, M.ORCH-T5236).</param>
+/// <param name="PollSeconds">Seconds between two passes of anything the page polls (SideBarPollSeconds, M.ORCH-T5539).</param>
 public sealed record PreferencesSlice(
     [property: JsonPropertyName("theme")] string Theme,
     [property: JsonPropertyName("font")] string Font,
     [property: JsonPropertyName("symbolTabLabels")] bool SymbolTabLabels,
     [property: JsonPropertyName("showCliWindows")] bool ShowCliWindows,
     [property: JsonPropertyName("cliWindowsByLogin")] IReadOnlyList<LoginCliWindows> CliWindowsByLogin,
-    [property: JsonPropertyName("tooltipDelayMs")] double TooltipDelayMs);
+    [property: JsonPropertyName("tooltipDelayMs")] double TooltipDelayMs,
+    [property: JsonPropertyName("pollSeconds")] double PollSeconds);
 
 /// <param name="MissingTools">The missing tools' names.</param>
 public sealed record WelcomeStatus(

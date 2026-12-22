@@ -30,6 +30,7 @@ public sealed class FlowCounterTests
     {
         var options = FlowOptions.From(new OrchestratorSettings { FlowSampleMs = 500, FlowHistoryMinutes = 2 });
         Assert.That(options.RateWindow, Is.EqualTo(TimeSpan.FromMilliseconds(500)));
+        Assert.That(FlowOptions.ForSideBar(new OrchestratorSettings { FlowSampleMs = 500, SideBarPollSeconds = 20 }).RateWindow, Is.EqualTo(TimeSpan.FromSeconds(20)));
         Assert.That(options.HistoryLength, Is.EqualTo(240));
         Assert.That(FlowOptions.Default.HistoryLength, Is.EqualTo(900), "15 minutes of one-second rates by default");
     }

@@ -1,17 +1,15 @@
 import { useSyncExternalStore } from "react";
+import { everyPoll } from "../shared/poll";
 
 // How long each CLI has been waiting on you (M.ORCH-T5129). The engine sends only the status, so this window notes when it
 // first saw each CLI asking; a CLI that stops asking is forgotten, and starts again from zero the next time. The clock ticks
-// every TICK_MS so "asking 3m" moves on. The pure parts are exported for tests.
+// at each poll so "asking 3m" moves on. The pure parts are exported for tests.
 
 /** When each waiting CLI started waiting, by tab id (ms since the epoch). */
 export type WaitStarts = ReadonlyMap<string, number>;
 
 /** A wait this long or longer reads warm on its row. */
 export const WARM_WAIT_MS = 10 * 60_000;
-
-/** How often the waits shown move on. */
-export const TICK_MS = 30_000;
 
 /** <paramref name="before"/> brought up to <paramref name="clis"/>: a CLI still asking keeps its start, a newly asking one
  * starts at <paramref name="now"/>, and any other is dropped. */
@@ -61,7 +59,7 @@ const tell = () => {
   clockNow = Date.now();
   for (const listener of listeners) listener();
 };
-let ticker: ReturnType<typeof setInterval> | undefined;
+let stopTicking: (() => void) | undefined;
 
 /** Notes the statuses now; the tree calls it whenever the sidebar slice changes. */
 export function noteStatuses(
@@ -79,17 +77,17 @@ export const waitStarts = (): WaitStarts => starts;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  ticker ??= setInterval(tell, TICK_MS);
+  stopTicking ??= everyPoll(tell);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && ticker !== undefined) {
-      clearInterval(ticker);
-      ticker = undefined;
+    if (listeners.size === 0) {
+      stopTicking?.();
+      stopTicking = undefined;
     }
   };
 }
 
-/** How long <paramref name="tabId"/> has waited (ms), or undefined when it isn't waiting; moves on every TICK_MS. */
+/** How long <paramref name="tabId"/> has waited (ms), or undefined when it isn't waiting; moves on at each poll. */
 export function useWaitedMs(tabId: string): number | undefined {
   return useSyncExternalStore(subscribe, () => {
     const start = starts.get(tabId);

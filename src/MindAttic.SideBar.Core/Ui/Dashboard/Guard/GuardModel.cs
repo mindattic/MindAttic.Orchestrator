@@ -18,7 +18,7 @@ public sealed record GuardSlice(bool Enabled, MemoryLevel? Level, MemoryReading?
 
 /// <summary>
 /// The memory guard as UiHost publishes it at guard (M.ORCH-T3877): <see cref="MemoryGuard.Shared"/>'s judgment and reading, what
-/// it holds back at its level, and the actions taken through it, read every <see cref="Every"/> while something listens. Its
+/// it holds back at its level, and the actions taken through it, read as a <see cref="BackgroundPoll"/> while something listens. Its
 /// rules are <see cref="MemoryGuard"/>'s and <see cref="NodeAdmission"/>'s; this shows them and steers what exists
 /// (<see cref="GuardCommands"/>).
 /// </summary>
@@ -36,10 +36,7 @@ public sealed class GuardModel(JsonStore store, Func<OrchestratorSettings, DateT
     private readonly List<GuardAction> actions = [];
     private GuardSlice current = GuardSlice.Empty;
     private Action? changed;
-    private Timer? timer;
-
-    /// <summary>How often a listened-to model reads again.</summary>
-    public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(5);
+    private BackgroundPoll? poll;
 
     /// <summary>The clock (a test's fake one).</summary>
     public Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
@@ -62,7 +59,7 @@ public sealed class GuardModel(JsonStore store, Func<OrchestratorSettings, DateT
             lock (gate)
             {
                 changed += value;
-                timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Every);
+                poll ??= new(() => Tick());
             }
         }
         remove
@@ -71,8 +68,8 @@ public sealed class GuardModel(JsonStore store, Func<OrchestratorSettings, DateT
             {
                 changed -= value;
                 if (changed is not null) return;
-                timer?.Dispose();
-                timer = null;
+                poll?.Dispose();
+                poll = null;
             }
         }
     }

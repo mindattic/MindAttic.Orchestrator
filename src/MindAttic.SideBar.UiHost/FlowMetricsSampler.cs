@@ -1,12 +1,13 @@
 using MindAttic.Components.Electron.Host;
 using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Ui.Contract;
+using MindAttic.SideBar.Ui.Dashboard;
 using MindAttic.SideBar.Ui.Dashboard.Flow;
 
 namespace MindAttic.SideBar.UiHost;
 
 /// <summary>
-/// Asks <see cref="FlowMetricsModel.Sample"/> once per <see cref="Flow.FlowOptions.RateWindow"/> (FlowSampleMs) (M.ORCH-T3948,
+/// Asks <see cref="FlowMetricsModel.Sample"/> as a <see cref="BackgroundPoll"/>, once per <see cref="Flow.FlowOptions.RateWindow"/> (M.ORCH-T3948,
 /// docs/electron/flow.md section 4). The model samples only while a <c>/ui</c> session is subscribed to <c>flow.metrics</c>
 /// (<see cref="Watched"/>) or a peer has lately said it watches them (<see cref="FlowPeerWatch"/>, M.ORCH-T4706); with neither, a
 /// tick reads one flag per session and nothing else. While a session of its own watches, it marks the <see cref="FlowBook"/> every
@@ -20,15 +21,11 @@ internal sealed class FlowMetricsSampler(FlowMetricsModel metrics, Flow.FlowRegi
     internal static bool Watched(HostSessions sessions) =>
         sessions.All.Any(s => !s.Closed.IsCancellationRequested && s.IsSubscribed(OrchestratorStatePaths.FlowMetrics));
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => BackgroundPoll.RunAsync(() =>
     {
-        using var timer = new PeriodicTimer(registry.Options.RateWindow);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            Mark();
-            metrics.Sample();
-        }
-    }
+        Mark();
+        metrics.Sample();
+    }, stoppingToken, () => registry.Options.RateWindow, now: false, overNetwork: true);
 
     private void Mark()
     {

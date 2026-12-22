@@ -17,7 +17,8 @@ public sealed class InboxFeed(DashboardModel model, Func<LoginCardsRead, DateTim
 {
     private int started;
     private int queued;
-    private Timer? timer;
+    private Timer? timer, consentTimer;
+    private IReadOnlyList<MindAttic.SideBar.Sessions.RemoteConsent> consents = [];
 
     /// <summary>Reads the toasts now, and both after every login cards pass from now on.</summary>
     public void Start()
@@ -27,7 +28,30 @@ public sealed class InboxFeed(DashboardModel model, Func<LoginCardsRead, DateTim
         model.MeshUi.Replica.Changed += OnChanged;
         model.LoginsFeed.Passed += Pass;
         Toasts(DateTime.UtcNow);
+        if (Setup.MachineTopology.Current.IsMemberClient)
+            consentTimer = new Timer(_ => Consents(), null, ConsentEvery(), Timeout.InfiniteTimeSpan);
     }
+
+    /// <summary>On a member's PC, asks the host for consent requests every <see cref="OrchestratorSettings.HubConsentPollSeconds"/> and
+    /// works the inbox out again when they changed (M.ORCH-T5539): one lapses in half a minute, too soon to wait for the next login
+    /// cards pass.</summary>
+    private void Consents()
+    {
+        try
+        {
+            var now = (model.ReadConsents ?? model.Consents.Now)(model.Store.TryLoadSettings(out var s) ? s : new OrchestratorSettings());
+            if (!now.SequenceEqual(Interlocked.Exchange(ref consents, now)) && model.LoginsFeed.Last is { } cards) Pass(cards, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OrchestratorLog.For("Dashboard").Warning(ex, "The host's consent requests couldn't be read");
+        }
+        try { consentTimer?.Change(ConsentEvery(), Timeout.InfiniteTimeSpan); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private TimeSpan ConsentEvery() =>
+        OrchestratorSettings.SecondsSpan(model.Store.TryLoadSettings(out var s) ? s.HubConsentPollSeconds : OrchestratorSettings.DefaultHubConsentPollSeconds, 1);
 
     /// <summary>One pass over <paramref name="cards"/>. Never throws; an inbox that couldn't be read keeps the last rows.</summary>
     public void Pass(LoginCardsRead cards, DateTime nowUtc)
@@ -92,6 +116,7 @@ public sealed class InboxFeed(DashboardModel model, Func<LoginCardsRead, DateTim
         model.LoginsFeed.Passed -= Pass;
         model.MeshUi.Replica.Changed -= OnChanged;
         timer?.Dispose();
+        consentTimer?.Dispose();
     }
 
     /// <summary>The owner inbox of the pass's snapshot and its plan, as WPF reads it, with the host's consent requests on a member's

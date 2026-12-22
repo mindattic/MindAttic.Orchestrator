@@ -2062,8 +2062,22 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double GitHubIntakeMinutes { get; init; } = 60;
 
-    /// <summary>Seconds between the dashboard's refreshes while it's shown and polling (no daemon status stream up, or it holds
-    /// the status lease itself).</summary>
+    /// <summary>Seconds between two passes of anything SideBar polls: login cards, charts, resources, the ticket tree, the wall and the
+    /// rest (M.ORCH-T5539, <see cref="Ui.Dashboard.BackgroundPoll"/>). A poll with a setting of its own uses that when it's longer.</summary>
+    [MeshShared]
+    public double SideBarPollSeconds { get; init; } = DefaultSideBarPollSeconds;
+
+    /// <summary>The default <see cref="SideBarPollSeconds"/>.</summary>
+    public const double DefaultSideBarPollSeconds = 20;
+
+    /// <summary>The thread priority SideBar's polls run at (M.ORCH-T5539): Lowest, BelowNormal or Normal.</summary>
+    [MeshShared]
+    public string SideBarPollPriority { get; init; } = DefaultSideBarPollPriority;
+
+    /// <summary>The default <see cref="SideBarPollPriority"/>.</summary>
+    public const string DefaultSideBarPollPriority = "Lowest";
+
+    /// <summary>Seconds between the login cards' passes, when that is longer than <see cref="SideBarPollSeconds"/>.</summary>
     [MeshShared]
     public double DashboardPollSeconds { get; init; } = 5;
 

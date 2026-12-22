@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { host } from "../host";
+import { everyPoll } from "../shared/poll";
 import { hoveredCli, PEEK_DELAY_MS, setHoveredCli, useHoveredCli } from "./hoverPreview";
 import { doingBySession, ticketChipText, ticketsByTab } from "./cliActivity";
 import { findableClis } from "./finder";
 import { useWaitedMs, waitLabel } from "./waitClock";
-
-/** How often the preview reads again while the pointer rests on a CLI (M.ORCH-T5130). */
-export const PREVIEW_REFRESH_MS = 3_000;
 
 /** The preview's header (M.ORCH-T5130): the CLI, its person, how long it has waited and its ticket. */
 function PreviewHeader({ tabId }: { readonly tabId: string }) {
@@ -66,16 +64,16 @@ export function CliPreview() {
       if (hoveredCli() === tabId) setHoveredCli(undefined);
     };
     globalThis.addEventListener("blur", away);
-    // Read after a short rest, then again every PREVIEW_REFRESH_MS while the pointer stays (M.ORCH-T5130).
-    let again: ReturnType<typeof setInterval> | undefined;
+    // Read after a short rest, then again at each poll while the pointer stays (M.ORCH-T5130).
+    let stop: (() => void) | undefined;
     const timer = setTimeout(() => {
       read();
-      again = setInterval(read, PREVIEW_REFRESH_MS);
+      stop = everyPoll(read);
     }, PEEK_DELAY_MS);
     return () => {
       current = false;
       clearTimeout(timer);
-      if (again !== undefined) clearInterval(again);
+      stop?.();
       globalThis.removeEventListener("blur", away);
       // A later hover of the same CLI starts blank rather than showing its old screen.
       setShown(undefined);

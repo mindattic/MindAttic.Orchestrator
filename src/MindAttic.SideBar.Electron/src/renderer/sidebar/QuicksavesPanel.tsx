@@ -4,13 +4,11 @@ import type contract from "@mindattic/orchestrator-contract";
 import { useEffect, useMemo, useState } from "react";
 import { isApiKey, loginProblem, type LoginCard } from "../dialogs/newCli";
 import { host } from "../host";
+import { everyPoll } from "../shared/poll";
 import { agoLabel } from "./cliActivity";
 import "./quicksaves.css";
 
 export type QuicksaveHandoff = ResultOf<typeof contract, "cmd.sessions.quicksaves">[number];
-
-/** How often the list is read again while the sidebar is up. */
-const REFRESH_MS = 30_000;
 
 /** A handoff's heading: its alias and code, or its code alone, as /quicksaves heads its blocks. */
 export const handoffLabel = (handoff: QuicksaveHandoff): string =>
@@ -62,7 +60,7 @@ const CHANGED = "orch:quicksaves-changed";
 
 /**
  * The sidebar's Quicksaves (M.ORCH-T5385, M.ORCH-T5419): the newest pending /quicksave handoffs on this machine, as /quicksaves
- * lists them, read again every REFRESH_MS. They are the rows of the sidebar tree's Quicksaves pane, a pane like Users and
+ * lists them, read again at each poll. They are the rows of the sidebar tree's Quicksaves pane, a pane like Users and
  * Resources, so its header, chevron and remembered fold are theirs; none pending, no pane.
  */
 export function useQuicksaves(): readonly QuicksaveHandoff[] {
@@ -71,20 +69,20 @@ export function useQuicksaves(): readonly QuicksaveHandoff[] {
 
   useEffect(() => {
     let live = true;
-    const read = () => {
-      void list.call({}).then((rows) => {
+    const read = () =>
+      list.call({}).then((rows) => {
         if (live && rows) setHandoffs(rows);
       });
-    };
-    read();
-    const timer = setInterval(read, REFRESH_MS);
-    window.addEventListener(CHANGED, read);
+    const changed = () => void read();
+    changed();
+    const stop = everyPoll(read);
+    window.addEventListener(CHANGED, changed);
     return () => {
       live = false;
-      clearInterval(timer);
-      window.removeEventListener(CHANGED, read);
+      stop();
+      window.removeEventListener(CHANGED, changed);
     };
-    // Read on mount, on the timer and after a Delete; the call's own state changing doesn't.
+    // Read on mount, at each poll and after a Delete; the call's own state changing doesn't.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -102,7 +100,7 @@ export function QuicksaveRow({ handoff }: { readonly handoff: QuicksaveHandoff }
   const start = host.useHostCall("cmd.cli.new");
   const retire = host.useHostCall("cmd.sessions.deleteQuicksave");
   const logins = host.useHostState("logins")?.logins ?? [];
-  // The age is as of this read of the list, which hands every row a fresh handoff each REFRESH_MS.
+  // The age is as of this read of the list, which hands every row a fresh handoff each time.
   // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/purity
   const readAt = useMemo(() => Date.now(), [handoff]);
 

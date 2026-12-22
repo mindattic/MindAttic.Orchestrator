@@ -20,7 +20,7 @@ public sealed class FlowNotices(Func<TimeSpan> after, Func<string, ToastRow, boo
     private readonly Lock gate = new();
     private readonly Dictionary<string, DateTime> badSince = new(StringComparer.Ordinal);
     private readonly HashSet<string> raised = new(StringComparer.Ordinal);
-    private ITimer? timer;
+    private IDisposable? timer;
     private Action? unfollow;
 
     /// <summary>Checks <paramref name="health"/>'s grading on each change and once per <paramref name="every"/>, so a cause that
@@ -35,7 +35,7 @@ public sealed class FlowNotices(Func<TimeSpan> after, Func<string, ToastRow, boo
         {
             unfollow += () => health.Changed -= OnChanged;
             timer?.Dispose();
-            timer = time.CreateTimer(_ => OnChanged(), null, period, period);
+            timer = clock is null ? new BackgroundPoll(OnChanged, () => period, now: false) : clock.CreateTimer(_ => OnChanged(), null, period, period);
         }
     }
 

@@ -4,12 +4,14 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using MindAttic.SideBar.Chats;
 using MindAttic.SideBar.Settings;
+using MindAttic.SideBar.Ui.Dashboard;
 using MindAttic.SideBar.Ui.Dashboard.Chats;
 
 namespace MindAttic.SideBar.UiHost.Chats;
 
 /// <summary>How <see cref="ChatHostLink"/> paces itself, from <see cref="OrchestratorSettings.ChatHostReconnectMinMs"/>,
-/// <see cref="OrchestratorSettings.ChatHostReconnectMaxMs"/>, <see cref="OrchestratorSettings.ChatHostListPollSeconds"/> and
+/// <see cref="OrchestratorSettings.ChatHostReconnectMaxMs"/>, <see cref="OrchestratorSettings.ChatHostListPollSeconds"/> (or the
+/// poll interval when that is longer, <see cref="BackgroundPoll.AtLeast"/>) and
 /// <see cref="OrchestratorSettings.StaleChatGraceSeconds"/> (zero: never sweep) and <see cref="OrchestratorSettings.IdleChatCloseMinutes"/>
 /// (zero: never close an unused chat).</summary>
 public sealed record ChatHostLinkOptions(TimeSpan ReconnectMin, TimeSpan ReconnectMax, TimeSpan ListPoll, TimeSpan StaleChatGrace = default,
@@ -19,7 +21,7 @@ public sealed record ChatHostLinkOptions(TimeSpan ReconnectMin, TimeSpan Reconne
     {
         var min = Math.Clamp(settings.ChatHostReconnectMinMs, 50, 60000);
         return new(TimeSpan.FromMilliseconds(min), TimeSpan.FromMilliseconds(Math.Max(min, Math.Clamp(settings.ChatHostReconnectMaxMs, 100, 300000))),
-            TimeSpan.FromSeconds(Math.Clamp(settings.ChatHostListPollSeconds, 1, 600)), TimeSpan.FromSeconds(Math.Clamp(settings.StaleChatGraceSeconds, 0, 86400)),
+            BackgroundPoll.AtLeast(TimeSpan.FromSeconds(Math.Clamp(settings.ChatHostListPollSeconds, 1, 600))), TimeSpan.FromSeconds(Math.Clamp(settings.StaleChatGraceSeconds, 0, 86400)),
             TimeSpan.FromMinutes(Math.Clamp(settings.IdleChatCloseMinutes, 0, OrchestratorSettings.MaxIdleChatCloseMinutes)));
     }
 }

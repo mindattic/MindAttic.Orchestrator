@@ -2,11 +2,8 @@ import { useSyncExternalStore } from "react";
 import { cliPrefs } from "./cliPrefs";
 
 // The stuck warning (M.ORCH-T5129): a busy CLI whose screen hasn't changed for STUCK_MS is likely hung. The page reads each busy
-// CLI's last lines once every CHECK_MS (cmd.cli.peek, a one-shot that never joins its viewers) and notes when they last changed.
+// CLI's last lines at each poll (cmd.cli.peek, a one-shot that never joins its viewers) and notes when they last changed.
 // A CLI that stops being busy is forgotten. The pure parts are exported for tests.
-
-/** How often busy CLIs' screens are read. */
-export const CHECK_MS = 60_000;
 
 /** A busy CLI whose screen hasn't changed for this long is marked stuck. */
 export const STUCK_MS = 15 * 60_000;

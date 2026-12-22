@@ -13,8 +13,11 @@ public sealed class FlowRegistry(FlowOptions options, TimeProvider? clock = null
     private readonly ConcurrentDictionary<FlowEdgeId, FlowCounter> counters = new();
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
 
+    /// <summary>How <see cref="Process"/> samples, from the settings; UiHost sets <see cref="FlowOptions.ForSideBar"/> before its first use.</summary>
+    public static Func<OrchestratorSettings, FlowOptions> ProcessOptions { get; set; } = FlowOptions.From;
+
     private static readonly Lazy<FlowRegistry> process = new(() =>
-        new(FlowOptions.From(new JsonStore().TryLoadSettings(out var settings) ? settings : new OrchestratorSettings())));
+        new(ProcessOptions(new JsonStore().TryLoadSettings(out var settings) ? settings : new OrchestratorSettings())));
 
     /// <summary>This process's registry, sampled as this machine's settings say.</summary>
     public static FlowRegistry Process => process.Value;

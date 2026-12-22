@@ -555,7 +555,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Seconds between the dashboard's reads of the shared mesh database for its machine x login grid (M.ORCH-T2593).</summary>
     [Setting("Mesh dashboard read (seconds)", Group = "Scheduler", Order = 11,
-        Help = "Seconds between the dashboard's reads of the shared mesh database: which logins are signed in on which machine, and whether the database answers at all. Each read runs off the UI thread.")]
+        Help = "Seconds between the dashboard's reads of the shared mesh database: which logins are signed in on which machine, and whether the database answers at all. Each read runs off the UI thread. The SideBar poll setting applies instead when it is longer.")]
     [SettingRange(5, 3600)]
     public int MeshDashboardReadSeconds { get; set; } = 30;
 
@@ -775,7 +775,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Seconds between UiHost's chat.list calls to ChatHost (M.ORCH-T4678).</summary>
     [Setting("ChatHost chat list poll (seconds)", Group = "Dashboard", Order = 93,
-        Help = "Seconds between UiHost asking ChatHost for its chats, so a chat opened elsewhere appears in the dashboard.")]
+        Help = "Seconds between UiHost asking ChatHost for its chats, so a chat opened elsewhere appears in the dashboard. The SideBar poll setting applies instead when it is longer.")]
     [SettingRange(1, 600)]
     public int ChatHostListPollSeconds { get; set; } = 5;
 
@@ -829,7 +829,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Seconds between the dashboard's reads of its gateway's link round trips (M.ORCH-T5206).</summary>
     [Setting("Slow link sample (seconds)", Group = "Scheduler", Order = 11,
-        Help = "Seconds between the dashboard's reads of the round trips its gateway measures on each peer link, for the slow-link warning.")]
+        Help = "Seconds between the dashboard's reads of the round trips its gateway measures on each peer link, for the slow-link warning. The SideBar poll setting applies instead when it is longer.")]
     [SettingRange(2, 300)]
     public int MeshSlowLinkSampleSeconds { get; set; } = 10;
 
@@ -1959,7 +1959,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>Milliseconds each Flow rate is taken over, and between the Flow sampler's samples (M.ORCH-T3907).</summary>
     [Setting("Flow rate window (ms)", Group = "Dashboard", Order = 95,
-        Help = "Milliseconds each rate on the Flow tab (bytes and messages per second on every link) is taken over, and between its samples. Links count all the time; rates are worked out only while a Flow tab is open.")]
+        Help = "Milliseconds each rate on the Flow tab (bytes and messages per second on every link) is taken over, and between its samples. Links count all the time; rates are worked out only while a Flow tab is open. SideBar's own samples wait for its poll setting when that is longer.")]
     [SettingRange(100, 60000)]
     public int FlowSampleMs { get; set; } = 1000;
 
@@ -2025,7 +2025,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>The most times a second the team wall reads one watched terminal tab's screen text (M.ORCH-T4072).</summary>
     [Setting("Team wall reads per second", Group = "Dashboard", Order = 97,
-        Help = "The most times a second the team wall reads the screen of each terminal tab it is showing. Only the tabs on the wall are read, and a tile is sent again only when its text changed.")]
+        Help = "The most times a second the team wall reads the screen of each terminal tab it is showing. Only the tabs on the wall are read, and a tile is sent again only when its text changed. The SideBar poll setting applies instead when it is longer.")]
     [SettingRange(1, 20)]
     public int WallReadsPerSecond { get; set; } = 4;
 
@@ -2758,9 +2758,21 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 10080)]
     public double EndedLauncherTabMinutes { get; set; }
 
-    /// <summary>Seconds between the dashboard's refreshes while it's shown and polling: no daemon status stream up, or it holds the status lease itself.</summary>
+    /// <summary>Seconds between two passes of anything SideBar polls (M.ORCH-T5539).</summary>
+    [Setting("SideBar polls every (s)", Group = "Dashboard", Order = 8,
+        Help = "Seconds between updates of everything SideBar polls: login cards, usage charts, resources, quicksaves, the ticket tree, the team wall and the rest. A poll with a setting of its own uses that one when it is longer. Flow rates take a change when SideBar's host restarts.")]
+    [SettingRange(0.1, 3600)]
+    public double SideBarPollSeconds { get; set; } = OrchestratorSettings.DefaultSideBarPollSeconds;
+
+    /// <summary>The thread priority SideBar's polls run at (M.ORCH-T5539).</summary>
+    [Setting("SideBar poll priority", Group = "Dashboard", Order = 8,
+        Help = "How SideBar's polls compete for the processor. Lowest (the default) lets everything else go first: typing, terminals, commands and CLIs.")]
+    [SettingChoices("Lowest", "BelowNormal", "Normal")]
+    public string SideBarPollPriority { get; set; } = OrchestratorSettings.DefaultSideBarPollPriority;
+
+    /// <summary>Seconds between the login cards' passes, when that is longer than <see cref="SideBarPollSeconds"/>.</summary>
     [Setting("Refresh every (s)", Group = "Dashboard", Order = 8,
-        Help = "Seconds between the dashboard's refreshes while it's shown and polling: no daemon status stream up, or it holds the status lease itself.")]
+        Help = "Seconds between reads of the login cards and what is worked out with them (tabs, charts, resources). The SideBar poll setting applies instead when it is longer.")]
     [SettingRange(1, 3600)]
     public double DashboardPollSeconds { get; set; } = 5;
 
@@ -3306,6 +3318,8 @@ public sealed class OrchestratorVaultSettings
         LogPruneMinutes = s.LogPruneMinutes,
         DiskCleanupEveryMinutes = s.DiskCleanupEveryMinutes,
         GitHubIntakeMinutes = s.GitHubIntakeMinutes,
+        SideBarPollSeconds = s.SideBarPollSeconds,
+        SideBarPollPriority = s.SideBarPollPriority,
         DashboardPollSeconds = s.DashboardPollSeconds,
         DashboardHiddenPollSeconds = s.DashboardHiddenPollSeconds,
         DashboardHiddenHolderPollSeconds = s.DashboardHiddenHolderPollSeconds,
@@ -3829,6 +3843,8 @@ public sealed class OrchestratorVaultSettings
         LogPruneMinutes = LogPruneMinutes,
         DiskCleanupEveryMinutes = DiskCleanupEveryMinutes,
         GitHubIntakeMinutes = GitHubIntakeMinutes,
+        SideBarPollSeconds = SideBarPollSeconds,
+        SideBarPollPriority = SideBarPollPriority,
         DashboardPollSeconds = DashboardPollSeconds,
         DashboardHiddenPollSeconds = DashboardHiddenPollSeconds,
         DashboardHiddenHolderPollSeconds = DashboardHiddenHolderPollSeconds,

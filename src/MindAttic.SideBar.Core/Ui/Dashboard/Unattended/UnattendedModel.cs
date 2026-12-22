@@ -71,7 +71,7 @@ public sealed record UnattendedRead(IReadOnlyList<UnattendedLoginDir> Logins, IR
 /// Each login's unattended state (M.ORCH-T3876), published at unattended: working, waiting for its 5-hour reset (with the time),
 /// at its weekly cutoff (until when), locked, off or held by the memory guard, with what is queued for it and /allocate on or
 /// off per CLI. <see cref="Of"/> works it out from a <see cref="UnattendedRead"/>; the API key is never listed (ORCH-LAW-1).
-/// While something listens (UiHost's slice adapter) the model reads again every <see cref="Every"/>.
+/// While something listens (UiHost's slice adapter) the model reads again as a <see cref="BackgroundPoll"/>.
 /// </summary>
 public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiSliceSource
 {
@@ -90,10 +90,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
     private readonly Lock gate = new();
     private UnattendedSlice current = UnattendedSlice.Empty;
     private Action? changed;
-    private Timer? timer;
-
-    /// <summary>How often a listened-to model reads again.</summary>
-    public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(15);
+    private BackgroundPoll? poll;
 
     /// <summary>The clock (a test's fake one).</summary>
     public Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
@@ -113,7 +110,7 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
             lock (gate)
             {
                 changed += value;
-                timer ??= new Timer(_ => Tick(), null, TimeSpan.Zero, Every);
+                poll ??= new(() => Tick());
             }
         }
         remove
@@ -122,8 +119,8 @@ public sealed class UnattendedModel(Func<DateTime, UnattendedRead?> read) : IUiS
             {
                 changed -= value;
                 if (changed is not null) return;
-                timer?.Dispose();
-                timer = null;
+                poll?.Dispose();
+                poll = null;
             }
         }
     }

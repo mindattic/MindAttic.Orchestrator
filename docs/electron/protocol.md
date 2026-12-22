@@ -103,7 +103,7 @@ shared memory guard and the ticket cache every 15 s while UiHost listens; `orche
 UiHost's slice also lists the other members' CLIs (M.ORCH-T4306, `UnattendedPeers`): each member a gateway is paired with here
 is asked its roster at its gateway's `GET /mesh/allocate` with this machine's peer key (a peer's token only), off the pass's
 thread and at most once per 15 s, and the slice is read again when theirs change; one that doesn't answer or is older lists none.
-`GuardModel` publishes at `guard` (M.ORCH-T3877: `MemoryGuard.Shared`'s judgment every 5 s while UiHost listens; its last
+`GuardModel` publishes at `guard` (M.ORCH-T3877: `MemoryGuard.Shared`'s judgment at each poll while UiHost listens; its last
 actions are the ones this process took or saw, the guard's last reclaim included, not the daemon's sheds).
 
 ## 1. Envelope
@@ -235,20 +235,27 @@ A slice is live in UiHost with no WPF only when Core reads its data itself; one 
 its empty value in a WPF-less UiHost. The audit of every published `IUiSliceSource` and `UiSliceValue`, and the ticket
 moving each WPF-fed one into Core (all required by the cut-over, M.ORCH-T3766):
 
+Everything Core polls for these slices runs as a `BackgroundPoll` (M.ORCH-T5539): one thread for local reads and one for reads over
+the network, both at `SideBarPollPriority` (`Lowest`), one pass at a time, each poll every `SideBarPollSeconds` (20) after its last
+pass ended. A poll with a setting of its own waits for the longer of the two. The page's own polls (`renderer/shared/poll.ts`) take the
+interval from `preferences.pollSeconds` and run in idle callbacks. What is pushed (the status stream's readings, shared rows, chat
+and terminal output) and a refresh a command asks for don't wait for a poll. The exception is a member PC's look for consent requests,
+every `HubConsentPollSeconds` (5), since one lapses after 30 seconds.
+
 | Slice | Driven by | Follow-up |
 |---|---|---|
 | `phases` (and the `plans` Roadmap percent) | Core: `DashboardModel.Roadmap` (`RoadmapWatch`) reads the Roadmap while the model runs, again when the ticket database's change version moves; WPF pokes it on each ticket change | - |
 | `ticketTree` | Core: `TicketTreeModel.WatchAsync` | - |
 | `dashboard` | Core: the shared UI replica's offline state | - |
-| `unattended`, `guard` | Core: `UnattendedModel` and `GuardModel` read on their own timers while UiHost listens | - |
-| `logins`, `charts` | Core: `DashboardModel.LoginsFeed` (`LoginCardsFeed`) every `DashboardPollSeconds`, with the status stream's pushed meter readings (`LiveReadings`, followed by `DashboardModel.FollowStatusAsync`) laid over the cards as they land; WPF no longer feeds them | - |
+| `unattended`, `guard` | Core: `UnattendedModel` and `GuardModel` read as `BackgroundPoll`s while UiHost listens | - |
+| `logins`, `charts` | Core: `DashboardModel.LoginsFeed` (`LoginCardsFeed`) every `SideBarPollSeconds` (or `DashboardPollSeconds` when longer), with the status stream's pushed meter readings (`LiveReadings`, followed by `DashboardModel.FollowStatusAsync`) laid over the cards as they land; WPF no longer feeds them | - |
 | `sidebar` | Core: `SidebarFeed` builds this machine's section from the cards and tabs, and every other machine's from `DashboardModel.MeshFeed`'s mesh read every `MeshDashboardReadSeconds` (none outside a mesh); the same read gives `LoginsFeed` the other nodes' roster readings, and while WPF isn't running (`DashboardPresence`) it publishes this machine's logins' usage from the cards, as WPF's mesh read does when it is. A remote start's or stop's answer stays under its login (`MeshFeed.Said`, set by `cmd.mesh.startOnPeer`, `cmd.mesh.stopOnPeer` and a peer `cmd.cli.new`) | M.ORCH-T4061 |
 | `assigned`, `agents`, `repos` | Core: `DashboardModel.WorkFeed` after each `LoginsFeed` pass, from its snapshot and logins plus the plan, the agents, the closed tickets and the names; WPF still sets its own model | M.ORCH-T4024 |
 | `users`, `orgs` | Core: `DashboardModel.PeopleFeed` after each `LoginsFeed` pass: every login's row from its tab, lock and CLI tabs, the roster's credential state every `UsersCredentialReadSeconds` (never a password), the orgs read and their pills; WPF still sets its own model | M.ORCH-T4025 |
 | `projects` | Core: `ProjectsModel` from the tagged roster (`ProjectRoster.LoadTaggedAsync`) when UiHost starts and on each `cmd.projects.refresh`: each repo's name, folder and whether it's cloned here, or why the roster is empty | M.ORCH-T4053 |
 | `audit` | Core: `AuditRunModel` from the last saved audit report (`AuditRunner.Latest`) when UiHost starts and after each `cmd.audit.run`: when it ran and over what, its drift, missing shared files and duplicates, whether a run is going and why the last one failed | M.ORCH-T4078 |
 | `layout` | Core: `LayoutModel` from the shared UI state's `sidebar/width` row (`MeshUiKeys.SidebarWidth`) and its `sidebar/compact` row (`MeshUiKeys.SidebarCompact`, Compact layout on or off, M.ORCH-T4123), republished when another node writes either; the width's renderer half waits on the kit's controlled AppFrame sidebar width (M.ORCH-T4023) | M.ORCH-T4064 |
-| `preferences` | Core: `PreferencesModel` from the settings' Theme and Font (`{ theme, font }`, theme Light or Dark), read again every 3 seconds and at once when a `setting/` row reaches the shared UI state, so a change made in WPF, the Vault or on another node (`MeshSettings.Follow`) is followed | M.ORCH-T4086 |
+| `preferences` | Core: `PreferencesModel` from the settings' Theme and Font (`{ theme, font }`, theme Light or Dark), read again at each poll and at once when a `setting/` row reaches the shared UI state, so a change made in WPF, the Vault or on another node (`MeshSettings.Follow`) is followed | M.ORCH-T4086 |
 | `welcome` | Core: `WelcomeCommands` over `WelcomeModel.Process` (`WelcomeSlice { status: WelcomeStatus { missingTools, claudeMissing, gitHubSignedIn, workspaceRoot, workspaceEmpty, claudeSignedIn, firstRepo, needed }, needed, note, busy, createdRepo }`), read once off the caller when the slice is first asked for and published again on each `WelcomeModel.Changed`; no token is in it | M.ORCH-T4199 |
 | `plans` rows, `activity` | Core: `DashboardModel.PlansActivityFeed` after each `LoginsFeed` pass: the saved plans of the workspace and the snapshot's repos, and the snapshot's agent board; WPF still sets its own model | M.ORCH-T4026 |
 | `tabs` | Core: `DashboardModel.TabsFeed` after each `LoginsFeed` pass mirrors this machine's hosted CLIs (`TermSessions.Enumerate`) under their logins, each one's badge (`TermActivity`) as its status and a locked login's tabs locked; WPF still mirrors its own strip into its own model | M.ORCH-T4046 |

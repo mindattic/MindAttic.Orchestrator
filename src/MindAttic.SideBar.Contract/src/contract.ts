@@ -1619,8 +1619,9 @@ export default defineContract({
           .array(t.object({ login: t.string(), show: t.boolean() }).named('LoginCliWindows'))
           .describe("Each login's own Show CLI windows choice, which wins over showCliWindows; a login not listed follows it."),
         tooltipDelayMs: t.number().describe('Milliseconds a hover waits before a tooltip opens; 0 (the default) opens it at once (CliTooltipDelayMs, M.ORCH-T5236).'),
+        pollSeconds: t.number().describe('Seconds between two passes of anything the page polls (SideBarPollSeconds, M.ORCH-T5539).'),
       })
-      .describe("The dashboard's theme, font, bar labels, Show CLI windows and tooltip delay as the settings hold them on this machine (Core's PreferencesModel).")
+      .describe("The dashboard's theme, font, bar labels, Show CLI windows, tooltip delay and poll interval as the settings hold them on this machine (Core's PreferencesModel).")
       .named('PreferencesSlice'),
     welcome: t
       .object({

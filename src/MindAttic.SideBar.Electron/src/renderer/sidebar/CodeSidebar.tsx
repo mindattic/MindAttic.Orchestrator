@@ -1,5 +1,6 @@
 import { AppVersion } from "./AppVersion";
 import { host } from "../host";
+import { PollPaceSync } from "../shared/PollPace";
 import { TooltipDelaySync } from "../tooltips/TooltipDelay";
 import { ArrangeSquare } from "./ArrangeStrip";
 import { FindButton } from "./CliFinder";
@@ -70,6 +71,7 @@ export function CodeSidebar() {
       {/* Outside every panel, so collapsing one never silences the notifications or takes Find away (M.ORCH-T5121, T5123). */}
       <WaitingNotifier />
       <TooltipDelaySync />
+      <PollPaceSync />
       <LinkNotifier />
       <NextWaiting />
       <StuckWatcher />

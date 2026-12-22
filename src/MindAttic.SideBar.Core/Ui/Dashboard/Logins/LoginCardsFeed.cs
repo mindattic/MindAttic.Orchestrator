@@ -23,13 +23,13 @@ public sealed record LoginCardsRead(Snapshot Snapshot, IReadOnlyList<LoginTab> T
 /// The login cards and charts worked out in Core (M.ORCH-T4020), so UiHost publishes the logins and charts slices with no WPF: each
 /// login's tab as <see cref="LoginScope.Tabs(Snapshot, AccountDirs, IEnumerable{Member}?, bool?, IReadOnlySet{string}?)"/> lists them,
 /// its own share of the snapshot, its roster row, its lock and its cutoffs, by the rules the WPF tab draws by. <see cref="DashboardModel"/>
-/// runs it every <see cref="OrchestratorSettings.DashboardPollSeconds"/> while it's started. In a mesh a login's colour is the one the
+/// runs it as a <see cref="BackgroundPoll"/> while it's started, every
+/// <see cref="OrchestratorSettings.DashboardPollSeconds"/> when that is longer than the poll interval. In a mesh a login's colour is the one the
 /// shared UI state holds for it (<see cref="SharedColors"/>, M.ORCH-T4137), and the cards are worked out again when that row changes.
 /// </summary>
 public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCardsRead?> read) : IDisposable
 {
-    private Timer? timer;
-    private int disposed;
+    private BackgroundPoll? poll;
     private readonly object passing = new();
     private readonly LiveReadings readings = new();
     private LoginCardsRead? lastRead;
@@ -41,13 +41,13 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     /// <summary>What the last pass read, null before the first.</summary>
     public LoginCardsRead? Last => Volatile.Read(ref lastRead);
 
-    /// <summary>Runs a pass now and then every poll interval, each one scheduled when the last is done, and works the cards out
+    /// <summary>Runs a pass now and then every poll interval, and works the cards out
     /// again whenever a login's colour row of the shared UI replica changes.</summary>
     public void Start()
     {
-        if (timer is not null) return;
+        if (poll is not null) return;
         model.MeshUi.Replica.Changed += OnRowChanged;
-        timer = new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        poll = new(Tick, Interval);
     }
 
     private void OnRowChanged(object? sender, MeshUiReplica.Change change)
@@ -79,9 +79,6 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
         {
             OrchestratorLog.For("Dashboard").Warning(ex, "The login cards couldn't be read");
         }
-        if (Volatile.Read(ref disposed) == 0)
-            try { timer?.Change(Interval(), Timeout.InfiniteTimeSpan); }
-            catch (ObjectDisposedException) { }
     }
 
     /// <summary>Lays a status stream message's meter readings (M.ORCH-T4051) over the cards at once, as WPF's tabs take them: each
@@ -122,9 +119,9 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
     /// <summary>Stops the passes.</summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref disposed, 1) == 1 || timer is null) return;
+        if (Interlocked.Exchange(ref poll, null) is not { } running) return;
         model.MeshUi.Replica.Changed -= OnRowChanged;
-        timer.Dispose();
+        running.Dispose();
     }
 
     /// <summary>What <paramref name="model"/>'s stores hold now, as the WPF refresh reads it. Off the UI thread.</summary>
