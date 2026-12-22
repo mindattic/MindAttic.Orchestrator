@@ -1585,6 +1585,46 @@ public sealed class HookScriptTests
 
     private static string Reason(string output) => JsonDocument.Parse(output).RootElement.GetProperty("reason").GetString()!;
 
+    [TestCase("Two ways work. Should I deploy it now?", true)]
+    [TestCase("Which one do you want?\n\n1. The fast one\n2. The safe one", true)]
+    [TestCase("It's ready.\n\n**Do you want it live?**", true)]
+    [TestCase("Let me know which you prefer.", true)]
+    [TestCase("Why did it fail? The cache was stale. Fixed.", false)]
+    [TestCase("Done. Let me know if anything looks off.", false)]
+    [TestCase("No tickets are left in UnitySolarSystem. Should I run /bughunt on UnitySolarSystem?", false)]
+    [TestCase("The repo ran dry. Want me to run a bug hunt there?", false)]
+    public void A_turn_ending_on_a_question_records_ended_asking_until_the_next_prompt(string said, bool asks)
+    {
+        Status(new { });
+        Turn("q1", "go");
+        Assert.That(Stopped("q1", said), Is.Empty);
+        var cycler = new MindAttic.SideBar.Sessions.ContextCycler(Marks);
+        MindAttic.SideBar.Sessions.ContextCycler.ForgetLoaded();
+        Assert.That(cycler.Load().Single(s => s.SessionId == "q1").EndedAskingUtc is not null, Is.EqualTo(asks));
+
+        Turn("q1", "yes");
+        Assert.That(File.ReadAllText(Path.Combine(Marks, "q1.state.json")), Does.Not.Contain("ended_asking"));
+    }
+
+    [Test]
+    public void A_question_stops_a_cli_the_foreman_turned_on_and_not_one_you_did()
+    {
+        AllocateWithOpenFixes();
+        Status(new { });
+        Turn("f1", "go");
+        Assert.That(Stopped("f1", "Should I drop the table?"), Does.Contain("\"block\""), "/allocate typed by you keeps going");
+
+        File.WriteAllText(Path.Combine(Marks, $"foreman-{Cli}"), "");
+        Turn("f2", "go");
+        Assert.That(Stopped("f2", "Should I drop the table?"), Is.Empty);
+        Assert.That(File.ReadAllText(Path.Combine(Marks, "f2.state.json")), Does.Contain("ended_asking"));
+        Turn("f3", "go");
+        Assert.That(Stopped("f3"), Does.Contain("\"block\""), "with no question it is kept going like any other");
+
+        Turn("f4", "/allocate");
+        Assert.That(CliMark("foreman", Cli), Is.Null, "typed by you: yours now");
+    }
+
     [Test]
     public void A_turn_that_closed_a_ticket_and_stopped_is_nudged_and_a_second_stop_with_no_work_between_is_let_go()
     {

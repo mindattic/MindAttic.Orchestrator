@@ -26,8 +26,11 @@ public static class CliMarks
     /// handed their repo to a new CLI, as a JSON object of agent id to the new CLI's hosted session id. The harness can't reparent a
     /// subagent, so the gate's SubagentStop sends that one's hand-back report to the new CLI and drops it from the mark.</summary>
     public const string Forward = "forward";
+    /// <summary>The Foreman's mark (M.ORCH-T5549): the CLI's /allocate was turned on by the Foreman, not typed by you, so a turn
+    /// of its that ends on a question to you is let stop. Any other change of its /allocate clears it.</summary>
+    public const string Foreman = "foreman";
     /// <summary>Every mark kind, as the <c>cli_marks</c> rows and the fallback files name them.</summary>
-    public static readonly string[] Kinds = [Allocate, NoAllocate, Crossrepo, Split, Forward];
+    public static readonly string[] Kinds = [Allocate, NoAllocate, Crossrepo, Split, Forward, Foreman];
 
     /// <summary>What a hook appends to a fallback mark file's name to record the mark's removal.</summary>
     public const string ClearedSuffix = ".cleared";
@@ -199,6 +202,7 @@ public static class CliMarks
                 {
                     Upsert(connection, tx, NoAllocate, pid, "wind");
                     Upsert(connection, tx, Allocate, pid, null);
+                    Upsert(connection, tx, Foreman, pid, null);
                 }
             });
         }
@@ -230,7 +234,7 @@ public static class CliMarks
 
     /// <summary>Turns /allocate on in CLI <paramref name="pid"/> for <paramref name="repos"/> (its <c>allocate</c> mark, any
     /// <c>noallocate</c> one gone), or with none off (<c>noallocate</c>="wind", <c>allocate</c> cleared), as the gate records a
-    /// typed /allocate or /allocate off for that CLI (M.ORCH-T4096). A mark a file holds is changed too, since every reader takes
+    /// typed /allocate or /allocate off for that CLI (M.ORCH-T4096); its <c>foreman</c> mark goes. A mark a file holds is changed too, since every reader takes
     /// the file over the row. False when the database or such a file couldn't be written.</summary>
     public static bool SetAllocate(string directory, int pid, IReadOnlyList<string>? repos)
     {
@@ -243,6 +247,7 @@ public static class CliMarks
             {
                 Upsert(connection, tx, NoAllocate, pid, on is null ? "wind" : null);
                 Upsert(connection, tx, Allocate, pid, on);
+                Upsert(connection, tx, Foreman, pid, null);
             });
         }
         catch (Exception ex) when (ex is DbException or IOException or AggregateException) { return false; }

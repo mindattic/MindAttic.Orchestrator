@@ -16,6 +16,10 @@ public sealed record SessionContext(string SessionId, string? Cwd, double Percen
     /// <summary>The window this session's last turn stopped for (the context gate's <c>limit_stop</c>, at its stop), and when that window resets; null when it isn't waiting on one.</summary>
     public LimitStop? LimitStop { get; init; }
 
+    /// <summary>When this session's last turn ended by asking you something in plain text (the context gate's <c>ended_asking</c>,
+    /// M.ORCH-T5549); null when it didn't, or once the next prompt answers it.</summary>
+    public DateTime? EndedAskingUtc { get; init; }
+
     /// <summary>The agent the session's CLI runs as (its <c>session_states</c> value's <c>"agent"</c>, the CLI's MINDATTIC_AGENT_ID:
     /// M.ORCH-T1743), which its mail is addressed to (M.ORCH-T1745); null when it was started without one.</summary>
     public string? Agent { get; init; }
@@ -148,6 +152,7 @@ public sealed class ContextCycler(string? directory = null)
             string? goal = null;
             LimitStop? limitStop = null;
             string? agent = null;
+            DateTime? endedAsking = null;
             var turn = DateTime.MinValue;
             // The session_states row or the exported file, whichever was written later, as the hooks read it; the file read
             // shared (a hook may be writing it), and a read that fails falls back on the row rather than dropping the session,
@@ -177,6 +182,8 @@ public sealed class ContextCycler(string? directory = null)
                 if (t.RootElement.TryGetProperty("pid", out var pp) && pp.ValueKind == JsonValueKind.Number && pp.TryGetInt32(out var p)) pid = p;
                 if (t.RootElement.TryGetProperty("goal", out var g) && g.ValueKind == JsonValueKind.String) goal = g.GetString();
                 if (t.RootElement.TryGetProperty("agent", out var ag) && ag.ValueKind == JsonValueKind.String) agent = Term.AgentIds.Normalize(ag.GetString());
+                if (t.RootElement.TryGetProperty("ended_asking", out var ea) && ea.ValueKind == JsonValueKind.String &&
+                    DateTime.TryParse(ea.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var asked)) endedAsking = asked;
                 if (cwd is null && t.RootElement.TryGetProperty("cwd", out var tc) && tc.ValueKind == JsonValueKind.String) cwd = tc.GetString();
                 if (t.RootElement.TryGetProperty("limit_stop", out var ls) && ls.ValueKind == JsonValueKind.Object &&
                     ls.TryGetProperty("until", out var u) && u.ValueKind == JsonValueKind.Number
@@ -188,7 +195,7 @@ public sealed class ContextCycler(string? directory = null)
                         DateTime.UnixEpoch.AddSeconds(untilSeconds), stopped);
                 }
             }
-            return new SessionContext(sessionId, cwd, percent, idle, turn) { Pid = pid, Goal = goal, LimitStop = limitStop, Agent = agent };
+            return new SessionContext(sessionId, cwd, percent, idle, turn) { Pid = pid, Goal = goal, LimitStop = limitStop, Agent = agent, EndedAskingUtc = endedAsking };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
@@ -329,7 +336,7 @@ public sealed class ContextCycler(string? directory = null)
         CliMarks.Prune(IsClaude);
         SessionStates.ReadIn(Directory);
         if (!System.IO.Directory.Exists(Directory)) return;
-        foreach (var prefix in new[] { "unthrottled-", "crossrepo-", "allocate-", "noallocate-" })
+        foreach (var prefix in new[] { "unthrottled-", "crossrepo-", "allocate-", "noallocate-", "foreman-" })
             foreach (var f in DirectoryFiles(prefix + "*"))
             {
                 // A read-in mark's .bak and a removal's .cleared go when their CLI does.
@@ -695,7 +702,7 @@ public sealed class ContextCycler(string? directory = null)
         foreach (var f in DirectoryFiles().Where(f => Path.GetFileName(f) is var n && n != AllocateFile &&
                      n != Billing.BillingModeFile.FileName && n != Setup.AgentGate.ApiKeySetAsideName &&
                      !n.StartsWith("unthrottled-", StringComparison.Ordinal) && !n.StartsWith("crossrepo-", StringComparison.Ordinal) &&
-                     !n.StartsWith("allocate-", StringComparison.Ordinal) && !n.StartsWith("noallocate-", StringComparison.Ordinal)))
+                     !n.StartsWith("allocate-", StringComparison.Ordinal) && !n.StartsWith("noallocate-", StringComparison.Ordinal) && !n.StartsWith("foreman-", StringComparison.Ordinal)))
             try { if (nowUtc - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(7)) File.Delete(f); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

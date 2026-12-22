@@ -2201,8 +2201,12 @@ public static class AgentGate
                     try:
                         set_cli_mark("noallocate", each, WIND)
                         set_cli_mark("allocate", each, None)
+                        if may_have_cli_mark("foreman", each):
+                            set_cli_mark("foreman", each, None)
                     except Exception:
                         pass
+            if may_have_cli_mark("foreman", pid):  # typed by you: this CLI's /allocate is yours now, not the Foreman's (M.ORCH-T5549)
+                set_cli_mark("foreman", pid, None)
             if pid and names:
                 if set_cli_mark("allocate", pid, ",".join(names)) is False:
                     return ("The orchestrator's database is held by another write and this CLI's /allocate file is held open, so it "
@@ -4197,9 +4201,27 @@ public static class AgentGate
             return ("[Orchestrator] Memory guard is on" + ("" if level == "ok" else ": RAM is " + level) +
                     (" (" + format(free, "g") + " GB RAM free)" if isinstance(free, (int, float)) else "") + ".")
 
-        # A turn ending on one of these is asking for a go-ahead the orchestrator gives itself.
+        # A last sentence with one of these asks you something even without its question mark.
         ASKS = re.compile(r"\b(shall i|should i|do you want|want me to|would you like|ready for me to|ok(?:ay)? to (?:start|continue|proceed|go)|"
-                          r"let me know (?:if|when|whether)|(?:go ahead|proceed|continue|carry on|keep going)\?)", re.I)
+                          r"let me know (?:whether|which))\b", re.I)
+        # The hunt /allocate offers when `orchestrator next` hands out nothing: an offer, not a question that holds work up.
+        HUNT_OFFER = re.compile(r"/bughunt\b|\b(?:run|start|do|want|like)\b[^.?!]*\bbug[\s-]?hunt\b", re.I)
+        LISTED = re.compile(r"(?:[-*+]|\(?[0-9a-z]{1,2}[.)])\s", re.I)
+        def ends_asking(said):
+            # Whether a turn whose last message is said ends by asking you something in plain text (M.ORCH-T5549): its last
+            # sentence is a question, or the line above the choices it lists is.
+            lines = [l.strip() for l in said.splitlines() if l.strip()] if isinstance(said, str) else []
+            if not lines or HUNT_OFFER.search(" ".join(lines[-3:])):
+                return False
+            def asks(line):
+                line = line.rstrip(" *_`\"')]")
+                return line.endswith("?") or bool(ASKS.search(re.split(r"(?<=[.!?])\s+", line)[-1]))
+            if asks(lines[-1]):
+                return True
+            listed = bool(LISTED.match(lines[-1]))
+            while len(lines) > 1 and LISTED.match(lines[-1]):
+                lines.pop()
+            return listed and lines[-1].rstrip(" *_`:").endswith("?")
 
         def workable(repos, sid=None):
             # The open fixes and approved tickets of repos (names or wildcards such as GTFO.*; "*": every repo), in ticket order.
@@ -4738,7 +4760,7 @@ public static class AgentGate
         # runs a new one (M.ORCH-T5503), so marks kept per CLI process (/pacing off's unthrottled-<pid>, /allocate,
         # /allocate off, /crossrepo) would reset at each park. The chat's marks are saved under its chat id as a prompt and a turn
         # end leave this hook, and a new claude.exe for the chat takes them back at its first hook. Never fails the hook.
-        CHAT_CARRY_KINDS = ("allocate", "noallocate", "crossrepo")
+        CHAT_CARRY_KINDS = ("allocate", "noallocate", "crossrepo", "foreman")
         def chat_carry_path():
             # The chat's saved marks (chat-carry-<chat id>.json beside the marks), or None outside a ChatHost chat.
             chat = re.sub(r"[^A-Za-z0-9-]", "", os.environ.get("MINDATTIC_CHAT_ID") or "")
@@ -5195,6 +5217,8 @@ public static class AgentGate
             state.pop("asking", None)
             state.pop("asking_text", None)
             needs_typed = state.pop("needs_typed", None)
+            state.pop("ended_asking", None)
+            asked = ends_asking(data.get("last_assistant_message"))
             # The orchestrator keeps development going without you: a turn that ends asking whether to go on, or that
             # closed a ticket and stopped, while its repo still has open tickets is told to carry on. One that stops
             # again straight after without doing anything is let go (something there really needs you). Each is logged
@@ -5226,7 +5250,9 @@ public static class AgentGate
                 pass
             # Only a CLI that typed /allocate is kept going, on its own repos, while they have workable tickets.
             repos = allocate_repos(my_pid())
-            if repos and KEEP_GOING and not stopped and not state.get("goal"):
+            # One the Foreman turned on (its foreman mark) that ends on a question to you is let stop there (M.ORCH-T5549).
+            let_ask = asked and bool(repos) and cli_mark("foreman", my_pid()) is not None
+            if repos and KEEP_GOING and not stopped and not state.get("goal") and not let_ask:
                 why = "allocate"
             eligible = bool(why) and not no_subagent_room(limits, my_pid())
             ids = []
@@ -5251,7 +5277,7 @@ public static class AgentGate
                     pass
             reason = keep_going(repos, ids, sid, why, insisted) if ids else None
             # A turn ending with a nudge waiting is sent on with it, as a prompt queued in its box used to run (M.ORCH-T864).
-            nudges = [] if stopped or time_left() < 2 else take_nudges(paced)
+            nudges = [] if stopped or let_ask or time_left() < 2 else take_nudges(paced)
             if nudges:
                 reason = ((reason + " ") if reason else "") + " ".join(nudges)
             if reason:
@@ -5267,6 +5293,8 @@ public static class AgentGate
             state.update(state="idle", at=now, pid=cli_pid(), cwd=data.get("cwd"), auth=auth, config_dir=str(PROFILE_DIR or ""))
             if needs_typed:
                 state["asking"] = now
+            if asked:
+                state["ended_asking"] = now
             # Held by a window (its stop): the daemon wakes it once that window
             # resets. Any other end of a turn isn't waiting on anything.
             held = limit_held(limits, data, now) if paced and stopped else None
@@ -5296,7 +5324,7 @@ public static class AgentGate
         elif event == "UserPromptSubmit":
             # A new prompt (yours, or the daemon's resume after the reset) is the CLI going on: it's no longer waiting on a window.
             # And whatever it was holding on for you is answered (M.ORCH-T790).
-            for k in ("nudged", "worked", "closed", "limit_stop", "quicksave_told", "asking", "asking_text", "needs_typed", "deciding"):
+            for k in ("nudged", "worked", "closed", "limit_stop", "quicksave_told", "asking", "asking_text", "ended_asking", "needs_typed", "deciding"):
                 state.pop(k, None)
             if state.get("goal") and goal_finished(state.get("transcript"), state["goal"]):
                 state.pop("goal", None)

@@ -120,9 +120,10 @@ public static class BusyClis
         return null;
     }
 
-    /// <summary>One session's recorded state: null <see cref="Pid"/> and <see cref="Unreadable"/> when it couldn't be parsed.</summary>
+    /// <summary>One session's recorded state: null <see cref="Pid"/> and <see cref="Unreadable"/> when it couldn't be parsed.
+    /// <see cref="EndedAskingUtc"/>: when its last turn ended by asking you something in plain text (M.ORCH-T5549), which isn't busy.</summary>
     public sealed record State(string SessionId, int? Pid, DateTime WrittenUtc, string? Turn, DateTime? AtUtc, DateTime? AskingSinceUtc,
-        string? Cwd, string? ConfigDir, bool Unreadable = false, DateTime? DecidingUtc = null, string? Goal = null);
+        string? Cwd, string? ConfigDir, bool Unreadable = false, DateTime? DecidingUtc = null, string? Goal = null, DateTime? EndedAskingUtc = null);
 
     /// <summary>A running subagent mark: its agent id and the CLI it runs in (null when the mark names none or can't be read).</summary>
     public sealed record Subagent(string Agent, int? Cli, string Login);
@@ -399,7 +400,7 @@ public static class BusyClis
             DateTime.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var w) ? w : null;
         int? pid = r.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var n) && n > 0 ? n : null;
         return new State(session, pid, writtenUtc, Text("state"), When("at"), ContextCycler.IsAsking(r) ? When("asking") : null, Text("cwd"), Text("config_dir"),
-            DecidingUtc: When("deciding"), Goal: Text("goal") is { } g && g.Trim().Length > 0 ? g.Trim() : null);
+            DecidingUtc: When("deciding"), Goal: Text("goal") is { } g && g.Trim().Length > 0 ? g.Trim() : null, EndedAskingUtc: When("ended_asking"));
     }
 
     private static string ReadShared(string path)
