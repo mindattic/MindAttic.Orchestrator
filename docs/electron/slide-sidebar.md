@@ -58,7 +58,7 @@ of the way, so the screen stays free for the three or so CLIs you are working in
 | Start a CLI for someone | Use **+ Add** under that person. The CLI starts on their login, and its window opens and comes forward |
 | Work on one CLI alone | **Shift+Enter** in Find, or right-click its row › **Focus on this alone**. It comes forward and every other CLI window is minimised |
 | Stop a CLI | Click the **×** on its row and confirm. The CLI stops and its terminal tab closes. For a minute its toast offers **Reopen**, which starts it again in the same repo on the same login |
-| Lay CLI windows out | Press the **Arrange** square and drag, for example 3 right and 2 down, then let go: the picker opens over everything, grows with the pointer and its label says "3 x 2 · 6 CLIs". A press without a drag (or Enter on the square) leaves it open for a click; arrows size it, Enter applies, Escape or a click elsewhere cancels. **Waiting** lays out just the CLIs waiting on you. Pinned CLIs are left where they are and the grid fills the screen they leave free |
+| Lay CLI windows out | Press the **Arrange** square and drag, then let go: the picker opens over everything and offers only shapes with one cell for each unpinned CLI, snapping to the one nearest the pointer. Its label says "3 x 2 · 6 CLIs". A press without a drag (or Enter on the square) leaves it open for a click; arrows step between the shapes, Enter applies, Escape or a click elsewhere cancels. **Waiting** lays out just the CLIs waiting on you. Pinned CLIs are left where they are and the grid fills the screen they leave free |
 | Change any setting | Click the **cog** in the sidebar's upper right, beside Find. Every Vault setting is listed by section with its value, default and help; type in **Find a setting** to narrow it. A switch, number, choice or text box saves as you change it (a number or text when you leave it or press Enter); a value the engine refuses says why under the row, and **Reset** puts the default back. **Slide-in** at the top sets the slide speed and the overlay fade (ms). **Sidebar** under it sets when a wait turns warm and when a busy CLI counts as stuck. **Open in Vault app** opens MindAttic.Vault.Desktop. Escape closes it |
 | Keep a set of CLIs for later | **Layouts › Save** keeps the CLIs whose windows are open. Its button later reopens and arranges them |
 
@@ -115,22 +115,26 @@ docs/MESH_ARCHITECTURE.md, "Slow-link warning".
 ### Arrange
 
 The sidebar shows one small square (M.ORCH-T5216). Pressing it opens the picker on its own layer: a separate window over
-everything, the sidebar and the cover included, not held inside the sidebar's width. Its first cell sits over the square.
-The picker works like a rich-text editor's table picker (Confluence, Word). It starts as one highlighted cell and grows
-outward as the pointer moves right and down. It always shows one more column and one more row than the highlight, so there
-is room to grow. It grows up to 12 x 6, the most the engine lays out, or less when the screen's work area runs out right of
-or below the square. The label under the cells follows the pointer's column. It says the size and how many CLIs it will
-place, capped by how many run.
+everything, the sidebar and the cover included, not held inside the sidebar's width. Its first cell sits just below the square.
+The picker works like a rich-text editor's table picker (Confluence, Word), but it only picks shapes with exactly one cell
+for each CLI it will place, pinned ones left out (M.ORCH-T5537). The last row may be short, and its windows then share the
+whole width. Six CLIs can go 6x1, 3x2, 2x3 or 1x6; five can go 5x1, 3 over 2, 2 over 2 over 1, or 1x5. The highlight
+starts on the squarest shape and snaps to the one nearest the pointer. The cells grow with the pointer, one more column and
+one more row than it or the highlight, as far as any shape reaches. Shapes go up to 12 x 6, the most the engine lays out, or
+less when the screen's work area runs out right of or below the square; with more CLIs than that holds, they are the shapes
+for as many as fit. The label under the cells follows the highlight's last column. It says the shape and how many CLIs it
+places: "3 x 2 · 6 CLIs", "3 x 1 + 2 · 5 CLIs", or "72 of 80 CLIs" when not all fit. Pinning or unpinning the sidebar lays
+the last shape out again, as the nearest one for the CLIs there are then.
 
-- **Drag:** press the square, move, let go. Letting go over a cell lays out that size. Letting go well outside the cells
+- **Drag:** press the square, move, let go. Letting go over a cell lays out the highlighted shape. Letting go well outside the cells
   cancels.
-- **Press without a drag:** the picker stays open and takes the keyboard. Hover sizes it and a click on a cell applies.
-- **Keyboard:** Enter or Space on the square opens it. The arrows grow and shrink the highlight, Home and End jump to 1 x 1
-  and the cap, Enter applies, Escape cancels.
+- **Press without a drag:** the picker stays open and takes the keyboard. Hover moves the highlight and a click applies it.
+- **Keyboard:** Enter or Space on the square opens it. Right and Up step to the next wider shape, Left and Down to the next
+  taller, Home and End jump to the tallest and the widest, Enter applies, Escape cancels.
 - **Cancel:** Escape or a click anywhere else closes it. Neither slides the sidebar away, though a click outside SideBar
   still puts the sidebar away as usual.
 
-The cells are 20 px on a 24 px pitch (the WCAG 2.5.8 spacing exception). Each cell is named by its size ("3 x 2"). The grid
+The cells are 20 px on a 24 px pitch (the WCAG 2.5.8 spacing exception). Each cell is named by its place ("Column 3, row 2"). The grid
 is a `grid` with `aria-multiselectable`, and the keyboard's cell carries a focus ring. The picker window is titled
 "Arrange CLI windows", so UI Automation finds it. Applying lays this machine's CLI windows out in that many columns and
 rows over the screen the pointer is on. CLIs whose windows are already open go first, then the rest in tree order, up to as many as the grid holds. Each cell is worked out
@@ -227,7 +231,7 @@ These are packed away, not deleted. Each comes back with one switch:
 | Tree rows, Resources, × | `src/renderer/sidebar/sidebarNodes.ts` (tested in `test/sidebarNodes.test.ts`), `SidebarTree.tsx`, `rows/LeafRow.tsx` |
 | Find | `src/renderer/sidebar/CliFinder.tsx`, `finder.ts` (matching and keys, `finderKeyAction`, tested in `test/finder.test.ts`); Main fires `orch-slide-in` on each reveal |
 | Notifications | `src/renderer/sidebar/WaitingNotifier.tsx`, `newlyWaiting` and `waitingNotices` in `finder.ts` (tested); the `notifications` permission in `main/index.ts` |
-| Arrange strip | `src/renderer/sidebar/ArrangeStrip.tsx` (the square `ArrangeButton`, with **Waiting**), `arrangeGrid.css`, `arrange.ts` (keys, label and order, tested in `test/arrange.test.ts`) |
+| Arrange strip | `src/renderer/sidebar/ArrangeStrip.tsx` (the square `ArrangeButton`, with **Waiting**), `arrangeGrid.css`, `arrange.ts` (keys, label and order; the shapes are `gridShapes` in `src/shared/arrangePicker.ts`; tested in `test/arrange.test.ts`) |
 | Arrange picker's layer | `src/main/arrangePicker.ts`: a frameless, transparent, always-on-top window owned by the sidebar, at the square, sized with the grid and held to the work area. During a drag the sidebar keeps the pointer, so Main reads it and hands it to the picker. `src/renderer/sidebar/ArrangePicker.tsx` is the page, loaded on the `#/arrange-picker` route (`main.tsx`). Sizes, cap, clamp and channels are in `src/shared/arrangePicker.ts` (tested in `test/arrange.test.ts`). The open square is an escape taker (`shared/slide.ts`), and the sidebar's blur rule ignores a window it owns |
 | Tray waiting count | `NextWaiting.tsx` reports `waitingCountOf` over `trayWaiting` (`TRAY_WAITING_CHANNEL`); `main/tray.ts` changes the tooltip in place (`trayToolTip`, tested in `test/tray.test.ts`) |
 | Saved layouts | `SavedLayouts` in `ArrangeStrip.tsx`, `layouts.ts` (tested in `test/layouts.test.ts`) |

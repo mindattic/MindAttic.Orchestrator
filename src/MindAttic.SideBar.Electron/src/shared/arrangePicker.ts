@@ -31,9 +31,44 @@ export const PICKER_CELL = 20;
 export const PICKER_PITCH = 24;
 /** The panel's padding around the cells; the first cell sits this far in, over the sidebar's Arrange square. */
 export const PICKER_PAD = 8;
-/** Room for the label under the cells: "12 x 6 · 72 CLIs" at the small text size. */
-export const PICKER_LABEL_WIDTH = 128;
+/** Room for the label under the cells: "12 x 5 + 11 · 71 CLIs" at the small text size. */
+export const PICKER_LABEL_WIDTH = 160;
 export const PICKER_LABEL_HEIGHT = 22;
+
+/**
+ * The shapes the picker offers for <paramref name="count"/> CLIs (M.ORCH-T5537), narrowest first: every grid within
+ * <paramref name="cap"/> they fill with exactly one cell each. The last row may be short (5 CLIs: 3 over 2), since the engine
+ * shares that row out across the whole width; a grid the engine would shrink (CliWindows.FitGrid) isn't one. More CLIs than the
+ * cap holds get the shapes for as many as it does. Never empty.
+ */
+export function gridShapes(count: number, cap: GridSize = GRID_MAX): GridSize[] {
+  const placed = Math.max(1, Math.min(Math.trunc(count), cap.cols * cap.rows));
+  const shapes: GridSize[] = [];
+  for (let cols = 1; cols <= Math.min(cap.cols, placed); cols += 1) {
+    const rows = Math.ceil(placed / cols);
+    if (rows <= cap.rows && Math.ceil(placed / rows) === cols) shapes.push({ cols, rows });
+  }
+  return shapes;
+}
+
+/** The shape whose last cell is closest to <paramref name="cell"/>; the wider of two as close. */
+export function nearestShape(shapes: readonly GridSize[], cell: GridSize): GridSize {
+  const distance = (s: GridSize) => (s.cols - cell.cols) ** 2 + (s.rows - cell.rows) ** 2;
+  return shapes.reduce((best, s) => {
+    const by = distance(s) - distance(best);
+    return by < 0 || (by === 0 && s.cols > best.cols) ? s : best;
+  });
+}
+
+/** The smallest grid holding every one of <paramref name="shapes"/>: the cells the picker ever shows. */
+export const shapesHull = (shapes: readonly GridSize[]): GridSize => ({
+  cols: Math.max(...shapes.map((s) => s.cols)),
+  rows: Math.max(...shapes.map((s) => s.rows)),
+});
+
+/** How many CLIs a shape's last row holds when <paramref name="count"/> fill it: all its columns, or fewer. */
+export const lastRowOf = (shape: GridSize, count: number): number =>
+  Math.max(1, Math.min(shape.cols, count - shape.cols * (shape.rows - 1)));
 
 /** The cells the picker shows: one column and one row past the selection, inviting it to grow, held to the cap. */
 export const visibleGrid = (selection: GridSize, cap: GridSize): GridSize => ({
@@ -50,8 +85,12 @@ export interface PickerLayout {
   readonly label: Point;
 }
 
-export function pickerLayout(selection: GridSize, cap: GridSize): PickerLayout {
-  const visible = visibleGrid(selection, cap);
+/** The panel for a selection; a pointer past it (the nearest shape is short of it) keeps the cells growing with it. */
+export function pickerLayout(selection: GridSize, cap: GridSize, pointer: GridSize = selection): PickerLayout {
+  const visible = visibleGrid(
+    { cols: Math.max(selection.cols, pointer.cols), rows: Math.max(selection.rows, pointer.rows) },
+    cap,
+  );
   const cellsWidth = visible.cols * PICKER_PITCH - (PICKER_PITCH - PICKER_CELL);
   const cellsHeight = visible.rows * PICKER_PITCH - (PICKER_PITCH - PICKER_CELL);
   const labelLeft = PICKER_PAD + (Math.min(selection.cols, visible.cols) - 1) * PICKER_PITCH;
@@ -64,8 +103,8 @@ export function pickerLayout(selection: GridSize, cap: GridSize): PickerLayout {
 }
 
 /**
- * The size the pointer at a page point picks: every cell from the top-left to the one under it, held to the cap, so the
- * pointer past the last cell keeps the cap. Undefined above or left of the first cell, or more than a cell past the cap:
+ * The cell the pointer at a page point is on, as the size from the top-left to it, held to the cap (the picker takes the
+ * nearest shape to it), so the pointer past the last cell keeps the cap. Undefined above or left of the first cell, or more than a cell past the cap:
  * a release there cancels.
  */
 export function cellAt(point: Point, cap: GridSize): GridSize | undefined {
@@ -169,7 +208,7 @@ export const pagePoint = (screenPoint: Point, content: Point, zoom: number): Poi
   y: (screenPoint.y - content.y) / zoom,
 });
 
-/** What the picker page starts with: how many CLIs run (for the label), its cap, and whether a drag opened it. */
+/** What the picker page starts with: how many CLIs it places (the unpinned ones), its cap, and whether a drag opened it. */
 export interface PickerParams {
   readonly running: number;
   readonly cap: GridSize;
@@ -215,7 +254,7 @@ export function gridSizeOf(raw: unknown, max: GridSize = GRID_MAX): GridSize | u
   };
 }
 
-/** What the sidebar asks for when it opens the picker: its Arrange square in page pixels, the CLIs running, and how. */
+/** What the sidebar asks for when it opens the picker: its Arrange square in page pixels, how many CLIs it places, and how. */
 export interface PickerOpen {
   readonly anchor: Rect;
   readonly running: number;

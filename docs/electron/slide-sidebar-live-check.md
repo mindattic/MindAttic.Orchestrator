@@ -47,11 +47,11 @@ deploy, then run `/test`. Each line is one thing to see happen; a miss gets a fi
 - [ ] Find (type in the sidebar) matches a title, person, ticket or what a CLI is doing; Ctrl+Y/Ctrl+N answer the
       highlighted one; Tab moves to the tree.
 - [ ] The sidebar shows Arrange as one square, with no grid in the sidebar.
-- [ ] Pressing the square and dragging 3 right and 2 down opens the picker over everything, past the sidebar's right edge.
-      It starts as one cell, grows with the pointer (always one column and row more), shows "3 x 2 · 6 CLIs" beside the
-      pointer's column, and lays the first 6 CLIs out on release. Letting go far outside the cells arranges nothing.
+- [ ] With 6 unpinned CLIs, pressing the square and dragging 3 right and 2 down opens the picker over everything, past the
+      sidebar's right edge. It only highlights 6x1, 3x2, 2x3 or 1x6 (5 CLIs: 3 cells over 2), grows with the pointer, shows
+      "3 x 2 · 6 CLIs" under the cells, and lays all 6 CLIs out on release. Letting go far outside the cells arranges nothing.
 - [ ] A press without a drag leaves the picker open. Hover and click lay out the same. Enter on the focused square opens it;
-      arrows grow and shrink it and Enter applies. It never grows past 12 x 6, or past the screen's edge.
+      arrows step between the shapes and Enter applies. It never grows past 12 x 6, or past the screen's edge.
 - [ ] Escape, or a click on the sidebar, closes the picker and the sidebar stays in. A click on a CLI's window closes both.
       With the cover on, the picker shows above the cover.
 - [ ] **Waiting** lays out only the CLIs waiting on you.

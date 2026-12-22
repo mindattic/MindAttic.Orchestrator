@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   cellAt,
+  GRID_MAX,
+  gridShapes,
   gridSizeOf,
+  lastRowOf,
+  nearestShape,
   pagePoint,
   PICKER_PAD,
   PICKER_PITCH,
@@ -16,9 +20,10 @@ import {
   pickerLayout,
   pickerParamsOf,
   pickerRoute,
+  shapesHull,
   visibleGrid,
 } from "../src/shared/arrangePicker.ts";
-import { arrangeOrder, clampGrid, GRID_MAX, gridAt, gridLabel, gridStep } from "../src/renderer/sidebar/arrange.ts";
+import { arrangeOrder, gridLabel, gridStep } from "../src/renderer/sidebar/arrange.ts";
 
 void test("CLIs whose windows are open go first, then the rest, each keeping tree order", () => {
   const open = new Set(["c", "a"]);
@@ -43,20 +48,48 @@ void test("with nothing open, or everything open, tree order stands", () => {
   );
 });
 
-void test("the picker goes up to what the engine lays out: 12 across, 6 down", () => {
+const sizes = (count: number, cap = GRID_MAX) => gridShapes(count, cap).map((s) => `${String(s.cols)}x${String(s.rows)}`);
+
+void test("the picker offers only shapes the CLIs fill with one cell each, a short last row included (M.ORCH-T5537)", () => {
   assert.deepEqual(GRID_MAX, { cols: 12, rows: 6 });
-  assert.deepEqual(clampGrid(20, 9), { cols: 12, rows: 6 });
-  assert.deepEqual(clampGrid(0, -3), { cols: 1, rows: 1 });
-  assert.deepEqual(clampGrid(3.7, 2.2), { cols: 3, rows: 2 });
+  assert.deepEqual(sizes(1), ["1x1"]);
+  assert.deepEqual(sizes(2), ["1x2", "2x1"]);
+  assert.deepEqual(sizes(4), ["1x4", "2x2", "4x1"]);
+  assert.deepEqual(sizes(5), ["1x5", "2x3", "3x2", "5x1"]);
+  assert.deepEqual(sizes(6), ["1x6", "2x3", "3x2", "6x1"]);
+  assert.deepEqual(sizes(7), ["2x4", "3x3", "4x2", "7x1"]);
 });
 
-void test("a cell picks everything from the top-left to it", () => {
-  assert.deepEqual(gridAt(0, 0), { cols: 1, rows: 1 });
-  assert.deepEqual(gridAt(2, 1), { cols: 3, rows: 2 });
-  assert.deepEqual(gridAt(15, 10), GRID_MAX);
+void test("every count has a shape, and each one's rows add up to exactly the CLIs placed, within the cap", () => {
+  for (const cap of [GRID_MAX, { cols: 5, rows: 3 }, { cols: 1, rows: 1 }])
+    for (let count = 1; count <= 80; count += 1) {
+      const placed = Math.min(count, cap.cols * cap.rows);
+      const shapes = gridShapes(count, cap);
+      assert.ok(shapes.length > 0, String(count));
+      for (const s of shapes) {
+        assert.ok(s.cols <= cap.cols && s.rows <= cap.rows);
+        assert.equal(s.cols * (s.rows - 1) + lastRowOf(s, placed), placed);
+      }
+    }
 });
 
-void test("the picker starts as one cell and always shows one column and one row past the highlight, up to its cap", () => {
+void test("the pointer's cell takes the nearest shape, the wider of two as close", () => {
+  const six = gridShapes(6);
+  assert.deepEqual(nearestShape(six, { cols: 1, rows: 1 }), { cols: 3, rows: 2 });
+  assert.deepEqual(nearestShape(six, { cols: 5, rows: 1 }), { cols: 6, rows: 1 });
+  assert.deepEqual(nearestShape(six, { cols: 1, rows: 4 }), { cols: 2, rows: 3 });
+  assert.deepEqual(nearestShape(six, { cols: 1, rows: 6 }), { cols: 1, rows: 6 });
+  assert.deepEqual(nearestShape(six, { cols: 12, rows: 6 }), { cols: 6, rows: 1 });
+  assert.deepEqual(shapesHull(six), { cols: 6, rows: 6 });
+});
+
+void test("the cells grow with a pointer past the highlight, so a wider shape can be reached", () => {
+  const hull = shapesHull(gridShapes(12));
+  assert.deepEqual(pickerLayout({ cols: 6, rows: 2 }, hull, { cols: 8, rows: 1 }).visible, { cols: 9, rows: 3 });
+  assert.deepEqual(pickerLayout({ cols: 12, rows: 1 }, hull).visible, { cols: 12, rows: 2 });
+});
+
+void test("the picker always shows one column and one row past the highlight, up to its cap", () => {
   assert.deepEqual(visibleGrid({ cols: 1, rows: 1 }, GRID_MAX), { cols: 2, rows: 2 });
   assert.deepEqual(visibleGrid({ cols: 3, rows: 2 }, GRID_MAX), { cols: 4, rows: 3 });
   assert.deepEqual(visibleGrid({ cols: 12, rows: 6 }, GRID_MAX), GRID_MAX);
@@ -70,7 +103,7 @@ const centre = (col: number, row: number) => ({
   y: PICKER_PAD + row * PICKER_PITCH + PICKER_PITCH / 2 - 2,
 });
 
-void test("the pointer picks every cell from the first to the one under it, growing from where it is", () => {
+void test("the pointer reads as the size from the first cell to the one under it", () => {
   assert.deepEqual(cellAt(centre(0, 0), GRID_MAX), { cols: 1, rows: 1 });
   assert.deepEqual(cellAt(centre(2, 1), GRID_MAX), { cols: 3, rows: 2 });
   assert.deepEqual(cellAt(centre(11, 5), GRID_MAX), GRID_MAX);
@@ -163,32 +196,25 @@ void test("a pick from the picker page is held to its cap; anything else is no p
   assert.equal(gridSizeOf({ cols: Number.NaN, rows: 2 }), undefined);
 });
 
-void test("the label says the size and how many CLIs it places, capped by how many run", () => {
-  assert.equal(gridLabel({ cols: 3, rows: 2 }, 10), "3 x 2 · 6 CLIs");
-  assert.equal(gridLabel({ cols: 3, rows: 2 }, 4), "3 x 2 · 4 CLIs");
-  assert.equal(gridLabel({ cols: 2, rows: 2 }, 1), "2 x 2 · 1 CLI");
-  assert.equal(gridLabel({ cols: 1, rows: 1 }, 0), "1 x 1 · 0 CLIs");
+void test("the label's sum is the CLIs it places, and says so when more run than any shape holds", () => {
+  assert.equal(gridLabel({ cols: 3, rows: 2 }, 6), "3 x 2 · 6 CLIs");
+  assert.equal(gridLabel({ cols: 3, rows: 2 }, 5), "3 x 1 + 2 · 5 CLIs");
+  assert.equal(gridLabel({ cols: 1, rows: 1 }, 1), "1 x 1 · 1 CLI");
+  assert.equal(gridLabel(GRID_MAX, 80), "12 x 6 · 72 of 80 CLIs");
 });
 
-void test("arrows grow and shrink the selection by one cell, held to the grid or the picker's cap", () => {
+void test("arrows step between the shapes, wider or taller, and Home and End jump to the ends", () => {
+  const six = gridShapes(6);
   const at = { cols: 3, rows: 2 };
-  assert.deepEqual(gridStep(at, "ArrowRight"), { cols: 4, rows: 2 });
-  assert.deepEqual(gridStep(at, "ArrowLeft"), { cols: 2, rows: 2 });
-  assert.deepEqual(gridStep(at, "ArrowDown"), { cols: 3, rows: 3 });
-  assert.deepEqual(gridStep(at, "ArrowUp"), { cols: 3, rows: 1 });
-  assert.deepEqual(gridStep({ cols: 1, rows: 1 }, "ArrowLeft"), { cols: 1, rows: 1 });
-  assert.deepEqual(gridStep(GRID_MAX, "ArrowRight"), GRID_MAX);
-  const cap = { cols: 4, rows: 3 };
-  assert.deepEqual(gridStep({ cols: 4, rows: 2 }, "ArrowRight", cap), { cols: 4, rows: 2 });
-  assert.deepEqual(gridStep({ cols: 4, rows: 3 }, "ArrowDown", cap), cap);
-  assert.deepEqual(gridStep({ cols: 1, rows: 1 }, "End", cap), cap);
-});
-
-void test("Home and End jump to 1 x 1 and the maximum; nothing picked starts at 1 x 1; other keys do nothing", () => {
-  assert.deepEqual(gridStep({ cols: 5, rows: 4 }, "Home"), { cols: 1, rows: 1 });
-  assert.deepEqual(gridStep(undefined, "End"), GRID_MAX);
-  assert.deepEqual(gridStep(undefined, "ArrowDown"), { cols: 1, rows: 1 });
-  assert.equal(gridStep({ cols: 2, rows: 2 }, "a"), undefined);
+  assert.deepEqual(gridStep(six, at, "ArrowRight"), { cols: 6, rows: 1 });
+  assert.deepEqual(gridStep(six, at, "ArrowUp"), { cols: 6, rows: 1 });
+  assert.deepEqual(gridStep(six, at, "ArrowLeft"), { cols: 2, rows: 3 });
+  assert.deepEqual(gridStep(six, at, "ArrowDown"), { cols: 2, rows: 3 });
+  assert.deepEqual(gridStep(six, { cols: 6, rows: 1 }, "ArrowRight"), { cols: 6, rows: 1 });
+  assert.deepEqual(gridStep(six, { cols: 1, rows: 6 }, "ArrowLeft"), { cols: 1, rows: 6 });
+  assert.deepEqual(gridStep(six, at, "Home"), { cols: 1, rows: 6 });
+  assert.deepEqual(gridStep(six, at, "End"), { cols: 6, rows: 1 });
+  assert.equal(gridStep(six, at, "a"), undefined);
 });
 
 void test("the picker opens just below the Arrange square, its left edge on the square's (M.ORCH-T5261)", () => {

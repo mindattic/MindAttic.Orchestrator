@@ -147,7 +147,7 @@ def test_arrange_cells_keep_a_24px_pitch(shown):
         assert rb.center[0] - ra.center[0] >= _px(shown, TARGET_PX) - 1, (ra, rb)
         assert rc.center[1] - ra.center[1] >= _px(shown, TARGET_PX) - 1, (ra, rc)
         assert min(ra.width, ra.height) >= _px(shown, 20) - 1, ra
-        assert a.element_info.name == "1 x 1", a.element_info.name
+        assert a.element_info.name == "Column 1, row 1", a.element_info.name
         grid = waits.for_element(root, timeout=3.0, control_type="DataGrid")
         assert grid.element_info.name.startswith("Arrange CLI windows: "), grid.element_info.name
     finally:

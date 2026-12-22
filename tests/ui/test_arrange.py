@@ -1,7 +1,7 @@
 """The Arrange table-size picker, Waiting, and saved layouts. The sidebar shows one square; pressing or dragging from it
-opens the picker on its own window over everything (M.ORCH-T5216), which starts as one cell and grows with the pointer.
+opens the picker on its own window over everything (M.ORCH-T5216), which only offers shapes with one cell per unpinned
+CLI (M.ORCH-T5537) and grows with the pointer.
 Arranging moves real CLI windows: those tests are disruptive (opt-in) and put every terminal window back where it was."""
-import re
 import time
 
 import pytest
@@ -34,6 +34,34 @@ def pitch(sidebar):
     return b.center[0] - a.center[0]
 
 
+def shapes(n, cols=12, rows=6):
+    """The shapes n CLIs fill with one cell each, narrowest first (gridShapes in shared/arrangePicker.ts)."""
+    n = min(n, cols * rows)
+    each = ((c, -(-n // c)) for c in range(1, min(cols, n) + 1))
+    return [(c, r) for c, r in each if r <= rows and -(-n // r) == c]
+
+
+def nearest(n, col, row):
+    """The shape the picker highlights with the pointer on that one-based cell."""
+    return min(shapes(n), key=lambda s: ((s[0] - col) ** 2 + (s[1] - row) ** 2, -s[0]))
+
+
+def label_of(shape, n):
+    c, r = shape
+    last = n - c * (r - 1)
+    return (f"{c} x {r}" if last == c else f"{c} x {r - 1} + {last}") + f" · {n} CLI"
+
+
+def unpinned(sidebar, least=2):
+    """How many CLIs the picker places; skips with pins, or fewer than asked."""
+    if sidebar.all(name="Pinned"):
+        pytest.skip("pinned CLIs aren't counted; covered by arrange.test.ts")
+    n = len(sidebar.cli_titles())
+    if not least <= n <= 12:
+        pytest.skip(f"needs {least} to 12 CLIs")
+    return n
+
+
 def open_by_click(sidebar):
     """Presses and lets go of the square without moving: the picker stays open for a click or the keys."""
     inputs.click(*square_point(sidebar))
@@ -59,7 +87,9 @@ def _assert_grid(sidebar, cols, rows, count):
     if sidebar.all(name="Pinned"):
         pytest.skip("pinned CLIs change the free area; covered by CliWindowsPinTests")
     area = sidebar.edge_monitor["work"]
-    cells = geometry.grid_cells(area, cols, rows)[:count]
+    # The full rows; a short last row shares the width out, which CliWindowsGridTests' FilledCell covers.
+    full = count if cols * rows == count else cols * (rows - 1)
+    cells = geometry.grid_cells(area, cols, rows)[:full]
 
     def placed():
         rects = [w.rect for w in terminal_windows()]
@@ -75,59 +105,52 @@ def test_the_sidebar_shows_one_square_and_no_grid(shown):
     assert r.width < 60 and r.height < 60, r
 
 
-def test_pressing_the_square_opens_the_picker_as_one_cell_outside_the_sidebar(closes_picker):
+def test_pressing_the_square_opens_the_picker_on_the_squarest_shape(closes_picker):
     shown = closes_picker
+    n = unpinned(shown)
     open_by_click(shown)
-    assert "1 x 1" in grid_label(shown)
-    assert uia.find(shown.picker_root(), automation_id="orch-arrange-cell-1-1") is not None  # one past, to invite growth
-    assert maybe_cell(shown, 2, 0) is None
+    assert label_of(nearest(n, 1, 1), n) in grid_label(shown)
     first = uia.rect_of(cell(shown, 0, 0))
     assert first.close_to(uia.rect_of(shown.arrange_square()), 16) or first.left >= shown.rect.left
     assert shown.is_in(), "the picker taking focus must not slide the sidebar away"
 
 
-def test_the_picker_grows_with_the_pointer(closes_picker):
+def test_the_highlight_snaps_to_the_shape_nearest_the_pointer(closes_picker):
     shown = closes_picker
+    n = unpinned(shown)
     open_by_click(shown)
-    for col, row in ((1, 0), (1, 1), (2, 1)):
+    for col, row in ((0, 0), (1, 0), (0, 1), (1, 1)):
         inputs.move(*uia.rect_of(cell(shown, col, row)).center, steps=4)
-        time.sleep(0.1)
-    waits.until(lambda: maybe_cell(shown, 3, 2), 2, what="one column and one row past 3 x 2")
-    waits.until(lambda: re.search(r"3 x 2", grid_label(shown)), 2, what="label 3 x 2")
+        want = label_of(nearest(n, col + 1, row + 1), n)
+        waits.until(lambda want=want: want in grid_label(shown), 2, what=f"label {want}")
 
 
-def test_drag_label_reads_3_by_2_and_cli_count(closes_picker):
+def test_drag_label_places_every_cli(closes_picker):
     shown = closes_picker
-    n = len(shown.cli_titles())
-    if n == 0:
-        pytest.skip("no CLI is running on this PC")
+    n = unpinned(shown)
     x, y = square_point(shown)
     inputs.move(x, y)
     inputs.press()
     try:
         shown.wait_picker()
-        step = pitch(shown)
-        inputs.move(x + step, y + step // 2, steps=4)
-        inputs.move(x + 2 * step, y + step, steps=6)
-        label = waits.until(lambda: re.search(r"3 x 2 · (\d+) CLIs?", grid_label(shown)), 2, what="label 3 x 2")
-        assert int(label.group(1)) == min(6, n), label.group(0)
+        inputs.move(*uia.rect_of(cell(shown, 1, 0)).center, steps=6)
+        want = label_of(nearest(n, 2, 1), n)
+        waits.until(lambda: want in grid_label(shown), 2, what=f"label {want}")
     finally:
         inputs.move(*shown.outside_point())  # let go well outside the cells: nothing is arranged
         inputs.release()
     shown.wait_picker_closed()
 
 
-def test_the_picker_never_grows_past_12_by_6(closes_picker):
+def test_the_picker_never_grows_past_its_widest_and_tallest_shape(closes_picker):
     shown = closes_picker
+    n = unpinned(shown)
     open_by_click(shown)
-    for col, row in ((1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (11, 5)):
-        el = maybe_cell(shown, col, row)
-        if el is None:
-            break
-        inputs.move(*uia.rect_of(el).center, steps=3)
+    for key in ("home", "end"):
+        inputs.chord(key)
         time.sleep(0.15)
-    assert maybe_cell(shown, 12, 0) is None
-    assert maybe_cell(shown, 0, 6) is None
+        assert maybe_cell(shown, max(c for c, _ in shapes(n)), 0) is None
+        assert maybe_cell(shown, 0, max(r for _, r in shapes(n))) is None
 
 
 def test_escape_cancels_and_keeps_the_sidebar_in(shown):
@@ -145,18 +168,16 @@ def test_a_click_elsewhere_cancels(shown):
     assert shown.is_in()
 
 
-def test_keyboard_opens_the_picker_and_arrows_size_it(closes_picker):
+def test_keyboard_opens_the_picker_and_arrows_step_between_shapes(closes_picker):
     shown = closes_picker
+    n = unpinned(shown)
     shown.arrange_square().set_focus()
     inputs.chord("enter")
     shown.wait_picker()
-    for key in ("right", "right", "down"):
-        inputs.chord(key)
-        time.sleep(0.1)
-    assert "3 x 2" in grid_label(shown)
-    inputs.chord("left")
-    time.sleep(0.1)
-    assert "2 x 2" in grid_label(shown)
+    inputs.chord("home")
+    for shape in shapes(n):
+        waits.until(lambda shape=shape: label_of(shape, n) in grid_label(shown), 2, what=f"label {label_of(shape, n)}")
+        inputs.chord("right")
 
 
 def test_waiting_button_is_disabled_with_nothing_waiting(shown):
@@ -167,52 +188,44 @@ def test_waiting_button_is_disabled_with_nothing_waiting(shown):
 
 
 @pytest.mark.disruptive
-def test_drag_3_right_2_down_lays_out_a_3x2_grid(shown, windows_kept):
-    n = len(shown.cli_titles())
-    if n < 2:
-        pytest.skip("needs CLIs to arrange")
+def test_a_drag_lays_every_cli_out(shown, windows_kept):
+    n = unpinned(shown)
     x, y = square_point(shown)
     inputs.move(x, y)
     inputs.press()
     try:
         shown.wait_picker()
-        step = pitch(shown)
-        inputs.move(x + step, y + step // 2, steps=4)
-        inputs.move(x + 2 * step, y + step, steps=6)
-        waits.until(lambda: re.search(r"3 x 2", grid_label(shown)), 2, what="label 3 x 2")
+        inputs.move(*uia.rect_of(cell(shown, 1, 0)).center, steps=6)
+        want = label_of(nearest(n, 2, 1), n)
+        waits.until(lambda: want in grid_label(shown), 2, what=f"label {want}")
     finally:
         inputs.release()
     shown.wait_picker_closed()
-    _assert_grid(shown, 3, 2, min(6, n))
+    _assert_grid(shown, *nearest(n, 2, 1), n)
 
 
 @pytest.mark.disruptive
 def test_press_then_click_lays_out_the_same(shown, windows_kept):
-    n = len(shown.cli_titles())
-    if n < 2:
-        pytest.skip("needs CLIs to arrange")
+    n = unpinned(shown)
     open_by_click(shown)
     inputs.move(*uia.rect_of(cell(shown, 1, 0)).center, steps=4)
     inputs.click(*uia.rect_of(cell(shown, 1, 0)).center)
     shown.wait_picker_closed()
-    _assert_grid(shown, 2, 1, min(2, n))
+    _assert_grid(shown, *nearest(n, 2, 1), n)
 
 
 @pytest.mark.disruptive
-def test_arrows_size_and_enter_applies(shown, windows_kept):
-    n = len(shown.cli_titles())
-    if n < 2:
-        pytest.skip("needs CLIs to arrange")
+def test_end_and_enter_apply_the_widest_shape(shown, windows_kept):
+    n = unpinned(shown)
     shown.arrange_square().set_focus()
     inputs.chord("enter")
     shown.wait_picker()
-    for key in ("right", "right", "down"):
-        inputs.chord(key)
-        time.sleep(0.1)
-    assert "3 x 2" in grid_label(shown)
+    inputs.chord("end")
+    time.sleep(0.1)
+    assert label_of(shapes(n)[-1], n) in grid_label(shown)
     inputs.chord("enter")
     shown.wait_picker_closed()
-    _assert_grid(shown, 3, 2, min(6, n))
+    _assert_grid(shown, *shapes(n)[-1], n)
 
 
 @pytest.mark.disruptive

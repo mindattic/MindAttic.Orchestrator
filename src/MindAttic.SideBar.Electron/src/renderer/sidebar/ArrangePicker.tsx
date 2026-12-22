@@ -4,9 +4,13 @@ import { createRoot } from "react-dom/client";
 import {
   ARRANGE_PICKER_TITLE,
   cellAt,
+  gridShapes,
+  lastRowOf,
+  nearestShape,
   pickerLayout,
   PICKER_CELL,
   PICKER_PAD,
+  shapesHull,
   type GridSize,
   type PickerParams,
   type PickerSession,
@@ -68,11 +72,11 @@ function ArrangePickerHost() {
 const same = (a: GridSize | undefined, b: GridSize | undefined) => a?.cols === b?.cols && a?.rows === b?.rows;
 
 /**
- * The table-size picker on its own layer (M.ORCH-T5132, M.ORCH-T5216): it starts as one highlighted cell and grows outward
- * as the pointer moves right and down, always one column and one row past the highlight, up to the cap Main worked out
- * from the screen. The label under the cells follows the pointer's column. A drag from the sidebar's square comes in from
+ * The table-size picker on its own layer (M.ORCH-T5132, M.ORCH-T5216). It only picks shapes with exactly one cell for each CLI
+ * it places (M.ORCH-T5537, gridShapes): the highlight snaps to the one nearest the pointer, and the cells grow with it, always
+ * one column and one row past, as far as any shape reaches within the cap Main worked out from the screen. The label under the cells follows the pointer's column. A drag from the sidebar's square comes in from
  * Main and its release applies what is under the pointer (nothing outside the cells); otherwise a click applies. The arrows
- * grow and shrink it, Home and End jump to 1 x 1 and the cap, Enter or Space applies, Escape cancels.
+ * step between the shapes, Home and End jump to the narrowest and the widest, Enter or Space applies, Escape cancels.
  */
 function ArrangePicker({
   running,
@@ -84,13 +88,17 @@ function ArrangePicker({
   closing,
 }: PickerParams & { readonly session: number; readonly from: Rect; readonly lead: number; readonly closing: boolean }) {
   const [native] = useState(() => electronNative());
-  const [selection, setSelection] = useState<GridSize>({ cols: 1, rows: 1 });
+  const shapes = gridShapes(running, cap);
+  const [pointer, setPointer] = useState<GridSize>({ cols: 1, rows: 1 });
+  const [selection, setSelection] = useState<GridSize>(() => nearestShape(shapes, { cols: 1, rows: 1 }));
   const grid = useRef<HTMLDivElement>(null);
-  const under = useRef<GridSize | undefined>({ cols: 1, rows: 1 });
+  const under = useRef<GridSize | undefined>(selection);
   const moved = useRef(false);
   const finished = useRef(false);
   const [grown, setGrown] = useState(false);
-  const layout = pickerLayout(selection, cap);
+  const layout = pickerLayout(selection, shapesHull(shapes), pointer);
+  const placed = Math.min(running, selection.cols * selection.rows);
+  const lastRow = lastRowOf(selection, placed);
 
   const done = (size: GridSize | null) => {
     if (finished.current) return;
@@ -98,10 +106,12 @@ function ArrangePicker({
     void native?.arrangePickerDone?.(session, size);
   };
   const pointAt = (x: number, y: number) => {
-    const size = cellAt({ x, y: y - lead }, cap);
+    const cell = cellAt({ x, y: y - lead }, cap);
+    const size = cell && nearestShape(shapes, cell);
     under.current = size;
-    if (!size) return;
-    if (size.cols !== 1 || size.rows !== 1) moved.current = true;
+    if (!cell || !size) return;
+    if (cell.cols !== 1 || cell.rows !== 1) moved.current = true;
+    setPointer((current) => (same(current, cell) ? current : cell));
     setSelection((current) => (same(current, size) ? current : size));
   };
   const latest = useRef({ pointAt, done });
@@ -166,11 +176,12 @@ function ArrangePicker({
       done(selection);
       return;
     }
-    const next = gridStep(selection, e.key, cap);
+    const next = gridStep(shapes, selection, e.key);
     if (!next) return;
     e.preventDefault();
     moved.current = true;
     under.current = next;
+    setPointer(next);
     setSelection(next);
   };
 
@@ -195,8 +206,8 @@ function ArrangePicker({
       }}
       onPointerUp={(e) => {
         if (e.button !== 0) return;
-        const size = cellAt({ x: e.clientX, y: e.clientY - lead }, cap);
-        if (size) done(size);
+        const cell = cellAt({ x: e.clientX, y: e.clientY - lead }, cap);
+        if (cell) done(nearestShape(shapes, cell));
       }}
     >
       <div
@@ -206,7 +217,7 @@ function ArrangePicker({
         aria-multiselectable="true"
         tabIndex={0}
         aria-label={`${ARRANGE_PICKER_TITLE}: ${label}`}
-        aria-activedescendant={cellId(selection.cols - 1, selection.rows - 1)}
+        aria-activedescendant={cellId(lastRow - 1, selection.rows - 1)}
         style={{
           left: PICKER_PAD,
           top: PICKER_PAD,
@@ -221,10 +232,10 @@ function ArrangePicker({
                 key={col}
                 id={cellId(col, row)}
                 role="gridcell"
-                aria-label={`${String(col + 1)} x ${String(row + 1)}`}
-                aria-selected={col < selection.cols && row < selection.rows}
+                aria-label={`Column ${String(col + 1)}, row ${String(row + 1)}`}
+                aria-selected={row < selection.rows - 1 ? col < selection.cols : row === selection.rows - 1 && col < lastRow}
                 className={
-                  col === selection.cols - 1 && row === selection.rows - 1
+                  col === lastRow - 1 && row === selection.rows - 1
                     ? "orch-arrange-grid__cell orch-arrange-grid__cell--active"
                     : "orch-arrange-grid__cell"
                 }

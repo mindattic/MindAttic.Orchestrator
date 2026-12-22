@@ -14,7 +14,9 @@ import {
   ARRANGE_SESSION_EVENT,
   ARRANGE_WARM_CHANNEL,
   GRID_MAX,
+  gridShapes,
   gridSizeOf,
+  nearestShape,
   pagePoint,
   pickerAnchor,
   pickerBounds,
@@ -24,6 +26,7 @@ import {
   pickerRoom,
   pickerRoute,
   PICKER_ANIMATION_MS,
+  shapesHull,
   type GridSize,
   type PickerSession,
   type Point,
@@ -224,7 +227,10 @@ export function installArrangePicker(app: MindAtticApp, focusLeft: () => void): 
     const work = pickerRoom(display.bounds, display.workArea, readSlideSettings().side);
     const lead = pickerLead(square);
     const cap = pickerCap(anchor, work, zoom, GRID_MAX, lead);
-    const bounds = pickerBounds(anchor, pickerLayout({ cols: 1, rows: 1 }, cap), zoom, work, lead);
+    // Sized for the shape the page starts on, the nearest to one cell (M.ORCH-T5537).
+    const shapes = gridShapes(running, cap);
+    const first = pickerLayout(nearestShape(shapes, { cols: 1, rows: 1 }), shapesHull(shapes));
+    const bounds = pickerBounds(anchor, first, zoom, work, lead);
     const host = ensureWindow(parent);
     const window = host.window;
     const parentGone = () => {

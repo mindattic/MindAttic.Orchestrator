@@ -6,9 +6,10 @@ import { OPEN_PROJECT_PROVIDER } from "../dialogs/openProject";
 import { host } from "../host";
 import { orchestratorNative } from "../native";
 import { terminalTabsOf } from "./LoginMenu";
+import { gridShapes, nearestShape } from "../../shared/arrangePicker";
 import { arrangeOrder, type GridSize } from "./arrange";
 import "./arrangeGrid.css";
-import { cliPrefs, withPins } from "./cliPrefs";
+import { cliPrefs, useCliPrefs, withPins } from "./cliPrefs";
 import {
   LAST_GRID_KEY,
   LAYOUTS_KEY,
@@ -26,13 +27,16 @@ import { windowShownOf } from "./sidebarNodes";
  * picker (M.ORCH-T5132, on its own layer since M.ORCH-T5216) whose pick lays this machine's CLI windows out in that many
  * columns and rows over the screen being worked on (cmd.cli.tile with cols and rows; UiHost works the cells out from the
  * screen's resolution), the open ones first; each stays its own window and process. Pinned CLIs (M.ORCH-T5144) are left out
- * and passed as pinned, so their windows stay put and the grid fills the screen they leave free.
+ * and passed as pinned, so their windows stay put and the grid fills the screen they leave free. The picker only offers shapes with
+ * one cell for each unpinned CLI (M.ORCH-T5537).
  */
 export function ArrangeSquare() {
   const machines = host.useHostState("sidebar")?.machines;
   const tabs = host.useHostState("tabs");
   const tile = host.useHostCall("cmd.cli.tile");
   const tabIds = terminalTabsOf(machines);
+  const { pinned: pins } = useCliPrefs();
+  const placeable = tabIds.filter((id) => !pins.has(id)).length;
   /** `quiet`: a re-arrange SideBar does itself (the pin, M.ORCH-T5304) says nothing when there's nothing to place. */
   const arrange = async (cols: number, rows: number, quiet = false) => {
     const { pinned } = cliPrefs();
@@ -56,31 +60,47 @@ export function ArrangeSquare() {
     if (!quiet && (typeof placed !== "number" || placed === 0))
       toast({ kind: "warning", title: "Arrange", message: "No CLI window could be placed; the log says why." });
   };
-  // M.ORCH-T5304: pinning or unpinning moves where arrangements start; the last grid picked is laid out again from there.
+  // M.ORCH-T5304: pinning or unpinning moves where arrangements start; the last grid picked is laid out again from there,
+  // as the nearest shape that fits the CLIs there are now (M.ORCH-T5537).
   const latest = useRef(arrange);
+  const latestTabs = useRef(tabIds);
   useEffect(() => {
     latest.current = arrange;
+    latestTabs.current = tabIds;
   });
   useEffect(() => {
     const again = () => {
       const grid = lastGrid();
-      if (grid) void latest.current(grid.cols, grid.rows, true);
+      if (!grid) return;
+      const { pinned } = cliPrefs();
+      const count = latestTabs.current.filter((id) => !pinned.has(id)).length;
+      const shape = nearestShape(gridShapes(count), grid);
+      void latest.current(shape.cols, shape.rows, true);
     };
     globalThis.addEventListener(REARRANGE_EVENT, again);
     return () => {
       globalThis.removeEventListener(REARRANGE_EVENT, again);
     };
   }, []);
-  return <ArrangeButton running={tabIds.length} onPick={(size) => void arrange(size.cols, size.rows)} />;
+  return <ArrangeButton running={tabIds.length} placeable={placeable} onPick={(size) => void arrange(size.cols, size.rows)} />;
 }
 
 /**
  * The Arrange square (M.ORCH-T5216): one square in the sidebar that opens the table-size picker on its own layer, over
- * everything and outside the sidebar (Main's window, ArrangePicker.tsx). Pressing it and dragging grows the grid with the
+ * everything and outside the sidebar (Main's window, ArrangePicker.tsx), for the
+ * <paramref name="placeable"/> unpinned CLIs. Pressing it and dragging grows the grid with the
  * pointer and the release applies; a press without a drag, or Enter or Space, leaves the picker open for a click or the
  * arrows. Escape here, while the picker is open, closes it.
  */
-function ArrangeButton({ running, onPick }: { running: number; onPick: (size: GridSize) => void }) {
+function ArrangeButton({
+  running,
+  placeable,
+  onPick,
+}: {
+  running: number;
+  placeable: number;
+  onPick: (size: GridSize) => void;
+}) {
   // Read once: each call makes a new object, which would subscribe again on every render.
   const [native] = useState(orchestratorNative);
   const [open, setOpen] = useState(false);
@@ -114,7 +134,7 @@ function ArrangeButton({ running, onPick }: { running: number; onPick: (size: Gr
   }, [open, native]);
 
   if (!native?.openArrangePicker) return null;
-  const disabled = running === 0;
+  const disabled = placeable === 0;
   const openPicker = (dragging: boolean) => {
     const rect = square.current?.getBoundingClientRect();
     if (!rect || !native.openArrangePicker) return;
@@ -130,12 +150,12 @@ function ArrangeButton({ running, onPick }: { running: number; onPick: (size: Gr
     }
     void native.openArrangePicker({
       anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
-      running,
+      running: placeable,
       dragging,
     });
   };
   return (
-    <Tooltip content={disabled ? "No CLI running" : "Arrange: press and drag to pick a grid"}>
+    <Tooltip content={running === 0 ? "No CLI running" : disabled ? "Every CLI here is pinned" : "Arrange: press and drag to pick a grid"}>
       <button
         type="button"
         className="orch-arrange__open orch-topbar__button"
