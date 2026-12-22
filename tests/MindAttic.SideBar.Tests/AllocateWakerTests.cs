@@ -34,6 +34,7 @@ public sealed class AllocateWakerTests
     {
         IsAlive = _ => true,
         Pilots = () => new Dictionary<int, IReadOnlyList<string>> { [Cli] = ["A"] },
+        PinnedElsewhere = (_, _) => null,
     };
 
     /// <summary>The nudges left for CLIs' hooks (M.ORCH-T864): the only way the waker reaches a CLI, never typed into its box.</summary>
@@ -113,6 +114,7 @@ public sealed class AllocateWakerTests
             Pilots = () => new Dictionary<int, IReadOnlyList<string>> { [Cli] = ["A"] },
             Dirs = new AccountDirs(root),
             OwnLogins = () => new Dictionary<string, string> { ["s1"] = login },
+            PinnedElsewhere = (_, _) => null,
         };
 
         Assert.That(onOwn.Tick(globalPlan, Settings, Now, snapshot), Is.Empty, "its own account has no room: next --claim would hand out nothing");

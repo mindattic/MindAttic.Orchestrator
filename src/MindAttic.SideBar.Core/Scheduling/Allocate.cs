@@ -666,10 +666,20 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
         orgs ??= OrgRouting.Load(store, settings);
         openPrerequisites ??= OpenPrerequisites;
-        return NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
+        var (handed, why, _) = NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
             pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
             openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers, meshCapacity);
+        return (handed, why);
     }
+
+    /// <summary><see cref="Next"/> with nothing claimed, for the CLI <paramref name="cli"/> (M.ORCH-T5552): what its own
+    /// <c>orchestrator next</c> would hand it, and when that's nothing, why as a <see cref="NextHold"/> beside the text.</summary>
+    internal static (IReadOnlyList<Handout> Handed, string? Why, NextHold? Hold) DryRun(SchedulePlan plan, OrchestratorSettings settings, JsonStore store,
+        IReadOnlyList<string> repos, DateTime nowUtc, int cli, string? self, bool unthrottled, IReadOnlyDictionary<int, IReadOnlyList<string>> pilots,
+        IReadOnlyDictionary<int, DateTime> onSince, Func<int, string?> loginOf, string? login, OrgRouting orgs, Func<QueueItem, bool>? meshPinnedElsewhere) =>
+        NextHere(plan, settings, store, repos, count: null, claim: false, nowUtc, mainlineOf: null, unthrottled, self, pilotRunning: null, stillOpen: null,
+            cli, pilots, cliRunning: null, onSince, loginOf, login, orgs, MachineTopology.Current, scratchFor: null, OpenPrerequisites, meshClaim: null,
+            meshPinnedElsewhere);
 
     /// <summary>The mesh peers with room for more subagents, roomiest first (M.ORCH-T3142): "Omni fits 6, Kepler fits 2". Only a
     /// row measured within <paramref name="freshSeconds"/> whose admission admits counts; null when none does.</summary>
@@ -718,8 +728,8 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
     internal static string Dry(IReadOnlyList<string> repos, IReadOnlySet<string>? unknownRepos = null)
     {
         // A repo whose Tickets.db couldn't be read isn't dry, its tickets are unknown (M.ORCH-T740): no bug hunt on that.
-        var every = repos.Count == 0 || repos.Any(IsAll);
-        var unread = unknownRepos is { Count: > 0 } ? unknownRepos.Where(r => every || Named(repos, r)).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList() : [];
+        var every = Every(repos);
+        var unread = Unread(repos, unknownRepos);
         if (unread.Count > 0)
             return $"couldn't read the tickets of {string.Join(", ", unread)} (its Tickets.db failed to open), so its queue isn't known to be empty; " +
                 "nothing else is ready. Try again shortly, and don't offer a bug hunt for it";
@@ -728,7 +738,13 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             "and hunt only after an explicit yes (anything else means no); each bug it finds becomes a fix ticket that /allocate then works";
     }
 
-    private static (IReadOnlyList<Handout> Handed, string? Why) NextHere(SchedulePlan plan, OrchestratorSettings settings, JsonStore store,
+    private static bool Every(IReadOnlyList<string> repos) => repos.Count == 0 || repos.Any(IsAll);
+
+    /// <summary>The named repos whose tickets couldn't be read.</summary>
+    private static List<string> Unread(IReadOnlyList<string> repos, IReadOnlySet<string>? unknownRepos) => unknownRepos is { Count: > 0 }
+        ? [.. unknownRepos.Where(r => Every(repos) || Named(repos, r)).OrderBy(r => r, StringComparer.OrdinalIgnoreCase)] : [];
+
+    private static (IReadOnlyList<Handout> Handed, string? Why, NextHold? Hold) NextHere(SchedulePlan plan, OrchestratorSettings settings, JsonStore store,
         IReadOnlyList<string> repos, int? count, bool claim, DateTime nowUtc,
         Func<string, string>? mainlineOf, bool unthrottled,
         string? self, Func<Assignment, bool>? pilotRunning, Func<string, string, bool>? stillOpen,
@@ -745,18 +761,18 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         // A CLI on its way to another login (M.ORCH-T637) claims nothing until it lands: its own tickets are handed back then.
         if (cli is { } moving && new Sessions.MoveLocks(store).All().FirstOrDefault(m => m.Pid == moving || (self is not null && m.SessionId == self)) is { } move)
             return ([], $"this CLI is moving to {move.ToName}: it claims nothing until the move lands, " +
-                "then its tickets are handed back to it to start again");
+                "then its tickets are handed back to it to start again", NextHold.Moving);
         if (plan.Stopped)
             return ([], plan.Pace?.StopKind is not null ? $"{plan.Pace.StopWhy}: nothing starts until that's lifted" : $"the {plan.Pace?.Governing ?? "5-hour"} window is at its target: nothing starts before it resets" +
-                (plan.Pace?.ResetUtc is { } reset ? $" ({Formatting.ResetTime(reset, nowUtc)})" : ""));
+                (plan.Pace?.ResetUtc is { } reset ? $" ({Formatting.ResetTime(reset, nowUtc)})" : ""), NextHold.Pace);
         // The switches the settings and the Settings panel offer apply to the CLIs that run /allocate: Tick, which
         // read them, starts nothing since M.ORCH-T164.
         // While the cool-off is on and its last-resort abort would fire (M.ORCH-T1253), a new subagent is aborted within seconds and its
         // ticket requeued: claim, spawn, abort, requeue looped at ~45k tokens each. Nothing is handed out until the trend bends back.
         if (!unthrottled && settings.AgentAbort && plan.Pace?.CoolOffPercent is { } hot)
-            return ([], $"cooling off: this login is on course for {hot:0}% of the 5-hour window, past its pace line, so a new subagent would be aborted; run it again in a few minutes");
-        if (!settings.Allocate) return ([], "allocate is paused (orchestrator settings --allocate true, or the dashboard's Settings, resumes it)");
-        if (QuietHours.Active(settings.QuietHours, nowUtc.ToLocalTime()) is { } quiet) return ([], $"quiet hours ({quiet}): nothing starts until they end");
+            return ([], $"cooling off: this login is on course for {hot:0}% of the 5-hour window, past its pace line, so a new subagent would be aborted; run it again in a few minutes", NextHold.Pace);
+        if (!settings.Allocate) return ([], "allocate is paused (orchestrator settings --allocate true, or the dashboard's Settings, resumes it)", NextHold.Paused);
+        if (QuietHours.Active(settings.QuietHours, nowUtc.ToLocalTime()) is { } quiet) return ([], $"quiet hours ({quiet}): nothing starts until they end", NextHold.QuietHours);
         plan = DropClosedClaims(plan, store, stillOpen);
         bool Named(string repo) => Allocate.Named(repos, repo);
         var room = unthrottled ? null : plan.Pace?.RoomTokens;
@@ -784,7 +800,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         {
             var pinnedAway = plan.Queue.Count(q => Named(q.Repo) && Free(q) && !GivenUp(q) && PinnedAway(q));
             if (pinnedAway > 0 && plan.Queue.Count(q => Named(q.Repo) && Free(q) && !GivenUp(q)) == pinnedAway)
-                return ([], $"nothing else is ready here: {pinnedAway} pinned to another machine or login wait for it (orchestrator pins)");
+                return ([], $"nothing else is ready here: {pinnedAway} pinned to another machine or login wait for it (orchestrator pins)", NextHold.Elsewhere);
             bool Skipped(string repo) => settings.AllocateSkip.Contains(repo, StringComparer.OrdinalIgnoreCase);
             var skipped = plan.Queue.Where(q => Named(q.Repo) && Skipped(q.Repo)).Select(q => q.Repo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var waiting = plan.AwaitingApproval.Count(q => Named(q.Repo) && !Skipped(q.Repo));
@@ -798,10 +814,10 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             if (otherOrgs.Count > 0 && pinned.Count == 0 && busy == 0 && blocked == 0 && tooBig == 0)
                 return ([], $"nothing else is ready for this login's org ({orgs.NameOf(orgs.OrgOfLogin(login))}): {otherOrgs.Count} belong to " +
                     string.Join(", ", otherOrgs.Select(q => orgs.NameOf(orgs.OrgOf(q))).Distinct(StringComparer.OrdinalIgnoreCase)) +
-                    " and go only to their members' logins (orchestrator orgs repo sets a repo's org)");
+                    " and go only to their members' logins (orchestrator orgs repo sets a repo's org)", NextHold.Elsewhere);
             if (pinned.Count > 0 && busy == 0 && blocked == 0 && tooBig == 0)
                 return ([], $"nothing else is ready: {pinned.Count} assigned to other users wait for them on their own logins (" +
-                    string.Join(", ", pinned.Select(q => q.Assignee).Distinct(StringComparer.OrdinalIgnoreCase)) + ")");
+                    string.Join(", ", pinned.Select(q => q.Assignee).Distinct(StringComparer.OrdinalIgnoreCase)) + ")", NextHold.Elsewhere);
             return ([], waiting == 0 && busy == 0 && blocked == 0 && tooBig == 0 && skipped.Count > 0 ? $"{string.Join(", ", skipped)} set to be skipped (settings --allocate-skip); nothing else is ready"
                 : waiting > 0 && busy == 0 && blocked == 0 && tooBig == 0 ? $"none left that may be worked: {waiting} wait for your approval (tickets ticket approve)"
                 : busy > 0 && blocked == 0 && tooBig == 0 ? $"{busy} already being worked; nothing else is ready"
@@ -812,7 +828,9 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
                         tooBig > 0 ? $"{tooBig} estimated past what's left before the reset" : null,
                         waiting > 0 ? $"{waiting} wait for your approval" : null,
                     }.OfType<string>())
-                : Dry(repos, plan.UnknownRepos));
+                : Dry(repos, plan.UnknownRepos),
+                tooBig > 0 ? NextHold.Pace : blocked > 0 ? NextHold.Blocked : busy > 0 ? NextHold.BeingWorked : waiting > 0 ? NextHold.NoApprovedWork
+                : skipped.Count > 0 ? NextHold.Skipped : Unread(repos, plan.UnknownRepos).Count > 0 ? NextHold.Unknown : NextHold.NoApprovedWork);
         }
         // Without the pace's allowance the session setting caps it, less what's already being worked or claimed, as Tick
         // subtracts its running agents: with nothing subtracted, each call handed out the whole setting again (M.ORCH-T549).
@@ -828,23 +846,23 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         if ((memory is { Level: > Activity.MemoryLevel.Ok } || node is { Fits: <= 0 })
             && PeersWithRoom(meshPeers?.Invoke(), settings.MeshPaceStaleSeconds) is { } peers)
             return ([], $"held here ({node?.Why ?? memory!.Reading.Describe()}): {peers}. Nothing is claimed on this machine; " +
-                "a CLI on one of those takes the work");
+                "a CLI on one of those takes the work", NextHold.Ram);
         if (memory is { Level: > Activity.MemoryLevel.Ok } low)
             return ([], $"RAM is low ({low.Reading.Describe()}): nothing new starts until it recovers, so the machine doesn't page " +
-                "itself to a full disk. Finish what's running and run it again in a few minutes");
+                "itself to a full disk. Finish what's running and run it again in a few minutes", NextHold.Ram);
         if (node is { Fits: <= 0 })
-            return ([], $"this machine has room for no more subagents ({node.Why}): nothing new starts until some finish. Run it again in a few minutes");
+            return ([], $"this machine has room for no more subagents ({node.Why}): nothing new starts until some finish. Run it again in a few minutes", NextHold.Ram);
         // Under the disk floor even after a self-cleanup nothing new is handed out either (M.ORCH-T1679): this process's own
         // reading, with the resume margin when the daemon's pace already holds, so a stale pace can't hold a drive that has room.
         if (Activity.DiskGuard.Shared.Observe(settings, nowUtc, heldElsewhere: plan.Pace?.Disk is not null) is { } full)
-            return ([], $"{full.Why}; run it again once space is freed");
+            return ([], $"{full.Why}; run it again once space is freed", NextHold.Disk);
         // An unpaced login's own allowance counts too (M.ORCH-T2246, SchedulePlan.AllowancePace), never the workspace's busy tickets.
         var sub = plan.AllowancePace;
         var unstarted = cli is null && !unthrottled && sub?.SubagentAllowance is not null ? UnstartedClaims(plan, cliRunning, login) : 0;
         var more = count ?? (!unthrottled && sub?.SubagentAllowance is { } allowed ? allowed - sub.Subagents - unstarted
             : settings.MaxConcurrentSessions - plan.Queue.Count(Busy));
         if (node is not null) more = Math.Min(more, node.Fits);
-        if (more <= 0) return ([], NoRoom(sub, unstarted, settings.MaxConcurrentSessions, plan.Queue.Count(Busy), pilots));
+        if (more <= 0) return ([], NoRoom(sub, unstarted, settings.MaxConcurrentSessions, plan.Queue.Count(Busy), pilots), NextHold.Pace);
         // Its fair share, not every free place (M.ORCH-T495): another /allocate CLI with workable tickets of its own keeps its share.
         if (count is null && !unthrottled && cli is { } me && sub?.SubagentAllowance is { } cap)
         {
@@ -868,7 +886,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             if (fair > 0 && SubagentShare.Room(cap, total, me, running, wanting, warm) <= 0)
                 return ([], $"this CLI's /allocate is warming up (on {Math.Max(0, (int)(nowUtc - since!.Value).TotalMinutes)} min: at most {warm} " +
                     $"subagents yet, {running.GetValueOrDefault(me)} running or claimed; one more each minute, so CLIs opened just after it " +
-                    "get theirs too). Run it again in a minute");
+                    "get theirs too). Run it again in a minute", NextHold.Pace);
             fair = SubagentShare.Room(cap, total, me, running, wanting, warm);
             // Under its share but every place taken, other CLIs' unstarted claims included: say so, not "its fair share" while it
             // runs nothing (M.ORCH-T601).
@@ -880,12 +898,12 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
                     .Select(p => $"{p.Value} by CLI {p.Key}" + (pilots?.GetValueOrDefault(p.Key) is { Count: > 0 } r ? $" ({string.Join(", ", r)})" : "")));
                 return ([], $"the subagent allowance is full ({total} of {cap}: {total - pending.Values.Sum()} running" +
                     (othersClaimed > 0 ? $", {othersClaimed} claimed by other CLIs with no subagent on yet: {claimants}" : "") +
-                    $"); this CLI, with {running.GetValueOrDefault(me)}, is under its share and gets the next place that frees. Run it again in a few minutes");
+                    $"); this CLI, with {running.GetValueOrDefault(me)}, is under its share and gets the next place that frees. Run it again in a few minutes", NextHold.Pace);
             }
             if (fair <= 0)
                 return ([], $"this CLI has its fair share of the subagent allowance ({running.GetValueOrDefault(me)} " +
                     (pending.GetValueOrDefault(me) is > 0 and var mine ? $"running or claimed ({mine} claimed with no subagent on yet: start them)" : "running") +
-                    $" of {cap} across {wanting.Count + 1} CLIs that want them); the rest are kept for the others. Run it again when one of yours finishes");
+                    $" of {cap} across {wanting.Count + 1} CLIs that want them); the rest are kept for the others. Run it again when one of yours finishes", NextHold.Pace);
             more = Math.Min(more, fair);
         }
 
@@ -989,7 +1007,16 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             : closedSince > 0 ? "they were closed since the queue was read; nothing else is ready"
             : blockedSince > 0 ? "they now require other open tickets (linked since the queue was read); nothing else is ready"
             : placement is not null ? "no node has RAM and CPU headroom for another ticket (settings: mesh placement free RAM floor and CPU ceiling); run it again in a few minutes"
-            : "nothing else fits what's left before the reset (see orchestrator queue)");
+            : "nothing else fits what's left before the reset (see orchestrator queue)",
+            handed.Count > 0 ? null
+            : capped.Count > 0 ? NextHold.Skipped
+            : meshWhy is not null ? NextHold.BeingWorked
+            : placedAway.Count > 0 ? NextHold.Elsewhere
+            : claimedElsewhere > 0 ? NextHold.BeingWorked
+            : closedSince > 0 ? NextHold.Unknown
+            : blockedSince > 0 ? NextHold.Blocked
+            : placement is not null ? NextHold.Ram
+            : NextHold.Pace);
     }
 
     /// <summary>The plan without the claimed tickets no subagent is on that closed since it was read, and their claims dropped

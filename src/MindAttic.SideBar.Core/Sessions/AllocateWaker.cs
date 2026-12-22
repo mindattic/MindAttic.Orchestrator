@@ -10,7 +10,7 @@ namespace MindAttic.SideBar.Sessions;
 /// its fair share in use, a ticket held while another session's turn that filed it ran) is let stop, and nothing asked it again
 /// when the window reset, a subagent finished, or a ticket was filed or approved. Each tick, every live /allocate CLI whose newest
 /// session is idle (and not waiting on a window, which <see cref="LimitWaker"/> handles, nor running a /goal) is asked
-/// <see cref="Allocate.Next"/>, as its own <c>orchestrator next</c> would be (dry run: nothing is claimed); when it would hand out
+/// <see cref="CliWork"/>, as its own <c>orchestrator next</c> would be (dry run: nothing is claimed); when it would hand out
 /// a ticket, the nudge is left for the CLI's UserPromptSubmit hook (<see cref="CliNudges"/>), which adds it to the next turn's
 /// context, and it's said to you in the dashboard and the log once per idle stretch: an idle CLI can't be woken without typing
 /// into its box, which the Orchestrator never does. A CLI is nudged at most once per <see cref="Cooldown"/>.
@@ -42,6 +42,9 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     /// <summary>The orgs and the repos' orgs (seam; <see cref="OrgRouting.Load"/>).</summary>
     internal Func<OrgRouting>? Orgs { get; init; }
 
+    /// <summary>What's pinned to another machine or login (seam; <see cref="Mesh.MeshPins.ElsewhereFor"/>).</summary>
+    internal Func<OrchestratorSettings, string?, Func<QueueItem, bool>?> PinnedElsewhere { get; init; } = (s, login) => Mesh.MeshPins.ElsewhereFor(s, login);
+
     /// <summary>Whether a ticket is still open right now (seam; <see cref="Allocate.StillOpen"/>).</summary>
     internal Func<string, string, bool> StillOpen { get; init; } = Allocate.StillOpen;
 
@@ -67,18 +70,13 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             saidFor.Remove(gone);
         }
         if (pilots.Count == 0) { CliNudges.Retain(cycler.Directory, "work", []); return []; }
-        var newest = cycler.Load().Where(c => c.Pid is not null).GroupBy(c => c.Pid!.Value)
-            .ToDictionary(g => g.Key, g => g.MaxBy(c => (Written(c.SessionId), c.TurnUtc))!);
+        var newest = Newest();
         var since = PilotsSince?.Invoke() ?? (Pilots is null ? cycler.AllocateSince() : new Dictionary<int, DateTime>()); // warming up (M.ORCH-T558): not woken for one it can't have yet
         var moving = Moving();
-        var own = snapshot is null ? null : (OwnLogins?.Invoke() ?? cycler.OnOwnLogin());
-        var plans = new Dictionary<string, SchedulePlan>(StringComparer.OrdinalIgnoreCase);
-        // Woken only for its own org's tickets (M.ORCH-T753), as its next --claim would hand them out.
-        var orgs = Orgs?.Invoke() ?? OrgRouting.Load(store, settings, snapshot?.GlobalEmail);
-        // Each CLI's login, from its newest session, so only CLIs on the same login share its allowance (M.ORCH-T674).
-        var sessionOf = newest.ToDictionary(n => n.Key, n => n.Value.SessionId);
-        string? loginOf(int pid) => own is not null && sessionOf.TryGetValue(pid, out var s) && own.TryGetValue(s, out var d)
-            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(d)) : null;
+        var work = new CliWork(cycler, store, plan, settings, nowUtc, snapshot)
+        {
+            Newest = newest, Pilots = pilots, Since = since, Dirs = Dirs, OwnLogins = OwnLogins, Orgs = Orgs, PinnedElsewhere = PinnedElsewhere,
+        };
 
         var due = new List<(int Pid, SessionContext Session, IReadOnlyList<string> Repos, IReadOnlyList<string> Ids)>();
         foreach (var (pid, repos) in pilots)
@@ -89,25 +87,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
             if (nowUtc - c.TurnUtc < Settle(settings)) continue;
             if (wokenUtc.TryGetValue(pid, out var last) && nowUtc - last < Cooldown(settings)) continue;
             if (!IsAlive(pid)) continue;
-            // As its own `orchestrator next --claim` plans it (M.ORCH-T640): a CLI on a login of its own is held to that account's
-            // pace and allowance, not the global login's, or the nudge fired every tick for a claim that was answered "no room".
-            var cliPlan = plan;
-            // Its login (M.ORCH-T668): a ticket assigned to a user is offered only to a CLI on theirs.
-            var email = snapshot?.GlobalEmail;
-            if (snapshot is not null && own is not null && own.TryGetValue(c.SessionId, out var dir) && Dirs.Of(dir) is { } login)
-            {
-                email = login.Email;
-                if (!plans.TryGetValue(login.Email, out var forLogin))
-                {
-                    var account = snapshot.Accounts.FirstOrDefault(a => a.Email.Equals(login.Email, StringComparison.OrdinalIgnoreCase));
-                    plans[login.Email] = forLogin = Scheduler.Plan(snapshot with { Budget = account?.Budget, Pace = account?.Pace, Utilization = account?.Utilization, Account = account?.Account },
-                        settings, store.LoadAssignments());
-                }
-                cliPlan = forLogin;
-            }
-            var (handed, _) = Allocate.Next(cliPlan, settings, store, repos, null, claim: false, nowUtc,
-                unthrottled: cycler.IsUnthrottled(pid), self: c.SessionId, cli: pid, pilots: pilots, onSince: since, loginOf: loginOf, login: email, orgs: orgs);
-            if (handed.Count > 0) due.Add((pid, c, repos, [.. handed.Select(h => h.Item.Id)]));
+            if (work.For(pid, repos).Tickets is { Count: > 0 } ids) due.Add((pid, c, repos, ids));
         }
         CliNudges.Retain(cycler.Directory, "work", due.Select(d => d.Pid).Concat(CoolingDown(settings, nowUtc))); // a CLI inside its cooldown keeps the nudge it was just left
         if (due.Count == 0) return [];
@@ -316,8 +296,7 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     }
 
     /// <summary>Each CLI's newest session, by process id.</summary>
-    private Dictionary<int, SessionContext> Newest() => cycler.Load().Where(c => c.Pid is not null).GroupBy(c => c.Pid!.Value)
-        .ToDictionary(g => g.Key, g => g.MaxBy(c => (Written(c.SessionId), c.TurnUtc))!);
+    private Dictionary<int, SessionContext> Newest() => CliWork.NewestSessions(cycler);
 
     private static int? OwnerOf(string repo, IReadOnlyDictionary<int, IReadOnlyList<string>> pilots)
     {
@@ -345,7 +324,4 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
 
     /// <summary>The CLIs on their way to another login (M.ORCH-T637), by process id.</summary>
     private HashSet<int> Moving() => [.. new MoveLocks(store).All().Select(m => m.Pid)];
-
-    /// <summary>When the context gate last wrote the session's state, its start included (1601 when it's gone since).</summary>
-    private DateTime Written(string sessionId) => File.GetLastWriteTimeUtc(Path.Combine(cycler.Directory, sessionId + ".state.json"));
 }
