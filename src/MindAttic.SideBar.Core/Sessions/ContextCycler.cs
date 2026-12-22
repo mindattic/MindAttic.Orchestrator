@@ -41,30 +41,43 @@ public sealed class ContextCycler(string? directory = null)
         // one reading is shared by every caller in the process for ActivityTunables.ContextLoadCache.
         var key = Path.GetFullPath(Directory);
         var now = DateTime.UtcNow;
-        // A state file made or removed since is a change to the folder's own time: that reading is dropped at once.
-        var folderUtc = System.IO.Directory.GetLastWriteTimeUtc(Directory);
-        if (LoadCache.TryGetValue(key, out var hit) && hit.FolderUtc == folderUtc && now - hit.AtUtc < ActivityTunables.ContextLoadCache) return hit.Sessions;
+        // Not keyed to the folder's time: every CLI's hook rewrites its state file each tool call, so that changed constantly.
+        if (LoadCache.TryGetValue(key, out var hit) && now - hit.AtUtc < ActivityTunables.ContextLoadCache) return hit.Sessions;
         var sessions = LoadFresh();
-        LoadCache[key] = (now, folderUtc, sessions);
+        LoadCache[key] = (now, sessions);
         return sessions;
     }
 
     /// <summary>One shared reading per folder: when it was taken and what it found.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime AtUtc, DateTime FolderUtc, IReadOnlyList<SessionContext> Sessions)> LoadCache =
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime AtUtc, IReadOnlyList<SessionContext> Sessions)> LoadCache =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Drops the shared reading, so the next <see cref="Load"/> reads the files again.</summary>
-    public static void ForgetLoaded() => LoadCache.Clear();
+    public static void ForgetLoaded()
+    {
+        LoadCache.Clear();
+        WrittenCache.Clear();
+    }
+
+    /// <summary>Each state file's write time, as last stat'ed, for <see cref="WrittenUtc"/>: sorting CLIs by their newest session
+    /// stat'ed every state file on every call (M.ORCH-T5531).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime AtUtc, DateTime WrittenUtc)> WrittenCache =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<SessionContext> LoadFresh()
     {
         if (!System.IO.Directory.Exists(Directory)) return [];
         var rows = SessionStates.Rows();
+        // One listing gives every file's time and size: Read asks it instead of opening each file to ask whether it exists and
+        // when it was written, and a file unchanged since the last reading isn't opened again (M.ORCH-T5531).
+        Dictionary<string, FileInfo> listing;
+        try { listing = new DirectoryInfo(Directory).EnumerateFiles("*.json").ToDictionary(f => f.FullName, StringComparer.OrdinalIgnoreCase); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
         // A session that hasn't drawn its statusline yet has only the hook's state file.
-        return DirectoryFiles("*.json")
-            .Select(f => Path.GetFileName(f) is var n && n.EndsWith(".state.json", StringComparison.OrdinalIgnoreCase) ? n[..^".state.json".Length] : n[..^".json".Length])
+        return listing.Values.Select(f => f.Name)
+            .Select(n => n.EndsWith(".state.json", StringComparison.OrdinalIgnoreCase) ? n[..^".state.json".Length] : n[..^".json".Length])
             .Distinct(StringComparer.Ordinal)
-            .Select(id => Read(id, rows))
+            .Select(id => Read(id, rows, listing))
             .OfType<SessionContext>()
             .ToList();
     }
@@ -74,7 +87,16 @@ public sealed class ContextCycler(string? directory = null)
     public string? LatestSessionOf(int pid) => Load().Where(s => s.Pid == pid).MaxBy(Newest)?.SessionId;
 
     /// <summary>When the context gate last wrote the session's state, its start included (1601 when it's gone since).</summary>
-    public DateTime WrittenUtc(string sessionId) => File.GetLastWriteTimeUtc(Path.Combine(Directory, sessionId + ".state.json"));
+    public DateTime WrittenUtc(string sessionId)
+    {
+        var path = Path.Combine(Directory, sessionId + ".state.json");
+        var now = DateTime.UtcNow;
+        if (WrittenCache.TryGetValue(path, out var hit) && now - hit.AtUtc < ActivityTunables.ContextLoadCache) return hit.WrittenUtc;
+        if (WrittenCache.Count > 4096) WrittenCache.Clear();
+        var written = File.GetLastWriteTimeUtc(path);
+        WrittenCache[path] = (now, written);
+        return written;
+    }
 
     /// <summary>The sort key of a CLI's newest session: when its state was written, then its last turn. A session /clear just
     /// started has had no turn, so the turn alone picks the one before it.</summary>
@@ -91,22 +113,27 @@ public sealed class ContextCycler(string? directory = null)
             ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)) : null;
     }
 
-    internal SessionContext? Read(string sessionId, IReadOnlyDictionary<string, (string Value, DateTime WrittenUtc)>? rows = null)
+    internal SessionContext? Read(string sessionId, IReadOnlyDictionary<string, (string Value, DateTime WrittenUtc)>? rows = null,
+        IReadOnlyDictionary<string, FileInfo>? listing = null)
     {
         try
         {
             var context = Path.Combine(Directory, sessionId + ".json");
             var state = Path.Combine(Directory, sessionId + ".state.json");
-            if (!File.Exists(context) && !File.Exists(state)) return null;
+            FileInfo? contextInfo = null, stateInfo = null;
+            var hasContext = listing is null ? File.Exists(context) : listing.TryGetValue(Path.GetFullPath(context), out contextInfo);
+            var hasState = listing is null ? File.Exists(state) : listing.TryGetValue(Path.GetFullPath(state), out stateInfo);
+            if (!hasContext && !hasState) return null;
+            string Text(string path, FileInfo? info) => info is null ? ReadShared(path) : ReadListed(path, info);
             double percent = 0;
             string? cwd = null;
-            if (File.Exists(context))
+            if (hasContext)
             {
                 // The statusline rewrites this every redraw; a read that catches it mid-write mustn't drop the session's
                 // state file (its pid and busy state) with it, so it fails on its own and leaves 0% and no cwd.
                 try
                 {
-                    using var c = JsonDocument.Parse(ReadShared(context));
+                    using var c = JsonDocument.Parse(Text(context, contextInfo));
                     percent = c.RootElement.TryGetProperty("used_percentage", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetDouble() : 0;
                     cwd = c.RootElement.TryGetProperty("cwd", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString() : null;
                 }
@@ -130,7 +157,7 @@ public sealed class ContextCycler(string? directory = null)
             var hasRow = (rows ?? SessionStates.Rows()).TryGetValue(sessionId, out var row);
             try
             {
-                if (File.Exists(state) && (!hasRow || File.GetLastWriteTimeUtc(state) >= row.WrittenUtc)) t = JsonDocument.Parse(ReadShared(state));
+                if (hasState && (!hasRow || (stateInfo?.LastWriteTimeUtc ?? File.GetLastWriteTimeUtc(state)) >= row.WrittenUtc)) t = JsonDocument.Parse(Text(state, stateInfo));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
             if (t is null && hasRow)
@@ -171,6 +198,20 @@ public sealed class ContextCycler(string? directory = null)
 
     /// <summary>The last whole second DateTime holds past the Unix epoch, 9999-12-31 (bughunt 2026-10-27).</summary>
     private const double MaxUnixSeconds = 253_402_300_799;
+
+    /// <summary>The text of each listed file as last read, with the time and size it had then.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime WrittenUtc, long Length, string Text)> TextCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A listed file's text: the copy last read while its time and size are what the listing shows, else read again.</summary>
+    private static string ReadListed(string path, FileInfo info)
+    {
+        if (TextCache.TryGetValue(path, out var hit) && hit.WrittenUtc == info.LastWriteTimeUtc && hit.Length == info.Length) return hit.Text;
+        if (TextCache.Count > 4096) TextCache.Clear();
+        var text = ReadShared(path);
+        TextCache[path] = (info.LastWriteTimeUtc, info.Length, text);
+        return text;
+    }
 
     /// <summary>Reads a file another process may hold open for writing.</summary>
     private static string ReadShared(string path)

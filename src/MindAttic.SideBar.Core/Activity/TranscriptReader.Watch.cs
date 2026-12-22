@@ -60,7 +60,9 @@ public sealed partial class TranscriptReader : IDisposable
     {
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (path, state) in files)
-            if (state.Restored || nowUtc - state.LastWriteUtc < HotFor) paths.Add(path);
+            // Not Restored too: a long-quiet one keeps that flag for good, so every transcript in the cache was stat'ed each poll
+            // (M.ORCH-T5531). The first poll is always a full listing, which visits every restored file once.
+            if (nowUtc - state.LastWriteUtc < HotFor) paths.Add(path);
         foreach (var path in touched.Keys)
         {
             touched.TryRemove(path, out _);
@@ -76,7 +78,7 @@ public sealed partial class TranscriptReader : IDisposable
     /// <summary>Between full checks: the known files a partial poll looked at and found missing.</summary>
     private IEnumerable<string> Vanished(HashSet<string> present) =>
         // Hot or restored first: File.Exists on every known transcript each poll opened all ~10,000 of them (M.ORCH-T5531).
-        files.Keys.Where(k => !present.Contains(k) && (files[k].Restored || UtcNow() - files[k].LastWriteUtc < HotFor) && !File.Exists(k)).ToList();
+        files.Keys.Where(k => !present.Contains(k) && UtcNow() - files[k].LastWriteUtc < HotFor && !File.Exists(k)).ToList();
 
     public void Dispose()
     {
