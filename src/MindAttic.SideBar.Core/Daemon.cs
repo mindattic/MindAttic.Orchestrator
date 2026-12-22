@@ -275,6 +275,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 notifyUrl = s.NotifyUrl;
 
                 EnsureHooks(s);
+                // A /login that landed another account in a login's folder (M.ORCH-T5535), said as it happens.
+                try { ReportBorrowedLogins(); }
+                catch (Exception ex) { Say(LogEventLevel.Warning, $"logins: couldn't check whose each folder is (retrying next tick): {ex.Message}"); }
                 // Each in its own try (M.ORCH-T1009's lesson, missed when these were added M.ORCH-T1591..T1679): a machine
                 // reading that throws (a drive remapped, RAM or a pagefile resized, SQL Server capped or down) must not abort
                 // the rest of the tick, or the wake/rebalance/cool-off logic below (M.ORCH-T1749: it never ran for a whole
@@ -1152,6 +1155,24 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         if (!store.TryLoadSettings(out var s) || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) return null;
         psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
         return psstAlerts.Send($"cutoff|{c.Email}|{c.Weekly}", to, $"SideBar: {c.Text}", $"{c.Name} reached its {(c.Weekly ? "weekly" : "5-hour")} cutoff");
+    }
+
+    private BorrowedLoginAlerts? borrowedLogins;
+
+    /// <summary>Alerts each login folder newly signed in as another account (M.ORCH-T5535), and texts it to the owner through
+    /// Psst on its own thread. Returns the ones said.</summary>
+    internal IReadOnlyList<BorrowedLogin> ReportBorrowedLogins(AccountDirs? dirs = null)
+    {
+        var found = (borrowedLogins ??= new BorrowedLoginAlerts(store)).Check((dirs ?? new AccountDirs()).All());
+        foreach (var b in found)
+        {
+            Say(LogEventLevel.Warning, $"logins: {b.Text}");
+            Alert("Wrong account signed in", b.Text, urgent: true);
+            if (!store.TryLoadSettings(out var s) || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) continue;
+            psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
+            psstAlerts.Send($"borrowed|{b.Email}|{b.SignedInAs}", to, $"SideBar: {b.Text}", $"{b.Email}'s login is signed in as {b.SignedInAs}");
+        }
+        return found;
     }
 
     private readonly UnderTarget underTarget = new();
