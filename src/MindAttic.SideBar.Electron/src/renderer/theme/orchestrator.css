@@ -538,6 +538,11 @@ button.orch-state-chip:hover {
   font-size: var(--ma-text-sm);
 }
 
+.orch-hotkey-banner--bad {
+  border-color: var(--ma-bad);
+  overflow-wrap: anywhere;
+}
+
 .orch-hotkey-banner__text {
   margin: 0;
 }

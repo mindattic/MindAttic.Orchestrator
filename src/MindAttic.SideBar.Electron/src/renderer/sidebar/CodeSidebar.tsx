@@ -10,6 +10,7 @@ import { DoneFeed } from "./DoneFeed";
 import { HotkeyBanner } from "./HotkeyBanner";
 import { StuckWatcher } from "./StuckWatcher";
 import { WaitingNotifier } from "./WaitingNotifier";
+import { WrongAccountBanner } from "./WrongAccountBanner";
 import { LinkNotifier } from "./LinkNotifier";
 import { NextWaiting } from "./NextWaiting";
 import { UserSettingsHost } from "./LoginMenu";
@@ -81,6 +82,7 @@ export function CodeSidebar() {
       <SettingsCog />
       <PinButton />
       <div className="ma-scroll orch-code-sidebar__scroll">
+        <WrongAccountBanner />
         <HotkeyBanner />
         {order.map((key) => panel(key))}
       </div>
