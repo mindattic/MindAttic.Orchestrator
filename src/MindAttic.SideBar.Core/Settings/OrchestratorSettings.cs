@@ -2859,6 +2859,7 @@ public sealed record OrchestratorSettings
     public const int DefaultContextLoadCacheMilliseconds = 1000;
 
     /// <summary>How many times in one second an arranged window is put back in its cell before it's let go (M.ORCH-T5534).</summary>
+    [MachineLocal]
     public int ArrangeHoldMaxSnaps { get; init; } = DefaultArrangeHoldMaxSnaps;
 
     /// <summary>The default <see cref="ArrangeHoldMaxSnaps"/>.</summary>
@@ -2866,12 +2867,14 @@ public sealed record OrchestratorSettings
 
     /// <summary>The narrowest an arranged CLI window may be, in pixels (M.ORCH-T5538): Windows Terminal won't go narrower, so
     /// narrower cells would overlap.</summary>
+    [MachineLocal]
     public int ArrangeMinWidth { get; init; } = DefaultArrangeMinWidth;
 
     /// <summary>The default <see cref="ArrangeMinWidth"/>.</summary>
     public const int DefaultArrangeMinWidth = 466;
 
     /// <summary>The shortest an arranged CLI window may be, in pixels (M.ORCH-T5538).</summary>
+    [MachineLocal]
     public int ArrangeMinHeight { get; init; } = DefaultArrangeMinHeight;
 
     /// <summary>The default <see cref="ArrangeMinHeight"/>.</summary>
