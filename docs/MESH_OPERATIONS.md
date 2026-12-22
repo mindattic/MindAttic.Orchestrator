@@ -176,6 +176,10 @@ what 15 minutes of writes need. If log backups stop, the log grows until the ser
 2026-12-03) and the database stops taking writes. The restore test fails, and alerts, when the newest pulled log backup
 is more than two hours old, which is the warning; `journalctl -t mesh-backup-log` on the server shows why.
 
+The Orchestrator's own stores (`MindAttic.Orchestrator` and `MindAttic.Orchestrator.<machine>`) have no log backups, so
+the Orchestrator puts them in the SIMPLE recovery model when it opens them (M.ORCH-T5525: a restored store kept FULL and
+its log grew to 1.6 TB). Only the two shared databases are FULL.
+
 If the log chain breaks (a database is switched to SIMPLE and back, or a log backup file is lost on the server),
 `mesh-backup-log` takes a base full backup (`<db>-base-<stamp>.bak` in the same folder) and starts a new chain. A gap in
 the pulled chain shows as `RESTORE FAIL ... log chain broken` until the next nightly full.

@@ -461,7 +461,34 @@ public sealed class OrchestratorServer(string connectionString)
                 Upgrade(connection, tx);
                 tx.Commit();
             }
+        KeepLogReusable(connection);
         lock (Ready) { Ready.Add(ConnectionString); CacheBound.Trim(Ready, ConnectionString); }
+    }
+
+    /// <summary>Puts a store in the SIMPLE recovery model (M.ORCH-T5525). Nothing backs a store's log up, so in FULL (model's
+    /// default, which a restore keeps) its log is never reused: one grew to 1.6 TB and filled its disk. Only databases named as
+    /// this app's stores are changed, so the shared Tickets and Mesh databases, which have log backups, stay FULL.</summary>
+    public const string KeepLogReusableSql = """
+        IF CONVERT(int, SERVERPROPERTY('EngineEdition')) <> 5 AND EXISTS (SELECT 1 FROM sys.databases
+            WHERE database_id = DB_ID() AND recovery_model_desc <> N'SIMPLE'
+              AND (name = N'MindAttic.Orchestrator' OR name LIKE N'MindAttic.Orchestrator.%'))
+            ALTER DATABASE CURRENT SET RECOVERY SIMPLE;
+        """;
+
+    /// <summary>Runs <see cref="KeepLogReusableSql"/>. A refusal (a running backup, a login without the right) is reported and
+    /// the store stays usable; the next process tries again.</summary>
+    private void KeepLogReusable(SqlConnection connection)
+    {
+        try
+        {
+            using var command = Sql.Command(connection, null, KeepLogReusableSql);
+            command.CommandTimeout = Math.Max(1, OrchestratorDb.BusyTimeoutMs / 1000);
+            command.ExecuteNonQuery();
+        }
+        catch (SqlException ex)
+        {
+            Report($"The orchestrator's SQL Server store {Describe()} couldn't be put in the SIMPLE recovery model ({Reason(ex)}); its log grows until it is.");
+        }
     }
 
     /// <summary>The schema version the database holds; 0 when it has none yet.</summary>
