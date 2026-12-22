@@ -838,6 +838,74 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int PromptQueueSettleSeconds { get; init; } = 3;
 
+    /// <summary>What the Foreman does (M.ORCH-T5547, <see cref="Foreman.ForemanModes"/>): off, watch (decides and shows, types
+    /// nothing) or on.</summary>
+    [MeshShared]
+    public string ForemanMode { get; init; } = Foreman.ForemanModes.Default;
+
+    /// <summary>How long an open CLI may sit idle before the Foreman counts it as over the limit (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanIdleLimitSeconds { get; init; } = DefaultForemanIdleLimitSeconds;
+
+    /// <summary>The default <see cref="ForemanIdleLimitSeconds"/>.</summary>
+    public const int DefaultForemanIdleLimitSeconds = 60;
+
+    /// <summary>How long a CLI has been idle when the Foreman acts on it (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanActAfterSeconds { get; init; } = DefaultForemanActAfterSeconds;
+
+    /// <summary>The default <see cref="ForemanActAfterSeconds"/>.</summary>
+    public const int DefaultForemanActAfterSeconds = 40;
+
+    /// <summary>How often the Foreman looks at every open CLI (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanTickSeconds { get; init; } = DefaultForemanTickSeconds;
+
+    /// <summary>The default <see cref="ForemanTickSeconds"/>.</summary>
+    public const int DefaultForemanTickSeconds = 5;
+
+    /// <summary>The most CLIs the Foreman sets to work in one minute (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanStartsPerMinute { get; init; } = DefaultForemanStartsPerMinute;
+
+    /// <summary>The default <see cref="ForemanStartsPerMinute"/>.</summary>
+    public const int DefaultForemanStartsPerMinute = 2;
+
+    /// <summary>The least time between two of the Foreman's prompts to one CLI (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanCooldownSeconds { get; init; } = DefaultForemanCooldownSeconds;
+
+    /// <summary>The default <see cref="ForemanCooldownSeconds"/>.</summary>
+    public const int DefaultForemanCooldownSeconds = 120;
+
+    /// <summary>How long a CLI is left alone after a Foreman prompt that led to no claim; it doubles each time (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanBackoffSeconds { get; init; } = DefaultForemanBackoffSeconds;
+
+    /// <summary>The default <see cref="ForemanBackoffSeconds"/>.</summary>
+    public const int DefaultForemanBackoffSeconds = 600;
+
+    /// <summary>The longest <see cref="ForemanBackoffSeconds"/> grows to (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanBackoffMaxSeconds { get; init; } = DefaultForemanBackoffMaxSeconds;
+
+    /// <summary>The default <see cref="ForemanBackoffMaxSeconds"/>.</summary>
+    public const int DefaultForemanBackoffMaxSeconds = 3600;
+
+    /// <summary>How long after the owner's last key in a CLI the Foreman leaves it alone (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanTypingQuietSeconds { get; init; } = DefaultForemanTypingQuietSeconds;
+
+    /// <summary>The default <see cref="ForemanTypingQuietSeconds"/>.</summary>
+    public const int DefaultForemanTypingQuietSeconds = 120;
+
+    /// <summary>A CLI whose own scheduled wake is due within this isn't idle (M.ORCH-T5547).</summary>
+    [MeshShared]
+    public int ForemanWakeWaitSeconds { get; init; } = DefaultForemanWakeWaitSeconds;
+
+    /// <summary>The default <see cref="ForemanWakeWaitSeconds"/>.</summary>
+    public const int DefaultForemanWakeWaitSeconds = 300;
+
     /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333, <see cref="Mesh.PromptImages"/>).</summary>
     [MeshShared]
     public int PromptImageMaxKB { get; init; } = 5120;

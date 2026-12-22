@@ -905,6 +905,66 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public int PromptQueueSettleSeconds { get; set; } = 3;
 
+    /// <summary>What the Foreman does (M.ORCH-T5547).</summary>
+    [Setting("Foreman", Group = "Scheduler", Order = 12,
+        Help = "The Foreman keeps every open CLI busy. off: it does nothing. watch: it decides and shows what each idle CLI would be given, and types nothing. on: it gives idle CLIs their next work.")]
+    [SettingChoices(Foreman.ForemanModes.Off, Foreman.ForemanModes.Watch, Foreman.ForemanModes.On)]
+    public string ForemanMode { get; set; } = Foreman.ForemanModes.Default;
+
+    /// <summary>How long an open CLI may sit idle before the Foreman counts it as over the limit.</summary>
+    [Setting("Foreman: idle limit (s)", Group = "Scheduler", Order = 12,
+        Help = "No open CLI should sit idle longer than this. It is what the Foreman measures; when it acts is the setting below.")]
+    [SettingRange(10, 3600)]
+    public int ForemanIdleLimitSeconds { get; set; } = OrchestratorSettings.DefaultForemanIdleLimitSeconds;
+
+    /// <summary>How long a CLI has been idle when the Foreman acts on it.</summary>
+    [Setting("Foreman: act after (s)", Group = "Scheduler", Order = 12,
+        Help = "A CLI idle this long is given its next work. Keep it under the idle limit, so the Foreman's tick and the prompt queue's settle time still fit inside the limit.")]
+    [SettingRange(1, 3600)]
+    public int ForemanActAfterSeconds { get; set; } = OrchestratorSettings.DefaultForemanActAfterSeconds;
+
+    /// <summary>How often the Foreman looks at every open CLI.</summary>
+    [Setting("Foreman: look every (s)", Group = "Scheduler", Order = 12,
+        Help = "How often the Foreman looks at every open CLI.")]
+    [SettingRange(1, 300)]
+    public int ForemanTickSeconds { get; set; } = OrchestratorSettings.DefaultForemanTickSeconds;
+
+    /// <summary>The most CLIs the Foreman sets to work in one minute.</summary>
+    [Setting("Foreman: starts a minute", Group = "Scheduler", Order = 12,
+        Help = "The most CLIs the Foreman sets to work in one minute, so many idle CLIs don't all start at once.")]
+    [SettingRange(1, 60)]
+    public int ForemanStartsPerMinute { get; set; } = OrchestratorSettings.DefaultForemanStartsPerMinute;
+
+    /// <summary>The least time between two of the Foreman's prompts to one CLI.</summary>
+    [Setting("Foreman: cool-down (s)", Group = "Scheduler", Order = 12,
+        Help = "The least time between two of the Foreman's prompts to the same CLI.")]
+    [SettingRange(1, 86400)]
+    public int ForemanCooldownSeconds { get; set; } = OrchestratorSettings.DefaultForemanCooldownSeconds;
+
+    /// <summary>How long a CLI is left alone after a Foreman prompt that led to no claim; it doubles each time.</summary>
+    [Setting("Foreman: back-off (s)", Group = "Scheduler", Order = 12,
+        Help = "How long a CLI is left alone after a Foreman prompt that led to no claimed ticket. It doubles each time in a row, up to the most below.")]
+    [SettingRange(1, 86400)]
+    public int ForemanBackoffSeconds { get; set; } = OrchestratorSettings.DefaultForemanBackoffSeconds;
+
+    /// <summary>The longest <see cref="ForemanBackoffSeconds"/> grows to.</summary>
+    [Setting("Foreman: longest back-off (s)", Group = "Scheduler", Order = 12,
+        Help = "The longest the back-off grows to.")]
+    [SettingRange(1, 604800)]
+    public int ForemanBackoffMaxSeconds { get; set; } = OrchestratorSettings.DefaultForemanBackoffMaxSeconds;
+
+    /// <summary>How long after the owner's last key in a CLI the Foreman leaves it alone.</summary>
+    [Setting("Foreman: quiet after typing (s)", Group = "Scheduler", Order = 12,
+        Help = "How long after your last key in a CLI the Foreman leaves it alone.")]
+    [SettingRange(0, 86400)]
+    public int ForemanTypingQuietSeconds { get; set; } = OrchestratorSettings.DefaultForemanTypingQuietSeconds;
+
+    /// <summary>A CLI whose own scheduled wake is due within this isn't idle.</summary>
+    [Setting("Foreman: own wake within (s)", Group = "Scheduler", Order = 12,
+        Help = "A CLI that has scheduled its own wake within this many seconds isn't counted as idle.")]
+    [SettingRange(0, 86400)]
+    public int ForemanWakeWaitSeconds { get; set; } = OrchestratorSettings.DefaultForemanWakeWaitSeconds;
+
     /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333).</summary>
     [Setting("Queued image max (KB)", Group = "Scheduler", Order = 11,
         Help = "The largest image, in KB, a queued prompt may carry. Each image syncs to every mesh machine with the queue, so a bigger one costs every node.")]
@@ -3151,6 +3211,16 @@ public sealed class OrchestratorVaultSettings
         MeshUiDigestFanout = s.MeshUiDigestFanout,
         MeshUiDigestLeafKeys = s.MeshUiDigestLeafKeys,
         PromptQueueSettleSeconds = s.PromptQueueSettleSeconds,
+        ForemanMode = s.ForemanMode,
+        ForemanIdleLimitSeconds = s.ForemanIdleLimitSeconds,
+        ForemanActAfterSeconds = s.ForemanActAfterSeconds,
+        ForemanTickSeconds = s.ForemanTickSeconds,
+        ForemanStartsPerMinute = s.ForemanStartsPerMinute,
+        ForemanCooldownSeconds = s.ForemanCooldownSeconds,
+        ForemanBackoffSeconds = s.ForemanBackoffSeconds,
+        ForemanBackoffMaxSeconds = s.ForemanBackoffMaxSeconds,
+        ForemanTypingQuietSeconds = s.ForemanTypingQuietSeconds,
+        ForemanWakeWaitSeconds = s.ForemanWakeWaitSeconds,
         PromptImageMaxKB = s.PromptImageMaxKB,
         PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
         PromptImageReplay = s.PromptImageReplay,
@@ -3675,6 +3745,16 @@ public sealed class OrchestratorVaultSettings
         MeshUiDigestFanout = Math.Clamp(MeshUiDigestFanout, 2, 256),
         MeshUiDigestLeafKeys = Math.Clamp(MeshUiDigestLeafKeys, 1, 5000),
         PromptQueueSettleSeconds = Math.Clamp(PromptQueueSettleSeconds, 1, 120),
+        ForemanMode = Foreman.ForemanModes.Normalize(ForemanMode) ?? Foreman.ForemanModes.Default,
+        ForemanIdleLimitSeconds = Math.Clamp(ForemanIdleLimitSeconds, 10, 3600),
+        ForemanActAfterSeconds = Math.Clamp(ForemanActAfterSeconds, 1, 3600),
+        ForemanTickSeconds = Math.Clamp(ForemanTickSeconds, 1, 300),
+        ForemanStartsPerMinute = Math.Clamp(ForemanStartsPerMinute, 1, 60),
+        ForemanCooldownSeconds = Math.Clamp(ForemanCooldownSeconds, 1, 86400),
+        ForemanBackoffSeconds = Math.Clamp(ForemanBackoffSeconds, 1, 86400),
+        ForemanBackoffMaxSeconds = Math.Clamp(ForemanBackoffMaxSeconds, 1, 604800),
+        ForemanTypingQuietSeconds = Math.Clamp(ForemanTypingQuietSeconds, 0, 86400),
+        ForemanWakeWaitSeconds = Math.Clamp(ForemanWakeWaitSeconds, 0, 86400),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),
         PromptImageReplay = PromptImageReplay,

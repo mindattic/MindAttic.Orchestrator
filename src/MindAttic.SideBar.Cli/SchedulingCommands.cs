@@ -1,10 +1,13 @@
 using System.ComponentModel;
+using System.Globalization;
 using MindAttic.SideBar;
 using MindAttic.SideBar.Budget;
+using MindAttic.SideBar.Foreman;
 using MindAttic.SideBar.Health;
 using MindAttic.SideBar.Scheduling;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
+using MindAttic.SideBar.Ui.Dashboard;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -851,6 +854,46 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Results in a row back out of unhealthy before an alerted check alerts its recovery, 1 to 100 (default 1).")]
         public int? HealthSuccessThreshold { get; init; }
 
+        [CommandOption("--foreman <MODE>")]
+        [Description("What the Foreman, which keeps every open CLI busy, does: off (default), watch (decides and shows, types nothing) or on.")]
+        public string? ForemanMode { get; init; }
+
+        [CommandOption("--foreman-idle-limit-seconds <SECONDS>")]
+        [Description("How long an open CLI may sit idle before the Foreman counts it as over the limit (10 to 3600, default 60).")]
+        public int? ForemanIdleLimitSeconds { get; init; }
+
+        [CommandOption("--foreman-act-after-seconds <SECONDS>")]
+        [Description("How long a CLI has been idle when the Foreman acts on it (1 to 3600, default 40).")]
+        public int? ForemanActAfterSeconds { get; init; }
+
+        [CommandOption("--foreman-tick-seconds <SECONDS>")]
+        [Description("How often the Foreman looks at every open CLI (1 to 300, default 5).")]
+        public int? ForemanTickSeconds { get; init; }
+
+        [CommandOption("--foreman-starts-per-minute <N>")]
+        [Description("The most CLIs the Foreman sets to work in one minute (1 to 60, default 2).")]
+        public int? ForemanStartsPerMinute { get; init; }
+
+        [CommandOption("--foreman-cooldown-seconds <SECONDS>")]
+        [Description("The least time between two of the Foreman's prompts to one CLI (1 to 86400, default 120).")]
+        public int? ForemanCooldownSeconds { get; init; }
+
+        [CommandOption("--foreman-backoff-seconds <SECONDS>")]
+        [Description("How long a CLI is left alone after a Foreman prompt that led to no claim; it doubles each time (1 to 86400, default 600).")]
+        public int? ForemanBackoffSeconds { get; init; }
+
+        [CommandOption("--foreman-backoff-max-seconds <SECONDS>")]
+        [Description("The longest the back-off grows to (1 to 604800, default 3600).")]
+        public int? ForemanBackoffMaxSeconds { get; init; }
+
+        [CommandOption("--foreman-typing-quiet-seconds <SECONDS>")]
+        [Description("How long after the owner's last key in a CLI the Foreman leaves it alone (0 to 86400, default 120).")]
+        public int? ForemanTypingQuietSeconds { get; init; }
+
+        [CommandOption("--foreman-wake-wait-seconds <SECONDS>")]
+        [Description("A CLI whose own scheduled wake is due within this isn't idle (0 to 86400, default 300).")]
+        public int? ForemanWakeWaitSeconds { get; init; }
+
         [CommandOption("--model <REPO_OR_TICKET=MODEL>")]
         [Description("The model /allocate starts a repo's (or one ticket's) subagents on, overriding the pick: Prose=opus, M.ORCH-T12=sonnet, GTFO.*=sonnet; =auto clears. A ticket's wins over its repo's. Repeatable.")]
         public string[] Model { get; init; } = [];
@@ -922,6 +965,46 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         $"tool calls are refused past {s.AdmissionCommitEmergencyPercent:0.#}% or {s.AdmissionHandleEmergencyCount:N0}; " +
         $"{s.AdmissionPerSubagentCommitGb:0.#} GB commit and {s.AdmissionPerSubagentHandles:N0} handles assumed per subagent; " +
         $"resumes {s.AdmissionResumeMarginHandles:N0} handles clear";
+
+    /// <summary>Whether <paramref name="flags"/> sets any Foreman setting (M.ORCH-T5547).</summary>
+    internal static bool SetsForeman(Settings flags) => ForemanFlags(flags).Any(f => f.Value is not null);
+
+    private static IEnumerable<(string Name, string? Value)> ForemanFlags(Settings flags) =>
+        [(nameof(Settings.ForemanMode), flags.ForemanMode),
+            (nameof(Settings.ForemanIdleLimitSeconds), flags.ForemanIdleLimitSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanActAfterSeconds), flags.ForemanActAfterSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanTickSeconds), flags.ForemanTickSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanStartsPerMinute), flags.ForemanStartsPerMinute?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanCooldownSeconds), flags.ForemanCooldownSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanBackoffSeconds), flags.ForemanBackoffSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanBackoffMaxSeconds), flags.ForemanBackoffMaxSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanTypingQuietSeconds), flags.ForemanTypingQuietSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanWakeWaitSeconds), flags.ForemanWakeWaitSeconds?.ToString(CultureInfo.InvariantCulture))];
+
+    /// <summary>What's wrong with the Foreman flags given, by the settings' own ranges and choices; null when nothing is.</summary>
+    internal static string? ForemanError(Settings flags) => ForemanFlags(flags)
+        .Where(f => f.Value is not null)
+        .SelectMany(f => SettingChange.Check(new SetSettingCommand(f.Name, f.Value!.ToLowerInvariant())))
+        .FirstOrDefault();
+
+    internal static OrchestratorSettings WithForeman(OrchestratorSettings s, Settings flags) => !SetsForeman(flags) ? s : s with
+        {
+            ForemanMode = ForemanModes.Normalize(flags.ForemanMode) ?? s.ForemanMode,
+            ForemanIdleLimitSeconds = flags.ForemanIdleLimitSeconds ?? s.ForemanIdleLimitSeconds,
+            ForemanActAfterSeconds = flags.ForemanActAfterSeconds ?? s.ForemanActAfterSeconds,
+            ForemanTickSeconds = flags.ForemanTickSeconds ?? s.ForemanTickSeconds,
+            ForemanStartsPerMinute = flags.ForemanStartsPerMinute ?? s.ForemanStartsPerMinute,
+            ForemanCooldownSeconds = flags.ForemanCooldownSeconds ?? s.ForemanCooldownSeconds,
+            ForemanBackoffSeconds = flags.ForemanBackoffSeconds ?? s.ForemanBackoffSeconds,
+            ForemanBackoffMaxSeconds = flags.ForemanBackoffMaxSeconds ?? s.ForemanBackoffMaxSeconds,
+            ForemanTypingQuietSeconds = flags.ForemanTypingQuietSeconds ?? s.ForemanTypingQuietSeconds,
+            ForemanWakeWaitSeconds = flags.ForemanWakeWaitSeconds ?? s.ForemanWakeWaitSeconds,
+        };
+
+    internal static string ForemanStatus(OrchestratorSettings s) =>
+        $"foreman {s.ForemanMode} (--foreman off|watch|on) · idle limit {s.ForemanIdleLimitSeconds} s, acts after {s.ForemanActAfterSeconds} s, looks every {s.ForemanTickSeconds} s · " +
+        $"{s.ForemanStartsPerMinute} starts a minute · {s.ForemanCooldownSeconds} s between prompts to one CLI · back-off {s.ForemanBackoffSeconds} s to {s.ForemanBackoffMaxSeconds} s · " +
+        $"quiet {s.ForemanTypingQuietSeconds} s after typing · a CLI waking itself within {s.ForemanWakeWaitSeconds} s isn't idle";
 
     public override int Execute(CommandContext context, Settings settings)
     {
@@ -1097,6 +1180,9 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.CliWindows is not null || settings.ClaudeExe is not null || settings.PromptImageMaxKB is not null || settings.CloneTimeoutSeconds is not null
             || settings.PromptImageChipTimeoutMs is not null || settings.PromptImageReplay is not null;
         if (settings.GitHubIntake is { } intake) s = s with { GitHubIntake = intake };
+        if (ForemanError(settings) is { } foremanError) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(foremanError)}[/]"); return 1; }
+        s = WithForeman(s, settings);
+        changed |= SetsForeman(settings);
         if (settings.PromptImageMaxKB is { } imageKb)
         {
             if (imageKb is < 1 or > 51200) { AnsiConsole.MarkupLine("[red]--prompt-image-max-kb is 1..51200.[/]"); return 1; }
@@ -1534,6 +1620,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         AnsiConsole.MarkupLine($"  health lines (degraded/unhealthy): RAM under {s.HealthRamDegradedGb:0.#}/{s.HealthRamUnhealthyGb:0.#} GB free · " +
             $"commit {s.HealthCommitDegradedPercent:0.#}/{s.HealthCommitUnhealthyPercent:0.#}% · disk under {s.HealthDiskFreeDegradedGb:0.#}/{s.HealthDiskFreeUnhealthyGb:0.#} GB free · " +
             $"links {s.HealthLinkLatencyDegradedMs:0.#}/{s.HealthLinkLatencyUnhealthyMs:0.#} ms");
+        AnsiConsole.MarkupLine(Markup.Escape("  " + ForemanStatus(s)));
         // How often the daemon runs each probe CLI (M.ORCH-T2037).
         static string Every(double seconds) => seconds > 0 ? $"every {seconds:0.#} s" : "off";
         AnsiConsole.MarkupLine(Markup.Escape($"  health probes the daemon runs: machine {Every(s.HealthProbeMachineSeconds)} · links {Every(s.HealthProbeLinksSeconds)}"));
