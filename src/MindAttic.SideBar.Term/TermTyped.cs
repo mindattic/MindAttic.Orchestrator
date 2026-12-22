@@ -5,7 +5,7 @@ namespace MindAttic.SideBar.Term;
 /// <summary>
 /// What a person has typed in a session (M.ORCH-T5550), what a <see cref="TermHelloFlags.Typed"/> request gets back in a
 /// <see cref="TermFrameKind.Typed"/> frame: when a person's viewer last typed (null: not since the host started), and whether
-/// something typed since the last Enter, Escape or cleared line is still unsent. A send-keys viewer's input
+/// something typed since the last Enter, double Escape or cleared line is still unsent. A send-keys viewer's input
 /// (<see cref="TermProtocol.IsSendKeys"/>) isn't a person's. The payload is <c>i64 unix milliseconds (0: never) | u8 unsent</c>.
 /// </summary>
 public sealed record TermTyped(DateTime? AtUtc, bool Unsent)

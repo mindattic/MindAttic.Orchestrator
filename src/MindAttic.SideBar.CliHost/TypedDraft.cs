@@ -4,9 +4,10 @@ namespace MindAttic.SideBar.CliHost;
 
 /// <summary>
 /// Whether a person's keys have left text in the CLI's input line (M.ORCH-T5550), read from the Input frames alone: text, a paste
-/// or a recalled prompt is unsent until Enter, Escape, Ctrl+C, a Ctrl+U on one line, or a Backspace for every character. Keys come
-/// as plain bytes, win32-input-mode (<c>ESC[Vk;Sc;Uc;Kd;Cs;Rc_</c>) or the kitty protocol (<c>ESC[code;mods u</c>). When in doubt
-/// it says unsent.
+/// or a recalled prompt is unsent until Enter, two Escapes in a row, Ctrl+C, a Ctrl+U on one line, or a Backspace for every character.
+/// One Escape leaves the text where it is, and so do two further apart than <see cref="EscapePair"/> or with another key between
+/// them (M.ORCH-T5566). Keys come as plain bytes, win32-input-mode (<c>ESC[Vk;Sc;Uc;Kd;Cs;Rc_</c>) or the kitty protocol
+/// (<c>ESC[code;mods u</c>). When in doubt it says unsent.
 /// </summary>
 internal sealed class TypedDraft
 {
@@ -16,21 +17,31 @@ internal sealed class TypedDraft
     /// Ctrl+P (history), Ctrl+R (search), Ctrl+V, Ctrl+Y (yank) and Ctrl+_ (undo) can put text in it; the rest only move or cut.</summary>
     private const string AddingControls = "\u0007\t\n\u000e\u0010\u0012\u0016\u0019\u001f";
 
+    /// <summary>How soon the second Escape must follow the first to count as Claude Code's double press. Shorter than its own wait is
+    /// believed to be (about 800 ms), since a slower pair may be two single presses to it, which clear nothing.</summary>
+    internal static readonly TimeSpan EscapePair = TimeSpan.FromMilliseconds(500);
+
     private int length;
     // Whether length is what's really there, with the cursor at its end: only then does a Backspace or Ctrl+U count as clearing.
     private bool exact = true;
     private bool backslash, pasting;
+    // When the key just before was an Escape, and the time of the frame being read.
+    private DateTime? escaped;
+    private DateTime at;
+    // Two Escapes on a line with nothing typed open Claude's list of earlier prompts: Enter there puts one back in the line.
+    private bool rewinding;
 
     /// <summary>Whether something typed is still in the line.</summary>
     public bool Unsent => length > 0;
 
     /// <summary>The line is empty: sent or cleared.</summary>
-    public void Clear() => (length, exact, backslash) = (0, true, false);
+    public void Clear() => (length, exact, backslash, escaped, rewinding) = (0, true, false, null, false);
 
     /// <summary>One Input frame's bytes, its automatic replies already stripped. True when a key or paste was in it (mouse reports
-    /// and key releases aren't typing).</summary>
-    public bool Feed(ReadOnlySpan<byte> input)
+    /// and key releases aren't typing). <paramref name="now"/> is when it arrived.</summary>
+    public bool Feed(ReadOnlySpan<byte> input, DateTime now)
     {
+        at = now;
         var text = Encoding.UTF8.GetString(input);
         var keyed = false;
         for (var i = 0; i < text.Length;)
@@ -38,7 +49,7 @@ internal sealed class TypedDraft
             if (pasting)
             {
                 var end = text.IndexOf("\u001b[201~", i, StringComparison.Ordinal);
-                if ((end < 0 ? text.Length : end) > i) Add(exactly: false);
+                if ((end < 0 ? text.Length : end) > i) { (escaped, rewinding) = (null, false); Add(exactly: false); }
                 keyed = true;
                 if (end < 0) break;
                 pasting = false;
@@ -46,7 +57,7 @@ internal sealed class TypedDraft
                 continue;
             }
             if (text[i] != Escape) { Key(text[i], alt: false, plain: true); keyed = true; i++; continue; }
-            if (i + 1 >= text.Length || text[i + 1] == Escape) { Clear(); keyed = true; i++; continue; }
+            if (i + 1 >= text.Length || text[i + 1] == Escape) { Escaped(); keyed = true; i++; continue; }
             if (text[i + 1] == '[' && i + 2 < text.Length) { keyed |= Csi(text, ref i); continue; }
             if (text[i + 1] == 'O' && i + 2 < text.Length) { Move(text[i + 2]); keyed = true; i += 3; continue; }
             Key(text[i + 1], alt: true, plain: false);
@@ -98,28 +109,41 @@ internal sealed class TypedDraft
     {
         var continued = backslash;
         backslash = false;
+        if (c == Escape) { Escaped(); return; }
+        escaped = null;
         switch ((int)c)
         {
-            case Enter when plain && !continued: Clear(); break;
+            case Enter when plain && !continued && !rewinding: Clear(); break;
             case Enter: Add(exactly: false); break;
-            case Escape or 3: Clear(); break;
+            case 3: Clear(); break;
             case 0x15 when exact: Clear(); break;
             case Backspace or Delete when exact && !alt: length = Math.Max(0, length - 1); break;
             case Backspace or Delete: Moved(); break;
             case < ' ': if (AddingControls.Contains(c)) Add(exactly: false); else Moved(); break;
             // Alt+V pastes an image and Alt+Y yanks; Claude's other Alt keys move, cut or switch something.
             default:
-                if (!alt) { Add(exactly: true); backslash = c == '\\'; }
+                if (!alt) { Add(exactly: true); rewinding &= c is 'j' or 'k' or (>= '0' and <= '9'); backslash = c == '\\'; }
                 else if (c is 'v' or 'V' or 'y' or 'Y') Add(exactly: false);
                 else Moved();
                 break;
         }
     }
 
+    /// <summary>An Escape: the second of a pair clears the line; with nothing typed it opens the list of earlier prompts, so what the
+    /// line holds after that isn't known until something is typed and sent, or Ctrl+C.</summary>
+    private void Escaped()
+    {
+        backslash = false;
+        if (escaped is not { } first || at - first > EscapePair) { escaped = at; return; }
+        if (length > 0 && !rewinding) { Clear(); return; }
+        (escaped, rewinding) = (null, true);
+        Add(exactly: false);
+    }
+
     /// <summary>A key with no character: Up and Down recall a prompt; the others at most move the cursor.</summary>
     private void Move(char final)
     {
-        backslash = false;
+        (backslash, escaped) = (false, null);
         if (final is 'A' or 'B') Add(exactly: false);
         else Moved();
     }

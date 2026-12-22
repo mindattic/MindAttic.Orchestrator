@@ -15,13 +15,24 @@ public sealed class TermTypedTests
     private static bool Unsent(params string[] frames)
     {
         var draft = new TypedDraft();
-        foreach (var f in frames) draft.Feed(Encoding.UTF8.GetBytes(f));
+        foreach (var f in frames) draft.Feed(Encoding.UTF8.GetBytes(f), Now);
         return draft.Unsent;
     }
 
     [TestCase(true, "h", "i")]
     [TestCase(false, "h", "i", "\r")]
-    [TestCase(false, "h", "i", Esc)]
+    [TestCase(true, "h", "i", Esc)]
+    [TestCase(false, "h", "i", Esc, Esc)]
+    [TestCase(false, "h", "i", Esc + Esc)]
+    [TestCase(true, "h", "i", Esc, "x", Esc)]
+    [TestCase(true, "h", "i", Esc, Esc + "[D", Esc)]
+    [TestCase(false, "h", Esc + "[27;1;27;1;0;1_", Esc + "[27;1;27;0;0;1_", Esc + "[27;1;27;1;0;1_")]
+    [TestCase(true, "h", Esc + "[27u")]
+    [TestCase(false, Esc)]
+    [TestCase(true, Esc, Esc)]
+    [TestCase(true, Esc, Esc, "k", "\r", "\r")]
+    [TestCase(false, Esc, Esc, "\u0003")]
+    [TestCase(false, Esc, Esc, "h", "i", "\r")]
     [TestCase(false, "h", "i", "\u0003")]
     [TestCase(false, "h", "i", "\u0015")]
     [TestCase(false, "h", "i", "\u007f", "\u007f")]
@@ -40,6 +51,17 @@ public sealed class TermTypedTests
     [TestCase(false, "h", Esc + "[13u")]
     [TestCase(true, "h", Esc + "[13;2u")]
     public void It_is_unsent_until_sent_or_cleared(bool unsent, params string[] frames) => Assert.That(Unsent(frames), Is.EqualTo(unsent));
+
+    [Test]
+    public void Two_escapes_too_far_apart_clear_nothing()
+    {
+        var draft = new TypedDraft();
+        draft.Feed("hi\u001b"u8, Now);
+        draft.Feed("\u001b"u8, Now + TypedDraft.EscapePair + TimeSpan.FromMilliseconds(1));
+        Assert.That(draft.Unsent, Is.True);
+        draft.Feed("\u001b"u8, Now + TypedDraft.EscapePair + TimeSpan.FromMilliseconds(2));
+        Assert.That(draft.Unsent, Is.False, "the second and third are a pair");
+    }
 
     [Test]
     public void Only_a_persons_viewer_counts_and_send_keys_enter_sends_the_line()

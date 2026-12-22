@@ -43,7 +43,7 @@ internal sealed class ViewerPolicy
     public void Keys(long id, ReadOnlySpan<byte> keys, DateTime now)
     {
         if (!viewers.TryGetValue(id, out var sender)) return;
-        if (sender.Person) { if (draft.Feed(keys)) personTyped = now; }
+        if (sender.Person) { if (draft.Feed(keys, now)) personTyped = now; }
         else if (keys.SequenceEqual("\r"u8)) draft.Clear();
     }
 
