@@ -117,13 +117,16 @@ docs/MESH_ARCHITECTURE.md, "Slow-link warning".
 The sidebar shows one small square (M.ORCH-T5216). Pressing it opens the picker on its own layer: a separate window over
 everything, the sidebar and the cover included, not held inside the sidebar's width. Its first cell sits just below the square.
 The picker works like a rich-text editor's table picker (Confluence, Word), but it only picks shapes with exactly one cell
-for each CLI it will place, pinned ones left out (M.ORCH-T5537). The last row may be short, and its windows then share the
-whole width. Six CLIs can go 6x1, 3x2, 2x3 or 1x6; five can go 5x1, 3 over 2, 2 over 2 over 1, or 1x5. The highlight
+for each CLI it will place, pinned ones left out (M.ORCH-T5537). When they don't fill the last row, the open space is left at
+the end, at the lower right (M.ORCH-T5538). Six CLIs can go 6x1, 3x2, 2x3 or 1x6; five can go 5x1, 3 over 2, 2 over 2 over 1, or 1x5. The highlight
 starts on the squarest shape and snaps to the one nearest the pointer. The cells grow with the pointer, one more column and
 one more row than it or the highlight, as far as any shape reaches. Shapes go up to 12 x 6, the most the engine lays out, or
-less when the screen's work area runs out right of or below the square; with more CLIs than that holds, they are the shapes
+less when the screen's work area runs out right of or below the square. No shape makes a window smaller than it can go
+(M.ORCH-T5538): 466 px wide, about Windows Terminal's own minimum, and 200 px tall, both Vault settings ("Arrange: narrowest
+window" and "shortest window"). They are measured in the area the grid would really fill, so a pinned sidebar and pinned CLIs
+count (`cmd.cli.room`). The engine holds every arrangement to the same limits, saved layouts included. With more CLIs than that holds, they are the shapes
 for as many as fit. The label under the cells follows the highlight's last column. It says the shape and how many CLIs it
-places: "3 x 2 · 6 CLIs", "3 x 1 + 2 · 5 CLIs", or "72 of 80 CLIs" when not all fit. Pinning or unpinning the sidebar lays
+places: "3 x 2 · 6 CLIs", "3 x 2 · 5 CLIs" with one cell left open, or "72 of 80 CLIs" when not all fit. Pinning or unpinning the sidebar lays
 the last shape out again, as the nearest one for the CLIs there are then.
 
 - **Drag:** press the square, move, let go. Letting go over a cell lays out the highlighted shape. Letting go well outside the cells

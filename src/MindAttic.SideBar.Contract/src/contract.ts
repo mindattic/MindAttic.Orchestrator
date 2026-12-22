@@ -446,6 +446,16 @@ export default defineContract({
       t.number(),
       "Tile CLIs (M.ORCH-T5115, M.ORCH-T5118): each CLI's own window, opened when none is, laid out in an even cols x rows grid computed from the screen's work area; how many were placed.",
     ),
+    'cmd.cli.room': command(
+      t.object({
+        pinned: t.optional(t.array(t.string()).describe("The sidebar's pinned CLIs, whose windows the grid goes around.")),
+      }),
+      t.object({
+        cols: t.integer().describe('The most columns.'),
+        rows: t.integer().describe('The most rows.'),
+      }).named('CliRoom'),
+      'The largest grid Arrange may use now (M.ORCH-T5538): every window at least its smallest size (Vault), in the area a pinned sidebar and pinned CLIs leave.',
+    ),
     'cmd.tab.undock': command(t.object({ tabId: t.string() }), done, "A CLI tab's Undock: its tab goes and its CLI runs on headless; true when marked."),
     'cmd.tab.dock': command(t.object({ tabId: t.string() }), done, "Dock sessions: an undocked CLI's tab comes back; true when marked."),
     'cmd.tab.undocked': command(

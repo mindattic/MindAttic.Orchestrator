@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Term;
 using MindAttic.SideBar.Ui.Dashboard.Tabs;
+using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Ui.Dashboard;
 
@@ -20,6 +21,13 @@ public sealed record CliFocusCommand(string TabId, IReadOnlyList<string>? Pinned
 public sealed record CliTileCommand(IReadOnlyList<string> TabIds, double? Cols = null, double? Rows = null, IReadOnlyList<string>? Pinned = null)
 {
     public const string Name = "cmd.cli.tile";
+}
+
+/// <summary>Asks for the largest grid an arrangement may use now, with the sidebar's <paramref name="Pinned"/> CLIs left where
+/// they are (M.ORCH-T5538).</summary>
+public sealed record CliRoomCommand(IReadOnlyList<string>? Pinned = null)
+{
+    public const string Name = "cmd.cli.room";
 }
 
 /// <summary>Focus mode (M.ORCH-T5125): brings CLI tab <paramref name="TabId"/>'s window forward and minimises
@@ -76,6 +84,13 @@ public static partial class CliWindows
         {
             var (cols, rows) = GridAsked(p.Cols, p.Rows);
             return Tile(model, p.TabIds, cols, rows, p.Pinned);
+        });
+        commands.Declare<CliRoomCommand, Contract.CliRoom>(CliRoomCommand.Name,
+            "Arrange CLIs: the largest grid whose windows are no smaller than they can go (M.ORCH-T5538)", _ => []);
+        commands.Handle<CliRoomCommand, Contract.CliRoom>(CliRoomCommand.Name, p =>
+        {
+            var (cols, rows) = Room(p.Pinned);
+            return new Contract.CliRoom(cols, rows);
         });
     }
 
@@ -230,6 +245,49 @@ public static partial class CliWindows
         return IntPtr.Zero;
     }
 
+    /// <summary>The area an arrangement fills now, on the screen the pointer is on: its work area (a pinned sidebar's strip is
+    /// already out of it) less what <paramref name="pins"/>' windows and a right-docked sidebar cover, and whether it runs right to
+    /// left; none when the screen can't be read.</summary>
+    private static (Rect Area, bool FromRight)? ArrangeArea(IReadOnlyCollection<string> pins)
+    {
+        // Read before any window opens (M.ORCH-T5294): an unpinned sidebar slides away once a CLI's window takes the focus.
+        var sidebar = SideBarFrame();
+        var monitor = GetCursorPos(out var pointer)
+            ? MonitorFromPoint(pointer, 2 /* MONITOR_DEFAULTTONEAREST */)
+            : MonitorFromWindow(IntPtr.Zero, 1 /* MONITOR_DEFAULTTOPRIMARY */);
+        if (AreaFor(monitor, PinnedFrames(pins)) is not { } work) return null;
+        // A right-docked sidebar's inner edge ends the grid (M.ORCH-T5301); a left one never moves its start (M.ORCH-T5390):
+        // 6x1 is six equal full-height columns beside it, the first next to it.
+        var (beside, fromRight) = BesideTheSideBar(Box(work), sidebar is { } frame ? Box(frame) : null);
+        return (Unbox(beside), fromRight);
+    }
+
+    /// <summary>The largest grid an arrangement may use now (M.ORCH-T5538), for the sidebar's picker: as many columns and rows as
+    /// leave every window its smallest size in the area it would fill, up to 12 x 6.</summary>
+    public static (int Cols, int Rows) Room(IReadOnlyCollection<string>? pinned = null) =>
+        OperatingSystem.IsWindows() && ArrangeArea(new HashSet<string>(pinned ?? [], StringComparer.OrdinalIgnoreCase)) is var (area, _)
+            ? RoomIn(area.Right - area.Left, area.Bottom - area.Top, ActivityTunables.ArrangeMinWidth, ActivityTunables.ArrangeMinHeight)
+            : (MaxCols, MaxRows);
+
+    private const int MaxCols = 12, MaxRows = 6;
+
+    /// <summary>How many columns and rows of at least <paramref name="minWidth"/> x <paramref name="minHeight"/> fit in an area,
+    /// from 1 x 1 up to 12 x 6 (M.ORCH-T5538).</summary>
+    internal static (int Cols, int Rows) RoomIn(int width, int height, int minWidth, int minHeight) =>
+        (Math.Clamp(width / Math.Max(1, minWidth), 1, MaxCols), Math.Clamp(height / Math.Max(1, minHeight), 1, MaxRows));
+
+    /// <summary>The grid <paramref name="asked"/> held to <paramref name="room"/> (M.ORCH-T5538): too many columns become more
+    /// rows, and too many rows more columns, so it still holds <paramref name="n"/> windows (or as many as it did) when they fit.</summary>
+    internal static (int Cols, int Rows) WithinRoom(int n, (int Cols, int Rows) asked, (int Cols, int Rows) room)
+    {
+        var holds = Math.Min(n, asked.Cols * asked.Rows);
+        var cols = Math.Min(asked.Cols, room.Cols);
+        var rows = Math.Min(asked.Rows, room.Rows);
+        while (cols * rows < holds && rows < room.Rows) rows++;
+        while (cols * rows < holds && cols < room.Cols) cols++;
+        return (cols, rows);
+    }
+
     /// <summary>
     /// Tiles <paramref name="tabIds"/>' own windows (M.ORCH-T5115, M.ORCH-T5118) in a <paramref name="cols"/> x <paramref name="rows"/>
     /// grid (none given: one row for up to three, two for up to eight, three beyond): only as many as the grid holds, in the order
@@ -239,7 +297,8 @@ public static partial class CliWindows
     /// stays its own process and window; dragging one away detaches it. <paramref name="pinned"/> CLIs (M.ORCH-T5144) are never
     /// moved: the grid fills the largest rectangle of that screen their open windows leave free, or another screen's when they
     /// cover it (<see cref="FreeArea"/>). The grid starts at that screen's work area's left: its 0 unpinned, the sidebar's right edge pinned
-    /// (<see cref="BesideTheSideBar"/>). How many were placed.
+    /// (<see cref="BesideTheSideBar"/>). No cell is ever smaller than a window can go (<see cref="WithinRoom"/>, M.ORCH-T5538), and
+    /// cells the windows don't fill are left open at the end of the last row. How many were placed.
     /// </summary>
     public static int Tile(DashboardModel model, IReadOnlyList<string> tabIds, int? cols = null, int? rows = null,
         IReadOnlyCollection<string>? pinned = null)
@@ -247,11 +306,14 @@ public static partial class CliWindows
         if (!OperatingSystem.IsWindows()) return 0;
         var pins = new HashSet<string>(pinned ?? [], StringComparer.OrdinalIgnoreCase);
         var wanted = tabIds.Where(t => !string.IsNullOrWhiteSpace(t) && !pins.Contains(t)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        // Read before any window opens (M.ORCH-T5294): an unpinned sidebar slides away once a CLI's window takes the focus.
-        var sidebar = SideBarFrame();
+        if (wanted.Count == 0 || ArrangeArea(pins) is not var (area, fromRight)) return 0;
+        var room = RoomIn(area.Right - area.Left, area.Bottom - area.Top, ActivityTunables.ArrangeMinWidth, ActivityTunables.ArrangeMinHeight);
+        var grid = WithinRoom(wanted.Count, cols is > 0 && rows is > 0 ? (cols.Value, rows.Value) : AutoGrid(wanted.Count), room);
         // More CLIs than cells (M.ORCH-T5305): the grid takes the first ones, and the rest go out of sight once it is laid out.
-        var overflow = cols is > 0 && rows is > 0 ? wanted.Skip(cols.Value * rows.Value).ToList() : [];
-        if (cols is > 0 && rows is > 0) wanted = [.. wanted.Take(cols.Value * rows.Value)];
+        var overflow = wanted.Skip(grid.Cols * grid.Rows).ToList();
+        wanted = [.. wanted.Take(grid.Cols * grid.Rows)];
+        // The last arrangement lets go first, or it would put windows back in its own cells while this one moves them (M.ORCH-T5538).
+        LetGo();
         var windows = new List<(string Tab, IntPtr Hwnd)>();
         foreach (var tabId in wanted)
         {
@@ -270,26 +332,18 @@ public static partial class CliWindows
             if (WindowFor(tabId, CliVisibility.WindowOf(tabId).Window, opened) is var hwnd && hwnd != IntPtr.Zero) windows.Add((tabId, hwnd));
         }
         if (windows.Count == 0) return 0;
-        var monitor = GetCursorPos(out var pointer)
-            ? MonitorFromPoint(pointer, 2 /* MONITOR_DEFAULTTONEAREST */)
-            : MonitorFromWindow(windows[0].Hwnd, 2 /* MONITOR_DEFAULTTONEAREST */);
-        if (AreaFor(monitor, PinnedFrames(pins)) is not { } work) return 0;
-        // A right-docked sidebar's inner edge ends the grid (M.ORCH-T5301); a left one never moves its start (M.ORCH-T5390):
-        // 6x1 is six equal full-height columns beside it, the first next to it.
-        var (beside, fromRight) = BesideTheSideBar(Box(work), sidebar is { } frame ? Box(frame) : null);
-        var area = new Rect(beside.Left, beside.Top, beside.Right, beside.Bottom);
         var n = windows.Count;
-        // Fewer CLIs than cells (M.ORCH-T5305): the grid shrinks to them (4 in 6x1 is 4x1), and a last row they don't fill is
-        // shared out across the whole width, so they fill the area with no empty cell.
-        var (c, r) = cols is > 0 && rows is > 0 ? FitGrid(n, cols.Value, rows.Value) : AutoGrid(n);
+        // Fewer CLIs than cells (M.ORCH-T5305): the grid shrinks to them (4 in 6x1 is 4x1); a last row they don't fill keeps its
+        // even cells and leaves the open space at the end (M.ORCH-T5538).
+        var (c, r) = FitGrid(n, grid.Cols, grid.Rows);
         // M.ORCH-T5262: every cell is worked out before any window moves, then each window is put in its own; none is placed
         // from where another one ended up.
-        var cells = Enumerable.Range(0, n).Select(i => Unbox(FilledCell(Box(area), c, r, n, i)))
-            .Select(cell => fromRight ? Unbox(Mirrored(Box(area), Box(cell))) : cell).ToArray();
-        for (var i = 0; i < n; i++) Place(windows[i].Hwnd, cells[i]);
-        // Held from now on instead of waited on (M.ORCH-T5534): a window that moves itself after it shows is put back the
+        var cells = Enumerable.Range(0, n).Select(i => GridCell(area.Left, area.Top, area.Right, area.Bottom, c, r, i))
+            .Select(cell => Unbox(fromRight ? Mirrored(Box(area), cell) : cell)).ToArray();
+        // Held before they're placed (M.ORCH-T5534, M.ORCH-T5538): a window that moves itself after it shows is put back the
         // moment it does, so the arrangement shows at once and stays.
         Hold([.. windows.Select((w, i) => (w.Hwnd, cells[i]))]);
+        for (var i = 0; i < n; i++) Place(windows[i].Hwnd, cells[i]);
         Remember([.. windows.Select((w, i) => (w.Tab, cells[i]))]);
         // Every arranged window comes in front of every other app (M.ORCH-T5397), the first last so the keyboard lands on it.
         RaiseAll([.. windows.Select(w => w.Hwnd)]);
@@ -332,20 +386,6 @@ public static partial class CliWindows
         var r = Math.Min(rows, (n + cols - 1) / cols);
         var c = Math.Min(cols, (n + r - 1) / r);
         return (c, r);
-    }
-
-    /// <summary>Cell <paramref name="index"/> of <paramref name="n"/> windows in a <paramref name="cols"/> x <paramref name="rows"/>
-    /// grid over <paramref name="area"/> (M.ORCH-T5305): as <see cref="GridCell"/>, except the last row, when it holds fewer than
-    /// <paramref name="cols"/>, shares the whole width out among the ones it has.</summary>
-    internal static (int Left, int Top, int Right, int Bottom) FilledCell((int Left, int Top, int Right, int Bottom) area,
-        int cols, int rows, int n, int index)
-    {
-        var lastRowStart = cols * (rows - 1);
-        var inLastRow = n - lastRowStart;
-        if (index < lastRowStart || inLastRow >= cols || inLastRow <= 0)
-            return GridCell(area.Left, area.Top, area.Right, area.Bottom, cols, rows, index);
-        var band = GridCell(area.Left, area.Top, area.Right, area.Bottom, 1, rows, rows - 1);
-        return GridCell(band.Left, band.Top, band.Right, band.Bottom, inLastRow, 1, index - lastRowStart);
     }
 
     /// <summary>Puts <paramref name="hwnd"/> in <paramref name="cell"/>, restored first, grown by its invisible resize border so
@@ -408,7 +448,7 @@ public static partial class CliWindows
     /// <summary>The grid a cmd.cli.tile call asks for: 1-12 columns and 1-6 rows; anything else (or none) leaves that side to
     /// <see cref="AutoGrid"/>, and a fraction is cut to its whole number.</summary>
     internal static (int? Cols, int? Rows) GridAsked(double? cols, double? rows) =>
-        (cols is >= 1 and <= 12 ? (int)cols : null, rows is >= 1 and <= 6 ? (int)rows : null);
+        (cols is >= 1 and <= MaxCols ? (int)cols : null, rows is >= 1 and <= MaxRows ? (int)rows : null);
 
     /// <summary>The grid picked for <paramref name="n"/> windows when none is asked for: one row up to three, two up to eight, three beyond.</summary>
     internal static (int Cols, int Rows) AutoGrid(int n)

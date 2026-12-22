@@ -27,6 +27,12 @@ public static class ActivityTunables
     /// <summary><see cref="OrchestratorSettings.ArrangeHoldMaxSnaps"/>.</summary>
     public static int ArrangeHoldMaxSnaps => settings.ArrangeHoldMaxSnaps > 0 ? settings.ArrangeHoldMaxSnaps : OrchestratorSettings.DefaultArrangeHoldMaxSnaps;
 
+    /// <summary><see cref="OrchestratorSettings.ArrangeMinWidth"/>.</summary>
+    public static int ArrangeMinWidth => settings.ArrangeMinWidth > 0 ? settings.ArrangeMinWidth : OrchestratorSettings.DefaultArrangeMinWidth;
+
+    /// <summary><see cref="OrchestratorSettings.ArrangeMinHeight"/>.</summary>
+    public static int ArrangeMinHeight => settings.ArrangeMinHeight > 0 ? settings.ArrangeMinHeight : OrchestratorSettings.DefaultArrangeMinHeight;
+
     /// <summary><see cref="OrchestratorSettings.LoopDetectorWindow"/>.</summary>
     public static int LoopDetectorWindow => settings.LoopDetectorWindow > 0 ? settings.LoopDetectorWindow : OrchestratorSettings.DefaultLoopDetectorWindow;
 

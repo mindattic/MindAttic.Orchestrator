@@ -28,13 +28,18 @@ import { windowShownOf } from "./sidebarNodes";
  * columns and rows over the screen being worked on (cmd.cli.tile with cols and rows; UiHost works the cells out from the
  * screen's resolution), the open ones first; each stays its own window and process. Pinned CLIs (M.ORCH-T5144) are left out
  * and passed as pinned, so their windows stay put and the grid fills the screen they leave free. The picker only offers shapes with
- * one cell for each unpinned CLI (M.ORCH-T5537).
+ * one cell for each unpinned CLI (M.ORCH-T5537), none with windows smaller than they can go in the width a pinned sidebar leaves
+ * (cmd.cli.room, M.ORCH-T5538).
  */
 export function ArrangeSquare() {
   const machines = host.useHostState("sidebar")?.machines;
   const tabs = host.useHostState("tabs");
   const tile = host.useHostCall("cmd.cli.tile");
   const tabIds = terminalTabsOf(machines);
+  const askRoom = host.useHostCall("cmd.cli.room").call;
+  /** The largest grid the screen has room for now; undefined when UiHost doesn't say (it still holds what it lays out to it). */
+  const room = async (): Promise<GridSize | undefined> =>
+    await askRoom({ pinned: [...cliPrefs().pinned] });
   const { pinned: pins } = useCliPrefs();
   const placeable = tabIds.filter((id) => !pins.has(id)).length;
   /** `quiet`: a re-arrange SideBar does itself (the pin, M.ORCH-T5304) says nothing when there's nothing to place. */
@@ -63,26 +68,37 @@ export function ArrangeSquare() {
   // M.ORCH-T5304: pinning or unpinning moves where arrangements start; the last grid picked is laid out again from there,
   // as the nearest shape that fits the CLIs there are now (M.ORCH-T5537).
   const latest = useRef(arrange);
+  const latestRoom = useRef(room);
   const latestTabs = useRef(tabIds);
   useEffect(() => {
     latest.current = arrange;
+    latestRoom.current = room;
     latestTabs.current = tabIds;
   });
   useEffect(() => {
-    const again = () => {
+    const again = async () => {
       const grid = lastGrid();
       if (!grid) return;
+      const most = await latestRoom.current();
       const { pinned } = cliPrefs();
       const count = latestTabs.current.filter((id) => !pinned.has(id)).length;
-      const shape = nearestShape(gridShapes(count), grid);
+      const shape = nearestShape(gridShapes(count, most), grid);
       void latest.current(shape.cols, shape.rows, true);
     };
-    globalThis.addEventListener(REARRANGE_EVENT, again);
+    const rearrange = () => void again();
+    globalThis.addEventListener(REARRANGE_EVENT, rearrange);
     return () => {
-      globalThis.removeEventListener(REARRANGE_EVENT, again);
+      globalThis.removeEventListener(REARRANGE_EVENT, rearrange);
     };
   }, []);
-  return <ArrangeButton running={tabIds.length} placeable={placeable} onPick={(size) => void arrange(size.cols, size.rows)} />;
+  return (
+    <ArrangeButton
+      running={tabIds.length}
+      placeable={placeable}
+      room={room}
+      onPick={(size) => void arrange(size.cols, size.rows)}
+    />
+  );
 }
 
 /**
@@ -95,10 +111,12 @@ export function ArrangeSquare() {
 function ArrangeButton({
   running,
   placeable,
+  room,
   onPick,
 }: {
   running: number;
   placeable: number;
+  room: () => Promise<GridSize | undefined>;
   onPick: (size: GridSize) => void;
 }) {
   // Read once: each call makes a new object, which would subscribe again on every render.
@@ -135,23 +153,30 @@ function ArrangeButton({
 
   if (!native?.openArrangePicker) return null;
   const disabled = placeable === 0;
-  const openPicker = (dragging: boolean) => {
+  const openPicker = async (dragging: boolean) => {
     const rect = square.current?.getBoundingClientRect();
     if (!rect || !native.openArrangePicker) return;
     setOpen(true);
+    // The room is asked for on each press, so a pin or a moved window counts at once; a release that comes first opens the picker
+    // as a press without a drag does.
+    const press = { asked: false, released: false };
     if (dragging) {
       const release = () => {
         globalThis.removeEventListener("pointerup", release);
         globalThis.removeEventListener("pointercancel", release);
-        void native.releaseArrangePicker?.();
+        press.released = true;
+        if (press.asked) void native.releaseArrangePicker?.();
       };
       globalThis.addEventListener("pointerup", release);
       globalThis.addEventListener("pointercancel", release);
     }
+    const most = await room();
+    press.asked = true;
     void native.openArrangePicker({
       anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
       running: placeable,
-      dragging,
+      dragging: dragging && !press.released,
+      ...(most ? { room: most } : {}),
     });
   };
   return (
@@ -166,11 +191,11 @@ function ArrangeButton({
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.preventDefault();
-          openPicker(true);
+          void openPicker(true);
         }}
         onClick={(e) => {
           // A pointer's press opened it already; Enter and Space click with no pointer (detail 0).
-          if (e.detail === 0) openPicker(false);
+          if (e.detail === 0) void openPicker(false);
         }}
       >
         <span ref={square} className="orch-arrange__square" aria-hidden="true" />

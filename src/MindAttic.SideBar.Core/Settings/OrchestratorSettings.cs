@@ -2777,6 +2777,19 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="ArrangeHoldMaxSnaps"/>.</summary>
     public const int DefaultArrangeHoldMaxSnaps = 5;
 
+    /// <summary>The narrowest an arranged CLI window may be, in pixels (M.ORCH-T5538): Windows Terminal won't go narrower, so
+    /// narrower cells would overlap.</summary>
+    public int ArrangeMinWidth { get; init; } = DefaultArrangeMinWidth;
+
+    /// <summary>The default <see cref="ArrangeMinWidth"/>.</summary>
+    public const int DefaultArrangeMinWidth = 466;
+
+    /// <summary>The shortest an arranged CLI window may be, in pixels (M.ORCH-T5538).</summary>
+    public int ArrangeMinHeight { get; init; } = DefaultArrangeMinHeight;
+
+    /// <summary>The default <see cref="ArrangeMinHeight"/>.</summary>
+    public const int DefaultArrangeMinHeight = 200;
+
     /// <summary>The last tool calls looked at for a loop. (M.ORCH-T2366 made it a setting).</summary>
     [MeshShared]
     public int LoopDetectorWindow { get; init; } = DefaultLoopDetectorWindow;

@@ -226,7 +226,7 @@ export function installArrangePicker(app: MindAtticApp, focusLeft: () => void): 
     const display = screen.getDisplayNearestPoint({ x: Math.round(anchor.x), y: Math.round(anchor.y) });
     const work = pickerRoom(display.bounds, display.workArea, readSlideSettings().side);
     const lead = pickerLead(square);
-    const cap = pickerCap(anchor, work, zoom, GRID_MAX, lead);
+    const cap = pickerCap(anchor, work, zoom, gridSizeOf(asked.room) ?? GRID_MAX, lead);
     // Sized for the shape the page starts on, the nearest to one cell (M.ORCH-T5537).
     const shapes = gridShapes(running, cap);
     const first = pickerLayout(nearestShape(shapes, { cols: 1, rows: 1 }), shapesHull(shapes));

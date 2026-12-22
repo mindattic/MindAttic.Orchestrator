@@ -271,6 +271,10 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdCliTile)]
     Task<double> CmdCliTileAsync(CmdCliTileParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>The largest grid Arrange may use now (M.ORCH-T5538): every window at least its smallest size (Vault), in the area a pinned sidebar and pinned CLIs leave.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdCliRoom)]
+    Task<CliRoom> CmdCliRoomAsync(CmdCliRoomParams parameters, CancellationToken cancellationToken);
+
     /// <summary>A CLI tab's Undock: its tab goes and its CLI runs on headless; true when marked.</summary>
     [HostMethod(OrchestratorMethodNames.CmdTabUndock)]
     Task<bool> CmdTabUndockAsync(CmdTabUndockParams parameters, CancellationToken cancellationToken);

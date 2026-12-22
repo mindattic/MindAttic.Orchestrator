@@ -31,14 +31,14 @@ export const PICKER_CELL = 20;
 export const PICKER_PITCH = 24;
 /** The panel's padding around the cells; the first cell sits this far in, over the sidebar's Arrange square. */
 export const PICKER_PAD = 8;
-/** Room for the label under the cells: "12 x 5 + 11 · 71 CLIs" at the small text size. */
+/** Room for the label under the cells: "12 x 6 · 72 of 80 CLIs" at the small text size. */
 export const PICKER_LABEL_WIDTH = 160;
 export const PICKER_LABEL_HEIGHT = 22;
 
 /**
  * The shapes the picker offers for <paramref name="count"/> CLIs (M.ORCH-T5537), narrowest first: every grid within
- * <paramref name="cap"/> they fill with exactly one cell each. The last row may be short (5 CLIs: 3 over 2), since the engine
- * shares that row out across the whole width; a grid the engine would shrink (CliWindows.FitGrid) isn't one. More CLIs than the
+ * <paramref name="cap"/> they fill with exactly one cell each. The last row may be short (5 CLIs: 3 over 2), its open
+ * space at the lower right (M.ORCH-T5538); a grid the engine would shrink (CliWindows.FitGrid) isn't one. More CLIs than the
  * cap holds get the shapes for as many as it does. Never empty.
  */
 export function gridShapes(count: number, cap: GridSize = GRID_MAX): GridSize[] {
@@ -259,6 +259,8 @@ export interface PickerOpen {
   readonly anchor: Rect;
   readonly running: number;
   readonly dragging: boolean;
+  /** The largest grid whose windows are no smaller than they can go (cmd.cli.room, M.ORCH-T5538). */
+  readonly room?: GridSize;
 }
 
 /** What Main sends the picker page during a drag that started in the sidebar, which holds the pointer until release. */

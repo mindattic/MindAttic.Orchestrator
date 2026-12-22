@@ -1,6 +1,6 @@
 // The Arrange strip's data (M.ORCH-T5118), apart from its React so it can be tested alone.
 
-import { lastRowOf, type GridSize } from "../../shared/arrangePicker";
+import type { GridSize } from "../../shared/arrangePicker";
 
 export { GRID_MAX, type GridSize } from "../../shared/arrangePicker";
 
@@ -10,18 +10,13 @@ export function arrangeOrder(tabIds: readonly string[], shown: (tabId: string) =
 }
 
 /**
- * What a shape will do, as the picker says it: "3 x 2 · 6 CLIs", or "3 x 1 + 2 · 5 CLIs" when the last row is short, so the
- * sum is always the CLIs placed (M.ORCH-T5537); "72 of 80 CLIs" when there are more than any shape holds.
+ * What a shape will do, as the picker says it: "3 x 2 · 6 CLIs", or "3 x 2 · 5 CLIs" when its last cell stays open
+ * (M.ORCH-T5538); "72 of 80 CLIs" when there are more than any shape holds.
  */
 export function gridLabel(shape: GridSize, count: number): string {
   const placed = Math.max(0, Math.min(shape.cols * shape.rows, count));
-  const last = lastRowOf(shape, placed);
-  const size =
-    last === shape.cols
-      ? `${String(shape.cols)} x ${String(shape.rows)}`
-      : `${String(shape.cols)} x ${String(shape.rows - 1)} + ${String(last)}`;
   const clis = count > placed ? `${String(placed)} of ${String(count)}` : String(placed);
-  return `${size} · ${clis} ${count === 1 ? "CLI" : "CLIs"}`;
+  return `${String(shape.cols)} x ${String(shape.rows)} · ${clis} ${count === 1 ? "CLI" : "CLIs"}`;
 }
 
 /**

@@ -9,7 +9,8 @@ namespace MindAttic.SideBar.Ui.Dashboard;
 /// other than the user moves or resizes one, as Windows Terminal does to itself just after it shows, it is put straight back.
 /// The user always wins: dragging one, Win+arrow, minimising or maximising it lets that window go, as dragging one away always
 /// detached it. One that keeps being moved back more than <see cref="ActivityTunables.ArrangeHoldMaxSnaps"/> times a second is
-/// let go too, so two programs never fight over it. A new arrangement replaces the held set.
+/// let go too, so two programs never fight over it. A new arrangement lets the old one go before it moves anything, so no window
+/// is put back in a cell of the last one (M.ORCH-T5538).
 /// </summary>
 public static partial class CliWindows
 {
@@ -39,6 +40,18 @@ public static partial class CliWindows
             foreach (var (hwnd, cell) in placed) if (hwnd != IntPtr.Zero) held[hwnd] = cell;
         }
         Rehook();
+    }
+
+    /// <summary>Lets every held window go (M.ORCH-T5538): the start of a new arrangement. A window is only ever put back under
+    /// <see cref="HoldGate"/>, so once this returns none is still on its way to an old cell.</summary>
+    private static void LetGo()
+    {
+        lock (HoldGate)
+        {
+            held.Clear();
+            dragging.Clear();
+            snaps.Clear();
+        }
     }
 
     /// <summary>Holds one more window in <paramref name="cell"/> (a CLI that took a slot of the arrangement), and lets
@@ -103,6 +116,12 @@ public static partial class CliWindows
             var objects = SetWinEventHook(EventObjectDestroy, EventLocationChange, IntPtr.Zero, HoldCallback, pid, 0, 0x0002);
             foreach (var h in new[] { moves, minimise, objects }) if (h != IntPtr.Zero) hooks.Add(h);
         }
+        // Nothing was heard while the hooks were changed over: a window that moved meanwhile is put in its cell now (M.ORCH-T5538).
+        lock (HoldGate)
+        {
+            foreach (var (hwnd, cell) in held)
+                if (!dragging.Contains(hwnd) && !IsIconic(hwnd) && !IsZoomed(hwnd) && VisibleFrame(hwnd) is { } seen && seen != cell) Place(hwnd, cell);
+        }
     }
 
     /// <summary>One event of a hooked process: only a held window's own frame (OBJID_WINDOW, no child) is looked at.</summary>
@@ -150,8 +169,9 @@ public static partial class CliWindows
                 return;
             }
             snaps[hwnd] = (at, count);
+            // Under the gate, and only to the cell it has now: a new arrangement may have given it another since (M.ORCH-T5538).
+            if (held.TryGetValue(hwnd, out var now)) Place(hwnd, now);
         }
-        Place(hwnd, cell);
     }
 
     /// <summary>Stops holding <paramref name="hwnd"/>; under <see cref="HoldGate"/>.</summary>

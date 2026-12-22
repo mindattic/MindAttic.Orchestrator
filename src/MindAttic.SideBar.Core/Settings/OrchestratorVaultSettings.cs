@@ -1184,6 +1184,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 100)]
     public int ArrangeHoldMaxSnaps { get; set; } = OrchestratorSettings.DefaultArrangeHoldMaxSnaps;
 
+    /// <summary>The narrowest an arranged window may be.</summary>
+    [Setting("Arrange: narrowest window (px)", Group = "Health", Order = 20,
+        Help = "Arrange never makes columns narrower than this, counting the width a pinned sidebar leaves. Windows Terminal won't go below about 466, so a smaller number lets windows overlap.")]
+    [SettingRange(100, 10000)]
+    public int ArrangeMinWidth { get; set; } = OrchestratorSettings.DefaultArrangeMinWidth;
+
+    /// <summary>The shortest an arranged window may be.</summary>
+    [Setting("Arrange: shortest window (px)", Group = "Health", Order = 20,
+        Help = "Arrange never makes rows shorter than this.")]
+    [SettingRange(50, 10000)]
+    public int ArrangeMinHeight { get; set; } = OrchestratorSettings.DefaultArrangeMinHeight;
+
     /// <summary>The last tool calls looked at for a loop.</summary>
     [Setting("Loop detector: calls looked at", Group = "Health", Order = 20,
         Help = "How many of a session's most recent tool calls are looked at for a repeated identical call.")]
@@ -3172,6 +3184,8 @@ public sealed class OrchestratorVaultSettings
         TranscriptFullCheckMinutes = s.TranscriptFullCheckMinutes,
         ContextLoadCacheMilliseconds = s.ContextLoadCacheMilliseconds,
         ArrangeHoldMaxSnaps = s.ArrangeHoldMaxSnaps,
+        ArrangeMinWidth = s.ArrangeMinWidth,
+        ArrangeMinHeight = s.ArrangeMinHeight,
         LoopDetectorWindow = s.LoopDetectorWindow,
         LoopDetectorThreshold = s.LoopDetectorThreshold,
         ReminderLateMinutes = s.ReminderLateMinutes,
@@ -3695,6 +3709,8 @@ public sealed class OrchestratorVaultSettings
         TranscriptFullCheckMinutes = TranscriptFullCheckMinutes,
         ContextLoadCacheMilliseconds = ContextLoadCacheMilliseconds,
         ArrangeHoldMaxSnaps = ArrangeHoldMaxSnaps,
+        ArrangeMinWidth = ArrangeMinWidth,
+        ArrangeMinHeight = ArrangeMinHeight,
         LoopDetectorWindow = LoopDetectorWindow,
         LoopDetectorThreshold = LoopDetectorThreshold,
         ReminderLateMinutes = ReminderLateMinutes,

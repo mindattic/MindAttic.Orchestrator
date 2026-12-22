@@ -387,6 +387,15 @@ public sealed record CmdCliTileParams(
     [property: JsonPropertyName("rows"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rows = null,
     [property: JsonPropertyName("pinned"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Pinned = null);
 
+public sealed record CmdCliRoomParams(
+    [property: JsonPropertyName("pinned"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Pinned = null);
+
+/// <param name="Cols">The most columns.</param>
+/// <param name="Rows">The most rows.</param>
+public sealed record CliRoom(
+    [property: JsonPropertyName("cols")] long Cols,
+    [property: JsonPropertyName("rows")] long Rows);
+
 public sealed record CmdTabUndockParams(
     [property: JsonPropertyName("tabId")] string TabId);
 
@@ -1911,6 +1920,7 @@ public static class OrchestratorMethodNames
     public const string CmdCliReply = "cmd.cli.reply";
     public const string CmdCliSolo = "cmd.cli.solo";
     public const string CmdCliTile = "cmd.cli.tile";
+    public const string CmdCliRoom = "cmd.cli.room";
     public const string CmdTabUndock = "cmd.tab.undock";
     public const string CmdTabDock = "cmd.tab.dock";
     public const string CmdTabUndocked = "cmd.tab.undocked";

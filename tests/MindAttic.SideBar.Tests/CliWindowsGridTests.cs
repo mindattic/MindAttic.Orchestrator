@@ -32,6 +32,31 @@ public sealed class CliWindowsGridTests
         Assert.That(CoreCliWindows.GridCell(0, 0, 5120, 1392, 3, 2, 3), Is.EqualTo((0, 696, 1706, 1392)));
     }
 
+    [TestCase(5120, 1392, 10, 6)]
+    [TestCase(5120 - 360, 1392, 10, 6)]
+    [TestCase(1920 - 360, 1032, 3, 5)]
+    [TestCase(300, 100, 1, 1)]
+    public void No_more_columns_or_rows_than_leave_every_window_its_smallest_size(int width, int height, int cols, int rows) =>
+        Assert.That(CoreCliWindows.RoomIn(width, height, 466, 200), Is.EqualTo((cols, rows)));
+
+    [TestCase(6, 6, 1, 3, 5, 3, 2)]
+    [TestCase(5, 5, 1, 10, 6, 5, 1)]
+    [TestCase(5, 1, 6, 4, 2, 3, 2)]
+    [TestCase(10, 3, 2, 10, 6, 3, 2)]
+    [TestCase(40, 12, 6, 3, 5, 3, 5)]
+    public void A_grid_too_wide_or_tall_for_the_screen_turns_into_one_that_fits_and_still_holds_the_windows(
+        int n, int cols, int rows, int roomCols, int roomRows, int gotCols, int gotRows) =>
+        Assert.That(CoreCliWindows.WithinRoom(n, (cols, rows), (roomCols, roomRows)), Is.EqualTo((gotCols, gotRows)));
+
+    [Test]
+    public void Five_in_a_3x2_keep_even_cells_and_leave_the_lower_right_open()
+    {
+        var cells = Enumerable.Range(0, 5).Select(i => CoreCliWindows.GridCell(0, 0, 3000, 1000, 3, 2, i)).ToList();
+
+        Assert.That(cells[^1], Is.EqualTo((1000, 500, 2000, 1000)));
+        Assert.That(cells.Select(c => c.Right - c.Left), Is.All.EqualTo(1000));
+    }
+
     [Test]
     public void A_work_area_off_the_origin_keeps_its_offset()
     {

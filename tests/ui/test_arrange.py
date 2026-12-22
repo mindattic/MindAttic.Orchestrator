@@ -5,6 +5,7 @@ Arranging moves real CLI windows: those tests are disruptive (opt-in) and put ev
 import time
 
 import pytest
+import win32api
 from autowinnav import geometry, inputs, uia, waits
 
 from sidebar import restore_windows, snapshot_windows, terminal_windows
@@ -34,8 +35,12 @@ def pitch(sidebar):
     return b.center[0] - a.center[0]
 
 
-def shapes(n, cols=12, rows=6):
-    """The shapes n CLIs fill with one cell each, narrowest first (gridShapes in shared/arrangePicker.ts)."""
+def shapes(n, cols=None, rows=None):
+    """The shapes n CLIs fill with one cell each, narrowest first (gridShapes in shared/arrangePicker.ts), none with windows
+    under 466 x 200 (the Vault defaults, M.ORCH-T5538)."""
+    monitor = win32api.GetMonitorInfo(win32api.MonitorFromPoint(win32api.GetCursorPos(), 2))["Work"]
+    cols = cols or max(1, min(12, (monitor[2] - monitor[0]) // 466))
+    rows = rows or max(1, min(6, (monitor[3] - monitor[1]) // 200))
     n = min(n, cols * rows)
     each = ((c, -(-n // c)) for c in range(1, min(cols, n) + 1))
     return [(c, r) for c, r in each if r <= rows and -(-n // r) == c]
@@ -48,8 +53,7 @@ def nearest(n, col, row):
 
 def label_of(shape, n):
     c, r = shape
-    last = n - c * (r - 1)
-    return (f"{c} x {r}" if last == c else f"{c} x {r - 1} + {last}") + f" · {n} CLI"
+    return f"{c} x {r} · {n} CLI"
 
 
 def unpinned(sidebar, least=2):
@@ -87,9 +91,7 @@ def _assert_grid(sidebar, cols, rows, count):
     if sidebar.all(name="Pinned"):
         pytest.skip("pinned CLIs change the free area; covered by CliWindowsPinTests")
     area = sidebar.edge_monitor["work"]
-    # The full rows; a short last row shares the width out, which CliWindowsGridTests' FilledCell covers.
-    full = count if cols * rows == count else cols * (rows - 1)
-    cells = geometry.grid_cells(area, cols, rows)[:full]
+    cells = geometry.grid_cells(area, cols, rows)[:count]
 
     def placed():
         rects = [w.rect for w in terminal_windows()]

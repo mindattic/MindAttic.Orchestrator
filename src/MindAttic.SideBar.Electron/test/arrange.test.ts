@@ -60,6 +60,11 @@ void test("the picker offers only shapes the CLIs fill with one cell each, a sho
   assert.deepEqual(sizes(7), ["2x4", "3x3", "4x2", "7x1"]);
 });
 
+void test("no shape has more columns than the screen has room for (M.ORCH-T5538)", () => {
+  assert.deepEqual(sizes(11, { cols: 10, rows: 6 }), ["2x6", "3x4", "4x3", "6x2"]);
+  assert.deepEqual(sizes(5, { cols: 3, rows: 6 }), ["1x5", "2x3", "3x2"]);
+});
+
 void test("every count has a shape, and each one's rows add up to exactly the CLIs placed, within the cap", () => {
   for (const cap of [GRID_MAX, { cols: 5, rows: 3 }, { cols: 1, rows: 1 }])
     for (let count = 1; count <= 80; count += 1) {
@@ -196,9 +201,9 @@ void test("a pick from the picker page is held to its cap; anything else is no p
   assert.equal(gridSizeOf({ cols: Number.NaN, rows: 2 }), undefined);
 });
 
-void test("the label's sum is the CLIs it places, and says so when more run than any shape holds", () => {
+void test("the label says the shape and the CLIs it places, and says so when more run than any shape holds", () => {
   assert.equal(gridLabel({ cols: 3, rows: 2 }, 6), "3 x 2 · 6 CLIs");
-  assert.equal(gridLabel({ cols: 3, rows: 2 }, 5), "3 x 1 + 2 · 5 CLIs");
+  assert.equal(gridLabel({ cols: 3, rows: 2 }, 5), "3 x 2 · 5 CLIs");
   assert.equal(gridLabel({ cols: 1, rows: 1 }, 1), "1 x 1 · 1 CLI");
   assert.equal(gridLabel(GRID_MAX, 80), "12 x 6 · 72 of 80 CLIs");
 });
