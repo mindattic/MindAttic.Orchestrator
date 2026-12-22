@@ -1178,6 +1178,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 60000)]
     public int ContextLoadCacheMilliseconds { get; set; } = OrchestratorSettings.DefaultContextLoadCacheMilliseconds;
 
+    /// <summary>How many times a second an arranged window is put back before it's let go.</summary>
+    [Setting("Arrange: put a window back at most (times a second)", Group = "Health", Order = 20,
+        Help = "An arranged window something else moves is put back in its cell; past this many times in one second it's let go, so two programs never fight over it.")]
+    [SettingRange(1, 100)]
+    public int ArrangeHoldMaxSnaps { get; set; } = OrchestratorSettings.DefaultArrangeHoldMaxSnaps;
+
     /// <summary>The last tool calls looked at for a loop.</summary>
     [Setting("Loop detector: calls looked at", Group = "Health", Order = 20,
         Help = "How many of a session's most recent tool calls are looked at for a repeated identical call.")]
@@ -3165,6 +3171,7 @@ public sealed class OrchestratorVaultSettings
         TranscriptHotMinutes = s.TranscriptHotMinutes,
         TranscriptFullCheckMinutes = s.TranscriptFullCheckMinutes,
         ContextLoadCacheMilliseconds = s.ContextLoadCacheMilliseconds,
+        ArrangeHoldMaxSnaps = s.ArrangeHoldMaxSnaps,
         LoopDetectorWindow = s.LoopDetectorWindow,
         LoopDetectorThreshold = s.LoopDetectorThreshold,
         ReminderLateMinutes = s.ReminderLateMinutes,
@@ -3687,6 +3694,7 @@ public sealed class OrchestratorVaultSettings
         TranscriptHotMinutes = TranscriptHotMinutes,
         TranscriptFullCheckMinutes = TranscriptFullCheckMinutes,
         ContextLoadCacheMilliseconds = ContextLoadCacheMilliseconds,
+        ArrangeHoldMaxSnaps = ArrangeHoldMaxSnaps,
         LoopDetectorWindow = LoopDetectorWindow,
         LoopDetectorThreshold = LoopDetectorThreshold,
         ReminderLateMinutes = ReminderLateMinutes,

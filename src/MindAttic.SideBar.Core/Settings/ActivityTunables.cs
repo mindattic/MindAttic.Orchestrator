@@ -24,6 +24,9 @@ public static class ActivityTunables
     /// <summary><see cref="OrchestratorSettings.ContextLoadCacheMilliseconds"/> as a span.</summary>
     public static TimeSpan ContextLoadCache => TimeSpan.FromMilliseconds(settings.ContextLoadCacheMilliseconds > 0 ? settings.ContextLoadCacheMilliseconds : OrchestratorSettings.DefaultContextLoadCacheMilliseconds);
 
+    /// <summary><see cref="OrchestratorSettings.ArrangeHoldMaxSnaps"/>.</summary>
+    public static int ArrangeHoldMaxSnaps => settings.ArrangeHoldMaxSnaps > 0 ? settings.ArrangeHoldMaxSnaps : OrchestratorSettings.DefaultArrangeHoldMaxSnaps;
+
     /// <summary><see cref="OrchestratorSettings.LoopDetectorWindow"/>.</summary>
     public static int LoopDetectorWindow => settings.LoopDetectorWindow > 0 ? settings.LoopDetectorWindow : OrchestratorSettings.DefaultLoopDetectorWindow;
 

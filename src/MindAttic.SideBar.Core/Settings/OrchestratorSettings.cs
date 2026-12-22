@@ -2771,6 +2771,12 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="ContextLoadCacheMilliseconds"/>.</summary>
     public const int DefaultContextLoadCacheMilliseconds = 1000;
 
+    /// <summary>How many times in one second an arranged window is put back in its cell before it's let go (M.ORCH-T5534).</summary>
+    public int ArrangeHoldMaxSnaps { get; init; } = DefaultArrangeHoldMaxSnaps;
+
+    /// <summary>The default <see cref="ArrangeHoldMaxSnaps"/>.</summary>
+    public const int DefaultArrangeHoldMaxSnaps = 5;
+
     /// <summary>The last tool calls looked at for a loop. (M.ORCH-T2366 made it a setting).</summary>
     [MeshShared]
     public int LoopDetectorWindow { get; init; } = DefaultLoopDetectorWindow;

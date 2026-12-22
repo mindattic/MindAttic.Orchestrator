@@ -203,6 +203,7 @@ public static partial class CliWindows
         if (OpenWindowIn(slot.Tab) is var held && held != IntPtr.Zero && !IsIconic(held))
             ShowWindow(held, 6 /* SW_MINIMIZE */);
         Place(hwnd, slot.Cell);
+        HoldAlso(hwnd, slot.Cell, held);
         Forward(hwnd);
         lock (ArrangementGate)
         {

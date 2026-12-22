@@ -287,7 +287,9 @@ public static partial class CliWindows
         var cells = Enumerable.Range(0, n).Select(i => Unbox(FilledCell(Box(area), c, r, n, i)))
             .Select(cell => fromRight ? Unbox(Mirrored(Box(area), Box(cell))) : cell).ToArray();
         for (var i = 0; i < n; i++) Place(windows[i].Hwnd, cells[i]);
-        Settle([.. windows.Select(w => w.Hwnd)], cells);
+        // Held from now on instead of waited on (M.ORCH-T5534): a window that moves itself after it shows is put back the
+        // moment it does, so the arrangement shows at once and stays.
+        Hold([.. windows.Select((w, i) => (w.Hwnd, cells[i]))]);
         Remember([.. windows.Select((w, i) => (w.Tab, cells[i]))]);
         // Every arranged window comes in front of every other app (M.ORCH-T5397), the first last so the keyboard lands on it.
         RaiseAll([.. windows.Select(w => w.Hwnd)]);
