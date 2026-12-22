@@ -33,9 +33,9 @@ public static partial class MemoryReclaim
 
     /// <summary>The foreign desktop apps a kill may ever target, least disruptive to close first: a vetted allow-list, not
     /// "everything outside the Orchestrator tree" - killing the wrong system process can crash more than it saves.
-    /// Jellyfin is a permanent fixture and never belongs here.</summary>
+    /// Jellyfin, Steam and DisplayFusion are permanent fixtures and never belong here.</summary>
     internal static readonly string[] ForeignKillAllowList =
-        ["SnippingTool", "NVIDIA Overlay", "DisplayFusion", "Overwolf", "ChatGPT", "Vortex", "chrome", "Steam"];
+        ["SnippingTool", "NVIDIA Overlay", "Overwolf", "ChatGPT", "Vortex", "chrome"];
 
     /// <summary>Set by the daemon when its loop starts: only that process runs step 3; a short-lived CLI only trims (M.ORCH-T2298).</summary>
     public static bool MayClose { get; set; }
