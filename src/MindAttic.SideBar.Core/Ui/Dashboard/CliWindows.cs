@@ -66,6 +66,7 @@ public static partial class CliWindows
             p => string.IsNullOrWhiteSpace(p.TabId) ? ["A tab is needed."] : []);
         commands.Handle<CliPeekCommand, IReadOnlyList<string>>(CliPeekCommand.Name, async (p, ct) =>
         {
+            if (PeerSession.OfTab(p.TabId) is { } peer) return await PeerPeekAsync(peer, ct).ConfigureAwait(false);
             try
             {
                 var screen = await WallModel.ReadHostAsync(p.TabId, ct).ConfigureAwait(false);
@@ -94,13 +95,13 @@ public static partial class CliWindows
         });
     }
 
-    /// <summary><paramref name="login"/>'s tabs with each terminal CLI of this machine's window state as of now.</summary>
+    /// <summary><paramref name="login"/>'s tabs with each terminal CLI's window state on this machine as of now.</summary>
     public static LoginTabs Laid(LoginTabs login) =>
         login with { Tabs = [.. login.Tabs.Select(Laid)] };
 
     private static TabEntry Laid(TabEntry tab)
     {
-        if (tab.Kind != TabKind.Terminal || tab.Node is not null) return tab;
+        if (tab.Kind != TabKind.Terminal) return tab;
         // A CLI opened by hand (M.ORCH-T5266): shown while its own window is open.
         if (AdoptedClis.PidOf(tab.Id) is { } cli) return AdoptedWindow(tab.Id) != IntPtr.Zero ? tab with { WindowShown = true, WindowPid = cli } : tab with { WindowShown = false, WindowPid = null };
         var (shown, pid) = StateOf(tab.Id);
@@ -118,12 +119,14 @@ public static partial class CliWindows
     }
 
     /// <summary>Brings tab <paramref name="tabId"/>'s window forward, opening it first when none is shown; whether it is shown
-    /// now. False, with why logged, for a tab that has none here (another machine's, a chat, no running session). Given the
+    /// now. Another machine's CLI ("gateway/session") is a window here too, attached over its mesh link (M.ORCH-T5480). False, with
+    /// why logged, for a tab that has none here (a chat, no running session). Given the
     /// sidebar's <paramref name="pinned"/> CLIs, a window that isn't on screen takes a slot of the last arrangement from an
     /// unpinned window (<see cref="TakeSlot"/>, M.ORCH-T5143).</summary>
     public static bool Focus(DashboardModel model, string tabId, IReadOnlyCollection<string>? pinned = null)
     {
         if (AdoptedClis.IsAdopted(tabId)) return FocusAdopted(model, tabId);
+        CliVisibility.KnowPeer(model, tabId);
         if (pinned is not null && TakeSlot(model, tabId, pinned, out var slotted))
         {
             Advertise(model, tabId, slotted);
@@ -183,14 +186,21 @@ public static partial class CliWindows
                 window.Refresh();
                 if (!window.HasExited && window.MainWindowHandle != IntPtr.Zero) return window.MainWindowHandle;
             }
-            if (TermSessions.Get(tabId) is not { } session) return IntPtr.Zero;
-            var look = LoginLook.ForConfigDir(string.IsNullOrWhiteSpace(session.ConfigDir) ? null : session.ConfigDir);
-            return TerminalWindowTitled(FallbackViewers.TabTitle(look, session));
+            return TerminalTitleOf(tabId) is { } title ? TerminalWindowTitled(title) : IntPtr.Zero;
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
             return IntPtr.Zero;
         }
+    }
+
+    /// <summary>The title of tab <paramref name="tabId"/>'s Windows Terminal window; null when its session isn't running here, or a
+    /// peer's window was never known here.</summary>
+    private static string? TerminalTitleOf(string tabId)
+    {
+        if (PeerSession.OfTab(tabId) is not null) return CliVisibility.PeerTitle(tabId);
+        if (TermSessions.Get(tabId) is not { } session) return null;
+        return FallbackViewers.TabTitle(LoginLook.ForConfigDir(string.IsNullOrWhiteSpace(session.ConfigDir) ? null : session.ConfigDir), session);
     }
 
     /// <summary>Sets tab <paramref name="tabId"/>'s window state in the tabs slice now, not at the next pass; whether it's shown.</summary>
@@ -214,9 +224,7 @@ public static partial class CliWindows
                 if (!window.HasExited && window.MainWindowHandle != IntPtr.Zero) return window.MainWindowHandle;
             }
             // No window of its own: the CLI's attach runs in its own Windows Terminal window (FallbackViewers.WindowName).
-            if (TermSessions.Get(tabId) is not { } session) return IntPtr.Zero;
-            var look = LoginLook.ForConfigDir(string.IsNullOrWhiteSpace(session.ConfigDir) ? null : session.ConfigDir);
-            var title = FallbackViewers.TabTitle(look, session);
+            if (TerminalTitleOf(tabId) is not { } title) return IntPtr.Zero;
             if (TerminalWindowTitled(title) is var front && front != IntPtr.Zero) return front;
             // A window opened a moment ago is still drawing: wait for it, since summoning a name wt doesn't know yet would open a
             // second, empty window.
@@ -224,7 +232,7 @@ public static partial class CliWindows
             if (FallbackViewers.WindowsTerminalExe() is not { } wt) return IntPtr.Zero;
             // A command sent to the CLI's named window summons it; focus-pane on its only pane changes nothing else.
             var psi = new ProcessStartInfo(wt) { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var a in new[] { "-w", FallbackViewers.WindowName(session.Id), "focus-pane", "--target", "0" }) psi.ArgumentList.Add(a);
+            foreach (var a in new[] { "-w", FallbackViewers.WindowName(PeerSession.SlotOf(tabId)), "focus-pane", "--target", "0" }) psi.ArgumentList.Add(a);
             using (Process.Start(psi)) { }
             return WaitForTitle(title, 10);
         }
@@ -438,11 +446,11 @@ public static partial class CliWindows
     }
 
     /// <summary>How many lines the hover preview shows.</summary>
-    internal const int PeekLineCount = 8;
+    public const int PeekLineCount = 8;
 
     /// <summary>The hover preview's lines: the last <paramref name="count"/> of <paramref name="lines"/> that aren't blank, each with
     /// its trailing spaces cut, in screen order (M.ORCH-T5127).</summary>
-    internal static IReadOnlyList<string> PeekLines(IReadOnlyList<string> lines, int count) =>
+    public static IReadOnlyList<string> PeekLines(IReadOnlyList<string> lines, int count) =>
         [.. lines.Select(l => l.TrimEnd()).Where(l => l.Length > 0).TakeLast(Math.Max(0, count))];
 
     /// <summary>The grid a cmd.cli.tile call asks for: 1-12 columns and 1-6 rows; anything else (or none) leaves that side to

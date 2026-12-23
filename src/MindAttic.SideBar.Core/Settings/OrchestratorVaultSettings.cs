@@ -1051,6 +1051,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 3600)]
     public int PeerTermReattachSeconds { get; set; } = 5;
 
+    /// <summary>How often a peek, answer or reply to a peer's CLI is sent when its link is busy (M.ORCH-T5480).</summary>
+    [Setting("Peer CLI peek and reply tries", Group = "Scheduler", Order = 11,
+        Help = "How often SideBar sends a hover preview, Yes, No or quick reply to another machine's CLI while the mesh link is busy with another call. A refused try never reached that machine, so nothing is typed twice.")]
+    [SettingRange(1, 20)]
+    public int PeerCliTries { get; set; } = 4;
+
+    /// <summary>Milliseconds before the second of those tries (M.ORCH-T5480).</summary>
+    [Setting("Peer CLI retry wait (milliseconds)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds SideBar waits before it sends a preview, answer or reply to another machine's CLI again when the mesh link was busy; each further try waits that much longer.")]
+    [SettingRange(10, 5000)]
+    public int PeerCliRetryMilliseconds { get; set; } = 150;
+
     /// <summary>Context fill at which a session is wrapped up and cycled.</summary>
     [Setting("Cycle context at (%)", Group = "Scheduler", Order = 12, Help = "Context fill at which a session is wrapped up and cycled.")]
     [SettingRange(10, 95)]
@@ -3238,6 +3250,8 @@ public sealed class OrchestratorVaultSettings
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
         PeerTermConnectTimeoutSeconds = s.PeerTermConnectTimeoutSeconds,
         PeerTermReattachSeconds = s.PeerTermReattachSeconds,
+        PeerCliTries = s.PeerCliTries,
+        PeerCliRetryMilliseconds = s.PeerCliRetryMilliseconds,
         ContextCyclePercent = s.ContextCyclePercent,
         OrphanRedispatches = s.OrphanRedispatches,
         OrphanQuietMinutes = s.OrphanQuietMinutes,
@@ -3776,6 +3790,8 @@ public sealed class OrchestratorVaultSettings
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
         PeerTermConnectTimeoutSeconds = PeerTermConnectTimeoutSeconds,
         PeerTermReattachSeconds = PeerTermReattachSeconds,
+        PeerCliTries = PeerCliTries,
+        PeerCliRetryMilliseconds = PeerCliRetryMilliseconds,
         ContextCyclePercent = ContextCyclePercent,
         OrphanRedispatches = OrphanRedispatches,
         OrphanQuietMinutes = OrphanQuietMinutes,

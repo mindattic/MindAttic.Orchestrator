@@ -16,6 +16,7 @@ import {
   CHART_ROWS,
   focusesWindow,
   peerCliParams,
+  peerTabId,
   treeRowHeight,
   windowShownOf,
   type Elbow,
@@ -91,7 +92,7 @@ function Leaf({
   /** A right-click menu over this row (e.g. Rename), its own twin of LoginCard's ContextMenu. */
   readonly menu?: ContextMenuProps["items"];
   readonly menuLabel?: string;
-  /** This machine's terminal CLI whose last lines show at the sidebar's foot while the pointer rests here (M.ORCH-T5127). */
+  /** The terminal CLI whose last lines show at the sidebar's foot while the pointer rests here (M.ORCH-T5127). */
   readonly previewTab?: string;
   /** The CLI this row's Rename... names: F2 renames it while the pointer is over the row (M.ORCH-T5405). */
   readonly renameTab?: string;
@@ -297,6 +298,19 @@ function useReply(cli: SidebarCli): () => Promise<void> {
   };
 }
 
+/** The menu's Reply..., while the CLI is asking or idle. */
+const replyItems = (cli: SidebarCli, reply: () => Promise<void>): MenuItem[] =>
+  cli.status === "asking" || cli.status === "idle"
+    ? [
+        {
+          id: "cli.reply",
+          label: "Reply...",
+          toolTip: "Type a line into it and press Enter, without bringing its window forward",
+          onSelect: () => void reply(),
+        },
+      ]
+    : [];
+
 /**
  * A waiting CLI's Yes and No on its row (M.ORCH-T5129): Yes presses Enter, taking its question's highlighted first choice; No
  * presses Escape. The engine refuses unless the CLI is still asking. Their presses never reach the row.
@@ -382,6 +396,60 @@ function WaitMark({ tabId }: { readonly tabId: string }) {
   );
 }
 
+/** A terminal CLI's window items (M.ORCH-T4984), its own menu's first: bring forward, alone or hidden while its window is open,
+ * else shown. A peer's CLI has the same ones for its window here (M.ORCH-T5480). */
+function useWindowItems(cli: SidebarCli, shown: boolean): MenuItem[] {
+  const visible = host.useHostCall("cmd.cli.visible");
+  const focusWindow = host.useHostCall("cmd.cli.focus");
+  const focusMode = useFocusMode();
+  const focus = async () => {
+    if ((await focusWindow.call(withPins({ tabId: cli.tabId }))) !== true)
+      toast({
+        kind: "warning",
+        title: "Window not shown",
+        message: `${cli.title}'s own window couldn't open; the log says why.`,
+      });
+  };
+  const setShown = async (show: boolean) => {
+    const now = await visible.call({ tabId: cli.tabId, visible: show });
+    if (show && now !== true)
+      toast({
+        kind: "warning",
+        title: "Window not opened",
+        message: `${cli.title}'s own window couldn't open; the log says why.`,
+      });
+  };
+  return shown
+    ? [
+        {
+          id: "cli.focusWindow",
+          label: "Bring window forward",
+          toolTip: "Bring its own window to the front",
+          onSelect: () => void focus(),
+        },
+        {
+          id: "cli.focusMode",
+          label: "Focus on this alone",
+          toolTip: "Bring its window forward and minimise every other CLI window",
+          onSelect: () => void focusMode(cli.tabId, cli.title),
+        },
+        {
+          id: "cli.hideWindow",
+          label: "Hide window",
+          toolTip: "Close its window; the CLI runs on headless",
+          onSelect: () => void setShown(false),
+        },
+      ]
+    : [
+        {
+          id: "cli.showWindow",
+          label: "Show window",
+          toolTip: "Open the CLI in its own window",
+          onSelect: () => void setShown(true),
+        },
+      ];
+}
+
 function useTerminalMenu(
   row: Extract<SidebarRow, { kind: "cli" }>,
   shown: boolean,
@@ -421,68 +489,12 @@ function useTerminalMenu(
       toast({ kind: "warning", title: "Not copied", message: "The clipboard couldn't be written." });
     }
   };
-  const visible = host.useHostCall("cmd.cli.visible");
-  const focusWindow = host.useHostCall("cmd.cli.focus");
-  const focusMode = useFocusMode();
-  const focus = async () => {
-    if ((await focusWindow.call(withPins({ tabId: cli.tabId }))) !== true)
-      toast({
-        kind: "warning",
-        title: "Window not shown",
-        message: `${cli.title}'s own window couldn't open; the log says why.`,
-      });
-  };
-  const setShown = async (show: boolean) => {
-    const now = await visible.call({ tabId: cli.tabId, visible: show });
-    if (show && now !== true)
-      toast({
-        kind: "warning",
-        title: "Window not opened",
-        message: `${cli.title}'s own window couldn't open; the log says why.`,
-      });
-  };
+  const windowItems = useWindowItems(cli, shown);
   return [
-    ...(shown
-      ? [
-          {
-            id: "cli.focusWindow",
-            label: "Bring window forward",
-            toolTip: "Bring its own window to the front",
-            onSelect: () => void focus(),
-          },
-          {
-            id: "cli.focusMode",
-            label: "Focus on this alone",
-            toolTip: "Bring its window forward and minimise every other CLI window",
-            onSelect: () => void focusMode(cli.tabId, cli.title),
-          },
-          {
-            id: "cli.hideWindow",
-            label: "Hide window",
-            toolTip: "Close its window; the CLI runs on headless",
-            onSelect: () => void setShown(false),
-          },
-        ]
-      : [
-          {
-            id: "cli.showWindow",
-            label: "Show window",
-            toolTip: "Open the CLI in its own window",
-            onSelect: () => void setShown(true),
-          },
-        ]),
+    ...windowItems,
     { id: "cli.rename", label: "Rename...", onSelect: () => void renameCli(cli.tabId) },
     ...renameToRepoItem(cli.tabId, "cli"),
-    ...(cli.status === "asking" || cli.status === "idle"
-      ? [
-          {
-            id: "cli.reply",
-            label: "Reply...",
-            toolTip: "Type a line into it and press Enter, without bringing its window forward",
-            onSelect: () => void reply(),
-          },
-        ]
-      : []),
+    ...replyItems(cli, reply),
     // M.ORCH-T5129: a CLI that looks stuck can be restarted; it comes back on the same login and resumes the same session.
     ...(stuck
       ? [
@@ -679,6 +691,46 @@ function TerminalCliRow({
   );
 }
 
+/** Another machine's terminal CLI row (M.ORCH-T5480): its own window here, attached over the mesh link, with the same preview,
+ * answers and reply as this machine's; its machine decides whether what is typed goes in. */
+function PeerTerminalRow({
+  row,
+  icon,
+}: {
+  readonly row: Extract<SidebarRow, { kind: "cli" }>;
+  readonly icon: ReactNode;
+}) {
+  const cli = { ...row.cli, tabId: peerTabId(row.machine, row.cli) };
+  const shown = windowShownOf(host.useHostState("tabs"), cli.tabId);
+  const windowItems = useWindowItems(cli, shown);
+  const reply = useReply(cli);
+  return (
+    <Leaf
+      previewTab={cli.tabId}
+      elbow={row.elbow}
+      icon={icon}
+      label={cli.title}
+      title={withHeld(
+        withAsking(
+          `Bring ${cli.title} on ${row.machine.name} forward in its own window here; right-click for more`,
+          cli.status === "asking" ? cli.askingText : null,
+        ),
+        cli.heldText,
+      )}
+      trailing={
+        <span className="orch-sidebar-leaf__trail">
+          {cli.status === "asking" && <AnswerButtons cli={cli} />}
+          <CliMarks tabId={row.cli.tabId} />
+          <WindowMark shown={shown} title={cli.title} />
+          <PeerStop machine={row.machine} cli={row.cli} />
+        </span>
+      }
+      menu={[...windowItems, ...replyItems(cli, reply)]}
+      menuLabel={`${cli.title}'s menu`}
+    />
+  );
+}
+
 /** This machine's chat CLI row: a click opens its chat page; its menu renames or pins it. */
 function ChatCliRow({ row, icon }: { readonly row: Extract<SidebarRow, { kind: "cli" }>; readonly icon: ReactNode }) {
   const pinned = useCliPrefs().pinned.has(row.cli.tabId);
@@ -742,10 +794,10 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
       );
       if (focusesWindow(row)) return <TerminalCliRow row={row} icon={icon} />;
       if (row.machine.isThis && row.cli.kind === "chat") return <ChatCliRow row={row} icon={icon} />;
+      if (!row.machine.isThis && !peerChat) return <PeerTerminalRow row={row} icon={icon} />;
       const trailing = (
         <>
           <CliMarks tabId={row.cli.tabId} />
-          {!row.machine.isThis && !peerChat && <PeerStop machine={row.machine} cli={row.cli} />}
           {row.machine.isThis && <ChatStop cli={row.cli} />}
         </>
       );
@@ -763,9 +815,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
                 ).trim() || undefined
               : withHeld(
                   withAsking(
-                    peerChat
-                      ? `${row.cli.title} is a chat on ${row.machine.name}; it opens here through the mesh`
-                      : `Open ${row.cli.title} on ${row.machine.name} here`,
+                    `${row.cli.title} is a chat on ${row.machine.name}; it opens here through the mesh`,
                     row.cli.status === "asking" ? row.cli.askingText : null,
                   ),
                   row.cli.heldText,

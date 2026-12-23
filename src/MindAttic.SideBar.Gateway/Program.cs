@@ -192,6 +192,8 @@ try
         PeerRpc = meshLinks is null ? null : GatewayPeerRpc.For(meshLinks.Manager),
         // M.ORCH-T4243: orchestrator mesh join on this machine asks a peer to admit it over that peer's link.
         PeerJoin = meshLinks is null ? null : GatewayPeerRpc.JoinFor(meshLinks.Manager),
+        // M.ORCH-T5480: and this machine's sidebar peeks at a peer's CLI, answers it or replies to it.
+        PeerCli = meshLinks is null ? null : GatewayPeerCli.For(meshLinks.Manager),
         // M.ORCH-T4462: and calls a peer's gateway routes over its link.
         PeerHttp = meshLinks is null ? null : GatewayPeerHttp.For(meshLinks.Manager),
     };
@@ -200,7 +202,8 @@ try
     {
         var rpcRoster = new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile);
         GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin, services.Throttle,
-            (from, why) => GatewayApp.AuditRefusal(services, "", from, why));
+            (from, why) => GatewayApp.AuditRefusal(services, "", from, why),
+            cli: (machine, method, args, cancel) => GatewayPeerCli.AnswerAsync(services, machine, method, args, cancel));
     }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

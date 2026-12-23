@@ -1043,6 +1043,22 @@ public sealed class GatewayClient : IDisposable
         catch (JsonException) { return (null, "its answer over its mesh link wasn't JSON"); }
     }
 
+    /// <summary>Asks mesh machine <paramref name="machine"/> about one of its CLIs over its mesh link (M.ORCH-T5480): <c>POST
+    /// /mesh/peers/{machine}/cli/{call}</c> on this machine's own gateway, <paramref name="call"/> being <c>peek</c>, <c>answer</c> or
+    /// <c>reply</c>. The machine's answer, or null and why not. Never throws but on cancellation.</summary>
+    public async Task<(System.Text.Json.Nodes.JsonObject? Answer, string? Problem)> PeerCliAsync(string machine, string call,
+        System.Text.Json.Nodes.JsonObject args, TimeSpan timeout, CancellationToken ct)
+    {
+        var (json, error) = await PeerCallAsync(machine, "cli/" + call, timeout, ct, args.ToJsonString()).ConfigureAwait(false);
+        if (json is null) return (null, error);
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject answer) return (null, "its answer over its mesh link wasn't an object");
+            return answer["error"] is { } why ? (null, why.ToString()) : (answer, null);
+        }
+        catch (JsonException) { return (null, "its answer over its mesh link wasn't JSON"); }
+    }
+
     private static string? PeerError(JsonElement root) =>
         root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 

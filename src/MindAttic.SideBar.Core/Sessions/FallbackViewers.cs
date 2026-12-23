@@ -615,11 +615,42 @@ public sealed class FallbackViewers
             return null;
         }
         var look = LoginLook.ForConfigDir(string.IsNullOrWhiteSpace(session.ConfigDir) ? null : session.ConfigDir);
+        if (OpenAttach(session.Id, TabTitle(look, session), look, wt, cli) is { } attach) return attach;
+        log.Warning("Opening {Id:l} in Windows Terminal: its attach didn't start within {Wait}; the TermViewer opens it instead", session.Id, AttachWait);
+        return null;
+    }
+
+    /// <summary>A CLI on another mesh machine in its own Windows Terminal window here (M.ORCH-T5480), as <see cref="OpenInTerminal"/>
+    /// opens one of this machine's: <c>wt -w cli-&lt;machine&gt;-&lt;session&gt; new-tab … orchestrator attach
+    /// &lt;machine&gt;:&lt;session&gt; --supervised</c>, titled <paramref name="title"/> and coloured by <paramref name="look"/>. The attach's
+    /// process, which ends with the window; ending it never touches the CLI. Never throws; null, with why logged, when it couldn't start
+    /// (the TermViewer can't stand in: it only opens this machine's CLIs).</summary>
+    public static Process? OpenPeer(PeerSession peer, string title, LoginLook look)
+    {
+        var log = OrchestratorLog.For("FallbackViewers");
+        try
+        {
+            if (WindowsTerminalExe() is not { } wt) { log.Warning("Opening {Id:l}: Windows Terminal isn't installed here", peer.Address); return null; }
+            if (Scheduling.BranchQueue.OrchestratorExe() is not { } cli) { log.Warning("Opening {Id:l}: no orchestrator CLI is installed here", peer.Address); return null; }
+            if (OpenAttach(peer.Address, title, look, wt, cli) is { } attach) return attach;
+            log.Warning("Opening {Id:l} in Windows Terminal: its attach didn't start within {Wait}", peer.Address, AttachWait);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            log.Error(ex, "Opening {Id:l}'s own window failed; contained", peer.Address);
+        }
+        return null;
+    }
+
+    /// <summary>Opens <paramref name="target"/> (a session's id, or a peer's <see cref="PeerSession.Address"/>) in its own Windows Terminal
+    /// window; its attach's process once it runs, null when it didn't within <see cref="AttachWait"/>.</summary>
+    private static Process? OpenAttach(string target, string title, LoginLook look, string wt, string cli)
+    {
         var processes = MindAttic.SideBar.Platform.Processes.ProcessPlatform.Current;
         var before = processes.Snapshot().Keys.ToHashSet();
-        AttachClosing.Clear(session.Id);
+        AttachClosing.Clear(target);
         var psi = new ProcessStartInfo(wt) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var a in AttachTabArgs(look, TabTitle(look, session), cli, session.Id)) psi.ArgumentList.Add(a);
+        foreach (var a in AttachTabArgs(look, title, cli, target)) psi.ArgumentList.Add(a);
         // wt forks the tab into the login's window (starting Windows Terminal when it isn't up) and exits; it starts outside the
         // caller's job, so the window outlives the host that opened it, as a TermViewer does.
         Breakaway.Start(psi);
@@ -634,16 +665,15 @@ public sealed class FallbackViewers
                 if (before.Contains(pid) || !IsCli(entry.Name, exe)) continue;
                 // The supervisor's own attach child matches too: the window is the supervisor, which outlives it.
                 if (snapshot.TryGetValue(entry.Parent, out var parent) && IsCli(parent.Name, exe)) continue;
-                if (processes.CommandLine(pid) is not { } line || !IsAttachOf(line, session.Id)) continue;
+                if (processes.CommandLine(pid) is not { } line || !IsAttachOf(line, target)) continue;
                 if (Breakaway.TryOpen(pid) is { } attach)
                 {
-                    log.Information("{Id:l} opened in its own Windows Terminal window {Window:l} (attach pid {Pid})", session.Id, WindowName(session.Id), pid);
+                    OrchestratorLog.For("FallbackViewers").Information("{Id:l} opened in its own Windows Terminal window {Window:l} (attach pid {Pid})", target, WindowName(target), pid);
                     return attach;
                 }
             }
         }
         while (DateTime.UtcNow < until);
-        log.Warning("Opening {Id:l} in Windows Terminal: its attach didn't start within {Wait}; the TermViewer opens it instead", session.Id, AttachWait);
         return null;
     }
 
@@ -654,8 +684,8 @@ public sealed class FallbackViewers
         ["-w", WindowName(sessionId), "new-tab", "--title", title, "--suppressApplicationTitle", "--tabColor", look.TabColor, "--", cli, "attach", sessionId, "--supervised"];
 
     /// <summary>The Windows Terminal window name of <paramref name="sessionId"/>'s CLI: one window per CLI, not per login, so bringing
-    /// it forward always shows that CLI (owner's choice B, M.ORCH-T5111).</summary>
-    public static string WindowName(string sessionId) => $"cli-{sessionId}";
+    /// it forward always shows that CLI (owner's choice B, M.ORCH-T5111). A peer's <c>machine:session</c> is <c>cli-machine-session</c>.</summary>
+    public static string WindowName(string sessionId) => $"cli-{sessionId.Replace(':', '-')}";
 
     /// <summary>A CLI's tab title, as the Launcher's: the login's initials, then its repo ("RD: MindAttic.SideBar"); the session's
     /// title without a repo. <c>;</c>, which <c>wt</c> reads as its next command, becomes a comma.</summary>

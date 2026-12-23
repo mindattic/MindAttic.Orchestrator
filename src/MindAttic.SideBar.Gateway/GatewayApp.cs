@@ -103,6 +103,10 @@ internal sealed class GatewayServices
     /// whether the roster names the machine and the call's result. None by default, and then it answers 404.</summary>
     public Func<string, string, CancellationToken, Task<(bool Known, System.Text.Json.Nodes.JsonNode? Result)>>? PeerRpc { get; init; }
 
+    /// <summary>Asks a peer about one of its CLIs over its mesh link for <see cref="GatewayPeerCli.Route"/> (M.ORCH-T5480): the machine,
+    /// the rpc method and its params, to whether the roster names the machine and its answer. None by default, and then it answers 404.</summary>
+    public Func<string, string, System.Text.Json.Nodes.JsonNode, CancellationToken, Task<(bool Known, System.Text.Json.Nodes.JsonNode? Result)>>? PeerCli { get; init; }
+
     /// <summary>Asks a peer to admit this machine over its mesh link for <c>POST /mesh/peers/{machine}/join</c> (M.ORCH-T4243,
     /// <see cref="GatewayPeerRpc.JoinFor(MindAttic.SideBar.Mesh.Transport.PeerConnectionManager)"/>): the machine and the join's
     /// params, to whether the roster names the machine and its answer. None by default, and then it answers 404.</summary>
@@ -580,6 +584,26 @@ internal static partial class GatewayApp
                     return Results.StatusCode(StatusCodes.Status500InternalServerError);
                 }
             });
+
+        // This machine's sidebar peeks at a peer's CLI, answers its question or replies to it (M.ORCH-T5480), under the same checks.
+        // What is typed is never logged.
+        app.MapPost(GatewayPeerCli.Route, async (System.Text.Json.Nodes.JsonObject? args, HttpContext http, string machine, string call) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                if (GatewayPeerCli.Method(call) is not { } method) return Results.NotFound();
+                if (args is null) return Results.BadRequest();
+                return await GatewayPeerRpc.ServeCliAsync(g, machine, method, args, http.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, $"asking {TermProtocol.Sanitize(machine)} about a CLI over its link failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
 
         // This machine's dashboard and CLIs call a peer's gateway routes over its mesh link (M.ORCH-T4462), under the same checks.
         app.Map(GatewayPeerHttp.Route, async (HttpContext http, string machine, string? path) =>
@@ -1655,6 +1679,10 @@ internal static partial class GatewayApp
         var (frames, bytes) = input.Take();
         if (frames > 0) g.Audit.Write(Record(g, TermGatewayAudit.Input, viewer, session, level, from, frames, bytes));
     }
+
+    /// <summary>Audits what a mesh peer typed into <paramref name="session"/> over its link's rpc channel (M.ORCH-T5480): its size, never it.</summary>
+    internal static void AuditPeerInput(GatewayServices g, string session, string from, long bytes, string what) =>
+        g.Audit.Write(Record(g, TermGatewayAudit.Input, g.Options.Owner, session, GatewayScopes.Interact, from, 1, bytes, what));
 
     private static TermGatewayAuditRecord Record(GatewayServices g, string what, string viewer, string session, string level, string remote,
         long frames = 0, long bytes = 0, string? detail = null) => new()

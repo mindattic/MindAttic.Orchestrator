@@ -1,4 +1,4 @@
-import { ProgressBar, TreeView, type TreeNode, type TreeRowState } from "@mindattic/electron-react";
+import { ProgressBar, toast, TreeView, type TreeNode, type TreeRowState } from "@mindattic/electron-react";
 import { useRoute } from "@mindattic/electron-shell";
 import { useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { openRoute } from "../app/routes";
@@ -155,7 +155,7 @@ function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
  * The left tree: machines > logins > CLIs from the sidebar slice. Machine and login expansion is the mesh's (sent with
  * cmd.sidebar.setExpanded, drawn from the slice); the selection follows the routed CLI and is this machine's own. "+ Add"
  * opens Open Project for this machine's login; another machine's is off (a CLI starts from its own UI). Another
- * machine's CLI row opens that CLI as a tab here (cmd.mesh.openPeerTab) and routes to it. A chat row (this machine's chats
+ * machine's terminal CLI row does the same with that CLI's window here, attached over the mesh link (M.ORCH-T5480). A chat row (this machine's chats
  * slice) routes to cli/{chatId}. This machine's terminal CLI row brings that CLI's own window front and center
  * (cmd.cli.focus, M.ORCH-T5111), opening it when none is; SideBar draws no copy of it. A CLI row drags onto
  * another login to move it, a login row within its machine to reorder, and a tab from the strip drops on a login row.
@@ -168,7 +168,6 @@ export function SidebarTree() {
   const stats = host.useHostState("hostStats");
   const quicksaves = useQuicksaves();
   const setExpanded = host.useHostCall("cmd.sidebar.setExpanded");
-  const openPeerTab = host.useHostCall("cmd.mesh.openPeerTab");
   const focusWindow = host.useHostCall("cmd.cli.focus");
   const [localOpen, setLocalOpen] = useState<ReadonlySet<string>>(new Set());
   // This machine folded by its chevron (M.ORCH-T5251), kept across restarts.
@@ -240,8 +239,14 @@ export function SidebarTree() {
     openRoute({ kind: "cli", tabId });
   };
 
-  const openPeer = async (machine: SidebarMachine, cli: SidebarCli) => {
-    if (await openPeerTab.call(peerCliParams(machine, cli))) openRoute({ kind: "cli", tabId: peerTabId(machine, cli) });
+  // M.ORCH-T5480: a peer's terminal is a real window here as this machine's are, attached over the mesh link.
+  const focusPeer = async (machine: SidebarMachine, cli: SidebarCli) => {
+    if ((await focusWindow.call(withPins({ tabId: peerTabId(machine, cli) }))) !== true)
+      toast({
+        kind: "warning",
+        title: "Window not shown",
+        message: `${cli.title} on ${machine.name} couldn't open here; the log says why.`,
+      });
   };
 
   // A click on the row already selected changes no selection; it still brings that CLI forward (M.ORCH-T5142).
@@ -273,9 +278,9 @@ export function SidebarTree() {
       // center, opening it when none is; SideBar draws no copy of it. A chat has no window and still opens here.
       if (row.machine.isThis && row.cli.kind !== "chat") void focusWindow.call(withPins({ tabId: row.cli.tabId }));
       else if (row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
-      // Another machine's chat opens through UiHost's peer-chat relay (M.ORCH-T4785), a terminal as a peer tab.
+      // Another machine's chat opens through UiHost's peer-chat relay (M.ORCH-T4785), a terminal in its own window.
       else if (row.cli.kind === "chat") openPeerChatRoute(row.machine, row.cli);
-      else void openPeer(row.machine, row.cli);
+      else void focusPeer(row.machine, row.cli);
     }
     if (row?.kind === "chat") openRoute({ kind: "cli", tabId: row.chat.chatId });
     if (row?.kind === "add" && row.login.canAdd && row.machine.isThis) openOpenProjectDialog(row.login.email);

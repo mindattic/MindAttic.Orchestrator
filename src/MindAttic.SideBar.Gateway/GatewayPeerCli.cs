@@ -1,0 +1,103 @@
+using System.Net.WebSockets;
+using System.Text.Json.Nodes;
+using MindAttic.SideBar.Mesh.Transport;
+using MindAttic.SideBar.Sessions;
+using MindAttic.SideBar.Term;
+using MindAttic.SideBar.Ui.Dashboard;
+
+namespace MindAttic.SideBar.Gateway;
+
+/// <summary>
+/// A sidebar's peek at another machine's CLI, its Yes or No and its quick reply (M.ORCH-T5480), over the mesh link's rpc channel.
+/// <c>POST /mesh/peers/{machine}/cli/{call}</c> on the asking machine's gateway (loopback, the owner's own token) carries the
+/// call; the CLI's machine answers it here, as a mesh peer's own stream would be let: only a session it shares with peers, masked
+/// as that is, nothing while it's paused, and keys only with interact access. It types an answer only while the CLI is asking and
+/// a reply only while it is asking or idle, by its own reading of the CLI, never the caller's.
+/// </summary>
+internal static class GatewayPeerCli
+{
+    /// <summary>The loopback route: <c>peek</c>, <c>answer</c> or <c>reply</c>, its body the call's params.</summary>
+    public const string Route = "/mesh/peers/{machine}/cli/{call}";
+
+    /// <summary>The rpc method <see cref="Route"/>'s <paramref name="call"/> asks; null when it names none.</summary>
+    public static string? Method(string call) => call switch
+    {
+        "peek" => PeerRpc.CliPeek,
+        "answer" => PeerRpc.CliAnswer,
+        "reply" => PeerRpc.CliReply,
+        _ => null,
+    };
+
+    /// <summary>The route's caller on a node enrolled in the mesh: the machine, the rpc method and its params, to whether the roster
+    /// names the machine and its answer. Tried again (<see cref="SessionTimings.PeerCliTries"/>) while the link's one rpc channel is
+    /// taken: refused, it never reached the peer.</summary>
+    public static Func<string, string, JsonNode, CancellationToken, Task<(bool Known, JsonNode? Result)>> For(PeerConnectionManager manager)
+    {
+        var roster = new RosterStore(RosterStore.DefaultFile);
+        return async (machine, method, args, cancel) =>
+        {
+            for (var tries = 1; ; tries++)
+            {
+                try { return await GatewayPeerRpc.CallAsync(manager, () => roster.Roster, machine, method, args.DeepClone(), cancel).ConfigureAwait(false); }
+                catch (ChannelRefusedException) when (tries < SessionTimings.PeerCliTries) { await Task.Delay(SessionTimings.PeerCliRetry * tries, cancel).ConfigureAwait(false); }
+            }
+        };
+    }
+
+    /// <summary>This node's answer to peer <paramref name="machine"/>'s <paramref name="method"/>: <c>{ lines }</c>, <c>{ sent }</c>, or
+    /// <c>{ error }</c> saying why not. What was typed is audited by its length, never logged.</summary>
+    public static async Task<JsonNode?> AnswerAsync(GatewayServices g, string machine, string method, JsonNode? args, CancellationToken cancel)
+    {
+        var id = Text(args, "id");
+        var session = string.IsNullOrWhiteSpace(id) ? null : g.Sessions.Get(id);
+        var broadcast = g.Broadcast.Current;
+        var access = session is null || !broadcast.IsSharedWith(session.Id, true) ? GatewayAccess.None
+            : GatewayApp.Access(g, g.Options.Owner, GatewayScopes.Peer, session, null).Access;
+        // Not found, not shared and not allowed look the same, as for a stream.
+        if (session is null || access == GatewayAccess.None || session.Exited) return Failed("it has no such CLI");
+        if (broadcast.IsPaused(session.Id)) return Failed("sharing it is paused there");
+        try
+        {
+            if (method == PeerRpc.CliPeek)
+            {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                limit.CancelAfter(TermSendKeys.Timeout);
+                await using var pipe = await g.Pipes.ConnectAsync(session, limit.Token).ConfigureAwait(false);
+                var screen = await TermScreenText.RequestAsync(pipe, TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"peek-{Environment.ProcessId}")), limit.Token).ConfigureAwait(false);
+                IReadOnlyList<string> lines = screen?.Lines ?? [];
+                // The whole screen before it is cut, so a secret that starts above the cut is still known for one.
+                if (broadcast.IsMasked(session.Id)) lines = g.Secrets.MaskText(string.Join('\n', lines)).Split('\n');
+                return new JsonObject { ["lines"] = new JsonArray([.. CliWindows.PeekLines(lines, CliWindows.PeekLineCount).Select(l => (JsonNode)JsonValue.Create(l)!)]) };
+            }
+            if (access < GatewayAccess.Interact) return Failed("this machine may only watch it");
+            var reply = method == PeerRpc.CliReply;
+            var state = g.ReadActivity().GetValueOrDefault(session.Id)?.Activity;
+            if (state != TermActivity.Asking && !(reply && state == TermActivity.Idle))
+                return Failed(reply ? "it isn't asking or idle" : "it isn't asking anything");
+            string keys;
+            if (reply)
+            {
+                var text = Text(args, "text") ?? "";
+                if (CliWindows.ReplyProblems(session.Id, text) is [var problem, ..]) return Failed(problem);
+                keys = CliWindows.ReplyText(text);
+            }
+            else if (args?["yes"] is JsonValue v && v.TryGetValue<bool>(out var yes)) keys = CliWindows.AnswerKeys(yes);
+            else return Failed("yes or no is needed");
+            var sent = await CliHostInput.SendAsync(c => g.Pipes.ConnectAsync(session, c), keys, submit: reply, cancel).ConfigureAwait(false);
+            g.Log.Write($"{(reply ? "reply" : "answer")} to {session.Id} by peer {TermProtocol.Sanitize(machine)}: {(sent ? "typed" : "its host couldn't be reached")}");
+            if (!sent) return Failed("its host couldn't be reached");
+            GatewayApp.AuditPeerInput(g, session.Id, "mesh:" + machine, System.Text.Encoding.UTF8.GetByteCount(keys), reply ? "quick reply" : "answer");
+            return new JsonObject { ["sent"] = true };
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidDataException or WebSocketException
+                                   || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
+        {
+            return Failed("its host couldn't be reached");
+        }
+    }
+
+    private static string? Text(JsonNode? args, string name) =>
+        args is JsonObject o && o[name] is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
+
+    private static JsonObject Failed(string why) => new() { ["error"] = why };
+}

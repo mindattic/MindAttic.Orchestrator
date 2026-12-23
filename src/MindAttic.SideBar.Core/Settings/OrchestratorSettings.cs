@@ -969,6 +969,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int PeerTermReattachSeconds { get; init; } = 5;
 
+    /// <summary>How often a peek, answer or reply to a peer's CLI is sent when its link's rpc channel is taken (M.ORCH-T5480).</summary>
+    [MeshShared]
+    public int PeerCliTries { get; init; } = 4;
+
+    /// <summary>Milliseconds before the second of those tries; each later one waits that much longer (M.ORCH-T5480).</summary>
+    [MeshShared]
+    public int PeerCliRetryMilliseconds { get; init; } = 150;
+
     /// <summary>The provider dispatched tickets run on when a dispatch names none: "Claude" (the default), "Codex", "Gemini" or "Kimi".</summary>
     [MeshShared]
     public string DefaultProvider { get; init; } = "Claude";

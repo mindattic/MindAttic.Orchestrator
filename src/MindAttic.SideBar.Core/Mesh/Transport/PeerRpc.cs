@@ -33,6 +33,11 @@ public static class PeerRpc
     /// <see cref="FlowExchange.Answer"/> gives it, ids and counts only, or null when UiHost hasn't written one.</summary>
     public const string Flow = "flow";
 
+    /// <summary>One of the node's CLIs, named by <c>id</c>, as a sidebar elsewhere asks about it (M.ORCH-T5480): its last screen lines
+    /// (<c>{ lines }</c>), a Yes or No to what it asks (<c>yes</c>) and a quick reply typed into it (<c>text</c>), each <c>{ sent }</c>;
+    /// or <c>{ error }</c> saying why not.</summary>
+    public const string CliPeek = "cli.peek", CliAnswer = "cli.answer", CliReply = "cli.reply";
+
     /// <summary>A member reached as <paramref name="transport"/> (the <c>mesh.transport</c> setting) chooses, in
     /// <see cref="MeshDoctor.HealthOver"/>'s order: <paramref name="link"/> when the setting includes the MindAttic transport, then,
     /// when it includes Tailscale too and the link failed, <paramref name="tailscale"/>, whose failure then names the link's too.

@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Term;
+using MindAttic.SideBar.Ui.Dashboard.Tabs;
 
 namespace MindAttic.SideBar.Ui.Dashboard;
 
@@ -31,6 +32,9 @@ public static class CliVisibility
 {
     /// <summary>The windows opened here, by session id.</summary>
     private static readonly ConcurrentDictionary<string, Process> Shown = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The window title of each peer's CLI opened or asked for here, by tab id (M.ORCH-T5480): what finds its window.</summary>
+    private static readonly ConcurrentDictionary<string, string> PeerTitles = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Each tab's show lock, so one tab's window is opened by one caller at a time.</summary>
     private static readonly ConcurrentDictionary<string, object> ShowLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -115,7 +119,8 @@ public static class CliVisibility
     }
 
     /// <summary>Sets tab <paramref name="tabId"/>'s window as <paramref name="visible"/> asks (null: leaves it); whether it is
-    /// shown now. False, with why logged, for no such tab, another machine's, a chat, or no running session here.</summary>
+    /// shown now. Another machine's CLI opens attached over its mesh link (<see cref="SetPeer"/>). False, with why logged, for no
+    /// such tab, a chat, or no running session here.</summary>
     public static bool Set(DashboardModel model, string tabId, bool? visible)
     {
         var log = OrchestratorLog.For("Dashboard");
@@ -124,8 +129,8 @@ public static class CliVisibility
             if (visible == true) log.Warning("Show CLI {Tab:l}: not shown: {Why:l}", tabId, why);
             return false;
         }
+        if (PeerSession.OfTab(tabId) is { } peer) return SetPeer(model, tabId, peer, visible, log, No);
         if (model.Tabs.Get(tabId) is not { } tab) return No("no such tab");
-        if (tab.Node is not null) return No($"it runs on {tab.Node}, whose own UI shows it");
         if (tab.Kind != Tabs.TabKind.Terminal) return No("a chat runs in ChatHost, with no console to show");
         if (TermSessions.Get(tabId) is not { HostPid: > 0 } session) return No("its session isn't running here");
         switch (visible)
@@ -164,8 +169,80 @@ public static class CliVisibility
         }
     }
 
+    /// <summary>
+    /// <see cref="Set"/> for <paramref name="peer"/>'s CLI (M.ORCH-T5480): shown, it is a Windows Terminal window here running
+    /// <c>orchestrator attach machine:session --supervised</c> (<see cref="FallbackViewers.OpenPeer"/>), which waits by itself for a
+    /// link that is down. Closing the window, by hand or by hiding it, only detaches: the CLI is its own machine's, and runs on.
+    /// </summary>
+    private static bool SetPeer(DashboardModel model, string tabId, PeerSession peer, bool? visible, Serilog.ILogger log, Func<string, bool> no)
+    {
+        if (visible == true)
+        {
+            lock (ShowLocks.GetOrAdd(tabId, _ => new object()))
+            {
+                if (IsShown(tabId)) return true;
+                if (PeerCliOf(model, tabId) is not { } session) return no("the last mesh read doesn't list it");
+                if (Shown.TryRemove(tabId, out var gone)) gone.Dispose();
+                // Its tab carries whether its window is shown, as this machine's own CLIs' do.
+                if (model.Tabs.Get(tabId) is null) PeerCommands.Open(model, new OpenPeerTabCommand(session.Gateway, session.Id));
+                var (title, look) = PeerLook(session);
+                if (FallbackViewers.OpenPeer(peer, title, look) is not { } window) return no("no Windows Terminal window could start for it; the log says why");
+                Shown[tabId] = window;
+                PeerTitles[tabId] = title;
+                CliLifetimes.WatchWindow(model, tabId, window, w =>
+                {
+                    if (!Shown.TryRemove(new KeyValuePair<string, Process>(tabId, w))) return false;
+                    w.Dispose();
+                    model.Tabs.SetWindow(tabId, false, null);
+                    return true;
+                });
+                log.Information("Show CLI {Tab:l}: its own window is open, attached over its mesh link", tabId);
+                return !Exited(window);
+            }
+        }
+        if (visible == false)
+        {
+            Hide(tabId, log);
+            var freed = DateTime.UtcNow + SlotWait;
+            while (TermViewerSlot.IsHeld(peer.Address) && DateTime.UtcNow < freed) Thread.Sleep(50);
+        }
+        return IsShown(tabId);
+    }
+
+    /// <summary>The CLI behind peer tab <paramref name="tabId"/> as the last mesh read lists it.</summary>
+    private static WallSession? PeerCliOf(DashboardModel model, string tabId) =>
+        model.MeshFeed.Last?.Sources.SelectMany(s => s.Sessions).FirstOrDefault(s => string.Equals(s.Key, tabId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A peer CLI's window: the title as this machine's own ("RD: Repo") after its machine's name, and its login's look here.</summary>
+    private static (string Title, LoginLook Look) PeerLook(WallSession session)
+    {
+        var email = AccountDirs.Normalize(session.Login);
+        var look = LoginLook.For(email is null ? "" : new AccountDirs().For(email).Directory, email);
+        var name = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo : !string.IsNullOrWhiteSpace(session.Title) ? session.Title : session.Id;
+        return ($"{session.Gateway} {look.Initials}: {name}".Replace(';', ','), look);
+    }
+
+    /// <summary>Works out peer tab <paramref name="tabId"/>'s window title when it isn't known, as after UiHost started again with the
+    /// window still open; nothing for this machine's own.</summary>
+    internal static void KnowPeer(DashboardModel model, string tabId)
+    {
+        if (PeerSession.OfTab(tabId) is null || PeerTitles.ContainsKey(tabId) || PeerCliOf(model, tabId) is not { } session) return;
+        PeerTitles.TryAdd(tabId, PeerLook(session).Title);
+    }
+
+    /// <summary><paramref name="login"/> as it is, each of its peer tabs' window titles known (<see cref="KnowPeer"/>), so arranging and
+    /// focus mode find those windows too.</summary>
+    internal static LoginTabs KnowPeers(DashboardModel model, LoginTabs login)
+    {
+        foreach (var tab in login.Tabs) KnowPeer(model, tab.Id);
+        return login;
+    }
+
+    /// <summary>The title of peer tab <paramref name="tabId"/>'s window; null when it isn't known.</summary>
+    internal static string? PeerTitle(string tabId) => PeerTitles.GetValueOrDefault(tabId);
+
     private static bool IsShown(string tabId) =>
-        TermViewerSlot.IsHeld(tabId) || (Shown.TryGetValue(tabId, out var window) && !Exited(window));
+        TermViewerSlot.IsHeld(PeerSession.SlotOf(tabId)) || (Shown.TryGetValue(tabId, out var window) && !Exited(window));
 
     private static void Hide(string tabId, Serilog.ILogger log)
     {
@@ -176,7 +253,7 @@ public static class CliVisibility
             {
                 if (window.HasExited) return;
                 // The CLI's host is untouched.
-                AttachClosing.End(tabId, window, "Show CLI off (CliVisibility.Hide)");
+                AttachClosing.End(PeerSession.SlotOf(tabId), window, "Show CLI off (CliVisibility.Hide)");
                 log.Information("Show CLI {Tab:l}: its own window is closed; the CLI runs on headless", tabId);
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)

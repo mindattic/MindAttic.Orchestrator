@@ -549,7 +549,7 @@ export function peerTabId(machine: SidebarMachine, cli: SidebarCli): string {
   return `${gateway}/${sessionId}`;
 }
 
-/** Whether this machine's terminal CLI `tabId` has its own window open (the tabs slice's windowShown, M.ORCH-T4983); false when
+/** Whether terminal CLI `tabId` (a peer's is "gateway/session") has its own window open here (the tabs slice's windowShown, M.ORCH-T4983); false when
  * the tab or its window state isn't known. */
 export function windowShownOf(tabs: TabsSlice | undefined, tabId: string): boolean {
   for (const entry of tabs?.logins ?? []) {

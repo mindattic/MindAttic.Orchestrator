@@ -59,6 +59,12 @@ public static class SessionTimings
     /// whose link dropped waits before it asks again (M.ORCH-T5479).</summary>
     public static TimeSpan PeerTermReattach => TimeSpan.FromSeconds(Math.Max(1, settings.PeerTermReattachSeconds));
 
+    /// <summary><see cref="OrchestratorSettings.PeerCliTries"/>, at least one.</summary>
+    public static int PeerCliTries => Math.Max(1, settings.PeerCliTries);
+
+    /// <summary><see cref="OrchestratorSettings.PeerCliRetryMilliseconds"/>.</summary>
+    public static TimeSpan PeerCliRetry => TimeSpan.FromMilliseconds(Math.Max(0, settings.PeerCliRetryMilliseconds));
+
     /// <summary><see cref="OrchestratorSettings.GatewayMintMinutes"/>.</summary>
     public static int GatewayMintMinutes => settings.GatewayMintMinutes;
 

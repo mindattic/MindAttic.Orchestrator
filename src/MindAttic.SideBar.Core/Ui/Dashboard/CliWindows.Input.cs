@@ -29,16 +29,18 @@ public static partial class CliWindows
     {
         commands.Declare<CliAnswerCommand, bool>(CliAnswerCommand.Name, "A sidebar CLI's Yes or No: Enter or Escape to its question (M.ORCH-T5129)",
             p => string.IsNullOrWhiteSpace(p.TabId) ? ["A tab is needed."] : []);
-        commands.Handle<CliAnswerCommand, bool>(CliAnswerCommand.Name, (p, ct) =>
-            SendKeysAsync(model, p.TabId, AnswerRefusal(model.Tabs.Get(p.TabId)), AnswerKeys(p.Yes), submit: false, ct));
+        commands.Handle<CliAnswerCommand, bool>(CliAnswerCommand.Name, (p, ct) => PeerSession.OfTab(p.TabId) is { } peer
+            ? PeerKeysAsync(peer, "answer", new() { ["yes"] = p.Yes }, ct)
+            : SendKeysAsync(model, p.TabId, AnswerRefusal(model.Tabs.Get(p.TabId)), AnswerKeys(p.Yes), submit: false, ct));
         commands.Declare<CliReplyCommand, bool>(CliReplyCommand.Name, "A sidebar CLI's quick reply: text then Enter (M.ORCH-T5129)",
             p => ReplyProblems(p.TabId, p.Text));
-        commands.Handle<CliReplyCommand, bool>(CliReplyCommand.Name, (p, ct) =>
-            SendKeysAsync(model, p.TabId, ReplyRefusal(model.Tabs.Get(p.TabId)), ReplyText(p.Text), submit: true, ct));
+        commands.Handle<CliReplyCommand, bool>(CliReplyCommand.Name, (p, ct) => PeerSession.OfTab(p.TabId) is { } peer
+            ? PeerKeysAsync(peer, "reply", new() { ["text"] = ReplyText(p.Text) }, ct)
+            : SendKeysAsync(model, p.TabId, ReplyRefusal(model.Tabs.Get(p.TabId)), ReplyText(p.Text), submit: true, ct));
     }
 
     /// <summary>The keys an answer presses: Enter takes the highlighted first choice, Escape declines.</summary>
-    internal static string AnswerKeys(bool yes) => yes ? "\r" : "\u001b";
+    public static string AnswerKeys(bool yes) => yes ? "\r" : "\u001b";
 
     /// <summary>Why <paramref name="tab"/> can't be answered, or null when it can: it must be this machine's terminal CLI and
     /// asking. Anything else is refused, above all a busy CLI, which Escape would interrupt.</summary>
@@ -59,7 +61,7 @@ public static partial class CliWindows
         : "it's working; reply once it's idle or asking";
 
     /// <summary>The checks a quick reply's parameters must pass.</summary>
-    internal static string[] ReplyProblems(string? tabId, string? text) =>
+    public static string[] ReplyProblems(string? tabId, string? text) =>
         string.IsNullOrWhiteSpace(tabId) ? ["A tab is needed."]
         : string.IsNullOrWhiteSpace(text) || ReplyText(text).Length == 0 ? ["Some text is needed."]
         : text.Length > ReplyMaxLength ? [$"At most {ReplyMaxLength} characters."]
@@ -68,7 +70,7 @@ public static partial class CliWindows
     /// <summary>A quick reply as it is typed: one line of printable text. Line breaks and every other control character (Escape,
     /// Ctrl+C, the end-of-paste marker's Escape) become spaces, so a reply can neither submit early, cancel the CLI's prompt nor
     /// break out of a bracketed paste; runs of space close up and the ends are trimmed.</summary>
-    internal static string ReplyText(string text) =>
+    public static string ReplyText(string text) =>
         string.Join(' ', new string([.. text.Select(c => char.IsControl(c) ? ' ' : c)])
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 

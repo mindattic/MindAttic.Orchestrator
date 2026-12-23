@@ -32,9 +32,11 @@ internal static class GatewayPeerRpc
     /// <see cref="PeerRpc.UiDump"/> and <see cref="PeerRpc.UiLive"/> as <c>GET /mesh/capture</c>, <c>/mesh/ui-dump</c> and
     /// <c>/mesh/ui-live</c> answer a peer's token (M.ORCH-T4242), and <see cref="PeerRpc.Flow"/>, this node's Flow summary from
     /// <paramref name="flow"/> (M.ORCH-T4704), a caller that says it watches marked there (M.ORCH-T4706). <paramref name="log"/> takes each capture, naming the peer as
-    /// <paramref name="roster"/> does. <paramref name="throttle"/> and <paramref name="refused"/> are <see cref="JoinAsync"/>'s.</summary>
+    /// <paramref name="roster"/> does. <paramref name="throttle"/> and <paramref name="refused"/> are <see cref="JoinAsync"/>'s. <paramref name="cli"/>
+    /// answers a peer's peek, answer or reply to one of this node's CLIs: the peer's machine, the method and its params (M.ORCH-T5480).</summary>
     public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null,
-        LoginThrottle? throttle = null, Action<string, string>? refused = null, FlowBook? flow = null) =>
+        LoginThrottle? throttle = null, Action<string, string>? refused = null, FlowBook? flow = null,
+        Func<string, string, JsonNode?, CancellationToken, Task<JsonNode?>>? cli = null) =>
         PeerRpc.Register(channels, new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>
         {
             [PeerRpc.Health] = (_, _, _) => Task.FromResult(JsonSerializer.SerializeToNode(GatewayApp.Health())),
@@ -56,7 +58,18 @@ internal static class GatewayPeerRpc
             [PeerRpc.UiDump] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiDumpAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.UiLive] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiReplicaAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.Flow] = (_, args, _) => Task.FromResult(FlowExchange.Answer(flow ?? FlowBook.Default, DateTime.UtcNow, FlowExchange.Watches(args))),
+            [PeerRpc.CliPeek] = (nodeId, args, cancel) => CliAsync(cli, roster?.Invoke(), nodeId, PeerRpc.CliPeek, args, cancel),
+            [PeerRpc.CliAnswer] = (nodeId, args, cancel) => CliAsync(cli, roster?.Invoke(), nodeId, PeerRpc.CliAnswer, args, cancel),
+            [PeerRpc.CliReply] = (nodeId, args, cancel) => CliAsync(cli, roster?.Invoke(), nodeId, PeerRpc.CliReply, args, cancel),
         });
+
+    /// <summary>A peer's call about one of this node's CLIs (M.ORCH-T5480), <paramref name="cli"/>'s answer to the machine the roster
+    /// names for <paramref name="nodeId"/>; a node it doesn't name, or refuses, is told nothing.</summary>
+    internal static Task<JsonNode?> CliAsync(Func<string, string, JsonNode?, CancellationToken, Task<JsonNode?>>? cli, RosterBody? roster, string nodeId,
+        string method, JsonNode? args, CancellationToken cancel) =>
+        cli is null || roster?.Member(nodeId) is not { } member || roster.Refuses(nodeId, DateTimeOffset.UtcNow)
+            ? Task.FromResult<JsonNode?>(new JsonObject { ["error"] = "it doesn't take that from this machine" })
+            : cli(member.Machine, method, args, cancel);
 
     /// <summary>Room the rpc answer's own JSON takes around what it carries.</summary>
     private const int Envelope = 1024;
@@ -107,7 +120,7 @@ internal static class GatewayPeerRpc
     public static Func<string, JsonNode, CancellationToken, Task<(bool Known, JsonNode? Result)>> JoinFor(PeerConnectionManager? manager, Func<RosterBody?> roster) =>
         (machine, args, cancel) => CallAsync(manager, roster, machine, PeerRpc.Join, args, cancel);
 
-    private static async Task<(bool Known, JsonNode? Result)> CallAsync(PeerConnectionManager? manager, Func<RosterBody?> roster, string machine, string method,
+    internal static async Task<(bool Known, JsonNode? Result)> CallAsync(PeerConnectionManager? manager, Func<RosterBody?> roster, string machine, string method,
         JsonNode? args, CancellationToken cancel)
     {
         var body = roster();
@@ -169,6 +182,11 @@ internal static class GatewayPeerRpc
     /// <c>{ error }</c>. The caller has already checked who may.</summary>
     public static Task<IResult> ServeJoinAsync(GatewayServices g, string machine, MeshJoinRequest request, CancellationToken cancel) =>
         ServeAsync(g.PeerJoin is { } call && JsonSerializer.SerializeToNode(request) is { } args ? () => call(machine, args, cancel) : null);
+
+    /// <summary>Asks <paramref name="machine"/> <paramref name="method"/> about one of its CLIs (M.ORCH-T5480) and answers its result. The
+    /// caller has already checked who may.</summary>
+    public static Task<IResult> ServeCliAsync(GatewayServices g, string machine, string method, JsonNode args, CancellationToken cancel) =>
+        ServeAsync(g.PeerCli is { } call ? () => call(machine, method, args, cancel) : null);
 
     private static async Task<IResult> ServeAsync(Func<Task<(bool Known, JsonNode? Result)>>? call)
     {

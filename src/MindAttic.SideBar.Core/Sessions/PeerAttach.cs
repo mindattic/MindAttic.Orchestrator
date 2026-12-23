@@ -13,6 +13,17 @@ public sealed record PeerSession(string Machine, string Id)
     /// machine in lower case, so every way of naming it takes the same slot.</summary>
     public string Address => $"{Machine.ToLowerInvariant()}:{Id}";
 
+    /// <summary>The CLI behind sidebar tab <paramref name="tabId"/> when it is another machine's ("gateway/session",
+    /// <see cref="TeamWall.KeyOf"/>); null for this machine's own, whose tab ids have no slash.</summary>
+    public static PeerSession? OfTab(string? tabId)
+    {
+        var at = tabId?.IndexOf('/') ?? -1;
+        return at > 0 && at < tabId!.Length - 1 && tabId[..at] != TeamWall.LocalGateway ? new PeerSession(tabId[..at], tabId[(at + 1)..]) : null;
+    }
+
+    /// <summary>What names tab <paramref name="tabId"/>'s viewer slot and window here: a peer's <see cref="Address"/>, else the tab id.</summary>
+    public static string SlotOf(string tabId) => OfTab(tabId)?.Address ?? tabId;
+
     /// <summary>Whether it names this machine itself, whose CLIs are attached to by their id alone.</summary>
     public bool IsHere => string.Equals(Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
 
