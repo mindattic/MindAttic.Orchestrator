@@ -740,6 +740,8 @@ by the owner through setup-node like every version) adds:
   indexed for catch-up, `set_at` is the database's time for display and latency metrics only.
 - `mesh_ui_ops_seen (op_id, rev, at)`: recent op ids, so a retried write that has since been superseded is still
   recognised; pruned after `MeshUiOpsSeenDays` (default 7).
+- Each machine's kept copy of these rows (the `mesh-ui` state row) is written only when its content differs, and leaves
+  out `banner/` tombstones older than `MeshUiTombstoneDays` (default 7); what peers are compared against is unchanged.
 - A trigger that stamps `set_by` with `ORIGINAL_LOGIN()` so it can't be forged. No owner trigger: like `mesh_pins`, any
   machine may set any shared field.
 - The procedure `mesh_ui_set(@scope, @k, @v, @deleted, @op_id, @base_rev, @mode)`, below.

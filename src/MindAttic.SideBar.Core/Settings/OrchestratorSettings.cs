@@ -797,6 +797,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshUiOpsSeenDays { get; init; } = 7;
 
+    /// <summary>Days this machine's kept copy of the shared UI state holds on to a removed toast or notice (M.ORCH-T5569).</summary>
+    [MeshShared]
+    public int MeshUiTombstoneDays { get; init; } = 7;
+
     /// <summary>Milliseconds shared-UI writes are gathered into one hint poke to the other mesh machines (M.ORCH-T3021); never behind
     /// <see cref="MeshPokeDebounceMs"/>.</summary>
     [MeshShared]

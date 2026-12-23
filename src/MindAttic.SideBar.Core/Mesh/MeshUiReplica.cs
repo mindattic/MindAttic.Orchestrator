@@ -562,13 +562,17 @@ public sealed class MeshUiReplica
 
     private void Write(JsonStore store)
     {
+        // Read before the write transaction, and only when there is a tombstone it could drop.
+        DateTime? cutoff = rows.Values.Any(IsToastTombstone)
+            ? DateTime.UtcNow.AddDays(-Math.Max(1, store.LoadSettings().MeshUiTombstoneDays)) : null;
         try
         {
-            store.Update<Saved>(StateName, saved =>
+            // Every catch-up ends here, mostly with nothing new, and the row is large: written only when it differs (M.ORCH-T5569).
+            store.UpdateIfChanged<Saved>(StateName, saved =>
             {
                 if (saved.Scope == Scope) Absorb(saved);
                 (saved.Scope, saved.Epoch, saved.Watermark) = (Scope, epoch, watermark);
-                saved.Rows = [.. rows.Values.OrderBy(r => r.Rev)];
+                saved.Rows = [.. rows.Values.Where(r => !(IsToastTombstone(r) && r.SetAt < cutoff)).OrderBy(r => r.Rev)];
                 saved.Outbox = [.. outbox];
                 saved.Peer = [.. HeldEdits()];
             });
@@ -583,6 +587,12 @@ public sealed class MeshUiReplica
         dropped.Clear();
         replaced = false;
     }
+
+    /// <summary>A removed toast or notice: the one kind of row that piles up without end. Past
+    /// <see cref="OrchestratorSettings.MeshUiTombstoneDays"/> it is left out of the kept copy only; memory and what peers are
+    /// compared against still hold it, so a peer on any build sees no difference until this process restarts, and then sends it
+    /// once more (M.ORCH-T5569).</summary>
+    private static bool IsToastTombstone(MeshUiState.Row row) => row.Deleted && row.Key.StartsWith(MeshUiKeys.Banner, StringComparison.Ordinal);
 
     /// <summary>Merges <paramref name="saved"/>, kept by any process, into this replica. Rows: within one epoch each key keeps its
     /// higher revision and the watermark the higher one (unless this replica just replaced its rows with a snapshot); a later epoch's

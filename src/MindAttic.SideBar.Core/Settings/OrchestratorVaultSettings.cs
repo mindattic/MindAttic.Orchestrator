@@ -851,6 +851,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 365)]
     public int MeshUiOpsSeenDays { get; set; } = 7;
 
+    /// <summary>Days the kept copy of the shared UI state holds on to a removed toast or notice (M.ORCH-T5569).</summary>
+    [Setting("Mesh UI removed-toast memory (days)", Group = "Scheduler", Order = 11,
+        Help = "Days each machine's kept copy of the shared UI state remembers a removed toast or notice. Older ones are left out, so the copy stays small and quick to write.")]
+    [SettingRange(1, 365)]
+    public int MeshUiTombstoneDays { get; set; } = 7;
+
     /// <summary>Milliseconds shared-UI writes are gathered into one hint poke to the other mesh machines (M.ORCH-T3021).</summary>
     [Setting("Mesh UI poke gather (ms)", Group = "Scheduler", Order = 11,
         Help = "Milliseconds this machine gathers shared-UI changes (a panel expanded, a lock taken) before telling the other mesh machines, so they show the change within a second. A missed hint only waits for the next timed read.")]
@@ -3243,6 +3249,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeTimeoutSeconds = s.MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = s.MeshPokeDebounceMs,
         MeshUiOpsSeenDays = s.MeshUiOpsSeenDays,
+        MeshUiTombstoneDays = s.MeshUiTombstoneDays,
         MeshUiPokeCoalesceMs = s.MeshUiPokeCoalesceMs,
         MeshUiOutboxBackoffMs = s.MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = s.MeshUiOutboxBackoffMaxMs,
@@ -3784,6 +3791,7 @@ public sealed class OrchestratorVaultSettings
         MeshPokeTimeoutSeconds = MeshPokeTimeoutSeconds,
         MeshPokeDebounceMs = MeshPokeDebounceMs,
         MeshUiOpsSeenDays = MeshUiOpsSeenDays,
+        MeshUiTombstoneDays = MeshUiTombstoneDays,
         MeshUiPokeCoalesceMs = MeshUiPokeCoalesceMs,
         MeshUiOutboxBackoffMs = MeshUiOutboxBackoffMs,
         MeshUiOutboxBackoffMaxMs = MeshUiOutboxBackoffMaxMs,

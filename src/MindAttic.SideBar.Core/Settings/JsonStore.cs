@@ -215,28 +215,41 @@ public sealed class JsonStore
         return value;
     });
 
+    /// <summary><see cref="Update{T}"/> for a row rewritten far more often than it changes (M.ORCH-T5569): when the change leaves
+    /// the kept value as it was, nothing is written (no log, the same written-at) and no dashboard is told.</summary>
+    public void UpdateIfChanged<T>(string name, Action<T> change) where T : new() => Change<T>(name, value =>
+    {
+        change(value);
+        return value;
+    }, onlyIfChanged: true);
+
     /// <summary>Changes the settings as they read now, in one write transaction (<see cref="Update{T}"/>), so a caller that changes
     /// only its own fields never saves back a stale copy over what another process kept meanwhile, such as a mesh peer remote
     /// <see cref="Mesh.MeshJoin.Keep"/> added (M.ORCH-T2603). Unreadable settings throw rather than being saved over.</summary>
     public void UpdateSettings(Func<OrchestratorSettings, OrchestratorSettings> change) => Change(SettingsName, change);
 
-    private void Change<T>(string name, Func<T, T> change) where T : new()
+    private void Change<T>(string name, Func<T, T> change, bool onlyIfChanged = false) where T : new()
     {
+        var written = true;
         Guard(() => WriteTo(name, (connection, tx) =>
         {
             T value;
-            try { value = Read(connection, tx, name) is { } node ? node.Deserialize<T>(Options) ?? new T() : new T(); }
+            JsonNode? kept = null;
+            try { value = (kept = Read(connection, tx, name)) is { } node ? node.Deserialize<T>(Options) ?? new T() : new T(); }
             catch (JsonException ex) { throw new InvalidDataException($"{Describe(name)} isn't readable JSON; left as it is rather than saved over. Fix or remove it and try again.", ex); }
             // LAMP (M.ORCH-T1308): the change is made to the settings as they read, the Vault's values over the row's.
             if (name == SettingsName && Vault is not null && value is OrchestratorSettings row)
                 value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _, out _);
             value = change(value);
-            Write(connection, tx, name, JsonSerializer.SerializeToNode(value, Options));
+            var after = JsonSerializer.SerializeToNode(value, Options);
+            written = !onlyIfChanged || kept is null || !JsonNode.DeepEquals(kept, after);
+            if (!written) return;
+            Write(connection, tx, name, after);
             if (name == SettingsName && value is OrchestratorSettings changed) WriteVault(connection, tx, changed);
         }));
         if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
-        StoreChanges.Note(this, name);
+        if (written) StoreChanges.Note(this, name);
     }
 
     /// <summary>The orchestrator's settings; the defaults when none are saved or they can't be read now (<see cref="TryLoadSettings"/> says which).</summary>
