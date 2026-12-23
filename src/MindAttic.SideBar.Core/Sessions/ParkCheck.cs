@@ -12,6 +12,10 @@ namespace MindAttic.SideBar.Sessions;
 public sealed record ParkFacts(int Pid, string? SessionId, CliActivity Activity, IReadOnlyList<string> BusyWhy, bool Allocate, string? Goal,
     LimitStop? LimitStop, bool LimitResume, IReadOnlyList<string>? PendingWakes, DateTime? IdleSinceUtc);
 
+/// <summary>One wake a CLI's transcript still holds (M.ORCH-T5548): what it is in words, when a ScheduleWakeup is due (null when its
+/// delay couldn't be read), or a CronCreate's schedule in <paramref name="Cron"/>.</summary>
+public sealed record PendingWake(string Text, DateTime? DueUtc, string? Cron = null);
+
 /// <summary>Whether one CLI may be parked now, and every reason it may not (empty when <see cref="Safe"/>).</summary>
 public sealed record ParkVerdict(int Pid, string? SessionId, bool Safe, IReadOnlyList<string> Why)
 {
@@ -81,12 +85,16 @@ public static class ParkCheck
 
     /// <summary>The wakes a transcript still holds at <paramref name="nowUtc"/>, one line each: every ScheduleWakeup not yet due
     /// and every CronCreate not yet ended (see <see cref="ParkCheck"/>). Lines that aren't JSON are skipped.</summary>
-    public static IReadOnlyList<string> PendingWakes(IEnumerable<string> transcriptLines, DateTime nowUtc, OrchestratorSettings? settings = null)
+    public static IReadOnlyList<string> PendingWakes(IEnumerable<string> transcriptLines, DateTime nowUtc, OrchestratorSettings? settings = null) =>
+        [.. Wakes(transcriptLines, nowUtc, settings).Select(w => w.Text)];
+
+    /// <summary><see cref="PendingWakes(IEnumerable{string}, DateTime, OrchestratorSettings?)"/> with when each is due.</summary>
+    public static IReadOnlyList<PendingWake> Wakes(IEnumerable<string> transcriptLines, DateTime nowUtc, OrchestratorSettings? settings = null)
     {
         var grace = GraceOf(settings);
         var cronLife = CronLifeOf(settings);
         var unknownLife = UnknownLifeOf(settings);
-        var wakes = new List<(string Id, DateTime DueUtc)>();
+        var wakes = new List<(DateTime UntilUtc, DateTime? DueUtc)>();
         var crons = new List<Cron>();
         var byToolUse = new Dictionary<string, Cron>(StringComparer.Ordinal);
         foreach (var line in transcriptLines)
@@ -127,7 +135,7 @@ public static class ParkCheck
                                 case "ScheduleWakeup":
                                     var made = at ?? nowUtc;
                                     var delay = Number(input, "delaySeconds") ?? Number(input, "delay_seconds") ?? Number(input, "seconds");
-                                    wakes.Add((useId, delay is { } d && d >= 0 && d < 1e8 ? made.AddSeconds(d) + grace : made + unknownLife));
+                                    wakes.Add(delay is { } d && d >= 0 && d < 1e8 ? (made.AddSeconds(d) + grace, made.AddSeconds(d)) : (made + unknownLife, null));
                                     break;
                                 case "CronCreate":
                                     var cron = new Cron(at ?? nowUtc, Text(input, "cron") ?? "?", Text(input, "prompt"),
@@ -155,11 +163,11 @@ public static class ParkCheck
                 }
             }
         }
-        var pending = new List<string>();
-        foreach (var (_, due) in wakes.Where(w => w.DueUtc > nowUtc))
-            pending.Add($"a ScheduleWakeup is pending (due by {due - grace:u})");
+        var pending = new List<PendingWake>();
+        foreach (var (until, due) in wakes.Where(w => w.UntilUtc > nowUtc))
+            pending.Add(new($"a ScheduleWakeup is pending (due by {until - grace:u})", due));
         foreach (var c in crons.Where(c => !c.Ended && nowUtc - c.MadeUtc < cronLife))
-            pending.Add($"a {(c.Recurring ? "recurring" : "one-shot")} CronCreate ({c.Schedule}) is pending, made {c.MadeUtc:u}");
+            pending.Add(new($"a {(c.Recurring ? "recurring" : "one-shot")} CronCreate ({c.Schedule}) is pending, made {c.MadeUtc:u}", null, c.Schedule));
         return pending;
     }
 

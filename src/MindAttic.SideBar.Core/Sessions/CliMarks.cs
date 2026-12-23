@@ -40,7 +40,11 @@ public static class CliMarks
 
     /// <summary>Every CLI's mark of <paramref name="kind"/> (by process id, its text): the rows, with the files in
     /// <paramref name="directory"/> over them. The files are listed first, so one read in meanwhile is in the rows.</summary>
-    public static IReadOnlyDictionary<int, string> Read(string directory, string kind)
+    public static IReadOnlyDictionary<int, string> Read(string directory, string kind) => Read(directory, kind, out _);
+
+    /// <summary><see cref="Read(string, string)"/>; <paramref name="complete"/> is false when the rows couldn't be read, so a mark
+    /// left out may still be there (M.ORCH-T5548: a missed <c>noallocate</c> must not read as "never turned off").</summary>
+    public static IReadOnlyDictionary<int, string> Read(string directory, string kind, out bool complete)
     {
         var files = new Dictionary<int, string>();
         var cleared = new HashSet<int>();
@@ -52,7 +56,7 @@ public static class CliMarks
                 else if (rest.EndsWith(ClearedSuffix, StringComparison.Ordinal) && IsPid(rest[..^ClearedSuffix.Length], out pid)) cleared.Add(pid);
             }
         var marks = new Dictionary<int, string>();
-        foreach (var (pid, value) in Rows(kind))
+        foreach (var (pid, value) in Rows(kind, out complete))
             if (!cleared.Contains(pid)) marks[pid] = value;
         foreach (var (pid, value) in files) marks[pid] = value;
         return marks;
@@ -60,8 +64,9 @@ public static class CliMarks
 
     /// <summary>The rows of <paramref name="kind"/>; none when the database isn't there (a read never creates it), is held past
     /// its busy timeout, or is older.</summary>
-    private static List<(int Pid, string Value)> Rows(string kind)
+    private static List<(int Pid, string Value)> Rows(string kind, out bool complete)
     {
+        complete = true;
         var rows = new List<(int, string)>();
         try
         {
@@ -71,7 +76,7 @@ public static class CliMarks
             rows.AddRange(Sql.Read(connection, null, $"SELECT pid, value FROM cli_marks WHERE {OrchestratorDb.Mine(connection)}kind = @kind;",
                 r => (Sql.Int(r, 0), r.GetString(1)), ("@kind", kind), OrchestratorDb.MachineParameter));
         }
-        catch (Exception ex) when (ex is DbException or IOException or AggregateException) { }
+        catch (Exception ex) when (ex is DbException or IOException or AggregateException) { complete = false; }
         return rows;
     }
 
@@ -388,7 +393,7 @@ public static class CliMarks
         {
             var db = Db();
             if (db.Server is null && !File.Exists(db.Path)) return;
-            var dead = Kinds.SelectMany(k => Rows(k).Select(r => r.Pid)).Distinct().Where(p => !alive(p)).ToList();
+            var dead = Kinds.SelectMany(k => Rows(k, out _).Select(r => r.Pid)).Distinct().Where(p => !alive(p)).ToList();
             if (dead.Count == 0) return;
             db.WriteMachine((connection, tx) =>
             {

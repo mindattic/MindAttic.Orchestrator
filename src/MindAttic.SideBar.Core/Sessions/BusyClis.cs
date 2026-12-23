@@ -121,9 +121,11 @@ public static class BusyClis
     }
 
     /// <summary>One session's recorded state: null <see cref="Pid"/> and <see cref="Unreadable"/> when it couldn't be parsed.
-    /// <see cref="EndedAskingUtc"/>: when its last turn ended by asking you something in plain text (M.ORCH-T5549), which isn't busy.</summary>
+    /// <see cref="EndedAskingUtc"/>: when its last turn ended by asking you something in plain text (M.ORCH-T5549), which isn't busy.
+    /// <see cref="LimitStop"/>: the window its last turn stopped for. <see cref="Transcript"/>: its transcript's path.</summary>
     public sealed record State(string SessionId, int? Pid, DateTime WrittenUtc, string? Turn, DateTime? AtUtc, DateTime? AskingSinceUtc,
-        string? Cwd, string? ConfigDir, bool Unreadable = false, DateTime? DecidingUtc = null, string? Goal = null, DateTime? EndedAskingUtc = null);
+        string? Cwd, string? ConfigDir, bool Unreadable = false, DateTime? DecidingUtc = null, string? Goal = null, DateTime? EndedAskingUtc = null,
+        LimitStop? LimitStop = null, string? Transcript = null);
 
     /// <summary>A running subagent mark: its agent id and the CLI it runs in (null when the mark names none or can't be read).</summary>
     public sealed record Subagent(string Agent, int? Cli, string Login);
@@ -345,7 +347,7 @@ public static class BusyClis
 
     /// <summary>Each session's state: its <c>.state.json</c>, or its <c>session_states</c> row when that's newer or the file won't
     /// read. A file read twice (a hook may be replacing it) and still unreadable, with no row, is <see cref="State.Unreadable"/>.</summary>
-    private static List<State> ReadStates(ContextCycler cycler, List<string> problems)
+    internal static List<State> ReadStates(ContextCycler cycler, List<string> problems)
     {
         var states = new List<State>();
         if (!Directory.Exists(cycler.Directory)) return states;
@@ -370,14 +372,7 @@ public static class BusyClis
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { written = DateTime.MinValue; }
             State? state = null;
             if (!hasRow || written >= row.WrittenUtc)
-                for (var attempt = 0; attempt < 2 && state is null; attempt++)
-                {
-                    try { state = Parse(session, ReadShared(file), written); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
-                    {
-                        if (attempt == 0) Thread.Sleep(100);
-                    }
-                }
+                state = ReadState(file, session, written);
             if (state is null && hasRow)
                 try { state = Parse(session, row.Value, row.WrittenUtc); }
                 catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { }
@@ -390,6 +385,18 @@ public static class BusyClis
         return states;
     }
 
+    /// <summary>One state file, read twice when the first read caught a hook replacing it; null when it still couldn't be read.</summary>
+    internal static State? ReadState(string file, string session, DateTime writtenUtc)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+            try { return Parse(session, ReadShared(file), writtenUtc); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+            {
+                if (attempt == 0) Thread.Sleep(100);
+            }
+        return null;
+    }
+
     internal static State Parse(string session, string json, DateTime writtenUtc)
     {
         using var doc = JsonDocument.Parse(json);
@@ -400,7 +407,8 @@ public static class BusyClis
             DateTime.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var w) ? w : null;
         int? pid = r.TryGetProperty("pid", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var n) && n > 0 ? n : null;
         return new State(session, pid, writtenUtc, Text("state"), When("at"), ContextCycler.IsAsking(r) ? When("asking") : null, Text("cwd"), Text("config_dir"),
-            DecidingUtc: When("deciding"), Goal: Text("goal") is { } g && g.Trim().Length > 0 ? g.Trim() : null, EndedAskingUtc: When("ended_asking"));
+            DecidingUtc: When("deciding"), Goal: Text("goal") is { } g && g.Trim().Length > 0 ? g.Trim() : null, EndedAskingUtc: When("ended_asking"),
+            LimitStop: ContextCycler.LimitStopOf(r, When("at") ?? writtenUtc), Transcript: Text("transcript"));
     }
 
     private static string ReadShared(string path)

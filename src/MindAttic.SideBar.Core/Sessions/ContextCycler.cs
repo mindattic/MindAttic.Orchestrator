@@ -185,15 +185,7 @@ public sealed class ContextCycler(string? directory = null)
                 if (t.RootElement.TryGetProperty("ended_asking", out var ea) && ea.ValueKind == JsonValueKind.String &&
                     DateTime.TryParse(ea.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var asked)) endedAsking = asked;
                 if (cwd is null && t.RootElement.TryGetProperty("cwd", out var tc) && tc.ValueKind == JsonValueKind.String) cwd = tc.GetString();
-                if (t.RootElement.TryGetProperty("limit_stop", out var ls) && ls.ValueKind == JsonValueKind.Object &&
-                    ls.TryGetProperty("until", out var u) && u.ValueKind == JsonValueKind.Number
-                    && u.TryGetDouble(out var untilSeconds) && untilSeconds is >= 0 and < MaxUnixSeconds)
-                {
-                    var stopped = ls.TryGetProperty("at", out var sa) && sa.ValueKind == JsonValueKind.String &&
-                        DateTime.TryParse(sa.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var s) ? s : turn;
-                    limitStop = new LimitStop(ls.TryGetProperty("window", out var lw) && lw.ValueKind == JsonValueKind.String ? lw.GetString()! : "5-hour",
-                        DateTime.UnixEpoch.AddSeconds(untilSeconds), stopped);
-                }
+                limitStop = LimitStopOf(t.RootElement, turn);
             }
             return new SessionContext(sessionId, cwd, percent, idle, turn) { Pid = pid, Goal = goal, LimitStop = limitStop, Agent = agent, EndedAskingUtc = endedAsking };
         }
@@ -201,6 +193,19 @@ public sealed class ContextCycler(string? directory = null)
         {
             return null;
         }
+    }
+
+    /// <summary>The window a state's last turn stopped for (its <c>limit_stop</c>); null when it has none. <paramref name="turn"/>:
+    /// when the turn ended, for a stop that doesn't say when.</summary>
+    internal static LimitStop? LimitStopOf(JsonElement state, DateTime turn)
+    {
+        if (!state.TryGetProperty("limit_stop", out var ls) || ls.ValueKind != JsonValueKind.Object ||
+            !ls.TryGetProperty("until", out var u) || u.ValueKind != JsonValueKind.Number
+            || !u.TryGetDouble(out var untilSeconds) || untilSeconds is not (>= 0 and < MaxUnixSeconds)) return null;
+        var stopped = ls.TryGetProperty("at", out var sa) && sa.ValueKind == JsonValueKind.String &&
+            DateTime.TryParse(sa.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var s) ? s : turn;
+        return new LimitStop(ls.TryGetProperty("window", out var lw) && lw.ValueKind == JsonValueKind.String ? lw.GetString()! : "5-hour",
+            DateTime.UnixEpoch.AddSeconds(untilSeconds), stopped);
     }
 
     /// <summary>The last whole second DateTime holds past the Unix epoch, 9999-12-31 (bughunt 2026-10-27).</summary>
