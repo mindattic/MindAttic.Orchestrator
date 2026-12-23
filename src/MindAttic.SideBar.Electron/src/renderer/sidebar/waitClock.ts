@@ -94,6 +94,3 @@ export function useWaitedMs(tabId: string): number | undefined {
     return start === undefined ? undefined : Math.max(0, clockNow - start);
   });
 }
-
-/** The time (ms) an "idle 3m" is measured to; moves on at each poll. */
-export const usePollClock = (): number => useSyncExternalStore(subscribe, () => clockNow);

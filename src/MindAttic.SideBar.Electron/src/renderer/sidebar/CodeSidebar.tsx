@@ -4,7 +4,6 @@ import { PollPaceSync } from "../shared/PollPace";
 import { TooltipDelaySync } from "../tooltips/TooltipDelay";
 import { ArrangeSquare } from "./ArrangeStrip";
 import { FindButton } from "./CliFinder";
-import { ForemanStrip } from "./ForemanStrip";
 import { CliPreview } from "./CliPreview";
 import { PinButton } from "./PinButton";
 import { SettingsCog } from "./SettingsCog";
@@ -87,7 +86,6 @@ export function CodeSidebar() {
       <div className="ma-scroll orch-code-sidebar__scroll">
         <WrongAccountBanner />
         <HotkeyBanner />
-        <ForemanStrip />
         {order.map((key) => panel(key))}
       </div>
       <CliPreview />
