@@ -554,7 +554,7 @@ public sealed class ContextCycler(string? directory = null)
     /// <summary>One session's turn as its <c>.state.json</c> says it now (M.ORCH-T1997): busy as <see cref="LiveSessions"/> judges
     /// it and asking as <see cref="AskingSessions"/> does, with what it asks as <see cref="AskingQuestions"/> keeps it (M.ORCH-T3527),
     /// read for that one file only, on an <c>agent-state</c> push. Null when it has no state file or was caught mid-write.</summary>
-    public (bool Busy, bool Asking, string? AskingText, string? AskingId)? ReadTurn(string sessionId, DateTime nowUtc)
+    public SessionTurn? ReadTurn(string sessionId, DateTime nowUtc)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || sessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
         try
@@ -566,7 +566,8 @@ public sealed class ContextCycler(string? directory = null)
             var busy = root.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.String && IsBusyTurn(st.GetString(), DecidingOf(root), nowUtc);
             var asking = IsAsking(root);
             var asked = asking ? AskedPrompt.Of(sessionId, root) : null;
-            return (busy, asking, asked?.Text, asked?.Id);
+            return new(busy, asking, asked?.Text, asked?.Id, asking ? AskedPrompt.MarkOf(root) : null,
+                asking ? AskedPrompt.QuestionsOf(root) : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { return null; }
     }

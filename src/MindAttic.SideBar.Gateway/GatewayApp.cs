@@ -35,7 +35,7 @@ internal sealed class GatewayServices
     public Func<IReadOnlyDictionary<string, TermActivityEntry>> ReadActivity { get; init; } = () => TermActivity.Read(DateTime.UtcNow);
 
     /// <summary>A Claude session's turn as its state file says it now (M.ORCH-T5571): <see cref="ContextCycler.ReadTurn"/> by default.</summary>
-    public Func<string, (bool Busy, bool Asking, string? AskingText, string? AskingId)?> ReadTurn { get; init; } = session => new ContextCycler().ReadTurn(session, DateTime.UtcNow);
+    public Func<string, SessionTurn?> ReadTurn { get; init; } = session => new ContextCycler().ReadTurn(session, DateTime.UtcNow);
 
     /// <summary>Where answered questions are kept; null for <see cref="CliAnswer.DefaultDirectory"/>.</summary>
     public string? AnsweredDirectory { get; init; }

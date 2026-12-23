@@ -31,7 +31,7 @@ public sealed class CliAnswerTests
     public async Task An_answer_presses_its_key_once_for_the_question_it_names()
     {
         var host = new Host { Screen = Choice };
-        var cli = Cli(host, () => (true, true, "Proceed?", "q1"));
+        var cli = Cli(host, () => Asking("q1"));
 
         Assert.That((await cli.SendAsync(Answer(), Within, CancellationToken.None)).Outcome, Is.EqualTo(KeysOutcome.Sent));
         await host.TypedAsync("\r");
@@ -46,7 +46,7 @@ public sealed class CliAnswerTests
     {
         var host = new Host { Screen = Choice };
         var reads = 0;
-        var sent = await Cli(host, () => (true, true, null, reads++ == 0 ? "q1" : "q2")).SendAsync(Answer(), Within, CancellationToken.None);
+        var sent = await Cli(host, () => Asking(reads++ == 0 ? "q1" : "q2")).SendAsync(Answer(), Within, CancellationToken.None);
 
         Assert.That(sent, Is.EqualTo(KeysSent.Not("it asks something else now")));
         Assert.That(host.Typed, Is.Empty);
@@ -56,7 +56,7 @@ public sealed class CliAnswerTests
     public async Task Two_answers_at_once_type_one()
     {
         var host = new Host { Screen = Choice };
-        var cli = Cli(host, () => (true, true, null, "q1"));
+        var cli = Cli(host, () => Asking("q1"));
         var both = await Task.WhenAll(cli.SendAsync(Answer(), Within, CancellationToken.None), cli.SendAsync(Answer(false), Within, CancellationToken.None));
         Assert.That(both.Count(s => s.Outcome == KeysOutcome.Sent), Is.EqualTo(1));
     }
@@ -65,9 +65,9 @@ public sealed class CliAnswerTests
     public async Task What_a_person_left_unsent_or_a_host_that_cant_say_stops_it()
     {
         var host = new Host { Screen = Choice, Unsent = true };
-        Assert.That((await Cli(host, () => (true, true, null, "q1")).SendAsync(Answer(), Within, CancellationToken.None)).Why, Does.Contain("unsent text"));
+        Assert.That((await Cli(host, () => Asking("q1")).SendAsync(Answer(), Within, CancellationToken.None)).Why, Does.Contain("unsent text"));
         host = new Host { Screen = Choice, KnowsTyped = false };
-        Assert.That((await Cli(host, () => (true, true, null, "q1")).SendAsync(Answer(), Within, CancellationToken.None)).Outcome, Is.EqualTo(KeysOutcome.NotSent));
+        Assert.That((await Cli(host, () => Asking("q1")).SendAsync(Answer(), Within, CancellationToken.None)).Outcome, Is.EqualTo(KeysOutcome.NotSent));
         Assert.That(host.Typed, Is.Empty);
     }
 
@@ -75,7 +75,7 @@ public sealed class CliAnswerTests
     public async Task A_host_that_never_answers_is_not_sent_in_the_time_given_and_types_nothing_later()
     {
         var connects = 0;
-        var cli = new CliAnswer("s1", async c => { connects++; await Task.Delay(Timeout.Infinite, c); return Stream.Null; }, () => Badge(TermActivity.Asking), _ => (true, true, null, "q1"), directory);
+        var cli = new CliAnswer("s1", async c => { connects++; await Task.Delay(Timeout.Infinite, c); return Stream.Null; }, () => Badge(TermActivity.Asking), _ => Asking("q1"), directory);
         Assert.That((await cli.SendAsync(Answer(), TimeSpan.FromMilliseconds(100), CancellationToken.None)).Outcome, Is.EqualTo(KeysOutcome.NotSent));
         Assert.That(connects, Is.EqualTo(1));
     }
@@ -99,14 +99,14 @@ public sealed class CliAnswerTests
     [Test]
     public void A_reply_goes_only_to_the_state_it_was_written_for()
     {
-        string? Why(CliKeys keys, string activity, (bool, bool, string?, string?)? turn) =>
+        string? Why(CliKeys keys, string activity, SessionTurn? turn) =>
             new CliAnswer("s1", _ => throw new IOException(), () => Badge(activity), _ => turn, directory).StateRefusal(keys);
-        Assert.That(Why(Reply(), TermActivity.Idle, (false, false, null, null)), Is.Null);
-        Assert.That(Why(Reply(), TermActivity.Asking, (true, true, null, "q1")), Is.EqualTo("it started asking something"));
-        Assert.That(Why(Reply(), TermActivity.Busy, (true, false, null, null)), Is.EqualTo("it isn't idle any more"));
-        Assert.That(Why(Reply(TermActivity.Asking, "q1"), TermActivity.Idle, (false, false, null, null)), Is.EqualTo("it isn't asking any more"));
-        Assert.That(Why(Reply(TermActivity.Asking), TermActivity.Asking, (true, true, null, "q1")), Does.Contain("which question"));
-        Assert.That(Why(Reply(null), TermActivity.Idle, (false, false, null, null)), Does.Contain("older"));
+        Assert.That(Why(Reply(), TermActivity.Idle, new(false, false, null, null)), Is.Null);
+        Assert.That(Why(Reply(), TermActivity.Asking, Asking("q1")), Is.EqualTo("it started asking something"));
+        Assert.That(Why(Reply(), TermActivity.Busy, new(true, false, null, null)), Is.EqualTo("it isn't idle any more"));
+        Assert.That(Why(Reply(TermActivity.Asking, "q1"), TermActivity.Idle, new(false, false, null, null)), Is.EqualTo("it isn't asking any more"));
+        Assert.That(Why(Reply(TermActivity.Asking), TermActivity.Asking, Asking("q1")), Does.Contain("which question"));
+        Assert.That(Why(Reply(null), TermActivity.Idle, new(false, false, null, null)), Does.Contain("older"));
         Assert.That(Why(Answer(), TermActivity.Asking, null), Is.EqualTo("its session's state can't be read"));
     }
 
@@ -119,9 +119,36 @@ public sealed class CliAnswerTests
         Assert.That(Id("2026-12-22T10:00:00Z", "Use Bash?"), Is.Not.EqualTo(Id("2026-12-22T10:00:00Z", "Use Edit?")));
     }
 
+    [Test]
+    public async Task A_question_takes_no_keys_once_a_person_has_typed_since_it_asked()
+    {
+        var host = new Host { Screen = Choice, TypedAt = Asked.AddSeconds(3) };
+        var sent = await Cli(host, () => Asking("q1")).SendAsync(Answer(), Within, CancellationToken.None);
+
+        Assert.That(sent.Why, Does.Contain("typed in it since it asked"));
+        Assert.That(host.Typed, Is.Empty);
+        Assert.That(CliAnswer.PromptRefusal(Answer(), new(Asked.AddSeconds(-3), false), Screen(Choice), Asking("q1")), Is.Null);
+        Assert.That(CliAnswer.PromptRefusal(Answer(), new(null, false), Screen(Choice), Asking("q1") with { AskedUtc = null }), Does.Contain("isn't known"));
+    }
+
+    [Test]
+    public void An_answer_goes_only_to_the_prompt_on_the_screen()
+    {
+        static SessionTurn Permission(string tool) => Asking("q1") with { AskingText = "Claude needs your permission to use " + tool };
+        var edit = Screen([Rule, " Edit file", " a.cs", " Do you want to proceed?", " ❯ 1. Yes", "   2. No"]);
+        Assert.That(ShownPrompt.Refusal(Permission("Bash"), edit), Does.Contain("other than"));
+        Assert.That(ShownPrompt.Refusal(Permission("Write"), edit), Is.Null);
+        Assert.That(ShownPrompt.Refusal(Permission("mcp__x__y"), edit), Is.Null, "a tool whose dialog isn't known can't be compared");
+        var asked = Asking("q1") with { Questions = ["Which drive should the build use?"] };
+        Assert.That(ShownPrompt.Refusal(asked, edit), Does.Contain("other than"));
+        Assert.That(ShownPrompt.Refusal(asked, Screen([Rule, " Which drive should the", " build use?", "❯ 1. D:", "  2. R:"])), Is.Null, "wrapped");
+    }
+
     private static TermActivityEntry Badge(string activity) => new(activity, 0) { SessionId = "claude-1" };
     private static TermScreenText Screen(string[] lines) => new(false, 80, 24, lines);
-    private CliAnswer Cli(Host host, Func<(bool, bool, string?, string?)?> turn) => new("s1", host.ConnectAsync, () => Badge(TermActivity.Asking), _ => turn(), directory);
+    private static readonly DateTime Asked = new(2026, 12, 22, 10, 0, 0, DateTimeKind.Utc);
+    private static SessionTurn Asking(string prompt) => new(true, true, null, prompt, Asked);
+    private CliAnswer Cli(Host host, Func<SessionTurn?> turn) => new("s1", host.ConnectAsync, () => Badge(TermActivity.Asking), _ => turn(), directory);
 
     /// <summary>A CLI's host in memory: answers a typed or a screen request, and takes an attached viewer's keys.</summary>
     private sealed class Host
@@ -129,6 +156,7 @@ public sealed class CliAnswerTests
         private readonly StringBuilder typed = new();
         public string[] Screen { get; init; } = [];
         public bool Unsent { get; init; }
+        public DateTime? TypedAt { get; init; }
         public bool KnowsTyped { get; init; } = true;
         public string Typed { get { lock (typed) return typed.ToString(); } }
 
@@ -159,7 +187,7 @@ public sealed class CliAnswerTests
                     {
                         await Say(TermFrameKind.Hello, TermProtocol.Hello(TermProtocol.ScreenTextVersion, 80, 24, interactive: false, "host"));
                         if (!flags.HasFlag(TermHelloFlags.Typed)) await Say(TermFrameKind.Screen, new TermScreenText(true, 80, 24, Screen).Payload());
-                        else if (KnowsTyped) await Say(TermFrameKind.Typed, new TermTyped(null, Unsent).Payload());
+                        else if (KnowsTyped) await Say(TermFrameKind.Typed, new TermTyped(TypedAt, Unsent).Payload());
                         return;
                     }
                     await Say(TermFrameKind.Live, []);

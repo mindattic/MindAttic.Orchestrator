@@ -115,7 +115,7 @@ public sealed partial class GatewayTests
         Watchers = new WatcherBoard(null, null),
         ReadActivity = () => activity is null ? new Dictionary<string, TermActivityEntry>()
             : new Dictionary<string, TermActivityEntry> { ["s1"] = new(activity, 0) { SessionId = "claude-1" } },
-        ReadTurn = _ => (activity is TermActivity.Busy or TermActivity.Paced, activity == TermActivity.Asking, null, activity == TermActivity.Asking ? "other" : null),
+        ReadTurn = _ => new(activity is TermActivity.Busy or TermActivity.Paced, activity == TermActivity.Asking, null, activity == TermActivity.Asking ? "other" : null, DateTime.UtcNow),
         AnsweredDirectory = Path.Combine(Path.GetTempPath(), "MindAttic", "answered-tests"),
     };
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -37,7 +38,9 @@ public sealed record CliKeys(bool Reply, bool Yes, string Text, string? State, s
 /// <summary>
 /// Types a sidebar's answer or quick reply into a CLI this machine hosts, for this machine's own sidebar and a peer's alike
 /// (M.ORCH-T5571): only while the CLI still asks the very question, or is still idle, that the person saw, by its session's state file,
-/// its screen and what its host says a person typed, all read again right before typing. What can't be told is refused. Each question
+/// its screen and what its host says a person typed, all read again right before typing. The question's id moves only when a hook
+/// marks another, so a question also takes no keys once a person has typed since it was marked, or once the screen shows another
+/// (<see cref="ShownPrompt"/>, M.ORCH-T5573). What can't be told is refused. Each question
 /// takes one answer, whichever program sends it: the answered one is kept in a file per session, held open while one is sent.
 /// </summary>
 /// <param name="sessionId">The CliHost session.</param>
@@ -46,7 +49,7 @@ public sealed record CliKeys(bool Reply, bool Yes, string Text, string? State, s
 /// <param name="turn">A Claude session's turn now (<see cref="ContextCycler.ReadTurn"/>).</param>
 /// <param name="directory">Where answered questions are kept; null for <see cref="DefaultDirectory"/>.</param>
 public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, Task<Stream>> connect, Func<TermActivityEntry?> badge,
-    Func<string, (bool Busy, bool Asking, string? AskingText, string? AskingId)?> turn, string? directory = null)
+    Func<string, SessionTurn?> turn, string? directory = null)
 {
     /// <summary><c>%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\answered</c>.</summary>
     public static string DefaultDirectory { get; } = Path.Combine(Path.GetDirectoryName(TermActivity.DefaultPath)!, "answered");
@@ -69,8 +72,11 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
             string? why = null;
             async Task<bool> Ready(CancellationToken c)
             {
-                why = ScreenRefusal(keys, await AskAsync(TermTyped.RequestAsync, c).ConfigureAwait(false),
-                    await AskAsync(TermScreenText.RequestAsync, c).ConfigureAwait(false)) ?? StateRefusal(keys);
+                var typed = await AskAsync(TermTyped.RequestAsync, c).ConfigureAwait(false);
+                var screen = await AskAsync(TermScreenText.RequestAsync, c).ConfigureAwait(false);
+                SessionTurn? read = null;
+                why = ScreenRefusal(keys, typed, screen) ?? StateRefusal(keys, out read);
+                if (why is null && keys.ForQuestion) why = PromptRefusal(keys, typed!, screen!, read!);
                 if (why is not null) return false;
                 c.ThrowIfCancellationRequested();
                 if (keys.ForQuestion) Keep(answered, keys.PromptId!);
@@ -88,15 +94,20 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
     }
 
     /// <summary>Why <paramref name="keys"/> can't be typed by the CLI's state now; null when it is still what they were written for.</summary>
-    internal string? StateRefusal(CliKeys keys)
+    internal string? StateRefusal(CliKeys keys) => StateRefusal(keys, out _);
+
+    /// <summary>The same, giving the turn it read when it read one.</summary>
+    private string? StateRefusal(CliKeys keys, out SessionTurn? read)
     {
+        read = null;
         if (keys.Reply && keys.State is not (TermActivity.Idle or TermActivity.Asking)) return "the reply doesn't say what it was written for; the sidebar that sent it is older";
         if (keys.ForQuestion && string.IsNullOrWhiteSpace(keys.PromptId)) return "it doesn't say which question it answers; the Orchestrator on one of the two machines is older";
         if (badge() is not { } now) return "its state isn't known";
         if (now.SessionId is not { } session)
             // A CLI that has had no turn yet: only its badge speaks for it.
             return keys.ForQuestion ? "what it asks can't be read" : now.Activity == TermActivity.Idle ? null : "it isn't idle any more";
-        if (turn(session) is not { } read) return "its session's state can't be read";
+        read = turn(session);
+        if (read is null) return "its session's state can't be read";
         if (keys.ForQuestion) return !read.Asking ? "it isn't asking any more" : read.AskingId != keys.PromptId ? "it asks something else now" : null;
         return read.Asking ? "it started asking something" : read.Busy || now.Activity != TermActivity.Idle ? "it isn't idle any more" : null;
     }
@@ -115,15 +126,31 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
         return keys.Yes && choice != 1 ? "its first choice isn't the highlighted one" : null;
     }
 
+    /// <summary>Why keys for a question can't be typed although the CLI's state still names it: a person typed since it was marked, so
+    /// it may be answered and another prompt up whose notification hasn't come, or an answer's screen shows another prompt.</summary>
+    internal static string? PromptRefusal(CliKeys keys, TermTyped typed, TermScreenText screen, SessionTurn read)
+    {
+        if (read.AskedUtc is not { } asked) return "when it asked isn't known; answer it in its own window";
+        if (typed.AtUtc > asked) return "someone has typed in it since it asked, so it may show another question now; answer it in its own window";
+        return keys.Reply ? null : ShownPrompt.Refusal(read, screen);
+    }
+
     /// <summary>The number of the highlighted choice (<c>❯ 1. Yes</c>) nearest the bottom of <paramref name="screen"/>; null for none.</summary>
     internal static int? Highlighted(TermScreenText screen)
     {
-        for (var i = screen.Lines.Count - 1; i >= 0; i--)
-            if (Choice().Match(screen.Lines[i]) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n)) return n;
-        return null;
+        var i = HighlightedLine(screen);
+        return i < 0 ? null : int.Parse(Choice().Match(screen.Lines[i]).Groups[1].Value, CultureInfo.InvariantCulture);
     }
 
-    [GeneratedRegex(@"^[\s│|]*[❯>]\s*(\d{1,2})\.\s")]
+    /// <summary>The line of the highlighted choice nearest the bottom of <paramref name="screen"/>; -1 for none.</summary>
+    internal static int HighlightedLine(TermScreenText screen)
+    {
+        for (var i = screen.Lines.Count - 1; i >= 0; i--)
+            if (Choice().IsMatch(screen.Lines[i])) return i;
+        return -1;
+    }
+
+    [GeneratedRegex(@"^[\s│|]*[❯>]\s*([0-9]{1,2})\.\s")]
     private static partial Regex Choice();
 
     private async Task<T?> AskAsync<T>(Func<Stream, string, CancellationToken, Task<T?>> ask, CancellationToken ct) where T : class

@@ -909,7 +909,9 @@ machine's `POST /mesh/peers/{machine}/cli/{call}` (loopback, the owner's own tok
 `cli.answer` and `cli.reply` (`GatewayPeerCli`). The peer answers only for a session it shares, masked, paused and fenced after a pause as its stream
 is. An answer names the question it is for (`askingId` in `GET /sessions`, sent back as `promptId`) and a reply the state it was
 written for (`state`: idle or asking); the peer reads the CLI's state, its screen and what a person has typed again right before
-typing and refuses when any of them changed, shows unsent text or can't be told (`CliAnswer`, M.ORCH-T5571). Each question takes one
+typing and refuses when any of them changed, shows unsent text or can't be told (`CliAnswer`, M.ORCH-T5571). A question also
+takes no keys once a person has typed in the CLI since it was marked, or when its screen shows another prompt (another of a known
+tool's dialogs, or a question it wasn't asked with; `ShownPrompt`, M.ORCH-T5573). Each question takes one
 answer. `withinMs` carries the one time limit: past it nothing is typed, and an outcome that isn't known is said to be. Either side
 being older means no answer is typed, and the sidebar says so.
 
