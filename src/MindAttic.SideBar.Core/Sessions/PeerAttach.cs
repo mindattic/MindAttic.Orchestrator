@@ -9,16 +9,29 @@ namespace MindAttic.SideBar.Sessions;
 /// <param name="Id">The session's id there.</param>
 public sealed record PeerSession(string Machine, string Id)
 {
+    /// <summary>The longest machine name or session id taken from another machine.</summary>
+    public const int MaxNameLength = 64;
+
+    /// <summary>Whether <paramref name="name"/>, a machine's name or a session's id, may go on a command line (M.ORCH-T5570): ASCII
+    /// letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, not starting with <c>-</c>. Windows Terminal starts a new command at a
+    /// <c>;</c> however it is quoted, and a peer chooses its own session ids.</summary>
+    public static bool IsSafeName(string? name) =>
+        name is { Length: > 0 and <= MaxNameLength } && name[0] != '-' && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
+
+    /// <summary>Whether <paramref name="target"/>, a session's id or a peer's <see cref="Address"/>, may go on a command line.</summary>
+    public static bool IsSafeTarget(string? target) => IsSafeName(target) || Parse(target) is not null;
+
     /// <summary>What names this CLI on this machine: its viewer slot, its window's closing mark and its attach's argument. The
     /// machine in lower case, so every way of naming it takes the same slot.</summary>
     public string Address => $"{Machine.ToLowerInvariant()}:{Id}";
 
     /// <summary>The CLI behind sidebar tab <paramref name="tabId"/> when it is another machine's ("gateway/session",
-    /// <see cref="TeamWall.KeyOf"/>); null for this machine's own, whose tab ids have no slash.</summary>
+    /// <see cref="TeamWall.KeyOf"/>); null for this machine's own, whose tab ids have no slash, and for a name <see cref="IsSafeName"/>
+    /// refuses.</summary>
     public static PeerSession? OfTab(string? tabId)
     {
         var at = tabId?.IndexOf('/') ?? -1;
-        return at > 0 && at < tabId!.Length - 1 && tabId[..at] != TeamWall.LocalGateway ? new PeerSession(tabId[..at], tabId[(at + 1)..]) : null;
+        return at > 0 && IsSafeName(tabId![..at]) && IsSafeName(tabId[(at + 1)..]) ? new PeerSession(tabId[..at], tabId[(at + 1)..]) : null;
     }
 
     /// <summary>What names tab <paramref name="tabId"/>'s viewer slot and window here: a peer's <see cref="Address"/>, else the tab id.</summary>
@@ -27,13 +40,14 @@ public sealed record PeerSession(string Machine, string Id)
     /// <summary>Whether it names this machine itself, whose CLIs are attached to by their id alone.</summary>
     public bool IsHere => string.Equals(Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary><paramref name="text"/> as <c>machine:session</c>; null when it isn't one (a session id has no colon).</summary>
+    /// <summary><paramref name="text"/> as <c>machine:session</c>; null when it isn't one (a session id has no colon) or
+    /// <see cref="IsSafeName"/> refuses either.</summary>
     public static PeerSession? Parse(string? text)
     {
         var at = text?.IndexOf(':') ?? -1;
         if (at <= 0) return null;
         var (machine, id) = (text![..at].Trim(), text[(at + 1)..].Trim());
-        return machine.Length > 0 && id.Length > 0 ? new PeerSession(machine, id) : null;
+        return IsSafeName(machine) && IsSafeName(id) ? new PeerSession(machine, id) : null;
     }
 }
 

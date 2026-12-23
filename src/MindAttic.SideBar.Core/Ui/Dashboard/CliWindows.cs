@@ -229,7 +229,7 @@ public static partial class CliWindows
             // A window opened a moment ago is still drawing: wait for it, since summoning a name wt doesn't know yet would open a
             // second, empty window.
             if (justOpened) return WaitForTitle(title, 20);
-            if (FallbackViewers.WindowsTerminalExe() is not { } wt) return IntPtr.Zero;
+            if (FallbackViewers.WindowsTerminalExe() is not { } wt || !PeerSession.IsSafeTarget(PeerSession.SlotOf(tabId))) return IntPtr.Zero;
             // A command sent to the CLI's named window summons it; focus-pane on its only pane changes nothing else.
             var psi = new ProcessStartInfo(wt) { UseShellExecute = false, CreateNoWindow = true };
             foreach (var a in new[] { "-w", FallbackViewers.WindowName(PeerSession.SlotOf(tabId)), "focus-pane", "--target", "0" }) psi.ArgumentList.Add(a);

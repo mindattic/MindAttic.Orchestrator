@@ -55,6 +55,8 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
     {
         if (string.IsNullOrWhiteSpace(settings.Session))
         { AnsiConsole.MarkupLine("[red]Name the session to attach to (orchestrator term list lists them).[/]"); return 1; }
+        if (!PeerSession.IsSafeTarget(settings.Session.Trim()))
+        { AnsiConsole.MarkupLine("[red]That isn't a session id or machine:session: only letters, digits, dots, underscores and hyphens.[/]"); return 1; }
         var peer = PeerSession.Parse(settings.Session);
         if (peer is { IsHere: false }) return await PeerAsync(peer, settings.Supervised).ConfigureAwait(false);
         var (session, error) = DockTarget.Resolve(peer?.Id ?? settings.Session);

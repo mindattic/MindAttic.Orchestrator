@@ -646,6 +646,11 @@ public sealed class FallbackViewers
     /// window; its attach's process once it runs, null when it didn't within <see cref="AttachWait"/>.</summary>
     private static Process? OpenAttach(string target, string title, LoginLook look, string wt, string cli)
     {
+        if (!PeerSession.IsSafeTarget(target))
+        {
+            OrchestratorLog.For("FallbackViewers").Warning("Opening {Id:l} refused: its id can't go on a command line", TermProtocol.LogSafeId(target));
+            return null;
+        }
         var processes = MindAttic.SideBar.Platform.Processes.ProcessPlatform.Current;
         var before = processes.Snapshot().Keys.ToHashSet();
         AttachClosing.Clear(target);
@@ -684,16 +689,24 @@ public sealed class FallbackViewers
         ["-w", WindowName(sessionId), "new-tab", "--title", title, "--suppressApplicationTitle", "--tabColor", look.TabColor, "--", cli, "attach", sessionId, "--supervised"];
 
     /// <summary>The Windows Terminal window name of <paramref name="sessionId"/>'s CLI: one window per CLI, not per login, so bringing
-    /// it forward always shows that CLI (owner's choice B, M.ORCH-T5111). A peer's <c>machine:session</c> is <c>cli-machine-session</c>.</summary>
-    public static string WindowName(string sessionId) => $"cli-{sessionId.Replace(':', '-')}";
+    /// it forward always shows that CLI (owner's choice B, M.ORCH-T5111). A peer's <c>machine:session</c> is <c>cli-machine-session</c>.
+    /// Throws <see cref="ArgumentException"/> for one <see cref="PeerSession.IsSafeTarget"/> refuses, so no <c>wt</c> line is ever built
+    /// with it.</summary>
+    public static string WindowName(string sessionId) => PeerSession.IsSafeTarget(sessionId)
+        ? $"cli-{sessionId.Replace(':', '-')}"
+        : throw new ArgumentException("That session id can't go on a command line.", nameof(sessionId));
 
     /// <summary>A CLI's tab title, as the Launcher's: the login's initials, then its repo ("RD: MindAttic.SideBar"); the session's
-    /// title without a repo. <c>;</c>, which <c>wt</c> reads as its next command, becomes a comma.</summary>
+    /// title without a repo, as <see cref="WtTitle"/> makes it.</summary>
     public static string TabTitle(LoginLook look, TermSessionRecord session)
     {
         var name = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo! : !string.IsNullOrWhiteSpace(session.Title) ? session.Title! : session.Id;
-        return $"{look.Initials}: {name}".Replace(';', ',');
+        return WtTitle($"{look.Initials}: {name}");
     }
+
+    /// <summary><paramref name="title"/> as a <c>wt</c> argument: <c>;</c>, which <c>wt</c> reads as its next command however it is
+    /// quoted, becomes a comma, and control characters go.</summary>
+    internal static string WtTitle(string title) => new([.. title.Where(c => !char.IsControl(c)).Select(c => c == ';' ? ',' : c)]);
 
     private static bool IsCli(string processName, string exe) =>
         processName.Equals(exe, StringComparison.OrdinalIgnoreCase)

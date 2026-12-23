@@ -219,7 +219,7 @@ public static class CliVisibility
         var email = AccountDirs.Normalize(session.Login);
         var look = LoginLook.For(email is null ? "" : new AccountDirs().For(email).Directory, email);
         var name = !string.IsNullOrWhiteSpace(session.Repo) ? session.Repo : !string.IsNullOrWhiteSpace(session.Title) ? session.Title : session.Id;
-        return ($"{session.Gateway} {look.Initials}: {name}".Replace(';', ','), look);
+        return (FallbackViewers.WtTitle($"{session.Gateway} {look.Initials}: {name}"), look);
     }
 
     /// <summary>Works out peer tab <paramref name="tabId"/>'s window title when it isn't known, as after UiHost started again with the

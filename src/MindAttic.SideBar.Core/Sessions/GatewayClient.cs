@@ -377,19 +377,19 @@ public sealed class GatewayClient : IDisposable
 
     /// <summary>The gateway's sessions this member may see. Never throws: an unreachable or refusing gateway comes back
     /// <see cref="GatewayListing.Online"/> false with why.</summary>
-    public Task<GatewayListing> ListAsync(CancellationToken ct) => ListAtAsync("/sessions", null, ct);
+    public Task<GatewayListing> ListAsync(CancellationToken ct) => ListAtAsync("/sessions", Remote.Name, null, ct);
 
     /// <summary>Mesh machine <paramref name="machine"/>'s sessions over its mesh link (M.ORCH-T5479): its <c>/sessions</c> through this
     /// gateway's <c>/mesh/peers/{machine}/gw</c>, so the client is <see cref="LocalRemote"/>'s. Never throws, as <see cref="ListAsync"/>.</summary>
     public Task<GatewayListing> ListPeerAsync(string machine, CancellationToken ct) =>
-        ListAtAsync("/mesh/peers/" + Uri.EscapeDataString(machine) + "/gw/sessions", status => status switch
+        ListAtAsync("/mesh/peers/" + Uri.EscapeDataString(machine) + "/gw/sessions", machine, status => status switch
         {
             HttpStatusCode.NotFound => $"this machine's gateway runs no mesh links, or its roster doesn't name {machine}",
             HttpStatusCode.BadGateway => "there is no link to it now",
             _ => null,
         }, ct);
 
-    private async Task<GatewayListing> ListAtAsync(string route, Func<HttpStatusCode, string?>? says, CancellationToken ct)
+    private async Task<GatewayListing> ListAtAsync(string route, string machine, Func<HttpStatusCode, string?>? says, CancellationToken ct)
     {
         if (BaseUrl is null) return GatewayListing.Offline("its URL isn't an https address");
         await MintIfDueAsync(ct).ConfigureAwait(false);
@@ -407,7 +407,7 @@ public sealed class GatewayClient : IDisposable
             if (!response.IsSuccessStatusCode) return GatewayListing.Offline(says?.Invoke(response.StatusCode) ?? $"it answered {(int)response.StatusCode}");
             var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var sessions = JsonSerializer.Deserialize<List<RemoteSessionInfo>>(body, Json) ?? [];
-            return new GatewayListing(true, sessions.Where(s => !string.IsNullOrWhiteSpace(s.Id)).ToList(), null);
+            return new GatewayListing(true, sessions.Where(s => Takes(machine, s.Id)).ToList(), null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return GatewayListing.Offline("it didn't answer in time"); }
         catch (OperationCanceledException) { return GatewayListing.Offline("cancelled"); }
@@ -418,6 +418,21 @@ public sealed class GatewayClient : IDisposable
             OrchestratorLog.For("TeamWall").Error(ex, "Listing the sessions of gateway {Name:l} failed; contained", Remote.Name);
             return GatewayListing.Offline("failed: " + ex.GetType().Name);
         }
+    }
+
+    /// <summary>The refused session ids already logged, and how many are kept: a machine can make up any number.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> Refused = new();
+    private const int MaxRefusedLogged = 200;
+
+    /// <summary>Whether the session <paramref name="id"/> that <paramref name="machine"/> lists is taken: only one
+    /// <see cref="PeerSession.IsSafeName"/> passes, since ids reach command lines here (M.ORCH-T5570). A refused one is logged once.</summary>
+    internal static bool Takes(string machine, string? id)
+    {
+        if (PeerSession.IsSafeName(id)) return true;
+        var (from, shown) = (Term.TermProtocol.LogSafeId(machine), Term.TermProtocol.LogSafeId(id));
+        if (!string.IsNullOrWhiteSpace(id) && Refused.Count < MaxRefusedLogged && Refused.TryAdd($"{from}/{shown}", 0))
+            OrchestratorLog.For("TeamWall").Warning("{Machine:l} lists a session with an id that isn't one ({Id:l}); left out", from, shown);
+        return false;
     }
 
     private static string Describe(HttpRequestException ex) =>

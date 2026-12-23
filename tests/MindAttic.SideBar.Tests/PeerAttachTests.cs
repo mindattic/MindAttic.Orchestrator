@@ -18,6 +18,41 @@ public class PeerAttachTests
         Assert.That(PeerSession.Parse(Environment.MachineName.ToLowerInvariant() + ":s1")!.IsHere, Is.True);
     }
 
+    [TestCase("x;cmd /c calc")]
+    [TestCase("x\\;calc")]
+    [TestCase("a b")]
+    [TestCase("-w")]
+    [TestCase("a\"b")]
+    [TestCase("a\nb")]
+    [TestCase("a%PATH%")]
+    [TestCase("a/b")]
+    [TestCase("a:b")]
+    [TestCase("\u0430bc")]
+    [TestCase("")]
+    [TestCase(null)]
+    public void An_id_that_could_reach_a_command_line_as_more_than_a_name_is_refused(string? id)
+    {
+        Assert.That(PeerSession.IsSafeName(id), Is.False);
+        Assert.That(GatewayClient.Takes("omni", id), Is.False, "left out of the listing");
+        Assert.That(PeerSession.Parse("omni:" + id), Is.Null);
+        Assert.That(PeerSession.Parse(id + ":s1"), Is.Null);
+        Assert.That(PeerSession.OfTab("omni/" + id), Is.Null);
+        Assert.That(() => FallbackViewers.WindowName("omni:" + id), Throws.ArgumentException);
+        Assert.That(() => FallbackViewers.AttachTabArgs(new LoginLook("w", "RD", "#112233"), "t", "orchestrator", "omni:" + id), Throws.ArgumentException);
+    }
+
+    [Test]
+    public void An_id_of_plain_name_characters_is_taken_up_to_a_length()
+    {
+        Assert.That(PeerSession.IsSafeName("0a1b2c.d_e-f"), Is.True);
+        Assert.That(PeerSession.IsSafeName(new string('a', PeerSession.MaxNameLength)), Is.True);
+        Assert.That(PeerSession.IsSafeName(new string('a', PeerSession.MaxNameLength + 1)), Is.False);
+    }
+
+    [Test]
+    public void A_window_title_never_starts_a_second_wt_command() =>
+        Assert.That(FallbackViewers.WtTitle("OMNI RD: x;calc\r\n\u001b]"), Is.EqualTo("OMNI RD: x,calc]"));
+
     [Test]
     public async Task A_peers_cli_is_found_by_id_or_the_start_of_one()
     {
