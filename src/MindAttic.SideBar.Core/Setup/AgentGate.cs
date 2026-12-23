@@ -2341,8 +2341,9 @@ public static class AgentGate
             # What a winding-down CLI is told when its turn ends with none of its subagents still working.
             return ("/allocate is off in this CLI and its last subagent has landed and closed. Quicksave this repo's handoff now, "
                     "exactly as /quicksave does: compose Task, Decisions, State and Next for what this CLI was doing and run the shared "
-                    "runner's save from this CLI's folder (& <workspace root>\\mindattic-agent-standard\\prose-agent.ps1 save "
-                    "-RepoRoot (Get-Location) -Task '...' -Decisions '...' -State '...' -Next '...'). Then say exactly \"" + repo +
+                    "runner's save from this CLI's folder (& <workspace root>\\MindAttic.Agency\\prose-agent.ps1 save "
+                    "-RepoRoot (Get-Location) -Task '...' -Decisions '...' -State '...' -Next '...'; with no MindAttic.Agency there, "
+                    "mindattic-agent-standard\\prose-agent.ps1 is the same script). Then say exactly \"" + repo +
                     " quiet, handoff saved\" and end your turn. Start no ticket or subagent.")
         """;
 
@@ -5701,20 +5702,13 @@ public static class AgentGate
     /// default and always exits 0, so this only stops a hung interpreter; 60s still cut it off on a RAM-pegged machine (M.ORCH-T5473).</summary>
     public const int PreTurnPullTimeoutSeconds = 300;
 
-    /// <summary>Where the pre-turn pull hook is run from, in order: the mindattic-agent-standard mirror every login is wired to,
-    /// then MindAttic.Agency's own copy (M.ORCH-T3358).</summary>
-    private static readonly string[] PreTurnPullDirs = [@"mindattic-agent-standard\shared\hooks", @"MindAttic.Agency\shared\hooks"];
-
-    /// <summary>The workspace's <see cref="PreTurnPullName"/>, or null when neither copy is there (it isn't registered then).</summary>
+    /// <summary>The workspace's <see cref="PreTurnPullName"/> (<see cref="AgentStandard"/>, M.ORCH-T3358), or null when neither copy
+    /// is there (it isn't registered then).</summary>
     public static string? PreTurnPullScript(string? workspaceRoot)
     {
         if (string.IsNullOrWhiteSpace(workspaceRoot)) return null;
-        foreach (var rel in PreTurnPullDirs)
-        {
-            var path = Path.Combine(workspaceRoot, rel, PreTurnPullName);
-            if (File.Exists(path)) return path;
-        }
-        return null;
+        var path = AgentStandard.PathOf(workspaceRoot, Path.Combine("shared", "hooks", PreTurnPullName));
+        return File.Exists(path) ? path : null;
     }
 
     /// <summary>The context percent <see cref="Ensure"/> and the shared export use when none is given.</summary>

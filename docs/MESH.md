@@ -216,7 +216,7 @@ You need a Windows 11 PC, an internet connection, and the owner's Tailscale and 
    - **GitHub sign-in.** A browser page opens. Use the account that can push to the `mindattic` repos.
    - **Tailscale SSH browser check.** Setup makes this PC's own SQL login on the shared server through
      `tailscale ssh`. Tailscale asks you in a browser to approve it. Your approval is what authorises the login.
-5. Wait. Setup then clones the workspace root and the four core repos (the other repos come when first needed),
+5. Wait. Setup then clones the workspace root, MindAttic.Agency (the agent standard) and the core repos (the other repos come when first needed),
    deploys MindAttic.Vault, MindAttic.Tickets, MindAttic.Orchestrator and MindAttic.Launcher,
    installs the agent hooks, starts the dashboard, turns the gateway on bound to the Tailscale address, and joins the
    mesh. The log is `R:\MindAttic\Setup\setup-node.log`.
@@ -233,7 +233,7 @@ Options (pass them after the script or `Setup-Node.cmd`):
 | --- | --- |
 | `-GitHubOwner <account>` | The GitHub account the workspace and its repos come from, so setup doesn't ask. Default `mindattic`. |
 | `-Topic <topic>` | The GitHub topic that marks the repos to work on, so setup doesn't ask. Default `wip`. |
-| `-AllRepos` | Clone every repo tagged with the topic now. Without it setup clones only the four core repos (Vault, Tickets, Launcher, Orchestrator), the library repos when it has to pack packages, and the Launcher clones the rest when first needed. |
+| `-AllRepos` | Clone every repo tagged with the topic now. Without it setup clones only MindAttic.Agency and the core repos (Vault, Tickets, Launcher, Orchestrator, Scheduler), the library repos when it has to pack packages, and the Launcher clones the rest when first needed. |
 | `-CoreOnly` | The default now; still accepted. |
 | `-Redeploy` | Run the four apps' `run.ps1` again even when they are installed. Use it to update a node. |
 | `-Server <name>` | The Tailscale name of a remote shared server. Default `mindattic-01`, ignored when `database.json` connects to this machine's own SQL Server. |

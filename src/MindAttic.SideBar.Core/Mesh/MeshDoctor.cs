@@ -387,7 +387,7 @@ public static partial class MeshDoctor
                 $"Disable it (Disable-NetFirewallRule -Name '{broad[0].Name}'); {SqlRuleName} admits the tailnet only.");
         if (!sqlListens) return new("firewall", Verdict.Ok, "No local SQL Server on 1433, and no broad inbound 1433 rule.");
         var rule = rules.FirstOrDefault(r => string.Equals(r.Name, SqlRuleName, StringComparison.OrdinalIgnoreCase));
-        const string fix = "Run mindattic-agent-standard\\shared\\mesh\\enable-sql-tailnet.ps1 as administrator.";
+        const string fix = "Run MindAttic.Agency\\shared\\mesh\\enable-sql-tailnet.ps1 as administrator.";
         if (rule is null) return new("firewall", Verdict.Warn, $"SQL Server listens on 1433 but there's no {SqlRuleName} rule: peers can't reach it (fine unless it hosts a shared database).", fix);
         if (!Interfaces(rule.Interfaces).Any(i => i.Equals(TailscaleAdapter, StringComparison.OrdinalIgnoreCase)))
             return new("firewall", Verdict.Fail, $"{SqlRuleName} is scoped to '{rule.Interfaces}', not the {TailscaleAdapter} adapter.", fix);

@@ -611,7 +611,7 @@ Change nothing there from here. Each is a request for that repo's own window.
   - Its `@mindattic/electron-main` must support macOS and Linux: `createApp`, the single-instance lock, the log sink and
     the tray.
   - The kit's NuGet packages the hosts use must target plain `net10.0`.
-- **mindattic-agent-standard:**
+- **MindAttic.Agency:**
   - Its tools are PowerShell scripts (`install.ps1`, `install-hooks.ps1`, `schedule-wakeup.ps1` and others).
   - `schedule-wakeup.ps1` resumes a CLI through a one-shot Windows scheduled task; macOS needs `launchd` and Linux
     `systemd --user` or `at`.

@@ -8,7 +8,7 @@ namespace MindAttic.SideBar.Term;
 /// <c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c> <c>{GitHubOwner, Topic, Workspace, TempFolder, ReleaseFolder, CacheFolder}</c>,
 /// then mindattic / wip / <c>C:\MindAttic\Projects</c> / <c>C:\MindAttic</c> / <c>&lt;TempFolder&gt;\Apps</c> /
 /// <c>&lt;TempFolder&gt;\Cache</c> (M.ORCH-T2727: C:-only, so a machine without D: or R: needs no setup); the same
-/// order as mindattic-agent-standard's <c>shared\paths.ps1</c> and the Launcher's SetupConfig. Folders come back without a
+/// order as MindAttic.Agency's <c>shared\paths.ps1</c> and the Launcher's SetupConfig. Folders come back without a
 /// trailing separator, except a drive root. Every default path the Orchestrator has (temp, backups, deployed apps, worktrees)
 /// is built from these. The Cache folder holds persistent caches (NuGet packages, AVDs, Gradle, pip/npm), never inside the
 /// TEMP root (M.ORCH-T2226). Lives in Term so the Gateway and CliHost, which never load Core, share it.

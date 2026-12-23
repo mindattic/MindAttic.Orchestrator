@@ -21,7 +21,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $OutputDir) {
-    . (Join-Path (Split-Path $repo -Parent) 'mindattic-agent-standard\shared\paths.ps1')
+    $workspace = Split-Path $repo -Parent
+    $paths = Join-Path $workspace 'MindAttic.Agency\shared\paths.ps1'
+    if (-not (Test-Path $paths)) { $paths = Join-Path $workspace 'mindattic-agent-standard\shared\paths.ps1' }
+    . $paths
     $OutputDir = Join-Path (Get-MindAtticRelease) 'MindAttic.Orchestrator\Installer'
 }
 $iss = Join-Path $PSScriptRoot 'MindAttic-Orchestrator-Setup.iss'

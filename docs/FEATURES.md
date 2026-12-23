@@ -185,14 +185,14 @@ orchestrator agents retire <id>
 
 - An id is `agt-` and 16 hex digits. States: idle, running, paused, terminated.
 - `new` writes an idle agent. The role must be in the roles table or a file name under
-  `mindattic-agent-standard\shared\roles` (analyst, architect, build-fixer, copywriter, designer, doc-writer, implementer,
+  `MindAttic.Agency\shared\roles` (analyst, architect, build-fixer, copywriter, designer, doc-writer, implementer,
   planner, release, researcher, reviewer); `--force` takes another. With no catalog found, it warns and skips the check.
 - `--owner` is the login's account email. Default is this CLI's own login (`CLAUDE_CONFIG_DIR`); on the global login you
   must pass it. `--runtime` defaults to `claude`. `--id` reuses an id a started CLI already carries as `MINDATTIC_AGENT_ID`.
 - `pause` works from idle or running; `resume` only from paused (back to idle); `retire` from any live state. A retired row
   is kept so the id still names it, and its unit is cleared. `list` hides retired agents unless `--all`.
 
-The `/agent` skill (M.ORCH-T2065, `mindattic-agent-standard\shared\commands\agent.md`) is the same thing from inside a
+The `/agent` skill (M.ORCH-T2065, `MindAttic.Agency\shared\commands\agent.md`) is the same thing from inside a
 CLI: `/agent <role> [--owner EMAIL]` runs `agents new`, `/agent list|pause|resume|retire <id>` run the rest, and a bare
 `/agent` lists. It never adds `--force` unless you asked for a role outside the catalog.
 

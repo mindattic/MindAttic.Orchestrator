@@ -19,7 +19,7 @@ public sealed record RoleFile(string Name, string Brief, string? Model, string? 
 
 /// <summary>
 /// Keeps the <c>roles</c> table (M.ORCH-T1742) in step with the role files under
-/// <c>&lt;workspace&gt;\mindattic-agent-standard\shared\roles\*.md</c> (M.ORCH-T2066): each file's frontmatter (name, description,
+/// <c>&lt;workspace&gt;\MindAttic.Agency\shared\roles\*.md</c> (M.ORCH-T2066): each file's frontmatter (name, description,
 /// tools, model, effort; the format in that folder's README, the parser <c>render-abilities.ps1</c>'s Read-Role) upserted by name
 /// with its source, and a row read from a file that's gone dropped. Rows with no source (made by hand) are left alone, and a
 /// missing or unreadable folder changes nothing. The daemon runs it at start and whenever the folder's <see cref="Fingerprint"/>

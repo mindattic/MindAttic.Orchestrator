@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using MindAttic.SideBar.Settings;
+using MindAttic.SideBar.Setup;
 using MindAttic.SideBar.Term;
 
 namespace MindAttic.SideBar.Sessions;
@@ -143,7 +144,7 @@ public sealed class AgentBook(OrchestratorDb db)
 
     /// <summary>
     /// The roles an agent can play: the <c>roles</c> table's names and the role files under
-    /// <c>&lt;workspace&gt;\mindattic-agent-standard\shared\roles\*.md</c> (M.ORCH-T1931, its README left out), lowercased.
+    /// <c>&lt;workspace&gt;\MindAttic.Agency\shared\roles\*.md</c> (M.ORCH-T1931, its README left out), lowercased.
     /// Empty when neither can be read.
     /// </summary>
     public IReadOnlySet<string> Roles(string? workspaceRoot)
@@ -168,8 +169,8 @@ public sealed class AgentBook(OrchestratorDb db)
         return roles;
     }
 
-    /// <summary>Where the role files are in <paramref name="workspaceRoot"/>.</summary>
-    public static string RolesFolder(string workspaceRoot) => Path.Combine(workspaceRoot, "mindattic-agent-standard", "shared", "roles");
+    /// <summary>Where the role files are in <paramref name="workspaceRoot"/> (<see cref="AgentStandard"/>).</summary>
+    public static string RolesFolder(string workspaceRoot) => AgentStandard.PathOf(workspaceRoot, Path.Combine("shared", "roles"));
 
     private static Agent? Find(DbConnection connection, DbTransaction? tx, string id) =>
         Sql.Read(connection, tx, $"SELECT {Columns} FROM {Table} WHERE LOWER(id) = @id;", Row, ("@id", id.Trim().ToLowerInvariant())).FirstOrDefault();

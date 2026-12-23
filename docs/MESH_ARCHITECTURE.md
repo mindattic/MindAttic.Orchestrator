@@ -551,7 +551,7 @@ milestone 1's foundations keeps every rule in one place: the shared database's c
   integer protocol version. A peer on a different protocol keeps watch and interact but is refused claims, pacing and
   placement, and every dashboard shows "LAPTOP needs update".
 - **Many machines on main** (M.ORCH-T2569). Each machine works in its own checkouts on main, with no branches and no
-  worktrees. The commit gate stays per checkout (mindattic-agent-standard/shared/hooks/commit-gate.py, header): it
+  worktrees. The commit gate stays per checkout (MindAttic.Agency/shared/hooks/commit-gate.py, header): it
   guards agents sharing one checkout, and no checkout is shared across machines. Across machines, exactly-once claims
   keep two agents off one ticket, and the existing landing rule (fetch, merge, push, retry when rejected) handles
   different tickets in one repo. The gate's "close only from the claim's holder" check asks `mesh_claims` in the shared
@@ -1084,7 +1084,7 @@ and migration come first. There is no authority machine and no failover to build
   rows no local claim stands behind, claims local claims made on paths that don't ask the mesh, and sets `recovered_at`
   after an outage once its own claims are renewed. `MeshClaims.MayClose` is the fenced close check. The Tickets CLI's close
   makes the same check in one cross-database transaction (M.ORCH-T2584, MindAttic.Tickets 9fda60d).
-- **Commit gate asks the mesh (M.ORCH-T2585).** `commit-gate.py`'s close check (mindattic-agent-standard, wired by
+- **Commit gate asks the mesh (M.ORCH-T2585).** `commit-gate.py`'s close check (MindAttic.Agency, wired by
   `install-hooks.ps1`), when this machine has a mesh config, runs `orchestrator may-close <ID> --session <sid>`
   (`MeshClaims.CloseRefusal`): exit 2 refuses the close while another machine, or another CLI here (a different
   session), holds the ticket's `mesh_claims` row. A mesh of one never calls it.
@@ -1116,7 +1116,7 @@ and migration come first. There is no authority machine and no failover to build
 
 - **One-click node setup (M.ORCH-T2559, part).** `setup-node.ps1` (double-click `Setup-Node.cmd`, or the
   `irm .../setup-node.ps1 | iex` line in docs/REMOTE_HOST.md) checks Tailscale, installs the tools, maps D: and R:
-  (`setup-common.ps1`, shared with `setup-host.ps1`), clones the workspace through `clone-repo.ps1`, makes the machine's
+  (`setup-common.ps1`, shared with `setup-host.ps1`), clones the workspace root and MindAttic.Agency, then the repos through its `clone-repo.ps1`, makes the machine's
   SQL login through `tailscale ssh`, deploys Tickets, Orchestrator and Launcher, installs the hooks, starts the dashboard,
   then runs `orchestrator mesh serve` (or, on an older build, `gateway on --bind <100.x>`) and `orchestrator mesh join`.
 - **Serve and join (M.ORCH-T2588, T2589, T2590).** `Mesh/MeshMembers.cs` adds `gateway_url`, `gateway_pin`, `join_nonce`

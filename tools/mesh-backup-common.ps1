@@ -32,11 +32,17 @@ function Test-MeshWindowsSource([string]$LinuxServer, $Config = (Get-MeshDatabas
     [bool]($Config -and $Config.Server -and $Config.Server -ine $LinuxServer)
 }
 
+# The workspace's shared\paths.ps1: MindAttic.Agency's, else the older mindattic-agent-standard copy's (which may be missing too).
+function Get-MeshPathsScript {
+    $paths = Join-Path $PSScriptRoot '..\..\MindAttic.Agency\shared\paths.ps1'
+    if (Test-Path $paths) { $paths } else { Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1' }
+}
+
 # The Windows host's backup folder: the Vault setting MeshHostBackupFolder, else Backup\MindAttic\mesh-host under the Temp folder.
 function Get-MeshHostBackupFolder {
     $saved = Get-MeshSavedSettings
     if ($saved -and $saved.meshHostBackupFolder -is [string] -and $saved.meshHostBackupFolder.Trim()) { return $saved.meshHostBackupFolder.Trim() }
-    $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
+    $paths = Get-MeshPathsScript
     $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
     Join-Path $temp 'Backup\MindAttic\mesh-host'
 }

@@ -74,7 +74,7 @@ internal sealed class AgentsNewCommand : Command<AgentsNewCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<ROLE>")]
-        [Description("The role it plays: a role file's name under mindattic-agent-standard\\shared\\roles (planner, implementer, reviewer, ...).")]
+        [Description("The role it plays: a role file's name under MindAttic.Agency\\shared\\roles (planner, implementer, reviewer, ...).")]
         public string Role { get; init; } = "";
 
         [CommandOption("--owner <EMAIL>")]

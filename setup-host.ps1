@@ -41,7 +41,7 @@
       scheduled task, \MindAttic\Setup\Admin, so no second UAC prompt). At most 3 restarts; all of it is removed when done.
       Your part (as you):
         6b. git identity from the kit, GitHub sign-in, Claude Code.
-        7. The workspace: the root repo and the core apps' repos cloned (or pulled), your settings restored.
+        7. The workspace: the root repo, MindAttic.Agency and the core apps' repos cloned (or pulled), your settings restored.
         8. MindAttic.Vault, Tickets, Launcher, SideBar and Scheduler built and installed, the agent standard's global
            commands and commit hooks installed, and a desktop icon, "Rebuild MindAttic dev environment", that runs this
            setup again (the workspace's copy, with this run's options) to repair or update the machine with one double-click.
@@ -416,7 +416,7 @@ function Ensure-Workspace($manifest) {
 
     $listFile = Join-Path $Workspace 'docs\workspace-repos.json'
     $repos = if (Test-Path $listFile) { (Get-Content $listFile -Raw | ConvertFrom-Json).Repos } else { @() }
-    foreach ($name in $CoreRepos) {
+    foreach ($name in @('MindAttic.Agency') + $CoreRepos) {
         $entry = $repos | Where-Object { $_.Name -eq $name } | Select-Object -First 1
         $remote = if ($entry) { $entry.Remote } else { "https://github.com/mindattic/$name.git" }
         Clone-Or-Pull $remote (Join-Path $Workspace $name)
@@ -453,9 +453,8 @@ function Ensure-Apps {
     if (-not (Test-Path $OrchestratorCli)) { Fail "The Orchestrator CLI isn't at $OrchestratorCli after SideBar's run.ps1." }
 
     Step 'Agent standard'
-    $standard = Join-Path $Workspace 'mindattic-agent-standard'
     foreach ($s in 'install.ps1', 'install-commit-hooks.ps1') {
-        $file = Join-Path $standard $s
+        $file = Get-StandardFile $s
         if (Test-Path $file) { Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $file -WorkspaceRoot $Workspace }; Say "  $s done." }
     }
 }
@@ -483,7 +482,7 @@ function Ensure-AllRepos {
     Step 'Every other repo (orchestrator workspace build)'
     Get-NativeOutput { & $OrchestratorCli workspace build $Workspace } -ShowStderr
     if ($LASTEXITCODE -ne 0) { Say 'Some repos failed to clone (listed above); run this script again to retry them.' 'Yellow' }
-    $standard = Join-Path $Workspace 'mindattic-agent-standard\install-commit-hooks.ps1'
+    $standard = Get-StandardFile 'install-commit-hooks.ps1'
     if (Test-Path $standard) { Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $standard -WorkspaceRoot $Workspace } }
 }
 

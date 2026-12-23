@@ -466,6 +466,13 @@ function Clone-Or-Pull([string]$remote, [string]$path) {
     Invoke-Native "git clone $remote" { git clone -q $remote $path }
 }
 
+# A file of the agent standard in the workspace: MindAttic.Agency's, else the older mindattic-agent-standard copy's (M.ORCH-T5584).
+function Get-StandardFile([string]$relative) {
+    $file = Join-Path $Workspace "MindAttic.Agency\$relative"
+    $copy = Join-Path $Workspace "mindattic-agent-standard\$relative"
+    if (-not (Test-Path $file) -and (Test-Path $copy)) { $copy } else { $file }
+}
+
 function Install-App([string]$repo, [string]$script = 'run.ps1') {
     $path = Join-Path (Join-Path $Workspace $repo) $script
     if (-not (Test-Path $path)) { Say "  $repo has no $script; skipped." 'Yellow'; return }

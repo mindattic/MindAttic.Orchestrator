@@ -120,7 +120,8 @@ IF @s IS NOT NULL EXEC (@s);
 
 $orchestrator = (Get-Command orchestrator -ErrorAction SilentlyContinue).Source
 if (-not $orchestrator) {
-    $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
+    $paths = Join-Path $PSScriptRoot '..\..\MindAttic.Agency\shared\paths.ps1'
+    if (-not (Test-Path $paths)) { $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1' }
     $release = if (Test-Path $paths) { . $paths; Get-MindAtticRelease } elseif ($env:MINDATTIC_RELEASE) { $env:MINDATTIC_RELEASE } else { 'R:\Apps' }
     $orchestrator = Join-Path $release 'MindAttic.Orchestrator\Cli\orchestrator.exe'
 }

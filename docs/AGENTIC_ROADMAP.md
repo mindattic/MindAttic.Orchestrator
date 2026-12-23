@@ -124,7 +124,7 @@ broke `main` (Phase 9).
 
 | Concept | What it is | Where it lives |
 |---|---|---|
-| **Role** | An agent's job description: brief, model, effort, tools, which unit kinds/paths it takes, whether it may write code | Source files `mindattic-agent-standard/shared/roles/*.md` (ECC-style frontmatter), rendered per CLI by `render-abilities.ps1`; indexed in `roles` table |
+| **Role** | An agent's job description: brief, model, effort, tools, which unit kinds/paths it takes, whether it may write code | Source files `MindAttic.Agency/shared/roles/*.md` (ECC-style frontmatter), rendered per CLI by `render-abilities.ps1`; indexed in `roles` table |
 | **Agent** | A role instance a member spun up: owner, runtime adapter, state (`idle/running/paused/terminated`), heartbeat, current unit | New `agents` table in orchestrator.db |
 | **Pipeline** | A template: stages, the role each stage needs, fan-out rule, gate per stage | `shared/pipelines/*.json` + `pipelines` table |
 | **Job** | One run of a pipeline against a goal; owns an epic ticket | New `jobs` table (epic id, pipeline, state, goal text) |

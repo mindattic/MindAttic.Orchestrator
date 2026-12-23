@@ -128,12 +128,12 @@ public static class DuplicationAudit
     {
         var p = path.Replace('\\', '/');
         if (p.Contains("/.claude/", StringComparison.OrdinalIgnoreCase) || p.Contains("/.prose/", StringComparison.OrdinalIgnoreCase))
-            return "mindattic-agent-standard";
+            return "MindAttic.Agency";
         return System.IO.Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".xaml" => "MindAttic.Components (WPF)",
             ".razor" or ".css" or ".js" or ".ts" or ".tsx" or ".jsx" => "MindAttic.Components (web/Blazor)",
-            ".ps1" or ".psm1" => "MindAttic.Deploy or mindattic-agent-standard",
+            ".ps1" or ".psm1" => "MindAttic.Deploy or MindAttic.Agency",
             ".py" => "a shared Python package",
             _ => "MindAttic.Helpers (or a new shared package)",
         };

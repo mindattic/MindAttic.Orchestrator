@@ -36,8 +36,8 @@
          interface only, and the mesh transport's inbound UDP rules (QUIC links, LAN announcements from the local subnet,
          the punch port) on the Private and Domain profiles only (M.ORCH-T4478, docs/electron/mesh-transport.md 11.1).
       3. GitHub sign-in (a browser page), git settings, Claude Code.
-      4. The workspace: the root repo (it carries mindattic-agent-standard), then the core repos (Vault, Tickets,
-         Launcher, SideBar, Scheduler), each through mindattic-agent-standard\clone-repo.ps1. Every other repo tagged with the
+      4. The workspace: the root repo and MindAttic.Agency (the agent standard), then the core repos (Vault, Tickets,
+         Launcher, SideBar, Scheduler), each through MindAttic.Agency\clone-repo.ps1. Every other repo tagged with the
          topic is cloned when first needed, or all of them now with -AllRepos.
       5. C:\LocalNuGet filled from the shared server's copy, or by cloning and packing the library repos, when it has no
          packages.
@@ -367,7 +367,7 @@ function Ensure-GitHub {
 
 # Clones each named repo of $GitHubOwner that isn't in the workspace yet, through clone-repo.ps1; returns how many it cloned.
 function Install-WorkspaceRepos([string[]]$names) {
-    $clone = Join-Path $Workspace 'mindattic-agent-standard\clone-repo.ps1'
+    $clone = Get-StandardFile 'clone-repo.ps1'
     # The workspace root repo carries the roster topic too, but it is the workspace itself, not a repo inside it.
     $rootName = ("$(Get-NativeOutput { git -C $Workspace remote get-url origin })".Trim() -replace '\.git$', '' -split '[/\\]')[-1]
     $cloned = 0
@@ -404,9 +404,9 @@ function Get-SourceDependencyRepos([string[]]$repos) {
     @($found | Where-Object { $_ -match '^[\w.-]+$' } | Sort-Object -Unique)
 }
 
-# The workspace root and the core repos; every repo tagged with the roster topic only with -AllRepos. The rest are cloned
-# when first needed: the library repos when packages must be packed here, any other repo by the Launcher the first time a
-# CLI is opened for it (it reads setup.json, M.LNCH-T235).
+# The workspace root, the agent standard (MindAttic.Agency) and the core repos; every repo tagged with the roster topic only
+# with -AllRepos. The rest are cloned when first needed: the library repos when packages must be packed here, any other repo
+# by the Launcher the first time a CLI is opened for it (it reads setup.json, M.LNCH-T235).
 function Ensure-NodeWorkspace {
     Step "Workspace $Workspace"
     if (-not (Test-Path (Join-Path $Workspace '.git'))) {
@@ -414,8 +414,14 @@ function Ensure-NodeWorkspace {
             Fail "$Workspace exists, isn't empty and isn't the workspace repo. Move it aside and run this again."
         }
         $null = New-Item -ItemType Directory -Force -Path (Split-Path $Workspace -Parent)
-        Say '  cloning the workspace root (with mindattic-agent-standard)'
+        Say '  cloning the workspace root'
         Invoke-Native 'git clone (workspace root)' { git clone -q "https://github.com/$GitHubOwner/codex-standard.git" $Workspace }
+    }
+    # Before any other repo: clone-repo.ps1, paths.ps1 and the hook installers come from it (M.ORCH-T5584).
+    $agency = Join-Path $Workspace 'MindAttic.Agency'
+    if (-not (Test-Path $agency)) {
+        Say '  cloning MindAttic.Agency (the agent standard)'
+        Invoke-Native 'git clone (MindAttic.Agency)' { git clone -q "https://github.com/$GitHubOwner/MindAttic.Agency.git" $agency }
     }
     $names = if ($AllRepos) {
         @($CoreRepos) + @(Get-NativeOutput { gh repo list $GitHubOwner --topic $Topic --limit 1000 --json name --jq '.[].name' }) | Select-Object -Unique
@@ -1020,7 +1026,7 @@ function Ensure-ServerCertificate {
 
 function Ensure-Hooks {
     Step 'Agent standard hooks'
-    $file = Join-Path $Workspace 'mindattic-agent-standard\install-hooks.ps1'
+    $file = Get-StandardFile 'install-hooks.ps1'
     Invoke-Logged { powershell -NoProfile -ExecutionPolicy Bypass -File $file -WorkspaceRoot $Workspace }
     if ($LASTEXITCODE -ne 0) { Say "install-hooks.ps1 failed (exit $LASTEXITCODE); see $Log." 'Yellow' } else { Done 'Hooks installed.' }
 }

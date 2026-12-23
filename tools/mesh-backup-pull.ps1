@@ -44,7 +44,7 @@ $ErrorActionPreference = 'Stop'
 # Default: Backup\MindAttic\mesh under the Temp folder chosen at setup (R:\Backup\MindAttic\mesh on the rig), resolved by
 # the workspace's shared\paths.ps1 when it is there.
 if (-not $Dest) {
-    $paths = Join-Path $PSScriptRoot '..\..\mindattic-agent-standard\shared\paths.ps1'
+    $paths = Get-MeshPathsScript
     $temp = if (Test-Path $paths) { . $paths; Get-MindAtticTemp } elseif ($env:MINDATTIC_TEMP) { $env:MINDATTIC_TEMP } else { 'R:\' }
     $Dest = Join-Path $temp 'Backup\MindAttic\mesh'
 }

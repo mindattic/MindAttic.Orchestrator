@@ -416,7 +416,7 @@ internal static class CliApp
             {
                 a.SetDescription("Agents by a stable id (M.ORCH-T1744, roadmap Phase 1): each plays a role, runs on a login under a runtime, and is idle, running, paused or terminated. Bare or list shows them.");
                 a.SetDefaultCommand<AgentsListCommand>();
-                a.AddCommand<AgentsNewCommand>("new").WithDescription("new <role> [[--owner <email>]] [[--runtime claude]] [[--unit <ID>]] [[--id <agt-...>]] writes an idle agent's row; the role is checked against the roles table and mindattic-agent-standard\\shared\\roles (--force skips it).");
+                a.AddCommand<AgentsNewCommand>("new").WithDescription("new <role> [[--owner <email>]] [[--runtime claude]] [[--unit <ID>]] [[--id <agt-...>]] writes an idle agent's row; the role is checked against the roles table and MindAttic.Agency\\shared\\roles (--force skips it).");
                 a.AddCommand<AgentsListCommand>("list").WithDescription("The agents not retired (--all: those too), filtered by --role and --owner; --json as data.");
                 a.AddCommand<AgentsPauseCommand>("pause").WithDescription("pause <id>: an idle or running agent is paused.");
                 a.AddCommand<AgentsResumeCommand>("resume").WithDescription("resume <id>: a paused agent goes back to idle.");

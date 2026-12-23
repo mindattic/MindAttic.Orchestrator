@@ -167,15 +167,15 @@ public sealed class AuditTests
         }
     }
 
-    [TestCase(@"C:\W\A\.claude\commands\quicksave.md", "mindattic-agent-standard")]
-    [TestCase(@"C:\W\A\.claude\hooks\load.ps1", "mindattic-agent-standard")]
-    [TestCase("C:/W/A/.prose/commands/x.md", "mindattic-agent-standard")]
+    [TestCase(@"C:\W\A\.claude\commands\quicksave.md", "MindAttic.Agency")]
+    [TestCase(@"C:\W\A\.claude\hooks\load.ps1", "MindAttic.Agency")]
+    [TestCase("C:/W/A/.prose/commands/x.md", "MindAttic.Agency")]
     [TestCase(@"C:\W\A\Views\Main.xaml", "MindAttic.Components (WPF)")]
     [TestCase(@"C:\W\A\Pages\Index.razor", "MindAttic.Components (web/Blazor)")]
     [TestCase(@"C:\W\A\wwwroot\site.CSS", "MindAttic.Components (web/Blazor)")]
     [TestCase(@"C:\W\A\app\main.tsx", "MindAttic.Components (web/Blazor)")]
-    [TestCase(@"C:\W\A\run.ps1", "MindAttic.Deploy or mindattic-agent-standard")]
-    [TestCase(@"C:\W\A\tools\Build.psm1", "MindAttic.Deploy or mindattic-agent-standard")]
+    [TestCase(@"C:\W\A\run.ps1", "MindAttic.Deploy or MindAttic.Agency")]
+    [TestCase(@"C:\W\A\tools\Build.psm1", "MindAttic.Deploy or MindAttic.Agency")]
     [TestCase(@"C:\W\A\scripts\run.py", "a shared Python package")]
     [TestCase(@"C:\W\A\src\Util.cs", "MindAttic.Helpers (or a new shared package)")]
     public void Duplication_suggests_the_home_for_its_kind_of_file(string path, string home) =>

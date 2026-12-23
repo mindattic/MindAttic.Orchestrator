@@ -42,7 +42,7 @@ public static class ProjectCreate
         var dir = Path.Combine(root, name);
         if (Directory.Exists(dir)) return Fail($"{dir} already exists: pick another name.");
         if (SetupTools.Find("gh") is not { } gh) return Fail("The GitHub CLI (gh) isn't installed.");
-        var cloneScript = Path.Combine(root, "mindattic-agent-standard", "clone-repo.ps1");
+        var cloneScript = AgentStandard.PathOf(root, "clone-repo.ps1");
         if (File.Exists(cloneScript))
         {
             var made = await SetupTools.RunAsync(gh, ["repo", "create", $"{StandardOwner}/{name}", "--private", "--add-readme"], root).ConfigureAwait(false);
