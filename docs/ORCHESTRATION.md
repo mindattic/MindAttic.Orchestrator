@@ -96,6 +96,13 @@ approved, while any other requirement they carry, such as an earlier phase's tic
 is never queued, proposed, handed out by `orchestrator next --claim` or counted as work by keep-going: while unapproved
 it waits for your yes with the other proposed tickets, and once approved it just stays open until its children are done.
 
+A ticket a CLI claimed and then gave back with `orchestrator release` isn't handed to that same CLI again, nor counted as
+work for it by keep-going or the Foreman, until the ticket changes (approved, edited, relabelled, linked) or
+`ReleasedHoldHours` pass (`orchestrator settings --released-hold-hours`, default 24; 0 hands it straight back; M.ORCH-T5582).
+Every other CLI still gets it, and `orchestrator claim <ID>` takes it by name. A Foreman prompt whose claims were all
+released counts as one that led to no work, so its back-off doubles. A ticket that waits on you is better released with
+`--waiting-on-owner`, which keeps it from every CLI.
+
 ## The owner inbox: what waits on you (M.ORCH-T1689)
 
 Everything waiting on the owner is one list, so nothing stalls unseen: `orchestrator inbox` (`--json` for scripts), and

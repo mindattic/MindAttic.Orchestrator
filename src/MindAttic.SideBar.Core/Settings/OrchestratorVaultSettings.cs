@@ -273,6 +273,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100000)]
     public int StaleAfterHours { get; set; } = 12;
 
+    /// <summary>Hours a ticket a CLI claimed and released itself is held back from that CLI, unless the ticket changes first.</summary>
+    [Setting("Released ticket hold (hours)", Group = "Scheduler", Order = 11,
+        Help = "Hours a ticket a CLI claimed and released itself is not handed to that same CLI again, unless the ticket changes first. Other CLIs still get it. 0 hands it straight back.")]
+    [SettingRange(0, 8760)]
+    public int ReleasedHoldHours { get; set; } = OrchestratorSettings.DefaultReleasedHoldHours;
+
     /// <summary>Dispatch follows the build waterfall: a ticket in an earlier build wave goes ahead of one in a later wave.</summary>
     [Setting("Build waves first", Group = "Scheduler", Order = 117,
         Help = "Dispatch follows the build waterfall: below an explicit priority and the milestone tier, a ticket whose open prerequisites are fewer levels deep (its build wave) goes ahead of graph weight and recency. Off leaves graph weight and newest-first to order them.")]
@@ -3178,6 +3184,7 @@ public sealed class OrchestratorVaultSettings
         AllocateSkip = [.. s.AllocateSkip ?? []],
         AllocateHandMinutes = s.AllocateHandMinutes,
         StaleAfterHours = s.StaleAfterHours,
+        ReleasedHoldHours = s.ReleasedHoldHours,
         WaveOrder = s.WaveOrder,
         ClaimLeaseMinutes = s.ClaimLeaseMinutes,
         InputHandoffSeconds = s.InputHandoffSeconds,
@@ -3725,6 +3732,7 @@ public sealed class OrchestratorVaultSettings
         AllocateSkip = [.. AllocateSkip ?? []],
         AllocateHandMinutes = AllocateHandMinutes,
         StaleAfterHours = StaleAfterHours,
+        ReleasedHoldHours = Math.Clamp(ReleasedHoldHours, 0, 8760),
         WaveOrder = WaveOrder,
         ClaimLeaseMinutes = ClaimLeaseMinutes,
         InputHandoffSeconds = InputHandoffSeconds,

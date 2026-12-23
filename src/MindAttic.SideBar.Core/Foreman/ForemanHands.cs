@@ -10,8 +10,8 @@ namespace MindAttic.SideBar.Foreman;
 /// The Foreman's acting half (M.ORCH-T5554), used only while its mode is on: turns /allocate on in an idle CLI that has work and queues
 /// it one prompt, as <see cref="MachinePrompts.Foreman"/>, which <see cref="PromptQueueDelivery"/> types once it is safe to. At most
 /// <see cref="OrchestratorSettings.ForemanStartsPerMinute"/>, each only while <see cref="NodeAdmission"/> admits it; a CLI is
-/// prompted again only after its cool-down, and after a prompt that led to no claim only after a back-off that doubles. A prompt still
-/// queued is withdrawn once its CLI is anything but idle. What it did to each CLI is in the <c>foreman</c> row, so a daemon started
+/// prompted again only after its cool-down, and after a prompt that led to no claim, or only to claims it released, after a back-off
+/// that doubles. A prompt still queued is withdrawn once its CLI is anything but idle. What it did to each CLI is in the <c>foreman</c> row, so a daemon started
 /// again carries on from it.
 /// </summary>
 /// <param name="replica">The shared UI state holding the prompt queues.</param>
@@ -42,8 +42,12 @@ public sealed class ForemanHands(MeshUiReplica replica, JsonStore store, Func<in
         public DateTime? TypedUtc;
         /// <summary>Whether what came of it is known.</summary>
         public bool Settled;
-        /// <summary>How many prompts in a row led to no claim.</summary>
+        /// <summary>What it claimed since, until it's known whether it worked any of it or released it all (M.ORCH-T5582).</summary>
+        public readonly HashSet<string> Took = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>How many prompts in a row led to no work.</summary>
         public int Failures;
+        /// <summary><see cref="Failures"/> before this prompt led to a claim.</summary>
+        public int Before;
         public string Result = "";
     }
 
@@ -73,9 +77,19 @@ public sealed class ForemanHands(MeshUiReplica replica, JsonStore store, Func<in
                 if (Withdraw(v.HostSession, mine) && last is { Settled: false })
                     (last.Settled, last.Result) = (true, "withdrawn: " + (v.Reason is { } r ? ForemanLoop.InWords(r) : "it went to work before it was typed"));
             }
-            if (last is null || last.Settled) continue;
+            if (last is null) continue;
+            if (last.Took.Count > 0)
+            {
+                last.Took.UnionWith(NewClaims(last, v, plan));
+                if (plan.Worked.Any(w => w.AgentId is not null && last.Took.Contains(w.TicketId))) last.Took.Clear();
+            }
+            if (last.Settled) continue;
             if (last.TypedUtc is null && !mine.Any(i => i.Id == last.Item)) (last.TypedUtc, last.Result) = (nowUtc, "typed");
-            if (last.TypedUtc is not null && Claimed(last, v, plan) is { } ticket) (last.Settled, last.Failures, last.Result) = (true, 0, $"it took {ticket}");
+            if (last.TypedUtc is not null && Claimed(last, v, plan) is { } ticket)
+            {
+                (last.Settled, last.Before, last.Failures, last.Result) = (true, last.Failures, 0, $"it took {ticket}");
+                last.Took.UnionWith(NewClaims(last, v, plan));
+            }
         }
     }
 
@@ -113,7 +127,10 @@ public sealed class ForemanHands(MeshUiReplica replica, JsonStore store, Func<in
     /// <summary>The ticket <paramref name="last"/> led its CLI to claim, or of its own that is worked now; null for none seen.</summary>
     private static string? Claimed(Sent last, ForemanVerdict v, SchedulePlan plan) =>
         last.OwnClaims && plan.Worked.FirstOrDefault(w => last.Tickets.Contains(w.TicketId, StringComparer.OrdinalIgnoreCase)) is { } worked ? worked.TicketId
-            : plan.Queue.Select(q => q.Assignment).FirstOrDefault(a => a is not null && IsNew(a, last, v))?.TicketId;
+            : NewClaims(last, v, plan).FirstOrDefault();
+
+    private static IEnumerable<string> NewClaims(Sent last, ForemanVerdict v, SchedulePlan plan) =>
+        plan.Queue.Where(q => q.Assignment is { } a && IsNew(a, last, v)).Select(q => q.Id);
 
     private static bool IsNew(Assignment a, Sent last, ForemanVerdict v) =>
         a.StartedUtc >= last.QueuedUtc && (a.Cli == last.Pid || (v.SessionId is not null && a.CliSession == v.SessionId));
@@ -142,6 +159,8 @@ public sealed class ForemanHands(MeshUiReplica replica, JsonStore store, Func<in
         {
             // Held by its login's pace, the machine or your settings since, or the ticket went elsewhere.
             if (Withdraw(session, mine) && last is { Settled: false }) (last.Settled, last.Result) = (true, "withdrawn: " + (d.Offer.Why ?? "nothing left to hand it"));
+            // Its last prompt is still judged, so the ticket named in it is free for another CLI.
+            else if (!(last is { OwnClaims: true } && d.Offer.OwnClaims)) Judge(d, last, snapshot, settings, nowUtc);
             return d.Offer.Hold is { } hold ? (hold.ToString(), d.Offer.Why) : null;
         }
         if (mine.Count > 0) return ("Queued", Waiting(session) ?? "its prompt is queued");
@@ -150,23 +169,7 @@ public sealed class ForemanHands(MeshUiReplica replica, JsonStore store, Func<in
         if (nowUtc - snapshot.TakenUtc > Budget.RateLimitStatusWriter.GateStale) return ("StalePlan", "the daemon's reading of the tickets and the pace is old");
 
         var cooldown = OrchestratorSettings.SecondsSpan(settings.ForemanCooldownSeconds);
-        if (last is { Settled: false, TypedUtc: { } typed })
-        {
-            if (d.Verdict.IdleSinceUtc <= typed && nowUtc - typed < cooldown) return ("Typed", "its prompt was just typed");
-            // Judged only on a plan made since its turn ended, so a claim made in it isn't missed.
-            if (snapshot.TakenUtc <= d.Verdict.IdleSinceUtc) return ("Typed", "waiting to see what its prompt led to");
-            last.Settled = true;
-            // An own claim it has started and finished is no longer one it could be told to start.
-            if (last.OwnClaims ? !d.Offer.OwnClaims || !d.Offer.Tickets.Intersect(last.Tickets, StringComparer.OrdinalIgnoreCase).Any()
-                : store.LoadAssignments().Any(a => IsNew(a, last, d.Verdict)))
-                (last.Failures, last.Result) = (0, "it took the work");
-            else
-            {
-                last.Failures++;
-                last.Result = $"it claimed nothing ({last.Failures} in a row)";
-                say($"foreman: the prompt to the CLI in {d.Offer.Repos.FirstOrDefault()} ({session}) led to no claim; it's left alone until {(last.QueuedUtc + BackOff(last.Failures, settings)).ToLocalTime():HH:mm:ss}");
-            }
-        }
+        if (Judge(d, last, snapshot, settings, nowUtc) is { } wait) return ("Typed", wait);
         if (last is not null)
         {
             var until = last.QueuedUtc + (last.Failures > 0 && BackOff(last.Failures, settings) is var off && off > cooldown ? off : cooldown);
@@ -188,6 +191,35 @@ public sealed class ForemanHands(MeshUiReplica replica, JsonStore store, Func<in
             Pid = pid, Item = item.Id, Ticket = d.Ticket, Tickets = d.Offer.Tickets, OwnClaims = d.Offer.OwnClaims, QueuedUtc = nowUtc,
             Failures = last?.Failures ?? 0, Result = "queued",
         };
+        return null;
+    }
+
+    /// <summary>Settles what the last prompt to an idle CLI led to, once its turn has ended: work, no claim, or claims it only released
+    /// (M.ORCH-T5582), which count as a prompt that led to no work. Answers what it still waits for; null for nothing.</summary>
+    private string? Judge(ForemanLoop.Due d, Sent? last, Snapshot snapshot, OrchestratorSettings settings, DateTime nowUtc)
+    {
+        if (last is not { TypedUtc: { } typed } || (last.Settled && last.Took.Count == 0)) return null;
+        if (d.Verdict.IdleSinceUtc <= typed && nowUtc - typed < OrchestratorSettings.SecondsSpan(settings.ForemanCooldownSeconds)) return "its prompt was just typed";
+        // Judged only on a plan made since its turn ended, so a claim made in it isn't missed.
+        if (snapshot.TakenUtc <= d.Verdict.IdleSinceUtc) return "waiting to see what its prompt led to";
+        var released = ReleasedTickets.By(store, last.Pid, d.Verdict.SessionId).Where(r => r.AtUtc >= last.QueuedUtc)
+            .Select(r => r.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var claims = last.Settled ? last.Took : last.OwnClaims ? last.Tickets.ToHashSet(StringComparer.OrdinalIgnoreCase) : released;
+        var gaveBack = claims.Count > 0 && released.IsSupersetOf(claims);
+        // An own claim it has started and finished is no longer one it could be told to start.
+        var took = last.Settled || (last.OwnClaims ? !d.Offer.OwnClaims || !d.Offer.Tickets.Intersect(last.Tickets, StringComparer.OrdinalIgnoreCase).Any()
+            : store.LoadAssignments().Any(a => IsNew(a, last, d.Verdict)));
+        if (took && !(gaveBack && (last.Settled || last.OwnClaims)))
+        {
+            if (!last.Settled) (last.Settled, last.Failures, last.Result) = (true, 0, "it took the work");
+            last.Took.Clear();
+            return null;
+        }
+        last.Failures = (last.Settled ? last.Before : last.Failures) + 1;
+        last.Settled = true;
+        last.Took.Clear();
+        last.Result = (gaveBack ? $"it released {string.Join(", ", claims)} and worked nothing" : "it claimed nothing") + $" ({last.Failures} in a row)";
+        say($"foreman: the prompt to the CLI in {d.Offer.Repos.FirstOrDefault()} ({d.Host.Id}) led to no work: {last.Result}; it's left alone until {(last.QueuedUtc + BackOff(last.Failures, settings)).ToLocalTime():HH:mm:ss}");
         return null;
     }
 

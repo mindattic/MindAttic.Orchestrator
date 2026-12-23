@@ -15,6 +15,8 @@ public enum NextHold
     BeingWorked,
     /// <summary>What's left is for another machine, login or org.</summary>
     Elsewhere,
+    /// <summary>What's left the CLI released itself, held back from it for now (<see cref="ReleasedTickets"/>).</summary>
+    Released,
     /// <summary>The repos are set to be skipped, or at a cap you set.</summary>
     Skipped,
     /// <summary>The login's window, its pace, or its subagent allowance has no room.</summary>

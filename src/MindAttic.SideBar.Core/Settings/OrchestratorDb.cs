@@ -826,6 +826,7 @@ public sealed class OrchestratorDb(string path)
          Health.DaemonTick.StateName, // the daemon's tick timing, written at each tick's start and end for the links probe (M.ORCH-T2032)
          Mesh.MeshJoin.RefusedStateName, // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
          Foreman.ForemanLoop.StateName, // what the Foreman decided about each CLI this machine hosts (M.ORCH-T5553)
+         Scheduling.ReleasedTickets.StoreName, // the tickets this machine's CLIs claimed and released themselves (M.ORCH-T5582)
          Mesh.MeshUiReplica.StateName]; // this machine's replica of the shared UI state, caught up from the mesh (M.ORCH-T3020)
 
     /// <summary>The volatile rows kept in the untracked machine-local file beside the database (<see cref="LocalPath"/>)

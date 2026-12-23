@@ -344,6 +344,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int StaleAfterHours { get; init; } = 12;
 
+    /// <summary>Hours a ticket a CLI claimed and released itself is held back from that CLI, unless the ticket changes first
+    /// (M.ORCH-T5582, <see cref="Scheduling.ReleasedTickets"/>). 0 hands it straight back.</summary>
+    [MeshShared]
+    public int ReleasedHoldHours { get; init; } = DefaultReleasedHoldHours;
+
+    /// <summary>The default <see cref="ReleasedHoldHours"/>.</summary>
+    public const int DefaultReleasedHoldHours = 24;
+
     /// <summary>Dispatch follows the build waterfall (M.ORCH-T2695): below an explicit priority and the milestone tier, a ticket's
     /// build wave (0 with no open prerequisite, else one past its deepest open prerequisite's) orders the queue, lowest first,
     /// ahead of graph weight and recency. False leaves graph weight and newest-first to order them.</summary>

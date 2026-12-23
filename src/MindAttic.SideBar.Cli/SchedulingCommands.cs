@@ -249,7 +249,12 @@ internal sealed class ReleaseCommand : Command<ReleaseCommand.Settings>
         var dispatcher = Ctx.Dispatcher(store);
         if (!settings.RemoveWorktree)
         {
-            dispatcher.Release(a.TicketId, OrchestratorOptions.Load(store).WorkspaceRoot);
+            var root = OrchestratorOptions.Load(store).WorkspaceRoot;
+            dispatcher.Release(a.TicketId, root);
+            // The CLI giving back its own claim isn't handed it again right away (M.ORCH-T5582).
+            if (Ctx.CallingCli() is { } cli)
+                ReleasedTickets.Record(store, store.LoadSettings(), a, cli, new MindAttic.SideBar.Sessions.ContextCycler().LatestSessionOf(cli),
+                    ReleasedTickets.ChangesOf(root, a.TicketId), DateTime.UtcNow);
             ForgetOrphan();
             AnsiConsole.MarkupLine($"{a.TicketId} is back in the queue.");
             return 0;
@@ -600,6 +605,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [CommandOption("--stale-hours <N>")]
         [Description("Hours with no activity where a ticket was dispatched before it goes back in the queue (0 never).")]
         public int? StaleHours { get; init; }
+
+        [CommandOption("--released-hold-hours <N>")]
+        [Description("Hours a ticket a CLI claimed and released itself is held back from that CLI, unless the ticket changes first (0 to 8760, default 24; 0 hands it straight back).")]
+        public int? ReleasedHoldHours { get; init; }
 
         [CommandOption("--disk-warn-gb <GB>")]
         [Description("Free GB on any drive the work writes to (system, worktree, workspace, Temp, Release) under which the daemon alerts, naming what fills %TEMP% (default 20; 0 turns it off).")]
@@ -1280,6 +1289,12 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             s = s with { LimitResumeDelayMinutes = resumeDelay };
             changed = true;
         }
+        if (settings.ReleasedHoldHours is { } releasedHold)
+        {
+            if (releasedHold is < 0 or > 8760) { AnsiConsole.MarkupLine("[red]--released-hold-hours is 0 to 8760.[/]"); return 1; }
+            s = s with { ReleasedHoldHours = releasedHold };
+            changed = true;
+        }
         if (settings.OrphanRedispatches is { } redispatches)
         {
             if (redispatches is < 0 or > 20) { AnsiConsole.MarkupLine("[red]--orphan-redispatches is 0 to 20.[/]"); return 1; }
@@ -1597,6 +1612,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             (s.ExemptCommands.Count > 0 ? Markup.Escape(string.Join(", ", s.ExemptCommands)) : "none"));
         AnsiConsole.MarkupLine($"  tickets worked in each repo's own checkout on main; tool worktrees under {Markup.Escape(s.WorktreeRoot)} · " +
             (s.StaleAfterHours > 0 ? $"assignments go stale after {s.StaleAfterHours}h quiet" : "assignments never go stale") + " · " +
+            (s.ReleasedHoldHours > 0 ? $"a ticket a CLI released is held back from it for {s.ReleasedHoldHours}h" : "a ticket a CLI released is handed straight back") + " · " +
             (s.DiskWarnGb > 0 ? $"alerts under {s.DiskWarnGb:0.#} GB free disk (urgent under {Math.Min(s.DiskCriticalGb, s.DiskWarnGb):0.#} GB)" : "disk space not watched") + " · " +
             (s.DiskCleanupGb > 0 ? $"agent temp cleaned up under {s.DiskCleanupGb:0.#} GB free" : "no disk self-cleanup") + " · " +
             (s.DiskHoldGb > 0 ? $"new work held under {s.DiskHoldGb:0.#} GB free disk (resumes at {s.DiskHoldGb + s.DiskHoldResumeMarginGb:0.#} GB)" : "no disk floor") + " · " +

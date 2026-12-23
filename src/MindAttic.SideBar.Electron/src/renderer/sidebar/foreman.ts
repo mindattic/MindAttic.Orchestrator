@@ -31,6 +31,7 @@ const SHORT: Readonly<Record<string, string>> = {
   Blocked: "work is blocked",
   BeingWorked: "work is taken",
   Elsewhere: "work is for others",
+  Released: "gave its work back",
   Skipped: "repo is skipped",
   Pace: "held: pace",
   Ram: "held: RAM",

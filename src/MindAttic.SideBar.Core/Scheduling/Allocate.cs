@@ -832,6 +832,13 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
                 tooBig > 0 ? NextHold.Pace : blocked > 0 ? NextHold.Blocked : busy > 0 ? NextHold.BeingWorked : waiting > 0 ? NextHold.NoApprovedWork
                 : skipped.Count > 0 ? NextHold.Skipped : Unread(repos, plan.UnknownRepos).Count > 0 ? NextHold.Unknown : NextHold.NoApprovedWork);
         }
+        // What this CLI claimed and released itself isn't handed back to it at every ask (M.ORCH-T5582).
+        var released = ReleasedTickets.Held(store, settings, open, cli, self, nowUtc);
+        open.RemoveAll(q => released.ContainsKey(q.Id));
+        if (open.Count == 0)
+            return ([], $"nothing else is ready for this CLI: it claimed and released {string.Join(", ", released.Keys)} itself, so " +
+                $"{(released.Count == 1 ? "that one is" : "those are")} held back from it until the ticket changes or {Formatting.ResetTime(released.Values.Min(), nowUtc)} " +
+                "(settings --released-hold-hours); other CLIs may still take them, and orchestrator claim <ID> takes one by name", NextHold.Released);
         // Without the pace's allowance the session setting caps it, less what's already being worked or claimed, as Tick
         // subtracts its running agents: with nothing subtracted, each call handed out the whole setting again (M.ORCH-T549).
         // With no CLI resolved the fair-share block below is skipped, so unstarted claims count here too (M.ORCH-T732): else

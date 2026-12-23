@@ -61,6 +61,29 @@ public sealed class CliWorkTests
     }
 
     [Test]
+    public void A_ticket_the_cli_released_itself_is_held_back_from_it_alone_until_the_hold_ends_or_the_ticket_changes()
+    {
+        var repo = Repo("A", "A-T1", "A-T2");
+        var claim = new Assignment("A-T1", "A", @"D:\W\A", "Claude", Now.AddMinutes(-5), true) { Cli = Cli, CliSession = "s1" };
+        ReleasedTickets.Record(store, Settings, claim, cli: 7, session: "other", changes: 3, Now);
+        Assert.That(ReleasedTickets.By(store, 7, "other"), Is.Empty, "not that CLI's own claim");
+        ReleasedTickets.Record(store, Settings, claim, Cli, "s1", changes: 3, Now);
+        Assert.That(Work(Settings, repos: [repo]).For(Cli).Tickets, Is.EqualTo(new[] { "A-T2" }));
+        Assert.That(Work(Settings with { ReleasedHoldHours = 0 }, repos: [repo]).For(Cli).Tickets, Is.EqualTo(new[] { "A-T1", "A-T2" }));
+
+        var none = Work(Settings, repos: [Repo("A", "A-T1")]).For(Cli);
+        Assert.That(none.Hold, Is.EqualTo(NextHold.Released));
+        Assert.That(none.Why, Does.Contain("A-T1"));
+
+        var items = Scheduler.Plan(new Snapshot(Now, [repo], []), Settings, []).Queue;
+        IEnumerable<string> Held(int? cli, string? session, DateTime at, int? changes) => ReleasedTickets.Held(store, Settings, items, cli, session, at, (_, _) => changes).Keys;
+        Assert.That(Held(Cli, "s1", Now, 3), Is.EqualTo(new[] { "A-T1" }));
+        Assert.That(Held(Cli, "s1", Now, 4), Is.Empty, "the ticket changed");
+        Assert.That(Held(Cli, "s1", Now.AddHours(Settings.ReleasedHoldHours), 3), Is.Empty, "the hold ended");
+        Assert.That(Held(7, "other", Now, 3), Is.Empty, "another CLI still gets it");
+    }
+
+    [Test]
     public void Nothing_comes_with_its_kind_and_nexts_own_words()
     {
         NextHold? Hold(CliWork work)
