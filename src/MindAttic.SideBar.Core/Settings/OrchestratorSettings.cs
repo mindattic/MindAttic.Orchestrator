@@ -1407,6 +1407,19 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int LogExitWaitMs { get; init; } = 2000;
 
+    /// <summary>Entries of one repeating event written per <see cref="LogFloodSeconds"/> before the rest are only counted
+    /// (M.ORCH-T5568). 0 writes every one.</summary>
+    [MeshShared]
+    public int LogFloodBurst { get; init; } = 5;
+
+    /// <summary>Seconds of a log flood interval: a suppressed event gets one line saying how many per interval. 0 writes every one.</summary>
+    [MeshShared]
+    public double LogFloodSeconds { get; init; } = 60;
+
+    /// <summary>Distinct events a process tracks for flood collapsing; past it a new event is written unlimited.</summary>
+    [MeshShared]
+    public int LogFloodKeys { get; init; } = 1000;
+
     /// <summary>Days a finished terminal host's own log file (terms\&lt;id&gt;.log) is kept (M.ORCH-T1611). 0 keeps them for good.</summary>
     [MeshShared]
     public int TermLogKeepDays { get; init; } = 7;

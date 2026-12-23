@@ -56,7 +56,9 @@ public static class OrchestratorLog
             ConnectionString = server,
             // On SQL Server the hourly Prune deletes in bounded batches; the library's own sweep is one unbounded DELETE.
             RetainedDays = server is null ? 365 : 0,
-        }), Console.Error, queue, server is null ? null : inner => new Activity.HealthEvents.Sink(server, inner));
+        }), Console.Error, queue, server is null ? null : inner => new Activity.HealthEvents.Sink(server, inner),
+            settings.LogFloodBurst <= 0 || settings.LogFloodSeconds <= 0 ? null
+                : inner => new LogFloodSink(inner, settings.LogFloodBurst, OrchestratorSettings.SecondsSpan(settings.LogFloodSeconds), settings.LogFloodKeys));
     }
 
     /// <summary>Whether the log database could be opened at <see cref="Start"/>; false while the process runs on the silent fallback.</summary>
@@ -66,7 +68,8 @@ public static class OrchestratorLog
     /// deploy replaces the files, a locked or unreadable database) leaves the process on a silent logger with one line on
     /// <paramref name="error"/>, never kills it (M.ORCH-T3544: the gateway's ui follow crashed in a loop mid-deploy). Returns
     /// <see cref="Available"/>.</summary>
-    internal static bool StartWith(string component, Action migrate, Func<LoggerConfiguration, LoggerConfiguration> sink, TextWriter error, int queue = 0, Func<ILogEventSink, ILogEventSink>? tap = null)
+    internal static bool StartWith(string component, Action migrate, Func<LoggerConfiguration, LoggerConfiguration> sink, TextWriter error, int queue = 0, Func<ILogEventSink, ILogEventSink>? tap = null,
+        Func<ILogEventSink, ILogEventSink>? limit = null)
     {
         try
         {
@@ -76,8 +79,11 @@ public static class OrchestratorLog
             // Fully qualified: inside MindAttic.Orchestrator, a bare "Log" means the MindAttic.Log namespace.
             ILogEventSink redacting = new RedactingLogSink(inner);
             if (tap is not null) redacting = tap(redacting);
+            ILogEventSink head = queue > 0 ? new QueuedLogSink(redacting, queue) : redacting;
+            // M.ORCH-T5568: a flood is collapsed before it reaches the queue, so it can't push other entries out of it.
+            if (limit is not null) head = limit(head);
             Serilog.Log.Logger = new LoggerConfiguration().MinimumLevel.Information().Enrich.WithProperty("Component", component)
-                .WriteTo.Sink(queue > 0 ? new QueuedLogSink(redacting, queue) : redacting).CreateLogger();
+                .WriteTo.Sink(head).CreateLogger();
             return Available = true;
         }
         catch (Exception ex) when (CantLog(ex))

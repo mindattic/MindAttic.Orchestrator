@@ -195,11 +195,11 @@ internal sealed class OrchestratorMethods(DashboardModel model, IHostCallContext
     public Task<bool> CmdDaemonRestartAsync(CmdDaemonRestartParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdDaemonRestart, parameters, cancellationToken);
 
     public Task<bool> CmdProjectOpenAsync(CmdProjectOpenParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProjectOpen, parameters, cancellationToken);
-    public Task<string?> CmdProjectCreateAsync(CmdProjectCreateParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdProjectCreate, parameters, cancellationToken);
+    public Task<string?> CmdProjectCreateAsync(CmdProjectCreateParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdProjectCreate, parameters, cancellationToken, nullable: true);
 
-    public Task<string?> CmdSidebarDockAsync(CmdSidebarDockParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdSidebarDock, parameters, cancellationToken);
+    public Task<string?> CmdSidebarDockAsync(CmdSidebarDockParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdSidebarDock, parameters, cancellationToken, nullable: true);
 
-    public Task<string?> CmdSidebarRedeployAsync(CmdSidebarRedeployParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdSidebarRedeploy, parameters, cancellationToken);
+    public Task<string?> CmdSidebarRedeployAsync(CmdSidebarRedeployParams parameters, CancellationToken cancellationToken) => RunAsync<string?>(OrchestratorMethodNames.CmdSidebarRedeploy, parameters, cancellationToken, nullable: true);
 
     public Task<bool> CmdProjectsRefreshAsync(CmdProjectsRefreshParams parameters, CancellationToken cancellationToken) => RunAsync<bool>(OrchestratorMethodNames.CmdProjectsRefresh, parameters, cancellationToken);
 

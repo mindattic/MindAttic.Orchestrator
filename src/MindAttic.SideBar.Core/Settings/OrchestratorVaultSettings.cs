@@ -2333,6 +2333,21 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 60000)]
     public int LogExitWaitMs { get; set; } = 2000;
 
+    /// <summary>Entries of one repeating event written per flood interval.</summary>
+    [Setting("Log flood burst (entries)", Group = "Alerts", Order = 61, Help = "Entries of the same event (level, source, message template and exception) written per flood interval before the rest are only counted and reported in one line. Fatal entries are always written. 0 writes every one. Read when a process starts.")]
+    [SettingRange(0, 100000)]
+    public int LogFloodBurst { get; set; } = 5;
+
+    /// <summary>Seconds of a log flood interval.</summary>
+    [Setting("Log flood interval (seconds)", Group = "Alerts", Order = 61, Help = "While an event keeps repeating past the burst, one line per this many seconds says how many were suppressed. 0 writes every one. Read when a process starts.")]
+    [SettingRange(0, 86400)]
+    public double LogFloodSeconds { get; set; } = 60;
+
+    /// <summary>Distinct events tracked for flood collapsing.</summary>
+    [Setting("Log flood tracked events", Group = "Alerts", Order = 61, Help = "Distinct events each process remembers to collapse floods; past this a new event is written without a limit until older ones expire. Read when a process starts.")]
+    [SettingRange(10, 100000)]
+    public int LogFloodKeys { get; set; } = 1000;
+
     /// <summary>Days a finished terminal host's own log file is kept before the daemon deletes it.</summary>
     [Setting("Keep terminal host logs (days)", Group = "Alerts", Order = 62, Help = "Days a finished terminal host's own log file is kept before the daemon deletes it. 0 keeps them for good.")]
     [SettingRange(0, 100000)]
@@ -3537,6 +3552,9 @@ public sealed class OrchestratorVaultSettings
         LogMoveKeepDays = s.LogMoveKeepDays,
         LogQueueMaxEvents = s.LogQueueMaxEvents,
         LogExitWaitMs = s.LogExitWaitMs,
+        LogFloodBurst = s.LogFloodBurst,
+        LogFloodSeconds = s.LogFloodSeconds,
+        LogFloodKeys = s.LogFloodKeys,
         TermLogKeepDays = s.TermLogKeepDays,
         DiskCleanupLogMaxKb = s.DiskCleanupLogMaxKb,
         DiskCleanupLogKeep = s.DiskCleanupLogKeep,
@@ -4080,6 +4098,9 @@ public sealed class OrchestratorVaultSettings
         LogMoveKeepDays = LogMoveKeepDays,
         LogQueueMaxEvents = LogQueueMaxEvents,
         LogExitWaitMs = LogExitWaitMs,
+        LogFloodBurst = LogFloodBurst,
+        LogFloodSeconds = LogFloodSeconds,
+        LogFloodKeys = LogFloodKeys,
         TermLogKeepDays = TermLogKeepDays,
         DiskCleanupLogMaxKb = DiskCleanupLogMaxKb,
         DiskCleanupLogKeep = DiskCleanupLogKeep,
