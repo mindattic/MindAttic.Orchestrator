@@ -396,10 +396,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     foreach (var line in stopResumer.Tick(DateTime.UtcNow, s)) Say(LogEventLevel.Information, line);
                     // An idle /allocate CLI let stop when its next handed out nothing is sent back once next has work for it
                     // (M.ORCH-T523): keep-going acts only as a turn ends, so nothing asked it again when room opened.
-                    ReportAllocateWakes(pilotWaker.Tick(plan, s, DateTime.UtcNow, snapshot));
+                    // While the Foreman is on it alone decides (M.ORCH-T5554): both stand down as with keep-going off, their nudges dropped.
+                    var waking = ForemanOn(s) ? s with { KeepGoing = false } : s;
+                    ReportAllocateWakes(pilotWaker.Tick(plan, waking, DateTime.UtcNow, snapshot));
                     // On course to end under target with room for more: a CLI holding claims no subagent is on is told to start
                     // them now (M.ORCH-T529: two sat unstarted at a projected 65% of 98% until the user asked).
-                    ReportAllocateWakes(pilotWaker.TickClaims(snapshot, plan, s, DateTime.UtcNow), alert: false);
+                    ReportAllocateWakes(pilotWaker.TickClaims(snapshot, plan, waking, DateTime.UtcNow), alert: false);
                     // The agent mailbox (M.ORCH-T1745): each live agent's unread mail left for its CLI's next prompt, marked read once taken.
                     try { DeliverMail(cycler, s, DateTime.UtcNow); ReportQueuedWakes(); }
                     catch (Exception ex) { Say(LogEventLevel.Warning, $"mail: couldn't deliver it (retrying next tick): {ex.Message}"); }
@@ -880,7 +882,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             follower.Pending.Wait(TimeSpan.FromSeconds(10));
         }
         return new(lease.TryAcquire,
-            () => delivery ??= Mesh.PromptQueueDelivery.ForThisMachine(MeshUi.Replica,
+            () => promptDelivery = delivery ??= Mesh.PromptQueueDelivery.ForThisMachine(MeshUi.Replica,
                 Mesh.MeshConfig.Load()?.Machine ?? Environment.MachineName.ToLowerInvariant(), Flush, store.LoadSettings),
             () => Mesh.PromptQueueDelivery.Settle(store.LoadSettings()) + TimeSpan.FromMilliseconds(500),
             failed: failure => Say(LogEventLevel.Warning, $"queued prompts: couldn't deliver them (retrying on the next badge change or tick): {failure}"),

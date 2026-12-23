@@ -310,7 +310,13 @@ public sealed class AllocateWaker(ContextCycler cycler, JsonStore store)
     public static string ClaimsPrompt(IReadOnlyList<QueueItem> items, double projected, int targetPercent, TimeSpan claimIdle) =>
         $"This 5-hour window is on course to end near {projected:0}%, under its {targetPercent}% target, and the pace has room for more subagents, " +
         $"but {(items.Count == 1 ? "a ticket" : $"{items.Count} tickets")} this CLI claimed {(items.Count == 1 ? "has" : "have")} had no subagent on {(items.Count == 1 ? "it" : "them")} " +
-        $"for {claimIdle.TotalMinutes:0}+ min: " + string.Join("; ", items.Select(i =>
+        $"for {claimIdle.TotalMinutes:0}+ min: " + StartClaims(items);
+
+    /// <summary>The same as the Foreman says it to an idle CLI (M.ORCH-T5554), whatever the window is on course for.</summary>
+    public static string ClaimsPrompt(IReadOnlyList<QueueItem> items) =>
+        $"This CLI is idle and has claimed {(items.Count == 1 ? "a ticket" : $"{items.Count} tickets")} nothing is working: " + StartClaims(items);
+
+    private static string StartClaims(IReadOnlyList<QueueItem> items) => string.Join("; ", items.Select(i =>
             $"{i.Id} (in {i.Assignment!.Directory}{(i.Assignment.Model is { } m ? $", model {m}" : "")})")) + ". " +
         "Start a subagent on each now, all in one message, each on the model named and with the prompt orchestrator next printed for it when it was claimed " +
         "(if that's gone: work the ticket in the repo's own checkout on main, touching and staging by path only its own files, fetch, orchestrator land-sync, then merge --no-edit origin/main (never a stash), " +

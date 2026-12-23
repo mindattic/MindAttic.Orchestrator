@@ -2646,6 +2646,15 @@ public sealed class HookScriptTests
         Assert.That((CliMark("noallocate", Cli), CliMark("noallocate", 5301), CliMark("allocate", 5301)), Is.EqualTo(("wind", "wind", (string?)null)));
     }
 
+    [Test]
+    public void Allocate_off_all_marks_a_cli_it_was_never_on_in_off_too_so_the_foreman_leaves_it_alone()
+    {
+        Gate(new { hook_event_name = "UserPromptSubmit", session_id = "o2", prompt = "hello", cwd = Uss },
+            new Dictionary<string, string> { ["MINDATTIC_CLI_PID"] = Environment.ProcessId.ToString() }, AgentGate.ContextScriptName);
+        Gate(Said("/allocate off all"), AgentGate.ContextScriptName);
+        Assert.That(CliMark("noallocate", Environment.ProcessId), Is.EqualTo(""));
+    }
+
     // ---- M.ORCH-T526: the status row and the event log in orchestrator.db ----
 
     private static MindAttic.SideBar.Settings.OrchestratorDb OrchDb => new(MindAttic.SideBar.Settings.OrchestratorDb.DefaultPath());

@@ -54,6 +54,8 @@ public static class MachinePrompts
     /// now over its host's pipe.</summary>
     public static async Task<string?> AskAsync(string sessionId, TermActivityEntry? badge, QueuedPrompt prompt, OrchestratorSettings settings, ContextCycler cycler)
     {
+        // One left queued when it was switched off is never typed, whether it has been withdrawn yet or not (M.ORCH-T5554).
+        if (prompt.By == Foreman && MindAttic.SideBar.Foreman.ForemanModes.Normalize(settings.ForemanMode) != MindAttic.SideBar.Foreman.ForemanModes.On) return "the Foreman isn't on";
         var typed = await RequestAsync(sessionId, TermTyped.RequestAsync).ConfigureAwait(false);
         var foremans = prompt.By == Foreman;
         var screen = foremans || typed is null ? await RequestAsync(sessionId, TermScreenText.RequestAsync).ConfigureAwait(false) : null;

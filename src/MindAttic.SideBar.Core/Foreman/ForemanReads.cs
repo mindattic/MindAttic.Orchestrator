@@ -44,9 +44,8 @@ public sealed class ForemanReads(ContextCycler cycler, JsonStore store, AccountD
         var relevant = states.Values.Where(s => s.Unreadable || (s.Pid is { } pid && mine.ContainsKey(pid))).ToList();
         if (ended.Count == 0) return new(sessions, clis, relevant, [], new Dictionary<int, int>(), new HashSet<int>(), new HashSet<int>(), new Dictionary<int, IReadOnlyList<PendingWake>?>());
 
-        var off = CliMarks.Read(cycler.Directory, CliMarks.NoAllocate, out var complete);
         return new(sessions, clis, relevant, Subagents(nowUtc), BackgroundJobs.RunningByCli(cycler.Directory, nowUtc),
-            new MoveLocks(store).All().Select(m => m.Pid).ToHashSet(), complete ? off.Keys.ToHashSet() : null, Wakes(ended, mine, settings, nowUtc));
+            new MoveLocks(store).All().Select(m => m.Pid).ToHashSet(), CliMarks.OwnerOff(cycler.Directory), Wakes(ended, mine, settings, nowUtc));
     }
 
     /// <summary>The Claude CLI of each session that runs one, found under its CliHost (or as the host's own process).</summary>

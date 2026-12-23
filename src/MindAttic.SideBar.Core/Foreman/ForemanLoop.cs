@@ -9,9 +9,9 @@ namespace MindAttic.SideBar.Foreman;
 /// The Foreman's pass over the CLIs this machine hosts (M.ORCH-T5553): each one's <see cref="ForemanVerdict"/>, then for each idle past
 /// <see cref="OrchestratorSettings.ForemanActAfterSeconds"/>, longest first, what it would be handed (<see cref="CliWork"/>, on the
 /// daemon's latest snapshot and plan; it makes none of its own), written to the <see cref="StateName"/> row. Two CLIs are never named
-/// the same ticket. In watch mode that is all it does.
+/// the same ticket. In watch mode that is all it does; on, <paramref name="hands"/> then prompts them (M.ORCH-T5554).
 /// </summary>
-public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<string> say, ForemanReads? reads = null) : IDisposable
+public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<string> say, ForemanReads? reads = null, ForemanHands? hands = null) : IDisposable
 {
     /// <summary>The state row it writes, this machine's own.</summary>
     public const string StateName = "foreman";
@@ -58,10 +58,15 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
         foreach (var gone in lastWorking.Keys.Where(p => !here.Contains(p)).ToList()) lastWorking.Remove(gone);
         foreach (var gone in offers.Keys.Where(p => !here.Contains(p)).ToList()) offers.Remove(gone);
 
-        var due = Decide(verdicts, hosts, snapshot, plan, settings, nowUtc);
+        var acting = mode == ForemanModes.On ? hands : null;
+        acting?.Follow(verdicts, plan, nowUtc);
+        var due = Decide(verdicts, hosts, snapshot, plan, settings, acting?.Outstanding, nowUtc);
+        var waits = acting?.Act(due, snapshot, plan, settings, nowUtc);
         var byHost = due.ToDictionary(d => d.Host.Id, StringComparer.OrdinalIgnoreCase);
         var clis = verdicts.OrderBy(v => v.IdleSinceUtc ?? DateTime.MaxValue).ThenBy(v => v.HostSession, StringComparer.Ordinal)
-            .Select(v => Row(v, byHost.GetValueOrDefault(v.HostSession))).ToList();
+            .Select(v => Row(v, byHost.GetValueOrDefault(v.HostSession)))
+            .Select(c => waits?.TryGetValue(c.Session, out var wait) == true ? c with { Reason = wait.Reason, Why = wait.Why } : c)
+            .Select(c => acting?.With(c) ?? c).ToList();
         Count(clis, settings, nowUtc);
         foreach (var c in clis) Say(c, mode);
         foreach (var gone in said.Keys.Where(k => !clis.Any(c => c.Session.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList()) said.Remove(gone);
@@ -77,6 +82,19 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
         return status;
     }
 
+    /// <summary>Whether the last pass was made with the mode on, so what it did is still to be undone. A row that can't be read throws,
+    /// to be tried again.</summary>
+    public static bool WasOn(JsonStore store) => store.Has(StateName)
+        && (store.TryLoad<ForemanStatus>(StateName, out var was) ? was.Mode == ForemanModes.On : throw new IOException("the foreman row couldn't be read"));
+
+    /// <summary>Marks the row on before anything is done under it, so a daemon that ends midway leaves what it did to be undone.</summary>
+    public static void SaveOn(JsonStore store, DateTime nowUtc)
+    {
+        if (WasOn(store)) return;
+        var was = store.Has(StateName) ? store.Load<ForemanStatus>(StateName) : new();
+        store.Save(StateName, was with { Mode = ForemanModes.On, AtUtc = nowUtc });
+    }
+
     /// <summary>Marks the row off when it says otherwise: what a mode switched off leaves behind.</summary>
     public static void SaveOff(JsonStore store, DateTime nowUtc)
     {
@@ -86,7 +104,7 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
 
     /// <summary>The CLIs idle past the act-after time, longest first, each with what it would be handed.</summary>
     private List<Due> Decide(IReadOnlyList<ForemanVerdict> verdicts, IReadOnlyList<TermSessionRecord> hosts, Snapshot snapshot, SchedulePlan plan,
-        OrchestratorSettings settings, DateTime nowUtc)
+        OrchestratorSettings settings, IReadOnlyDictionary<string, string>? outstanding, DateTime nowUtc)
     {
         var after = OrchestratorSettings.SecondsSpan(settings.ForemanActAfterSeconds);
         var idle = verdicts.Where(v => v is { State: ForemanState.Idle, Pid: not null, IdleSinceUtc: { } since } && nowUtc - since >= after).OrderBy(v => v.IdleSinceUtc).ToList();
@@ -110,7 +128,9 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
                 offers[pid] = kept;
             }
             var offer = kept.Offer;
-            var ticket = offer.Tickets.FirstOrDefault(t => !promised.Contains(t));
+            // One another CLI was just prompted for isn't free until it's known whether that CLI claimed it.
+            var ticket = offer.Tickets.FirstOrDefault(t => !promised.Contains(t)
+                && (outstanding?.TryGetValue(t, out var to) != true || to!.Equals(v.HostSession, StringComparison.OrdinalIgnoreCase)));
             if (ticket is not null) promised.Add(ticket);
             else if (offer.Tickets.Count > 0) offer = offer with { Tickets = [], Hold = NextHold.BeingWorked, Why = "what's left for it goes to a CLI idle longer" };
             due.Add(new(v, host, offer, ticket));
@@ -120,6 +140,8 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
 
     private static Offer OfferOf(CliWork work, SchedulePlan plan, int pid, ForemanVerdict v, TermSessionRecord host, Snapshot snapshot, OrchestratorSettings settings)
     {
+        // You set an idle CLI to stop and ask rather than carry on.
+        if (!settings.KeepGoing) return new([], [], false, NextHold.Paused, "keep going is off in the settings");
         var configDir = v.SessionId is null ? host.ConfigDir : null;
         // The repo it was opened in stands in until it has recorded a session.
         var repos = work.ReposOf(pid) is { Count: > 0 } known ? known : Allocate.RepoFor(host.Cwd, snapshot) is { } here ? [here.Name] : [];
@@ -192,10 +214,10 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
     private void Say(ForemanCli c, string mode)
     {
         var line = c.State != "idle" ? null
-            : c.NextTicket is { } t ? $"{(mode == ForemanModes.On ? "gets" : "would get")} {t}"
+            : c.NextTicket is { } t ? mode != ForemanModes.On ? $"would get {t}" : c.Reason is null ? $"is prompted for {t}" : $"waits for {t} ({c.Reason}): {c.Why}"
             : c.Reason is { } hold ? $"gets nothing ({hold}): {c.Why}" : null;
-        var key = c.NextTicket ?? c.Reason;
-        if (line is null || key is null) { said.Remove(c.Session); return; }
+        var key = c.NextTicket + "/" + c.Reason;
+        if (line is null) { said.Remove(c.Session); return; }
         if (said.TryGetValue(c.Session, out var was) && was == key) return;
         said[c.Session] = key;
         say($"foreman: the CLI in {c.Repo ?? "no repo"} ({c.Session}) is idle and {line}");

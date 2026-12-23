@@ -241,7 +241,26 @@ public static class CliMarks
     /// <c>noallocate</c> one gone), or with none off (<c>noallocate</c>="wind", <c>allocate</c> cleared), as the gate records a
     /// typed /allocate or /allocate off for that CLI (M.ORCH-T4096); its <c>foreman</c> mark goes. A mark a file holds is changed too, since every reader takes
     /// the file over the row. False when the database or such a file couldn't be written.</summary>
-    public static bool SetAllocate(string directory, int pid, IReadOnlyList<string>? repos)
+    public static bool SetAllocate(string directory, int pid, IReadOnlyList<string>? repos) => SetAllocate(directory, pid, repos, foremans: false);
+
+    /// <summary><see cref="SetAllocate(string, int, IReadOnlyList{string})"/> by the Foreman (M.ORCH-T5554): the CLI's
+    /// <see cref="Foreman"/> mark is written with it, on or off, so an off of the Foreman's is never taken for one you typed
+    /// (<see cref="OwnerOff"/>). It never overrides yours: false, nothing changed, where you turned it off.</summary>
+    public static bool SetAllocateAsForeman(string directory, int pid, IReadOnlyList<string>? repos) =>
+        OwnerOff(directory) is { } off && !off.Contains(pid) && SetAllocate(directory, pid, repos, foremans: true);
+
+    /// <summary>The CLIs you turned /allocate off in: every <see cref="NoAllocate"/> mark but the Foreman's own wind-downs
+    /// (M.ORCH-T5554). Null when they couldn't be read.</summary>
+    public static IReadOnlySet<int>? OwnerOff(string directory)
+    {
+        var off = Read(directory, NoAllocate, out var complete);
+        if (!complete) return null;
+        if (off.Count == 0) return new HashSet<int>();
+        var foremans = Read(directory, Foreman, out complete);
+        return complete ? off.Keys.Where(p => !foremans.ContainsKey(p)).ToHashSet() : null;
+    }
+
+    private static bool SetAllocate(string directory, int pid, IReadOnlyList<string>? repos, bool foremans)
     {
         var on = repos is { Count: > 0 } ? string.Join(",", repos) : null;
         try
@@ -252,10 +271,14 @@ public static class CliMarks
             {
                 Upsert(connection, tx, NoAllocate, pid, on is null ? "wind" : null);
                 Upsert(connection, tx, Allocate, pid, on);
-                Upsert(connection, tx, Foreman, pid, null);
+                Upsert(connection, tx, Foreman, pid, foremans ? "on" : null);
             });
         }
         catch (Exception ex) when (ex is DbException or IOException or AggregateException) { return false; }
+        // A removal a hook left in a file, older than the mark just written, would hide it.
+        if (foremans)
+            try { File.Delete(Path.Combine(directory, $"{Foreman}-{pid}{ClearedSuffix}")); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
         return on is null ? WindDownFiles(directory, pid) : TurnOnFiles(directory, pid, on);
     }
 

@@ -23,6 +23,8 @@ public sealed record ForemanCli
     public DateTime? PromptedUtc { get; init; }
     /// <summary>What came of that prompt.</summary>
     public string? Result { get; init; }
+    /// <summary>How many of its prompts in a row led to no claim; each doubles how long it is left alone.</summary>
+    public int Failures { get; init; }
 }
 
 /// <summary>The <c>foreman</c> state row (M.ORCH-T5553): what the Foreman of this machine decided at its last pass, and today's idle

@@ -2205,6 +2205,16 @@ public static class AgentGate
                             set_cli_mark("foreman", each, None)
                     except Exception:
                         pass
+                # Off in the CLIs it wasn't on in too, so the Foreman (M.ORCH-T5554) never turns it on there: marked wound down
+                # already, there being nothing to quicksave for.
+                for each in known_clis():
+                    try:
+                        if cli_mark("noallocate", each) is None:
+                            set_cli_mark("noallocate", each, "")
+                        if may_have_cli_mark("foreman", each):
+                            set_cli_mark("foreman", each, None)
+                    except Exception:
+                        pass
             if may_have_cli_mark("foreman", pid):  # typed by you: this CLI's /allocate is yours now, not the Foreman's (M.ORCH-T5549)
                 set_cli_mark("foreman", pid, None)
             if pid and names:
