@@ -36,8 +36,28 @@ public sealed class WindowsScripts : IGeneratedScripts
                 $stale = $old -and "$($old.resets_at)" -eq "$($new.resets_at)" -and [double]$new.used_percentage -le [double]$old.used_percentage
               } catch { }
             }
+            $at = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+            # A reply naming no 5-hour window doesn't end the one the file holds (M.ORCH-T5575: written over it, the login read as
+            # having none, as an Ultra one, and its 5-hour stop let go at 100%). Until that window resets, in the same week (so the
+            # same account), it is kept with its own time; only a higher week is taken in.
+            if (-not $new -and (Test-Path -LiteralPath $file)) {
+              $text = $null
+              try { $text = [IO.File]::ReadAllText($file) } catch { $stale = $true }
+              try {
+                $kept = $text | ConvertFrom-Json
+                $old = $kept.rate_limits.five_hour
+                $was = $kept.rate_limits.seven_day
+                $week = $j.rate_limits.seven_day
+                if ($old -and [double]$old.resets_at -gt [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -and (-not $week -or ($was -and "$($was.resets_at)" -eq "$($week.resets_at)"))) {
+                  if ($week -and [double]$week.used_percentage -gt [double]$was.used_percentage) {
+                    $j.rate_limits | Add-Member -NotePropertyName five_hour -NotePropertyValue $old -Force
+                    $at = $kept.at
+                  } else { $stale = $true }
+                }
+              } catch { }
+            }
             if (-not $stale) {
-              $usage = [ordered]@{ rate_limits = $j.rate_limits; at = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') } | ConvertTo-Json -Depth 5 -Compress
+              $usage = [ordered]@{ rate_limits = $j.rate_limits; at = $at } | ConvertTo-Json -Depth 5 -Compress
               [IO.File]::WriteAllText("$file.$PID.tmp", $usage)
               Move-Item -LiteralPath "$file.$PID.tmp" -Destination $file -Force
               # Said on the daemon's status inbox at once (M.ORCH-T892), so dashboards get the reading now rather than at its

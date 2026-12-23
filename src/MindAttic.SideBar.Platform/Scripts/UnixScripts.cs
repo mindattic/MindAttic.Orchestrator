@@ -44,9 +44,25 @@ public sealed class UnixScripts : IGeneratedScripts
                         with open(USAGE) as f: old = json.load(f)['rate_limits']['five_hour']
                         stale = bool(old) and str(old.get('resets_at')) == str(new.get('resets_at')) and float(new['used_percentage']) <= float(old['used_percentage'])
                     except Exception: pass
+                at = now()
+                # A reply naming no 5-hour window doesn't end the one the file holds (M.ORCH-T5575): until it resets, in the same week
+                # (so the same account), it is kept with its own time; only a higher week is taken in.
+                if not new and os.path.exists(USAGE):
+                    text = ''
+                    try:
+                        with open(USAGE) as f: text = f.read()
+                    except Exception: stale = True
+                    try:
+                        kept = json.loads(text)
+                        old, was, week = kept['rate_limits'].get('five_hour'), kept['rate_limits'].get('seven_day'), j['rate_limits'].get('seven_day')
+                        if old and float(old['resets_at']) > time.time() and (not week or (was and str(was.get('resets_at')) == str(week.get('resets_at')))):
+                            if week and float(week['used_percentage']) > float(was['used_percentage']):
+                                at, j['rate_limits']['five_hour'] = kept['at'], old
+                            else: stale = True
+                    except Exception: pass
                 if not stale:
                     tmp = '%s.%d.tmp' % (USAGE, os.getpid())
-                    with open(tmp, 'w') as f: f.write(compact({'rate_limits': j['rate_limits'], 'at': now()}))
+                    with open(tmp, 'w') as f: f.write(compact({'rate_limits': j['rate_limits'], 'at': at}))
                     os.replace(tmp, USAGE)
                     # Said on the daemon's status inbox at once (M.ORCH-T892). Best effort: anything that fails is skipped within ~50ms.
                     try:
