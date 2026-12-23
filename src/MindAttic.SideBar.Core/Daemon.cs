@@ -238,6 +238,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway: {ex.Message}"); }
         }
         var beside = StartOffTickRefresh(refresher, () => { RefreshNow(); GatewayBeside(); }, cancel);
+        var foreman = StartForeman(cycler, cancel);
         // Subscribed only once setup can no longer throw (every tick below is caught), so a Run that fails and is restarted
         // (M.ORCH-T1615) never leaves a handler on a disposed status stream behind.
         ClaudeMeterProbe.ReadingLanded += OnReading;
@@ -272,6 +273,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     Say(LogEventLevel.Information, "settings read again; the tick's work runs again");
                 }
                 var plan = Scheduler.Plan(snapshot, s, store.LoadAssignments());
+                foremanInput = new(snapshot, plan, s);
                 notifyUrl = s.NotifyUrl;
 
                 EnsureHooks(s);
@@ -673,6 +675,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         }
         // Ended before the leases it refreshes under are let go.
         beside?.Join();
+        foreman?.Join();
         DrainChores();
         // A change made since the last sync isn't left for the next start (M.ORCH-T2200).
         try

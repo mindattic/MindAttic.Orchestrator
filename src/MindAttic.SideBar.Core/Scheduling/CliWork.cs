@@ -78,17 +78,31 @@ public sealed class CliWork(ContextCycler cycler, JsonStore store, SchedulePlan 
     /// <summary>What CLI <paramref name="cli"/> would be handed from <see cref="ReposOf"/> it.</summary>
     public Answer For(int cli) => For(cli, ReposOf(cli));
 
-    /// <summary>What CLI <paramref name="cli"/> would be handed from <paramref name="repos"/>.</summary>
-    public Answer For(int cli, IReadOnlyList<string> repos)
+    /// <summary>What CLI <paramref name="cli"/> would be handed from <paramref name="repos"/>. <paramref name="configDir"/>: the login
+    /// folder it was started on, for a CLI that has recorded no session yet (M.ORCH-T5553).</summary>
+    public Answer For(int cli, IReadOnlyList<string> repos, string? configDir = null)
     {
         if (repos.Count == 0) return new([], NextHold.Unknown, "it runs in no repo of the workspace");
+        var session = Newest.GetValueOrDefault(cli)?.SessionId;
+        var (cliPlan, email) = PlanOf(cli, configDir);
+        // Offered only its own org's tickets (M.ORCH-T753), as its next --claim would hand them out.
+        orgs ??= Orgs?.Invoke() ?? OrgRouting.Load(store, settings, snapshot?.GlobalEmail);
+        if (!pins.TryGetValue(email ?? "", out var pinned)) pins[email ?? ""] = pinned = PinnedElsewhere(settings, email);
+        var (handed, why, hold) = Allocate.DryRun(cliPlan, settings, store, repos, nowUtc, cli, session, cycler.IsUnthrottled(cli), Pilots, Since, LoginOf, email, orgs, pinned);
+        return new([.. handed.Select(h => h.Item.Id)], hold, why);
+    }
+
+    /// <summary>The plan CLI <paramref name="cli"/> is held to, its own login's, and that login's email.</summary>
+    public (SchedulePlan Plan, string? Email) PlanOf(int cli, string? configDir = null)
+    {
         var session = Newest.GetValueOrDefault(cli)?.SessionId;
         // As its own `orchestrator next --claim` plans it (M.ORCH-T640): a CLI on a login of its own is held to that account's
         // pace and allowance, not the global login's, or the nudge fired every tick for a claim that was answered "no room".
         var cliPlan = plan;
         // Its login (M.ORCH-T668): a ticket assigned to a user is offered only to a CLI on theirs.
         var email = snapshot?.GlobalEmail;
-        if (snapshot is not null && session is not null && Own.TryGetValue(session, out var dir) && Dirs.Of(dir) is { } login)
+        var dir = session is null ? configDir : Own.GetValueOrDefault(session);
+        if (snapshot is not null && dir is { Length: > 0 } && Dirs.Of(dir) is { } login)
         {
             email = login.Email;
             if (!plans.TryGetValue(login.Email, out var forLogin))
@@ -99,11 +113,7 @@ public sealed class CliWork(ContextCycler cycler, JsonStore store, SchedulePlan 
             }
             cliPlan = forLogin;
         }
-        // Offered only its own org's tickets (M.ORCH-T753), as its next --claim would hand them out.
-        orgs ??= Orgs?.Invoke() ?? OrgRouting.Load(store, settings, snapshot?.GlobalEmail);
-        if (!pins.TryGetValue(email ?? "", out var pinned)) pins[email ?? ""] = pinned = PinnedElsewhere(settings, email);
-        var (handed, why, hold) = Allocate.DryRun(cliPlan, settings, store, repos, nowUtc, cli, session, cycler.IsUnthrottled(cli), Pilots, Since, LoginOf, email, orgs, pinned);
-        return new([.. handed.Select(h => h.Item.Id)], hold, why);
+        return (cliPlan, email);
     }
 
     private IReadOnlyDictionary<string, string> Own => own ??= snapshot is null ? new Dictionary<string, string>() : OwnLogins?.Invoke() ?? cycler.OnOwnLogin();

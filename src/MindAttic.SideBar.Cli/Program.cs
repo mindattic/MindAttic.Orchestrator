@@ -325,6 +325,7 @@ internal static class CliApp
                 p.AddCommand<MachineProbeCommand>("machine").WithDescription("Free RAM, commit charge, kernel handles and each fixed drive's free space (memory:free, memory:commit, memory:handles, disk:free), M.ORCH-T2022.");
                 p.AddCommand<LinksProbeCommand>("links").WithDescription("Latencies the daemon depends on: the status stream and one ticket-database read (link:latency probe->daemon, probe->tickets-db) and the daemon's tick so far or last (daemon:tick, s), degraded past the slow-tick line and unhealthy past the pace gates' stale line, M.ORCH-T2032.");
             });
+            config.AddCommand<ForemanCommand>("foreman").WithDescription("What this machine's Foreman (the ForemanMode setting: off, watch or on) last decided about each hosted CLI: working, left alone and why, or idle since when with the ticket it would get; and today's idle time past the limit, by reason. --json for the whole row (M.ORCH-T5553).");
             config.AddCommand<BusyCommand>("busy").WithDescription("Whether any Claude CLI on this machine (any login) is still working: mid-turn, a subagent running, an /allocate claim in flight, or holding on a prompt. Exits 1 when any is working or can't be read, 0 when all are idle; the calling CLI is left out. --wait polls until all are idle. run.ps1 runs it before a redeploy (M.ORCH-T873).");
             config.AddBranch("db", d =>
             {
