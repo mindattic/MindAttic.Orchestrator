@@ -351,6 +351,41 @@ public sealed class HookMarkTests
         Assert.That(CliRows()["allocate-5"], Is.EqualTo("A,B"));
     }
 
+    // The SQL Server store configured, its last connection failed (M.ORCH-T5576): what a loaded machine's 1 s login timeout left.
+    private const string ServerDown = "ORCH_DB = ORCH_LOCAL_DB = SQL_DB; _sql.update(odbc='DRIVER={none};SERVER=none', down='OperationalError 08001')\n";
+
+    [Test]
+    public void A_crossrepo_the_store_did_not_answer_for_is_unknown_not_absent_and_never_taken_for_a_grant()
+    {
+        Assert.That(Hook(ServerDown + "print(cli_mark('crossrepo', 5), 'cli:crossrepo' in _unknown, cli_mark_sure('crossrepo', 5, time.monotonic()))"),
+            Is.EqualTo("None True (None, False)"));
+        MarkFile("crossrepo-6", "MindAttic.Tickets");
+        Assert.That(Hook(ServerDown + "print(cli_mark_sure('crossrepo', 6, time.monotonic()))"), Is.EqualTo("('MindAttic.Tickets', True)"),
+            "a typed one its file still holds is read as typed, no wider");
+    }
+
+    [Test]
+    public void A_crossrepo_off_typed_while_the_store_is_down_is_kept_and_ends_the_grant()
+    {
+        Assert.That(Hook(ServerDown + "print(may_have_cli_mark('crossrepo', 5), set_cli_mark('crossrepo', 5, None), cli_mark_sure('crossrepo', 5, time.monotonic() + 60))"),
+            Is.EqualTo("True True (None, True)"));
+        Assert.That(File.Exists(Path.Combine(Marks, "crossrepo-5.cleared")), Is.True);
+    }
+
+    [Test]
+    public void A_crossrepo_is_read_again_once_a_held_database_answers()
+    {
+        Db.LocalStore.Open().Dispose();
+        Hook("""set_cli_mark("crossrepo", 5, "all")""");
+        using var connection = Db.LocalStore.Open();
+        OrchestratorDb.Execute(connection, "BEGIN EXCLUSIVE;");
+        using var p = Start("print(cli_mark('crossrepo', 5), flush=True)\nprint(cli_mark_sure('crossrepo', 5, time.monotonic() + 20))");
+        Assert.That(p.StandardOutput.ReadLine(), Is.EqualTo("None"), "held past the hook's own budget");
+        OrchestratorDb.Execute(connection, "ROLLBACK;");
+        Assert.That(p.StandardOutput.ReadLine(), Is.EqualTo("('all', True)"));
+        Assert.That(p.WaitForExit(30_000), Is.True);
+    }
+
     [Test]
     public void A_cli_mark_file_held_open_while_the_database_is_held_is_reported_not_a_crash()
     {

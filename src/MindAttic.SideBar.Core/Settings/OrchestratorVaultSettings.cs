@@ -2418,6 +2418,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(300, 604800)]
     public int StaleStopLatchSeconds { get; set; } = Setup.AgentGate.StaleStopLatchSeconds;
 
+    /// <summary>Seconds the pace gate goes on asking for a CLI's /crossrepo and /allocate marks (M.ORCH-T5576).</summary>
+    [Setting("Read /crossrepo for up to (seconds)", Group = "Scheduler", Order = 12,
+        Help = "How long the hooks go on asking for a CLI's /crossrepo and /allocate when the database doesn't answer, before a call into another repo is refused and has to be made again.")]
+    [SettingRange(1, 20)]
+    public int GrantReadSeconds { get; set; } = Setup.AgentGate.GrantReadSeconds;
+
     /// <summary>Seconds an unused subagent slot is kept (M.ORCH-T2829).</summary>
     [Setting("Subagent slot life (seconds)", Group = "Scheduler", Order = 12,
         Help = "How long a subagent slot the gate let through is kept waiting for its SubagentStart before it's taken as never used and freed.")]
@@ -3574,6 +3580,7 @@ public sealed class OrchestratorVaultSettings
         StatusLineRefreshSeconds = s.StatusLineRefreshSeconds,
         StopLatchFallbackSeconds = s.StopLatchFallbackSeconds,
         StaleStopLatchSeconds = s.StaleStopLatchSeconds,
+        GrantReadSeconds = s.GrantReadSeconds,
         SlotLifeSeconds = s.SlotLifeSeconds,
         WantLifeSeconds = s.WantLifeSeconds,
         FallbackViewerCheckSeconds = s.FallbackViewerCheckSeconds,
@@ -4121,6 +4128,7 @@ public sealed class OrchestratorVaultSettings
         StatusLineRefreshSeconds = StatusLineRefreshSeconds,
         StopLatchFallbackSeconds = StopLatchFallbackSeconds,
         StaleStopLatchSeconds = StaleStopLatchSeconds,
+        GrantReadSeconds = GrantReadSeconds,
         SlotLifeSeconds = SlotLifeSeconds,
         WantLifeSeconds = WantLifeSeconds,
         FallbackViewerCheckSeconds = FallbackViewerCheckSeconds,

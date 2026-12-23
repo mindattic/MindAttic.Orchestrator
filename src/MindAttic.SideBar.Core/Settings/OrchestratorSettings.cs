@@ -1478,6 +1478,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int StaleStopLatchSeconds { get; init; } = Setup.AgentGate.StaleStopLatchSeconds;
 
+    /// <summary>Seconds the pace gate goes on asking for a CLI's /crossrepo and /allocate marks when the database doesn't answer, before it refuses work in another repo (M.ORCH-T5576).</summary>
+    [MeshShared]
+    public int GrantReadSeconds { get; init; } = Setup.AgentGate.GrantReadSeconds;
+
     /// <summary>Seconds a subagent slot let through without its SubagentStart is kept before it's taken as unused (M.ORCH-T2829).</summary>
     [MeshShared]
     public int SlotLifeSeconds { get; init; } = Setup.AgentGate.SlotLifeSeconds;

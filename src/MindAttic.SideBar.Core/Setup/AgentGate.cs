@@ -64,11 +64,12 @@ public static class AgentGate
         int SlotLifeSeconds = AgentGate.SlotLifeSeconds,
         int WantLifeSeconds = AgentGate.WantLifeSeconds,
         int SubagentMarkLifeHours = AgentGate.SubagentMarkLifeHours,
-        int StaleStopLatchSeconds = AgentGate.StaleStopLatchSeconds)
+        int StaleStopLatchSeconds = AgentGate.StaleStopLatchSeconds,
+        int GrantReadSeconds = AgentGate.GrantReadSeconds)
     {
         public static GateTunables From(Settings.OrchestratorSettings s) => new(
             s.StopHookBudgetSeconds, s.MaxHoldSeconds, s.StatusLineRefreshSeconds, s.StopLatchFallbackSeconds, s.SlotLifeSeconds, s.WantLifeSeconds,
-            s.SubagentMarkLifeHours, s.StaleStopLatchSeconds);
+            s.SubagentMarkLifeHours, s.StaleStopLatchSeconds, s.GrantReadSeconds);
     }
 
     /// <summary>The timings the next written scripts carry; set from the settings before <see cref="Ensure"/> runs.</summary>
@@ -1120,6 +1121,10 @@ public static class AgentGate
     /// own meter is itself at a cutoff: a daemon that died holding a stop doesn't hold every tool call until the window resets.</summary>
     public const int StaleStopLatchSeconds = 1800;
 
+    /// <summary>How long the pace gate goes on asking for a CLI's /crossrepo and /allocate marks before it refuses work in another
+    /// repo (M.ORCH-T5576); on top of <see cref="MaxHoldSeconds"/> it stays under <see cref="HookTimeoutSeconds"/>.</summary>
+    public const int GrantReadSeconds = 15;
+
     /// <summary>Python shared by both hooks (needs <c>json</c>, <c>os</c>, <c>time</c> and <c>Path</c>): the orchestrator's
     /// database and the settings and state it keeps (M.ORCH-T524), the workspace and which repo a folder is in, so the
     /// repo-window guard and keep-going can't disagree about it.</summary>
@@ -1201,6 +1206,9 @@ public static class AgentGate
         def sql_down(why):
             if "down" not in _sql:
                 _sql["down"] = why
+                if _sql.get("said"):
+                    return
+                _sql["said"] = True
                 try:
                     import sys
                     sys.stderr.write("orchestrator hooks: the SQL Server store is unavailable (" + why + "); the gates run on their files this call.\n")
@@ -1646,11 +1654,12 @@ public static class AgentGate
                     db.close()
             write_json(path, value)
         CLI_MARKS_DIR = Path.home() / ".claude" / "session-context"
-        def cli_marks(kind):
+        def cli_marks(kind, read=None):
             # {pid: value} of one kind of per-CLI mark ("allocate", "noallocate", "crossrepo": M.ORCH-T528): the database's
             # cli_marks rows, with any <kind>-<pid> file over them (one the daemon hasn't read in yet, or one kept while the
             # database was held: newer either way), less those a <kind>-<pid>.cleared file says were removed while it was held.
-            # The files are listed first: the daemon reading one in commits its row before it moves the file aside.
+            # The files are listed first: the daemon reading one in commits its row before it moves the file aside. Rows a caller
+            # has just read itself are passed as read.
             files, cleared = {}, set()
             try:
                 for f in CLI_MARKS_DIR.glob(kind + "-*"):
@@ -1664,7 +1673,16 @@ public static class AgentGate
                         pass
             except Exception:
                 pass
-            rows = mark_rows("cli:" + kind, "SELECT pid, value FROM cli_marks WHERE kind = ?", (kind,), local_db()) or []
+            key = "cli:" + kind
+            rows = mark_rows(key, "SELECT pid, value FROM cli_marks WHERE kind = ?", (kind,), local_db()) if read is None else read
+            if read is None and local_db() == SQL_DB and "down" in _sql:
+                # The server didn't answer this run, which mark_rows reads as no rows: this run's own copy stands in, else the
+                # marks are unknown, not absent (M.ORCH-T5576: a typed /crossrepo read as never typed).
+                if key in _marks_read:
+                    rows = _marks_read[key]
+                elif "odbc" in _sql:
+                    _unknown.add(key)
+            rows = rows or []
             out = {str(pid): str(value) for pid, value in rows if str(pid) not in cleared}
             out.update(files)
             return out
@@ -1708,9 +1726,36 @@ public static class AgentGate
         def cli_mark(kind, pid):
             # This CLI's mark of the kind (its text), or None when it has none.
             return cli_marks(kind).get(str(pid)) if pid else None
+        def cli_mark_sure(kind, pid, until):
+            # (this CLI's mark of the kind or None, whether that's known): rows that couldn't be read are asked for again, past
+            # the hook's own budget, until the monotonic time until (M.ORCH-T5576). Unknown is never taken for a mark: only the
+            # row or file itself is, and a removal kept as a .cleared file while the store was down counts at once.
+            mark = cli_mark(kind, pid)
+            key = "cli:" + kind
+            while pid and mark is None and key in _unknown:
+                if (CLI_MARKS_DIR / (kind + "-" + str(pid) + ".cleared")).exists():
+                    return None, True
+                left = until - time.monotonic()
+                if left <= 0:
+                    return None, False
+                if local_db() == SQL_DB:
+                    _sql.pop("down", None)
+                try:
+                    db = db_connect(left / 2, local_db(), budget=False)
+                    try:
+                        rows = [tuple(r) for r in db.execute("SELECT pid, value FROM cli_marks WHERE kind = ?", (kind,)).fetchall()]
+                    finally:
+                        db.close()
+                except Exception:
+                    time.sleep(0.05)
+                    continue
+                _marks_read[key] = rows
+                _unknown.discard(key)
+                mark = cli_marks(kind, rows).get(str(pid))
+            return mark, True
         def may_have_cli_mark(kind, pid):
             # Whether this CLI has (or, its rows unreadable, may have) a mark of the kind: a removal goes ahead either way.
-            return cli_mark(kind, pid) is not None or "cli:" + kind in _unknown
+            return cli_mark(kind, pid) is not None or "cli:" + kind in _unknown or "down" in _sql
         def set_cli_mark(kind, pid, value):
             # Sets (or with None, removes) a CLI's mark: its cli_marks row in one write transaction, any file for it gone; the
             # file while the database is held past a short wait, missing or older (a removal then leaves <kind>-<pid>.cleared).
@@ -1752,6 +1797,7 @@ public static class AgentGate
                                 raise
                             db.execute("INSERT OR REPLACE INTO cli_marks (kind, pid, value, written_at) VALUES (?, ?, ?, ?)", (kind, int(pid), str(value), now))
                     db.execute("COMMIT")
+                    _marks_read.pop("cli:" + kind, None)
                     drop(f)
                     drop(gone)
                     return True
@@ -1780,7 +1826,7 @@ public static class AgentGate
                 return False
             if value is None:
                 drop(f)
-                if has_db(local_db()):
+                if local_db() == SQL_DB or has_db(local_db()):  # a server that's down still holds the row (M.ORCH-T5576)
                     return write(gone, "")
             else:
                 if not write(f, str(value)):
@@ -2679,13 +2725,20 @@ public static class AgentGate
                 raise SystemExit(0)
 
         # The one exception is explicit, per CLI and until it closes: /crossrepo <A,B|all> (the context gate writes the mark).
+        unread = []  # the marks that couldn't be read, so a refusal says that instead of that nothing was granted (M.ORCH-T5576)
         def allowed_here():
             # /crossrepo's repos, and the repos /allocate is working in this CLI ("*" for all): its subagents edit and close there.
             pid = os.environ.get("MINDATTIC_CLI_PID") or cli_pid()
             found = set()
+            until = time.monotonic() + {{Tunables.GrantReadSeconds}}
             for kind in ("crossrepo", "allocate"):
                 try:
-                    found |= {r.strip().lower() for r in (cli_mark(kind, pid) or "").split(",") if r.strip()}
+                    mark, known = cli_mark_sure(kind, pid, until)
+                    if not known:
+                        # An unread /crossrepo may name fewer repos than /allocate does, so nothing is excepted on a guess.
+                        unread.append("/" + kind)
+                        return set()
+                    found |= {r.strip().lower() for r in (mark or "").split(",") if r.strip()}
                 except Exception:
                     pass
                 # M.ORCH-T1258: the /crossrepo list bounds the work. /allocate -repo=Unity.* widened it to every Unity repo, so
@@ -2709,7 +2762,13 @@ public static class AgentGate
                 # A name may be a wildcard (/allocate -repo=GTFO.*): every repo it matches is excepted, by either
                 # name it's known by (a rename doesn't drop it from what was already named, M.ORCH-T565).
                 names = {r.lower(), canonical_repo(r).lower()}
-                return not any(fnmatch.fnmatchcase(n, p) for n in names for p in excepted)
+                if any(fnmatch.fnmatchcase(n, p) for n in names for p in excepted):
+                    return False
+                if unread:
+                    refuse(f"This window is for {here}, and the orchestrator's database didn't answer, so whether {unread[0]} here covers "
+                           f"{r} couldn't be read. Nothing was switched off: a {unread[0]} the user typed in this CLI still stands. Make "
+                           "this same call again in a moment.")
+                return True
             if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
                 target = args.get("file_path") or args.get("notebook_path") or ""
                 if other(repo_of(target)):
@@ -4185,7 +4244,8 @@ public static class AgentGate
             return [
                 "[Orchestrator] Pacing is " + ("off" if pacing_off(pid) else "on") + ".",
                 allocation_start_line(bool(allocate_repos(pid)), allocation_paused()),
-                "[Orchestrator] Crossrepo is " + ("on" if cli_mark("crossrepo", pid) else "off") + ".",
+                "[Orchestrator] Crossrepo is " + ("on" if cli_mark("crossrepo", pid) else
+                    "as you last typed it (the database didn't answer just now)" if "cli:crossrepo" in _unknown else "off") + ".",
             ] + [l for l in (memory_start_line(),) if l]
 
         def allocation_start_line(here, paused):
