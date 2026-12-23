@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Badge,
   ContextMenu,
@@ -40,6 +40,7 @@ import { runningClis } from "../layouts";
 import { carryOut } from "../../app/hostInstruction";
 import { doingBySession, ticketChipText, ticketsByTab } from "../cliActivity";
 import { useIsStuck } from "../stuckWatch";
+import { sayKeys } from "../keysSent";
 import { UsageStrip } from "../../terminal/UsageStrip";
 import { handOffTargets, rankedHandOffs, tabDropPlan } from "../../tabs/drops";
 import { useRunDrop } from "../../tabs/useDrops";
@@ -279,7 +280,8 @@ function StopButton({ cli, stop }: { readonly cli: SidebarCli; readonly stop: ()
   );
 }
 
-/** A quick reply (M.ORCH-T5129): asks for one line and types it into the CLI with Enter, at once. */
+/** A quick reply (M.ORCH-T5129): asks for one line and types it into the CLI with Enter, at once, unless the CLI has moved on from
+ * what it was doing when the box opened (M.ORCH-T5571). */
 function useReply(cli: SidebarCli): () => Promise<void> {
   const reply = host.useHostCall("cmd.cli.reply");
   return async () => {
@@ -289,12 +291,8 @@ function useReply(cli: SidebarCli): () => Promise<void> {
       confirmLabel: "Send",
     });
     if (text === null || text.trim() === "") return;
-    if ((await reply.call({ tabId: cli.tabId, text })) !== true)
-      toast({
-        kind: "warning",
-        title: "Not sent",
-        message: `${cli.title} didn't take the reply; it may have started working. The log says why.`,
-      });
+    const sent = await reply.call({ tabId: cli.tabId, text, state: cli.status, promptId: cli.askingId ?? null });
+    sayKeys(sent, cli.title);
   };
 }
 
@@ -313,25 +311,36 @@ const replyItems = (cli: SidebarCli, reply: () => Promise<void>): MenuItem[] =>
 
 /**
  * A waiting CLI's Yes and No on its row (M.ORCH-T5129): Yes presses Enter, taking its question's highlighted first choice; No
- * presses Escape. The engine refuses unless the CLI is still asking. Their presses never reach the row.
+ * presses Escape. The engine refuses unless the CLI still asks the question shown, which takes one answer (M.ORCH-T5571): both are
+ * off while one is sent and once it was. Their presses never reach the row.
  */
 function AnswerButtons({ cli }: { readonly cli: SidebarCli }) {
   const answer = host.useHostCall("cmd.cli.answer");
   const hold = (event: MouseEvent | PointerEvent | KeyboardEvent) => {
     event.stopPropagation();
   };
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [answered, setAnswered] = useState<string | undefined>(undefined);
+  const promptId = cli.askingId ?? undefined;
   const send = async (yes: boolean) => {
-    if ((await answer.call({ tabId: cli.tabId, yes })) !== true)
-      toast({
-        kind: "warning",
-        title: "Not answered",
-        message: `${cli.title} isn't asking any more, or couldn't be reached.`,
-      });
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const sent = await answer.call({ tabId: cli.tabId, yes, promptId: promptId ?? null });
+      if (sent?.outcome !== "notSent") setAnswered(promptId);
+      sayKeys(sent, cli.title);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
   };
   const button = (yes: boolean) => (
     <button
       type="button"
       className={yes ? "orch-answer orch-answer--yes" : "orch-answer orch-answer--no"}
+      disabled={busy || (promptId !== undefined && answered === promptId)}
       title={yes ? "Yes: press Enter, taking the first choice" : "No: press Escape, declining"}
       aria-label={`${yes ? "Yes" : "No"} to ${cli.title}${cli.askingText ? `: ${cli.askingText}` : ""}`}
       onMouseDown={hold}

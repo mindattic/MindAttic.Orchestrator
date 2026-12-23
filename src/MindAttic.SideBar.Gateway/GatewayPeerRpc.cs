@@ -184,11 +184,11 @@ internal static class GatewayPeerRpc
         ServeAsync(g.PeerJoin is { } call && JsonSerializer.SerializeToNode(request) is { } args ? () => call(machine, args, cancel) : null);
 
     /// <summary>Asks <paramref name="machine"/> <paramref name="method"/> about one of its CLIs (M.ORCH-T5480) and answers its result. The
-    /// caller has already checked who may.</summary>
+    /// caller has already checked who may. 502 when the call never reached the peer, 504 when the link failed with it under way.</summary>
     public static Task<IResult> ServeCliAsync(GatewayServices g, string machine, string method, JsonNode args, CancellationToken cancel) =>
-        ServeAsync(g.PeerCli is { } call ? () => call(machine, method, args, cancel) : null);
+        ServeAsync(g.PeerCli is { } call ? () => call(machine, method, args, cancel) : null, StatusCodes.Status504GatewayTimeout);
 
-    private static async Task<IResult> ServeAsync(Func<Task<(bool Known, JsonNode? Result)>>? call)
+    private static async Task<IResult> ServeAsync(Func<Task<(bool Known, JsonNode? Result)>>? call, int lost = StatusCodes.Status502BadGateway)
     {
         if (call is null) return Results.NotFound();
         try
@@ -198,7 +198,7 @@ internal static class GatewayPeerRpc
         }
         catch (Exception ex) when (ex is NoPeerLinkException or IOException or InvalidDataException)
         {
-            return Results.Text(ex.Message, statusCode: StatusCodes.Status502BadGateway);
+            return Results.Text(ex.Message, statusCode: ex is NoPeerLinkException or ChannelRefusedException ? StatusCodes.Status502BadGateway : lost);
         }
     }
 }

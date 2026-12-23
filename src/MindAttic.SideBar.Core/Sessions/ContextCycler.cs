@@ -483,11 +483,11 @@ public sealed class ContextCycler(string? directory = null)
     /// the permission notification's own message or the question it put, from the hook's data only (never screen text), already
     /// masked of token shapes; one line of at most <see cref="MaxAskingText"/> characters, null when it kept none.
     /// </summary>
-    public IReadOnlyDictionary<string, string?> AskingQuestions(DateTime nowUtc, Func<int, bool>? alive = null)
+    public IReadOnlyDictionary<string, AskedPrompt> AskingQuestions(DateTime nowUtc, Func<int, bool>? alive = null)
     {
-        var found = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var found = new Dictionary<string, AskedPrompt>(StringComparer.Ordinal);
         if (!System.IO.Directory.Exists(Directory)) return found;
-        var newest = new Dictionary<int, (string Session, DateTime At, bool Asking, string? Text)>();
+        var newest = new Dictionary<int, (string Session, DateTime At, bool Asking, AskedPrompt Asked)>();
         foreach (var info in ListStates(Directory))
         {
             try
@@ -498,13 +498,13 @@ public sealed class ContextCycler(string? directory = null)
                 var root = doc.RootElement;
                 if (!root.TryGetProperty("pid", out var p) || p.ValueKind != JsonValueKind.Number || !p.TryGetInt32(out var pid)) continue;
                 var session = info.Name[..^".state.json".Length];
-                if (!newest.TryGetValue(pid, out var seen) || written > seen.At) newest[pid] = (session, written, IsAsking(root), AskingTextOf(root));
+                if (!newest.TryGetValue(pid, out var seen) || written > seen.At) newest[pid] = (session, written, IsAsking(root), AskedPrompt.Of(session, root));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
         }
         alive ??= IsClaude;
-        foreach (var (pid, (session, _, asking, text)) in newest)
-            if (asking && alive(pid)) found[session] = text;
+        foreach (var (pid, (session, _, asking, asked)) in newest)
+            if (asking && alive(pid)) found[session] = asked;
         return found;
     }
 
@@ -554,7 +554,7 @@ public sealed class ContextCycler(string? directory = null)
     /// <summary>One session's turn as its <c>.state.json</c> says it now (M.ORCH-T1997): busy as <see cref="LiveSessions"/> judges
     /// it and asking as <see cref="AskingSessions"/> does, with what it asks as <see cref="AskingQuestions"/> keeps it (M.ORCH-T3527),
     /// read for that one file only, on an <c>agent-state</c> push. Null when it has no state file or was caught mid-write.</summary>
-    public (bool Busy, bool Asking, string? AskingText)? ReadTurn(string sessionId, DateTime nowUtc)
+    public (bool Busy, bool Asking, string? AskingText, string? AskingId)? ReadTurn(string sessionId, DateTime nowUtc)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || sessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
         try
@@ -565,7 +565,8 @@ public sealed class ContextCycler(string? directory = null)
             var root = doc.RootElement;
             var busy = root.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.String && IsBusyTurn(st.GetString(), DecidingOf(root), nowUtc);
             var asking = IsAsking(root);
-            return (busy, asking, asking ? AskingTextOf(root) : null);
+            var asked = asking ? AskedPrompt.Of(sessionId, root) : null;
+            return (busy, asking, asked?.Text, asked?.Id);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { return null; }
     }

@@ -1808,7 +1808,7 @@
       }
     },
     "cmd.cli.answer": {
-      "description": "A sidebar CLI's Yes or No (M.ORCH-T5129): Enter takes its question's highlighted first choice, Escape declines; refused unless it is asking. Whether the keys were sent.",
+      "description": "A sidebar CLI's Yes or No (M.ORCH-T5129): Enter takes its question's highlighted first choice, Escape declines; refused unless it still asks that question, which takes one answer (M.ORCH-T5571).",
       "params": {
         "type": "object",
         "properties": {
@@ -1817,6 +1817,17 @@
           },
           "yes": {
             "type": "boolean"
+          },
+          "promptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The askingId of the question the person saw; refused without it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1826,11 +1837,37 @@
         "additionalProperties": false
       },
       "result": {
-        "type": "boolean"
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "notSent",
+              "unknown"
+            ]
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Why it was not sent, or why that is not known; plain text."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "why"
+        ],
+        "additionalProperties": false
       }
     },
     "cmd.cli.reply": {
-      "description": "A sidebar CLI's quick reply (M.ORCH-T5129): the text typed then Enter, at once, while it is asking or idle; refused while it is busy. Whether it was sent.",
+      "description": "A sidebar CLI's quick reply (M.ORCH-T5129): the text typed then Enter, at once, into its input box; refused when its state is no longer the one it was written for (M.ORCH-T5571).",
       "params": {
         "type": "object",
         "properties": {
@@ -1840,6 +1877,28 @@
           "text": {
             "type": "string",
             "description": "One line; line breaks become spaces. At most 4000 characters."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The status it was written for: idle or asking; refused without it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "promptId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The askingId it was written for, while asking."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1849,7 +1908,33 @@
         "additionalProperties": false
       },
       "result": {
-        "type": "boolean"
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "notSent",
+              "unknown"
+            ]
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Why it was not sent, or why that is not known; plain text."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "why"
+        ],
+        "additionalProperties": false
       }
     },
     "cmd.cli.solo": {
@@ -4018,6 +4103,17 @@
                         {
                           "type": "string",
                           "description": "The /goal its CLI works toward (M.ORCH-T5309); untrusted plain text, null when none."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "askingId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "Which question askingText is, sent back with an answer to it (M.ORCH-T5571)."
                         },
                         {
                           "type": "null"
@@ -6212,6 +6308,17 @@
                               {
                                 "type": "string",
                                 "description": "While its CLI is held by the pace gate: \"Held by pace until 3:40 PM\" (Core WallSession.PacedWord, M.ORCH-T5009); its status stays busy."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "askingId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Which question askingText is, sent back with an answer to it (M.ORCH-T5571)."
                               },
                               {
                                 "type": "null"

@@ -74,6 +74,8 @@ public sealed record WallSession
     /// <summary>With <see cref="TermActivity.Asking"/>, what it asks as its gateway lists it (M.ORCH-T3496): masked there, untrusted,
     /// shown as plain text only; null otherwise or from an older gateway.</summary>
     public string? AskingText { get; init; }
+    /// <summary>Which question that is on its machine (M.ORCH-T5571), sent back with an answer to it; null from an older gateway.</summary>
+    public string? AskingId { get; init; }
 
     /// <summary>A remote CLI's agent state as its gateway lists it (M.ORCH-T2833): the agent it runs as, its claude.exe pid, its
     /// model, the ticket it works and its context fill; each null while unknown, from an older gateway, or for this machine's own.</summary>
@@ -227,6 +229,7 @@ public static class TeamWall
         Subagents = Math.Max(0, s.Subagents ?? 0),
         PacedUntilUtc = s.Paced == true || s.Activity == TermActivity.Paced ? s.PacedUntilUtc : null,
         AskingText = s.Activity == TermActivity.Asking && !string.IsNullOrWhiteSpace(s.AskingText) ? s.AskingText : null,
+        AskingId = s.Activity == TermActivity.Asking ? s.AskingId : null,
         Agent = s.Agent,
         CliPid = s.CliPid,
         Model = s.Model,

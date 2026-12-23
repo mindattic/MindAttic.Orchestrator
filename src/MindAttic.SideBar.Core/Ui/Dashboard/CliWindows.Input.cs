@@ -5,17 +5,18 @@ using MindAttic.SideBar.Ui.Dashboard.Tabs;
 namespace MindAttic.SideBar.Ui.Dashboard;
 
 /// <summary>Answers CLI tab <paramref name="TabId"/>'s question from the sidebar (M.ORCH-T5129): <paramref name="Yes"/> presses
-/// Enter, taking the highlighted first choice (Yes); no presses Escape, declining. Refused unless the CLI is asking; whether the
-/// keys were sent.</summary>
-public sealed record CliAnswerCommand(string TabId, bool Yes)
+/// Enter, taking the highlighted first choice (Yes); no presses Escape, declining. Refused unless the CLI still asks the question
+/// <paramref name="PromptId"/> names (M.ORCH-T5571).</summary>
+public sealed record CliAnswerCommand(string TabId, bool Yes, string? PromptId = null)
 {
     public const string Name = "cmd.cli.answer";
 }
 
 /// <summary>A quick reply from the sidebar (M.ORCH-T5129): types <paramref name="Text"/> into CLI tab <paramref name="TabId"/>
 /// and presses Enter, straight away, whether it is asking or idle (the prompt queue waits for idle and never answers a
-/// question). Refused while it is busy; whether it was sent.</summary>
-public sealed record CliReplyCommand(string TabId, string Text)
+/// question). Refused unless the CLI is still in the <paramref name="State"/> it was written for (idle, or asking
+/// <paramref name="PromptId"/>, M.ORCH-T5571).</summary>
+public sealed record CliReplyCommand(string TabId, string Text, string? State = null, string? PromptId = null)
 {
     public const string Name = "cmd.cli.reply";
 }
@@ -27,16 +28,30 @@ public static partial class CliWindows
 
     private static void AddInput(DashboardCommands commands, DashboardModel model)
     {
-        commands.Declare<CliAnswerCommand, bool>(CliAnswerCommand.Name, "A sidebar CLI's Yes or No: Enter or Escape to its question (M.ORCH-T5129)",
+        commands.Declare<CliAnswerCommand, Contract.CliKeysSent>(CliAnswerCommand.Name, "A sidebar CLI's Yes or No: Enter or Escape to its question (M.ORCH-T5129)",
             p => string.IsNullOrWhiteSpace(p.TabId) ? ["A tab is needed."] : []);
-        commands.Handle<CliAnswerCommand, bool>(CliAnswerCommand.Name, (p, ct) => PeerSession.OfTab(p.TabId) is { } peer
-            ? PeerKeysAsync(peer, "answer", new() { ["yes"] = p.Yes }, ct)
-            : SendKeysAsync(model, p.TabId, AnswerRefusal(model.Tabs.Get(p.TabId)), AnswerKeys(p.Yes), submit: false, ct));
-        commands.Declare<CliReplyCommand, bool>(CliReplyCommand.Name, "A sidebar CLI's quick reply: text then Enter (M.ORCH-T5129)",
+        commands.Handle<CliAnswerCommand, Contract.CliKeysSent>(CliAnswerCommand.Name, async (p, ct) => Said(p.TabId, "answer", PeerSession.OfTab(p.TabId) is { } peer
+            ? await PeerKeysAsync(peer, "answer", new() { ["yes"] = p.Yes, ["promptId"] = p.PromptId }, ct).ConfigureAwait(false)
+            : await SendKeysAsync(p.TabId, AnswerRefusal(model.Tabs.Get(p.TabId)), new CliKeys(false, p.Yes, "", null, p.PromptId), ct).ConfigureAwait(false)));
+        commands.Declare<CliReplyCommand, Contract.CliKeysSent>(CliReplyCommand.Name, "A sidebar CLI's quick reply: text then Enter (M.ORCH-T5129)",
             p => ReplyProblems(p.TabId, p.Text));
-        commands.Handle<CliReplyCommand, bool>(CliReplyCommand.Name, (p, ct) => PeerSession.OfTab(p.TabId) is { } peer
-            ? PeerKeysAsync(peer, "reply", new() { ["text"] = ReplyText(p.Text) }, ct)
-            : SendKeysAsync(model, p.TabId, ReplyRefusal(model.Tabs.Get(p.TabId)), ReplyText(p.Text), submit: true, ct));
+        commands.Handle<CliReplyCommand, Contract.CliKeysSent>(CliReplyCommand.Name, async (p, ct) => Said(p.TabId, "reply", PeerSession.OfTab(p.TabId) is { } peer
+            ? await PeerKeysAsync(peer, "reply", new() { ["text"] = ReplyText(p.Text), ["state"] = p.State, ["promptId"] = p.PromptId }, ct).ConfigureAwait(false)
+            : await SendKeysAsync(p.TabId, ReplyRefusal(model.Tabs.Get(p.TabId)), new CliKeys(true, false, ReplyText(p.Text), p.State, p.PromptId), ct).ConfigureAwait(false)));
+    }
+
+    /// <summary>Logs what became of the <paramref name="what"/> to <paramref name="tabId"/>, and says it as the page takes it.</summary>
+    private static Contract.CliKeysSent Said(string tabId, string what, KeysSent sent)
+    {
+        var log = OrchestratorLog.For("Dashboard");
+        if (sent.Outcome == KeysOutcome.Sent) log.Information("Keys to CLI {Tab:l}: {What:l} sent", tabId, what);
+        else log.Warning("Keys to CLI {Tab:l}: {What:l} {Outcome:l}: {Why:l}", tabId, what, sent.Outcome == KeysOutcome.Unknown ? "may have been sent" : "not sent", TermProtocol.LogSafeId(sent.Why));
+        return new(sent.Outcome switch
+        {
+            KeysOutcome.Sent => Contract.CliKeysOutcome.Sent,
+            KeysOutcome.NotSent => Contract.CliKeysOutcome.NotSent,
+            _ => Contract.CliKeysOutcome.Unknown,
+        }, sent.Why);
     }
 
     /// <summary>The keys an answer presses: Enter takes the highlighted first choice, Escape declines.</summary>
@@ -74,22 +89,12 @@ public static partial class CliWindows
         string.Join(' ', new string([.. text.Select(c => char.IsControl(c) ? ' ' : c)])
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
-    private static async Task<bool> SendKeysAsync(DashboardModel model, string tabId, string? refusal, string text, bool submit, CancellationToken ct)
+    private static async Task<KeysSent> SendKeysAsync(string tabId, string? refusal, CliKeys keys, CancellationToken ct)
     {
-        var log = OrchestratorLog.For("Dashboard");
-        if (refusal is not null)
-        {
-            log.Warning("Keys to CLI {Tab:l} not sent: {Why:l}", tabId, refusal);
-            return false;
-        }
-        if (TermSessions.Get(tabId) is not { } record)
-        {
-            log.Warning("Keys to CLI {Tab:l} not sent: it has no host here", tabId);
-            return false;
-        }
+        if (refusal is not null) return KeysSent.Not(refusal);
+        if (TermSessions.Get(tabId) is not { } record) return KeysSent.Not("it has no host here");
         var pipe = string.IsNullOrWhiteSpace(record.Pipe) ? TermProtocol.PipeName(record.Id) : record.Pipe;
-        var sent = await CliHostInput.SendAsync(pipe, text, submit, ct).ConfigureAwait(false);
-        log.Information("Keys to CLI {Tab:l}: {What:l}", tabId, sent ? (submit ? "reply sent" : "answer sent") : "its host couldn't be reached");
-        return sent;
+        return await new CliAnswer(record.Id, c => TermSendKeys.ConnectPipeAsync(pipe, c), () => TermActivity.Read(DateTime.UtcNow).GetValueOrDefault(record.Id),
+            session => new ContextCycler().ReadTurn(session, DateTime.UtcNow)).SendAsync(keys, TermSendKeys.Timeout, ct).ConfigureAwait(false);
     }
 }

@@ -24,6 +24,8 @@ public sealed record TermActivityEntry(
     /// <summary>With <see cref="TermActivity.Asking"/>, what it asks (M.ORCH-T3496, <c>AgentBoardRow.AskingText</c>): one line, already
     /// masked of token shapes but untrusted; null when not known.</summary>
     [JsonPropertyName("askingText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AskingText { get; init; }
+    /// <summary>Which question that is (M.ORCH-T5571): what an answer to it names; null when not known.</summary>
+    [JsonPropertyName("askingId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AskingId { get; init; }
     /// <summary>The goal its CLI works toward (/goal, M.ORCH-T5309); null when it has none or it isn't known.</summary>
     [JsonPropertyName("goal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Goal { get; init; }
 
@@ -32,7 +34,7 @@ public sealed record TermActivityEntry(
     [JsonPropertyName("claimOnly"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool ClaimOnly { get; init; }
 
     /// <summary>What a change to this badge is judged by: every field, so a new model or ticket is published too.</summary>
-    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{SessionId}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}/{Goal}/{ClaimOnly}";
+    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{SessionId}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}/{AskingId}/{Goal}/{ClaimOnly}";
 }
 
 /// <summary>

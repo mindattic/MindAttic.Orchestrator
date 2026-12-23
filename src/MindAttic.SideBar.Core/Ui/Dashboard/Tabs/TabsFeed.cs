@@ -252,6 +252,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
                 locked, asking: badge?.Activity == TermActivity.Asking),
             null, "", Provider: IsShell(session.Id) ? ShellProvider : null, Repo: session.Repo,
             AskingText: badge?.Activity == TermActivity.Asking && !string.IsNullOrWhiteSpace(badge.AskingText) ? badge.AskingText : null,
+            AskingId: badge?.Activity == TermActivity.Asking ? badge.AskingId : null,
             HeldText: badge?.Activity == TermActivity.Paced ? TermActivity.HeldByPaceWord(badge.PacedUntilUtc) : null,
             // The goal its CLI works toward (M.ORCH-T5309), for the sidebar row's goal mark.
             Goal: string.IsNullOrWhiteSpace(badge?.Goal) ? null : badge.Goal);

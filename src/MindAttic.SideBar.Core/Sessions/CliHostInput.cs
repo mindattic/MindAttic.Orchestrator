@@ -23,7 +23,7 @@ public static class CliHostInput
         try
         {
             if (submit)
-                await TermSendKeys.SendAsync(c => ConnectLinkedAsync(connect, ct, c), text).ConfigureAwait(false);
+                await TermSendKeys.SendAsync(connect, text, null, ct).ConfigureAwait(false);
             else
                 await KeysOnlyAsync(connect, text, ct).ConfigureAwait(false);
             return true;
@@ -36,7 +36,9 @@ public static class CliHostInput
         }
     }
 
-    private static async Task KeysOnlyAsync(Func<CancellationToken, Task<Stream>> connect, string text, CancellationToken ct)
+    /// <summary>Writes <paramref name="text"/>'s keys alone; <paramref name="ready"/> as in <see cref="TermSendKeys"/>.</summary>
+    internal static async Task KeysOnlyAsync(Func<CancellationToken, Task<Stream>> connect, string text, CancellationToken ct,
+        Func<CancellationToken, Task<bool>>? ready = null)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TermSendKeys.Timeout);
@@ -49,14 +51,8 @@ public static class CliHostInput
             if (kind == TermFrameKind.Exit) throw new IOException($"That CLI has already exited (code {TermProtocol.ReadExit(payload)}).");
             if (kind == TermFrameKind.Live) break;
         }
+        if (ready is not null && !await ready(limit.Token).ConfigureAwait(false)) return;
         await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, Encoding.UTF8.GetBytes(text)), limit.Token).ConfigureAwait(false);
-    }
-
-    /// <summary>Connects under both tokens; the linked source only lives as long as the connect.</summary>
-    private static async Task<Stream> ConnectLinkedAsync(Func<CancellationToken, Task<Stream>> connect, CancellationToken ct, CancellationToken connecting)
-    {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, connecting);
-        return await connect(linked.Token).ConfigureAwait(false);
     }
 
     private static async Task<Stream> ConnectAsync(string pipeName, CancellationToken ct)

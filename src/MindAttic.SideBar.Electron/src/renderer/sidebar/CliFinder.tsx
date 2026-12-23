@@ -10,6 +10,7 @@ import { useFocusTab } from "./useFocusTab";
 import { useWaitedMs, waitLabel } from "./waitClock";
 import { useFocusMode } from "./focusMode";
 import { setHoveredCli } from "./hoverPreview";
+import { sayKeys } from "./keysSent";
 
 /**
  * The slide-in sidebar's Find (M.ORCH-T5121), in a modal since M.ORCH-T5237: the square search button beside the cog opens it,
@@ -85,6 +86,16 @@ export function CliFinder({ initialQuery = "", onDone }: { readonly initialQuery
   const [query, setQuery] = useState(initialQuery);
   const [highlight, setHighlight] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const answering = useRef(false);
+  const sendAnswer = async (cli: FoundCli, yes: boolean) => {
+    if (answering.current) return;
+    answering.current = true;
+    try {
+      sayKeys(await answer.call({ tabId: cli.tabId, yes, promptId: cli.askingId ?? null }), cli.title);
+    } finally {
+      answering.current = false;
+    }
+  };
 
   const all = useMemo(() => findableClis(machines), [machines]);
   const found = useMemo(
@@ -142,7 +153,7 @@ export function CliFinder({ initialQuery = "", onDone }: { readonly initialQuery
     if (action?.kind === "answer") {
       event.preventDefault();
       const cli = found[action.index];
-      if (cli?.status === "asking") void answer.call({ tabId: cli.tabId, yes: action.yes });
+      if (cli?.status === "asking") void sendAnswer(cli, action.yes);
       return;
     }
     // Enter and the number keys are Find's own even when nothing is listed, so they never type into the box.

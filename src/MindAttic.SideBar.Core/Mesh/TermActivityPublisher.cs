@@ -29,6 +29,7 @@ public sealed class TermActivityPublisher(string? path = null)
             ContextPercent = row.ContextPercent is { } p ? Math.Round(p, 1) : null,
             PacedUntilUtc = activity == TermActivity.Paced ? row.PacedUntilUtc : null,
             AskingText = activity == TermActivity.Asking ? row.AskingText : null,
+            AskingId = activity == TermActivity.Asking ? row.AskingId : null,
             Goal = string.IsNullOrWhiteSpace(row.Goal) ? null : row.Goal,
             ClaimOnly = activity == TermActivity.Busy && row is { State: AgentState.Waiting, BackgroundJobs: 0, Subagents.Count: 0 },
         };

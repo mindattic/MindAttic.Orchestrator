@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Term;
 
 namespace MindAttic.SideBar.Gateway;
@@ -32,6 +33,12 @@ internal sealed class GatewayServices
     /// <summary>Each hosted CLI's badge as this machine's dashboard shows it, by session id (M.ORCH-T2816): <see cref="TermActivity.Read"/>
     /// by default, a test's own otherwise.</summary>
     public Func<IReadOnlyDictionary<string, TermActivityEntry>> ReadActivity { get; init; } = () => TermActivity.Read(DateTime.UtcNow);
+
+    /// <summary>A Claude session's turn as its state file says it now (M.ORCH-T5571): <see cref="ContextCycler.ReadTurn"/> by default.</summary>
+    public Func<string, (bool Busy, bool Asking, string? AskingText, string? AskingId)?> ReadTurn { get; init; } = session => new ContextCycler().ReadTurn(session, DateTime.UtcNow);
+
+    /// <summary>Where answered questions are kept; null for <see cref="CliAnswer.DefaultDirectory"/>.</summary>
+    public string? AnsweredDirectory { get; init; }
 
     /// <summary>Caps how many unauthenticated refusals reach the audit (M.ORCH-T988).</summary>
     public RefusalBudget Refusals { get; } = new();
@@ -217,7 +224,9 @@ internal sealed record GatewaySession(
     [property: JsonPropertyName("askingText")] string? AskingText = null,
     // M.ORCH-T3551: the CLI provider its tab runs (TermTab.Provider), so another node labels it as this one's tab does; left out when
     // its tab file names none.
-    [property: JsonPropertyName("provider")] string? Provider = null);
+    [property: JsonPropertyName("provider")] string? Provider = null,
+    // M.ORCH-T5571: which question AskingText is, for an answer to name; left out as it is.
+    [property: JsonPropertyName("askingId")] string? AskingId = null);
 
 /// <summary><c>PUT /sessions/{id}/tab</c>'s body (M.ORCH-T2795): a name and a <c>#RRGGBB</c> colour, each left as it is when absent
 /// and cleared when "".</summary>
@@ -1033,7 +1042,7 @@ internal static partial class GatewayApp
                         ListedText(g, s, broadcast, tab.Name), tab.Color,
                         badge?.Activity == TermActivity.Paced ? true : null, badge?.Activity == TermActivity.Paced ? badge.PacedUntilUtc : null,
                         badge?.Activity == TermActivity.Asking ? ListedText(g, s, broadcast, badge.AskingText) : null,
-                        TermTab.Provider(s.Id, g.TabDirectory)));
+                        TermTab.Provider(s.Id, g.TabDirectory), badge?.Activity == TermActivity.Asking ? badge.AskingId : null));
                 }
                 // Titles kept for sessions that ended are let go.
                 if (g.ListedTitles.Count > sessions.Count)

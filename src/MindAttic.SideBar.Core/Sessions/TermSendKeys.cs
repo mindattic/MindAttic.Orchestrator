@@ -46,10 +46,13 @@ public static partial class TermSendKeys
     public static Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text) => SendAsync(connect, text, null);
 
     /// <summary>Types <paramref name="text"/> with <paramref name="images"/> (none when null) then Enter over any frame stream
-    /// <paramref name="connect"/> opens.</summary>
-    public static async Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text, ImageSend? images)
+    /// <paramref name="connect"/> opens. <paramref name="ct"/> stops it until the first key is typed; from there it finishes, so a line
+    /// is never left half typed. <paramref name="ready"/> (null: always) is asked once attached, right before that key; false types nothing.</summary>
+    public static async Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text, ImageSend? images, CancellationToken ct = default,
+        Func<CancellationToken, Task<bool>>? ready = null)
     {
-        using var connecting = new CancellationTokenSource(Timeout);
+        using var connecting = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        connecting.CancelAfter(Timeout);
         await using var stream = await connect(connecting.Token).ConfigureAwait(false);
 
         // 0x0: never takes the session's size, and its typing can't apply one (ViewerPolicy.Join/OwnerSize, M.ORCH-T2302).
@@ -58,7 +61,8 @@ public static partial class TermSendKeys
 
         var bracketed = false;
         var live = false;
-        using var attaching = new CancellationTokenSource(Timeout);
+        using var attaching = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        attaching.CancelAfter(Timeout);
         while (!live)
         {
             var (kind, payload) = await TermProtocol.ReadFrameAsync(stream, attaching.Token).ConfigureAwait(false);
@@ -78,8 +82,9 @@ public static partial class TermSendKeys
             }
         }
 
-        using (var trailing = new CancellationTokenSource(TrailingFrameWindow))
+        using (var trailing = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
+            trailing.CancelAfter(TrailingFrameWindow);
             try
             {
                 while (true)
@@ -89,8 +94,10 @@ public static partial class TermSendKeys
                 }
             }
             // Nothing more was already queued within the window: the CLI is still running, and its live output isn't waited on.
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         }
+        if (ready is not null && !await ready(ct).ConfigureAwait(false)) return;
+        ct.ThrowIfCancellationRequested();
 
         if (images is { Paths.Count: > 0 } && Steps(text, images.Paths) is var steps && steps.Any(s => s.ImagePath is not null))
         {

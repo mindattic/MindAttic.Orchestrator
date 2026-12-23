@@ -123,7 +123,7 @@ public sealed class SidebarModel : IUiSliceSource
                     SidebarRules.AddOpacity(canAdd) < 1, SidebarRules.IsLocked(l.Status), SidebarRules.IsOff(l.Status),
                     expansion?.IsExpanded(machine.Machine, l.Login) ?? true,
                     [.. l.Sessions.Select(s => new SidebarCli(s.Key, SidebarRules.DropMachinePrefix(s.TabLabel, machine.Name)!,
-                        SidebarRules.CliStatus(s.ShownActivity), TabKind.Terminal, s.AskingText, s.PacedWord)),
+                        SidebarRules.CliStatus(s.ShownActivity), TabKind.Terminal, s.AskingText, s.PacedWord, s.AskingId)),
                      .. machine.Online && chats is not null
                         ? MeshChats.On(chats, l.Login).Where(c => !l.Sessions.Any(s => s.Key == c.ChatId))
                             .Select(c => new SidebarCli(c.ChatId, c.Title, ChatState(c.Status), TabKind.Chat))
@@ -164,7 +164,7 @@ public sealed class SidebarModel : IUiSliceSource
                     locked, off, expansion?.IsExpanded(machine, email) ?? true,
                     // Only this machine's own CLIs (M.ORCH-T4916): a tab opened here for another machine's CLI (its Node set) lists
                     // under that machine's section, never under this machine's login, as a CLI runs where its UI started it.
-                    [.. own.Where(t => t.Node is null).Select(t => new SidebarCli(t.Id, t.Title, t.Status, t.Kind, t.AskingText, t.HeldText))], SidebarRules.StatusWord(email, status, display),
+                    [.. own.Where(t => t.Node is null).Select(t => new SidebarCli(t.Id, t.Title, t.Status, t.Kind, t.AskingText, t.HeldText, t.AskingId))], SidebarRules.StatusWord(email, status, display),
                     Plan: card?.Billing);
             });
         return new(name, machine, true, true, [.. logins], Colour: colour, Expanded: expansion?.IsNodeExpanded(machine) ?? true);

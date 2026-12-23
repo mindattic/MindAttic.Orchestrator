@@ -4,7 +4,7 @@ namespace MindAttic.SideBar.Ui.Dashboard.Sidebar;
 
 /// <summary>One CLI under a login in the sidebar: its tab id (a local tab's id, a peer CLI's session key), its label, its status
 /// (null while unknown) and what it hosts.</summary>
-public sealed record SidebarCli(string TabId, string Title, TabState? Status, TabKind Kind, string? AskingText = null, string? HeldText = null);
+public sealed record SidebarCli(string TabId, string Title, TabState? Status, TabKind Kind, string? AskingText = null, string? HeldText = null, string? AskingId = null);
 
 /// <summary>One login under a machine (M.ORCH-T3683): its email and the name it shows, whether it is signed in on that machine and so
 /// draws bars (never the API key's, whose row shows money), whether "+ Add" is enabled or dimmed, its lock and off icons

@@ -370,12 +370,27 @@ public sealed record CmdCliPeekParams(
 
 public sealed record CmdCliAnswerParams(
     [property: JsonPropertyName("tabId")] string TabId,
-    [property: JsonPropertyName("yes")] bool Yes);
+    [property: JsonPropertyName("yes")] bool Yes,
+    [property: JsonPropertyName("promptId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PromptId = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<CliKeysOutcome>))]
+public enum CliKeysOutcome
+{
+    [JsonStringEnumMemberName("sent")] Sent,
+    [JsonStringEnumMemberName("notSent")] NotSent,
+    [JsonStringEnumMemberName("unknown")] Unknown,
+}
+
+public sealed record CliKeysSent(
+    [property: JsonPropertyName("outcome")] CliKeysOutcome Outcome,
+    [property: JsonPropertyName("why")] string? Why);
 
 /// <param name="Text">One line; line breaks become spaces. At most 4000 characters.</param>
 public sealed record CmdCliReplyParams(
     [property: JsonPropertyName("tabId")] string TabId,
-    [property: JsonPropertyName("text")] string Text);
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("state"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? State = null,
+    [property: JsonPropertyName("promptId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PromptId = null);
 
 public sealed record CmdCliSoloParams(
     [property: JsonPropertyName("tabId")] string TabId,
@@ -846,7 +861,8 @@ public sealed record TabEntry(
     [property: JsonPropertyName("windowPid"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? WindowPid = null,
     [property: JsonPropertyName("askingText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingText = null,
     [property: JsonPropertyName("heldText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HeldText = null,
-    [property: JsonPropertyName("goal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Goal = null);
+    [property: JsonPropertyName("goal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Goal = null,
+    [property: JsonPropertyName("askingId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingId = null);
 
 public sealed record LoginTabs(
     [property: JsonPropertyName("login")] string Login,
@@ -1321,7 +1337,8 @@ public sealed record SidebarCli(
     [property: JsonPropertyName("status")] TabState2? Status,
     [property: JsonPropertyName("kind")] TabKind2 Kind,
     [property: JsonPropertyName("askingText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingText = null,
-    [property: JsonPropertyName("heldText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HeldText = null);
+    [property: JsonPropertyName("heldText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HeldText = null,
+    [property: JsonPropertyName("askingId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingId = null);
 
 public sealed record SidebarLogin(
     [property: JsonPropertyName("email")] string Email,

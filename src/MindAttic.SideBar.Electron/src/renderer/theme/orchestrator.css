@@ -453,7 +453,12 @@ button.orch-state-chip:hover {
   cursor: pointer;
 }
 
-.orch-answer:hover {
+.orch-answer:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.orch-answer:hover:enabled {
   background: var(--ma-hover);
 }
 

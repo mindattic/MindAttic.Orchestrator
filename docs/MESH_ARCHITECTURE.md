@@ -903,8 +903,11 @@ With `--supervised` a lost link leaves the window waiting, and it attaches again
 runs on there. Its hover preview, Yes/No and quick reply (`cmd.cli.peek`, `cmd.cli.answer`, `cmd.cli.reply`) go through this
 machine's `POST /mesh/peers/{machine}/cli/{call}` (loopback, the owner's own token) to the peer's rpc methods `cli.peek`,
 `cli.answer` and `cli.reply` (`GatewayPeerCli`). The peer answers only for a session it shares, masked and paused as its stream
-is, and types an answer only while its own reading says the CLI is asking, a reply only while asking or idle. A peer on an
-older build doesn't know the methods, so nothing is typed there and the log says why.
+is. An answer names the question it is for (`askingId` in `GET /sessions`, sent back as `promptId`) and a reply the state it was
+written for (`state`: idle or asking); the peer reads the CLI's state, its screen and what a person has typed again right before
+typing and refuses when any of them changed, shows unsent text or can't be told (`CliAnswer`, M.ORCH-T5571). Each question takes one
+answer. `withinMs` carries the one time limit: past it nothing is typed, and an outcome that isn't known is said to be. Either side
+being older means no answer is typed, and the sidebar says so.
 
 **3. What `GET /sessions` lists per CLI.** Only sessions the owner shares with the caller (a paired peer sees every one
 not unshared, M.ORCH-T3547), each as `GatewaySession`, never its command line, folder, config dir, pipe or host pid:

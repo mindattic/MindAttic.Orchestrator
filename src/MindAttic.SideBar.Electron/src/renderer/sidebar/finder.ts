@@ -13,6 +13,8 @@ export interface FoundCli {
   readonly status: string | null;
   /** What it asks, while it's waiting on you. */
   readonly asking: string | null;
+  /** Which question that is, for an answer to name (M.ORCH-T5571). */
+  readonly askingId?: string | null;
 }
 
 /** The most the finder lists: one per number key. */
@@ -53,6 +55,7 @@ export function findableClis(machines: readonly SidebarMachine[] | undefined): F
             person: login.name.trim() || (login.email.split("@")[0] ?? login.email),
             status: cli.status,
             asking: cli.status === "asking" ? (cli.askingText ?? null) : null,
+            ...(cli.status === "asking" && cli.askingId ? { askingId: cli.askingId } : {}),
           })),
       ),
     );

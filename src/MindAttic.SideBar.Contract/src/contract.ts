@@ -25,6 +25,13 @@ const hostInstruction = t
 
 const done = t.boolean();
 
+const cliKeysSent = t
+  .object({
+    outcome: t.enum(['sent', 'notSent', 'unknown']).named('CliKeysOutcome'),
+    why: t.nullable(t.string().describe('Why it was not sent, or why that is not known; plain text.')),
+  })
+  .named('CliKeysSent');
+
 const queueActed = t
   .object({ ok: t.boolean(), message: t.string() })
   .describe("What a queue row's Start or Release did: whether it did, and the queue line saying so.")
@@ -416,14 +423,23 @@ export default defineContract({
       "A sidebar CLI's hover preview (M.ORCH-T5127): its last non-blank screen lines, read once from its CliHost; none when it has no host here.",
     ),
     'cmd.cli.answer': command(
-      t.object({ tabId: t.string(), yes: t.boolean() }),
-      done,
-      "A sidebar CLI's Yes or No (M.ORCH-T5129): Enter takes its question's highlighted first choice, Escape declines; refused unless it is asking. Whether the keys were sent.",
+      t.object({
+        tabId: t.string(),
+        yes: t.boolean(),
+        promptId: t.optional(t.nullable(t.string().describe("The askingId of the question the person saw; refused without it."))),
+      }),
+      cliKeysSent,
+      "A sidebar CLI's Yes or No (M.ORCH-T5129): Enter takes its question's highlighted first choice, Escape declines; refused unless it still asks that question, which takes one answer (M.ORCH-T5571).",
     ),
     'cmd.cli.reply': command(
-      t.object({ tabId: t.string(), text: t.string().describe('One line; line breaks become spaces. At most 4000 characters.') }),
-      done,
-      "A sidebar CLI's quick reply (M.ORCH-T5129): the text typed then Enter, at once, while it is asking or idle; refused while it is busy. Whether it was sent.",
+      t.object({
+        tabId: t.string(),
+        text: t.string().describe('One line; line breaks become spaces. At most 4000 characters.'),
+        state: t.optional(t.nullable(t.string().describe('The status it was written for: idle or asking; refused without it.'))),
+        promptId: t.optional(t.nullable(t.string().describe('The askingId it was written for, while asking.'))),
+      }),
+      cliKeysSent,
+      "A sidebar CLI's quick reply (M.ORCH-T5129): the text typed then Enter, at once, into its input box; refused when its state is no longer the one it was written for (M.ORCH-T5571).",
     ),
     'cmd.cli.solo': command(
       t.object({ tabId: t.string(), others: t.array(t.string().describe("This machine's other CLI tabs, whose windows are minimised.")) }),
@@ -912,6 +928,7 @@ export default defineContract({
                 askingText: t.optional(t.nullable(t.string().describe('What the CLI asks while its status is asking: one line, untrusted, plain text only (M.ORCH-T5008).'))),
                 heldText: t.optional(t.nullable(t.string().describe('While its CLI is held by the pace gate: "Held by pace until 3:40 PM" (Core WallSession.PacedWord, M.ORCH-T5009); its status stays busy.'))),
                 goal: t.optional(t.nullable(t.string().describe('The /goal its CLI works toward (M.ORCH-T5309); untrusted plain text, null when none.'))),
+                askingId: t.optional(t.nullable(t.string().describe('Which question askingText is, sent back with an answer to it (M.ORCH-T5571).'))),
               }).named('TabEntry'),
             ),
           }).named('LoginTabs'),
@@ -1307,6 +1324,7 @@ export default defineContract({
                     kind: t.enum(['terminal', 'chat']).named('TabKind'),
                     askingText: t.optional(t.nullable(t.string().describe('What the CLI asks while its status is asking: one line, untrusted, plain text only (M.ORCH-T5008).'))),
                     heldText: t.optional(t.nullable(t.string().describe('While its CLI is held by the pace gate: "Held by pace until 3:40 PM" (Core WallSession.PacedWord, M.ORCH-T5009); its status stays busy.'))),
+                    askingId: t.optional(t.nullable(t.string().describe('Which question askingText is, sent back with an answer to it (M.ORCH-T5571).'))),
                   }).named('SidebarCli'),
                 ),
                 statusWord: t.string(),
