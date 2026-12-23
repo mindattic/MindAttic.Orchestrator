@@ -365,6 +365,16 @@ public sealed class HookMarkTests
     }
 
     [Test]
+    public void A_long_lease_holder_is_compared_as_nvarchar_max_on_sql_server()
+    {
+        // M.ORCH-T5581: pyodbc sends a text past 2,000 characters as ntext, which SQL Server won't compare with nvarchar(max).
+        Assert.That(Hook("print(sql_statements('UPDATE leases SET holder = ?, taken_at = ? WHERE name = ? AND holder = ?', ('new', 1, 'heavy-1', 'old'))[0][0])"),
+            Is.EqualTo("UPDATE leases SET holder = ?, taken_at = ? WHERE machine = ? AND name = ? AND holder = CAST(? AS nvarchar(max))"));
+        Assert.That(Hook("SQL_MACHINE = 'M'\nprint(sql_statements('DELETE FROM leases WHERE name = ? AND holder = ?', ('heavy-1', 'old')))"),
+            Is.EqualTo("[('DELETE FROM leases WHERE machine = ? AND name = ? AND holder = CAST(? AS nvarchar(max))', ['M', 'heavy-1', 'old'])]"));
+    }
+
+    [Test]
     public void A_crossrepo_off_typed_while_the_store_is_down_is_kept_and_ends_the_grant()
     {
         Assert.That(Hook(ServerDown + "print(may_have_cli_mark('crossrepo', 5), set_cli_mark('crossrepo', 5, None), cli_mark_sure('crossrepo', 5, time.monotonic() + 60))"),

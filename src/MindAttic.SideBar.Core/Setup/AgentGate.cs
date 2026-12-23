@@ -1285,6 +1285,9 @@ public static class AgentGate
                 return [(sql, args)]
             w = re.search(r"\bWHERE\b", sql, re.I)
             if w:
+                # Past 2,000 characters pyodbc sends a text as ntext, which SQL Server won't compare with leases.holder, an
+                # nvarchar(max) (M.ORCH-T5581). It is the one such column a hook's WHERE names; setting or inserting one is fine.
+                sql = sql[:w.end()] + re.sub(r"\bholder = \?", "holder = CAST(? AS nvarchar(max))", sql[w.end():])
                 at, piece = w.end(), " machine = ? AND"
             else:
                 o = re.search(r"\b(?:ORDER|GROUP)\s+BY\b", sql, re.I)

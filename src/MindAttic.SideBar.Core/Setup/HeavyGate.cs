@@ -345,6 +345,15 @@ public static class HeavyGate
                     "kill or interrupt what's running, and don't ask the user: do other work, check back on a background timer "
                     "every minute or two (`orchestrator clis` shows who holds the lease), and run this again once it has ended.")
 
+        def heavy_failed(e):
+            # A lease that couldn't be kept lets the call through, and says so in one line (M.ORCH-T5581).
+            try:
+                import sys
+                sys.stderr.write("orchestrator hooks: the heavy-process lease failed, so this call isn't covered by it: " +
+                                 heavy_short(type(e).__name__ + ": " + str(e), 300) + "\n")
+            except Exception:
+                pass
+
         HEAVY_TAKEN = [None]  # (name, holder JSON) of the lease this gate took
         def heavy_touch():
             # The gate is done with the call (it may have held it for minutes): the lease's grace runs from now.
@@ -360,8 +369,8 @@ public static class HeavyGate
                     db.execute("UPDATE leases SET holder = ?, taken_at = ? WHERE name = ? AND holder = ?", (json.dumps(h), h["at"], taken[0], taken[1]))
                 finally:
                     db.close()
-            except Exception:
-                pass
+            except Exception as e:
+                heavy_failed(e)
 
         def heavy_take(data, command, cwd, hit, limit):
             # Takes a lease for this call, or returns the refusal when every one is held by someone else.
@@ -454,7 +463,8 @@ public static class HeavyGate
                 if limit <= 0:
                     return None
                 return heavy_take(data, command, cwd, hit, limit)
-            except Exception:
+            except Exception as e:
+                heavy_failed(e)
                 return None
         """;
 }
