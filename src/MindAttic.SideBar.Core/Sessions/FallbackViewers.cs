@@ -216,12 +216,14 @@ public static class AttachClosing
         window.Kill(entireProcessTree: true);
     }
 
-    /// <summary>The attach processes <paramref name="window"/> started: its direct children running the same program.</summary>
+    /// <summary>The attach processes <paramref name="window"/> started: its direct children running the same program. Both names come
+    /// from the snapshot: once a deploy has renamed the running exe, <see cref="Process.ProcessName"/> says
+    /// <c>orchestrator.exe.old-N</c> while the snapshot still says <c>orchestrator.exe</c>.</summary>
     private static List<int> AttachChildren(Process window)
     {
-        var name = window.ProcessName;
-        return ProcessTree.Snapshot()
-            .Where(p => p.Value.Parent == window.Id && Path.GetFileNameWithoutExtension(p.Value.Exe).Equals(name, StringComparison.OrdinalIgnoreCase))
+        var processes = ProcessTree.Snapshot();
+        if (!processes.TryGetValue(window.Id, out var self)) return [];
+        return processes.Where(p => p.Value.Parent == window.Id && p.Value.Exe.Equals(self.Exe, StringComparison.OrdinalIgnoreCase))
             .Select(p => p.Key).ToList();
     }
 }
