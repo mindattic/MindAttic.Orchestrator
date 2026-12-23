@@ -47,9 +47,10 @@ public static partial class TermSendKeys
 
     /// <summary>Types <paramref name="text"/> with <paramref name="images"/> (none when null) then Enter over any frame stream
     /// <paramref name="connect"/> opens. <paramref name="ct"/> stops it until the first key is typed; from there it finishes, so a line
-    /// is never left half typed. <paramref name="ready"/> (null: always) is asked once attached, right before that key; false types nothing.</summary>
+    /// is never left half typed. <paramref name="ready"/> (null: always) is asked once attached, right before that key; false types nothing.
+    /// <paramref name="writing"/> is called right before that key is written: a failure before it has typed nothing (M.ORCH-T5574).</summary>
     public static async Task SendAsync(Func<CancellationToken, Task<Stream>> connect, string text, ImageSend? images, CancellationToken ct = default,
-        Func<CancellationToken, Task<bool>>? ready = null)
+        Func<CancellationToken, Task<bool>>? ready = null, Action? writing = null)
     {
         using var connecting = CancellationTokenSource.CreateLinkedTokenSource(ct);
         connecting.CancelAfter(Timeout);
@@ -98,6 +99,7 @@ public static partial class TermSendKeys
         }
         if (ready is not null && !await ready(ct).ConfigureAwait(false)) return;
         ct.ThrowIfCancellationRequested();
+        writing?.Invoke();
 
         if (images is { Paths.Count: > 0 } && Steps(text, images.Paths) is var steps && steps.Any(s => s.ImagePath is not null))
         {
@@ -105,11 +107,11 @@ public static partial class TermSendKeys
             return;
         }
 
-        using var writing = new CancellationTokenSource(Timeout);
+        using var written = new CancellationTokenSource(Timeout);
         var pasted = TermProtocol.PastePayload(text, bracketed);
         if (pasted.Length > 0)
-            await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, Encoding.UTF8.GetBytes(pasted)), writing.Token).ConfigureAwait(false);
-        await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, "\r"u8), writing.Token).ConfigureAwait(false);
+            await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, Encoding.UTF8.GetBytes(pasted)), written.Token).ConfigureAwait(false);
+        await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, "\r"u8), written.Token).ConfigureAwait(false);
     }
 
     /// <summary>Types <paramref name="text"/> with its images into session <paramref name="sessionId"/>'s CLI, then presses Enter

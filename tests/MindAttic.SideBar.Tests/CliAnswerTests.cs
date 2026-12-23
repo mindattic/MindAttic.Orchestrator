@@ -144,6 +144,31 @@ public sealed class CliAnswerTests
         Assert.That(ShownPrompt.Refusal(asked, Screen([Rule, " Which drive should the", " build use?", "❯ 1. D:", "  2. R:"])), Is.Null, "wrapped");
     }
 
+    [Test]
+    public async Task Each_of_several_questions_takes_one_answer()
+    {
+        SessionTurn turn = Asking("q1") with { Questions = ["Which drive?", "Which branch?"] };
+        var first = new Host { Screen = [Rule, "Which drive?", "❯ 1. D:", "  2. R:"] };
+        var second = new Host { Screen = [Rule, "Which branch?", "❯ 1. main", "  2. other"] };
+
+        Assert.That((await Cli(first, () => turn).SendAsync(Answer(), Within, CancellationToken.None)).Outcome, Is.EqualTo(KeysOutcome.Sent));
+        Assert.That((await Cli(first, () => turn).SendAsync(Answer(), Within, CancellationToken.None)).Why, Is.EqualTo("that question was already answered"));
+        Assert.That((await Cli(second, () => turn).SendAsync(Answer(), Within, CancellationToken.None)).Outcome, Is.EqualTo(KeysOutcome.Sent));
+        Assert.That((await Cli(first, () => turn).SendAsync(Answer(), Within, CancellationToken.None)).Why, Is.EqualTo("that question was already answered"));
+        Assert.That(ShownPrompt.Part(turn, Screen([Rule, "● Which drive? → D:", "❯ 1. Submit answers", "  2. Cancel"])), Is.EqualTo("#submit"));
+    }
+
+    [Test]
+    public void Keys_given_up_on_before_the_first_is_written_are_never_marked_writing()
+    {
+        var host = new Host();
+        using var stop = new CancellationTokenSource();
+        var writing = false;
+        Assert.That(async () => await TermSendKeys.SendAsync(host.ConnectAsync, "go on", null, stop.Token,
+            _ => { stop.Cancel(); return Task.FromResult(true); }, () => writing = true), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That((writing, host.Typed), Is.EqualTo((false, "")));
+    }
+
     private static TermActivityEntry Badge(string activity) => new(activity, 0) { SessionId = "claude-1" };
     private static TermScreenText Screen(string[] lines) => new(false, 80, 24, lines);
     private static readonly DateTime Asked = new(2026, 12, 22, 10, 0, 0, DateTimeKind.Utc);

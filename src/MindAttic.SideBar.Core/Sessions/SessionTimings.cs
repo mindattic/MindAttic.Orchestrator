@@ -34,6 +34,10 @@ public static class SessionTimings
     /// <summary><see cref="OrchestratorSettings.FallbackViewerStableRunSeconds"/>.</summary>
     public static TimeSpan FallbackViewersStableRun => TimeSpan.FromSeconds(settings.FallbackViewerStableRunSeconds);
 
+    /// <summary><see cref="OrchestratorSettings.AnsweredQuestionKeepDays"/>, at least a day: a question younger than that still reads
+    /// as asking (<see cref="ContextCycler.AskingQuestions"/>).</summary>
+    public static TimeSpan AnsweredQuestionsKept => TimeSpan.FromDays(Math.Max(1, settings.AnsweredQuestionKeepDays));
+
     /// <summary><see cref="OrchestratorSettings.TermSendKeysTimeoutSeconds"/>.</summary>
     public static TimeSpan TermSendKeysTimeout => TimeSpan.FromSeconds(settings.TermSendKeysTimeoutSeconds);
 

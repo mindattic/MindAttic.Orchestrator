@@ -36,9 +36,10 @@ public static class CliHostInput
         }
     }
 
-    /// <summary>Writes <paramref name="text"/>'s keys alone; <paramref name="ready"/> as in <see cref="TermSendKeys"/>.</summary>
+    /// <summary>Writes <paramref name="text"/>'s keys alone; <paramref name="ready"/> and <paramref name="writing"/> as in
+    /// <see cref="TermSendKeys"/>.</summary>
     internal static async Task KeysOnlyAsync(Func<CancellationToken, Task<Stream>> connect, string text, CancellationToken ct,
-        Func<CancellationToken, Task<bool>>? ready = null)
+        Func<CancellationToken, Task<bool>>? ready = null, Action? writing = null)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TermSendKeys.Timeout);
@@ -52,6 +53,8 @@ public static class CliHostInput
             if (kind == TermFrameKind.Live) break;
         }
         if (ready is not null && !await ready(limit.Token).ConfigureAwait(false)) return;
+        limit.Token.ThrowIfCancellationRequested();
+        writing?.Invoke();
         await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Input, Encoding.UTF8.GetBytes(text)), limit.Token).ConfigureAwait(false);
     }
 

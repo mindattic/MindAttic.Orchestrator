@@ -2466,6 +2466,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(10, 86400)]
     public int FallbackViewerStableRunSeconds { get; set; } = 120;
 
+    /// <summary>Days the file of a CLI's answered questions is kept (M.ORCH-T5574).</summary>
+    [Setting("Keep answered questions (days)", Group = "Scheduler", Order = 12,
+        Help = "Days the record of which questions a sidebar answered in a CLI is kept, so none is answered twice.")]
+    [SettingRange(1, 365)]
+    public int AnsweredQuestionKeepDays { get; set; } = 1;
+
     /// <summary>Seconds each step of sending keys to a hosted CLI (connect, attach, final writes) may take (M.ORCH-T2897).</summary>
     [Setting("Send keys timeout (seconds)", Group = "Scheduler", Order = 12,
         Help = "How long sending keys to a hosted CLI may take for each step: connecting to its pipe, attaching, and the final writes.")]
@@ -3576,6 +3582,7 @@ public sealed class OrchestratorVaultSettings
         FallbackViewerMaxCrashes = s.FallbackViewerMaxCrashes,
         FallbackViewerMaxCrashDelaySeconds = s.FallbackViewerMaxCrashDelaySeconds,
         FallbackViewerStableRunSeconds = s.FallbackViewerStableRunSeconds,
+        AnsweredQuestionKeepDays = s.AnsweredQuestionKeepDays,
         TermSendKeysTimeoutSeconds = s.TermSendKeysTimeoutSeconds,
         TermSendKeysTrailingFrameMs = s.TermSendKeysTrailingFrameMs,
         TermSessionStillUpSeconds = s.TermSessionStillUpSeconds,
@@ -4122,6 +4129,7 @@ public sealed class OrchestratorVaultSettings
         FallbackViewerMaxCrashes = FallbackViewerMaxCrashes,
         FallbackViewerMaxCrashDelaySeconds = FallbackViewerMaxCrashDelaySeconds,
         FallbackViewerStableRunSeconds = FallbackViewerStableRunSeconds,
+        AnsweredQuestionKeepDays = AnsweredQuestionKeepDays,
         TermSendKeysTimeoutSeconds = TermSendKeysTimeoutSeconds,
         TermSendKeysTrailingFrameMs = TermSendKeysTrailingFrameMs,
         TermSessionStillUpSeconds = TermSessionStillUpSeconds,

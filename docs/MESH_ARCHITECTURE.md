@@ -912,7 +912,8 @@ written for (`state`: idle or asking); the peer reads the CLI's state, its scree
 typing and refuses when any of them changed, shows unsent text or can't be told (`CliAnswer`, M.ORCH-T5571). A question also
 takes no keys once a person has typed in the CLI since it was marked, or when its screen shows another prompt (another of a known
 tool's dialogs, or a question it wasn't asked with; `ShownPrompt`, M.ORCH-T5573). Each question takes one
-answer. `withinMs` carries the one time limit: past it nothing is typed, and an outcome that isn't known is said to be. Either side
+answer, kept just before its keys are written and for `AnsweredQuestionKeepDays` days; an AskUserQuestion with several takes one
+for each question its screen shows, then one for the submit (M.ORCH-T5574). `withinMs` carries the one time limit: past it nothing is typed, and an outcome that isn't known is said to be. Either side
 being older means no answer is typed, and the sidebar says so.
 
 **3. What `GET /sessions` lists per CLI.** Only sessions the owner shares with the caller (a paired peer sees every one

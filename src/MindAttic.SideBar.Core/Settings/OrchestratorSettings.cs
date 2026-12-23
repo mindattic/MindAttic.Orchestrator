@@ -1510,6 +1510,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int FallbackViewerStableRunSeconds { get; init; } = 120;
 
+    /// <summary>Days the file of a CLI's answered questions is kept, so one isn't answered twice (M.ORCH-T5574).</summary>
+    [MeshShared]
+    public int AnsweredQuestionKeepDays { get; init; } = 1;
+
     /// <summary>Seconds each step of sending keys to a hosted CLI (connect, attach, final writes) may take (M.ORCH-T2897).</summary>
     [MeshShared]
     public int TermSendKeysTimeoutSeconds { get; init; } = 5;

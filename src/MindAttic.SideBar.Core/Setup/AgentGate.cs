@@ -5023,6 +5023,9 @@ public static class AgentGate
                                 shown = [activity_short(q.get("question"), 500) for q in questions if isinstance(q, dict) and isinstance(q.get("question"), str)]
                                 if shown:
                                     state["asking_questions"] = shown
+                                # Several take an answer each (M.ORCH-T5574), so the person is shown them all.
+                                if len(shown) > 1:
+                                    asked = str(len(shown)) + " questions: " + " | ".join(shown)
                             asked = activity_short(asked, 200) if isinstance(asked, str) else ""
                             if asked:
                                 state["asking_text"] = asked

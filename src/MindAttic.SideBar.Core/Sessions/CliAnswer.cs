@@ -41,7 +41,9 @@ public sealed record CliKeys(bool Reply, bool Yes, string Text, string? State, s
 /// its screen and what its host says a person typed, all read again right before typing. The question's id moves only when a hook
 /// marks another, so a question also takes no keys once a person has typed since it was marked, or once the screen shows another
 /// (<see cref="ShownPrompt"/>, M.ORCH-T5573). What can't be told is refused. Each question
-/// takes one answer, whichever program sends it: the answered one is kept in a file per session, held open while one is sent.
+/// takes one answer, whichever program sends it: the answered one is kept in a file per session, held open while one is sent. It is
+/// kept just before its keys are written, so one that certainly never was stays unanswered, and each question of an AskUserQuestion
+/// with several is kept by itself (M.ORCH-T5574).
 /// </summary>
 /// <param name="sessionId">The CliHost session.</param>
 /// <param name="connect">Opens its host's pipe.</param>
@@ -68,8 +70,10 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
         {
             using var answered = Hold();
             if (answered is null) return KeysSent.Not("another answer to it is being sent");
-            if (keys.ForQuestion && LastIn(answered) == keys.PromptId) return KeysSent.Not("that question was already answered");
+            const string again = "that question was already answered";
+            if (keys.ForQuestion && Answered(answered, keys.PromptId!)) return KeysSent.Not(again);
             string? why = null;
+            var key = keys.PromptId;
             async Task<bool> Ready(CancellationToken c)
             {
                 var typed = await AskAsync(TermTyped.RequestAsync, c).ConfigureAwait(false);
@@ -78,12 +82,23 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
                 why = ScreenRefusal(keys, typed, screen) ?? StateRefusal(keys, out read);
                 if (why is null && keys.ForQuestion) why = PromptRefusal(keys, typed!, screen!, read!);
                 if (why is not null) return false;
+                if (keys is { ForQuestion: true, Reply: false })
+                {
+                    key = keys.PromptId + ShownPrompt.Part(read!, screen!);
+                    if (Answered(answered, key)) why = again;
+                }
+                if (why is not null) return false;
                 c.ThrowIfCancellationRequested();
-                if (keys.ForQuestion) Keep(answered, keys.PromptId!);
-                return typing = true;
+                return true;
             }
-            if (keys.Reply) await TermSendKeys.SendAsync(connect, keys.Text, null, limit.Token, Ready).ConfigureAwait(false);
-            else await CliHostInput.KeysOnlyAsync(connect, keys.Yes ? "\r" : "\u001b", limit.Token, Ready).ConfigureAwait(false);
+            // Right before the first key: from here it isn't known that nothing was sent.
+            void Writing()
+            {
+                if (keys.ForQuestion) Keep(answered, keys.PromptId!, key!);
+                typing = true;
+            }
+            if (keys.Reply) await TermSendKeys.SendAsync(connect, keys.Text, null, limit.Token, Ready, Writing).ConfigureAwait(false);
+            else await CliHostInput.KeysOnlyAsync(connect, keys.Yes ? "\r" : "\u001b", limit.Token, Ready, Writing).ConfigureAwait(false);
             return typing ? new KeysSent(KeysOutcome.Sent) : KeysSent.Not(why ?? "it wasn't ready");
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidDataException or WebSocketException or OperationCanceledException)
@@ -159,10 +174,6 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
         return await ask(pipe, TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"answer-{Environment.ProcessId}")), ct).ConfigureAwait(false);
     }
 
-    /// <summary>How long an answered question is remembered: a question older than this reads as not asking
-    /// (<see cref="ContextCycler.AskingQuestions"/>).</summary>
-    private static readonly TimeSpan Remembered = TimeSpan.FromDays(1);
-
     /// <summary>This session's answered file, opened for this process alone; null while another holds it.</summary>
     private FileStream? Hold()
     {
@@ -173,23 +184,29 @@ public sealed partial class CliAnswer(string sessionId, Func<CancellationToken, 
         catch (IOException) { return null; }
         foreach (var old in Directory.EnumerateFiles(directory, "*.txt"))
         {
-            try { if (old != mine && DateTime.UtcNow - File.GetLastWriteTimeUtc(old) > Remembered) File.Delete(old); }
+            try { if (old != mine && DateTime.UtcNow - File.GetLastWriteTimeUtc(old) > SessionTimings.AnsweredQuestionsKept) File.Delete(old); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         return held;
     }
 
-    private static string LastIn(FileStream answered)
+    /// <summary>The answered questions kept, a line each: a prompt's id, with the part of it where it asks several.</summary>
+    private static string[] Kept(FileStream answered)
     {
         answered.Position = 0;
         using var reader = new StreamReader(answered, Encoding.UTF8, leaveOpen: true);
-        return reader.ReadToEnd();
+        return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private static void Keep(FileStream answered, string promptId)
+    private static bool Answered(FileStream answered, string key) => Kept(answered).Contains(key, StringComparer.Ordinal);
+
+    /// <summary>Keeps <paramref name="key"/> beside its prompt's other parts; an earlier prompt's are dropped.</summary>
+    private static void Keep(FileStream answered, string promptId, string key)
     {
+        var lines = Kept(answered).Where(l => l == promptId || l.StartsWith(promptId + "#", StringComparison.Ordinal)).Append(key).ToArray();
         answered.SetLength(0);
-        answered.Write(Encoding.UTF8.GetBytes(promptId));
+        answered.Position = 0;
+        answered.Write(Encoding.UTF8.GetBytes(string.Join('\n', lines)));
         answered.Flush(flushToDisk: true);
     }
 }

@@ -16,6 +16,9 @@ export function keysWarning(sent: KeysSent | undefined, cli: string): { title: s
   };
 }
 
+/** Whether what a CLI asks is several questions, as the engine words them: each takes its own answer (M.ORCH-T5574). */
+export const severalQuestions = (askingText: string | null | undefined): boolean => /^\d+ questions: /.test(askingText ?? "");
+
 /** Shows {@link keysWarning}'s warning, when there is one. */
 export function sayKeys(sent: KeysSent | undefined, cli: string): void {
   const warning = keysWarning(sent, cli);

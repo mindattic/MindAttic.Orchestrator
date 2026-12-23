@@ -41,7 +41,7 @@ import { runningClis } from "../layouts";
 import { carryOut } from "../../app/hostInstruction";
 import { doingBySession, ticketChipText, ticketsByTab } from "../cliActivity";
 import { useIsStuck } from "../stuckWatch";
-import { sayKeys } from "../keysSent";
+import { sayKeys, severalQuestions } from "../keysSent";
 import { UsageStrip } from "../../terminal/UsageStrip";
 import { handOffTargets, rankedHandOffs, tabDropPlan } from "../../tabs/drops";
 import { useRunDrop } from "../../tabs/useDrops";
@@ -313,7 +313,7 @@ const replyItems = (cli: SidebarCli, reply: () => Promise<void>): MenuItem[] =>
 /**
  * A waiting CLI's Yes and No on its row (M.ORCH-T5129): Yes presses Enter, taking its question's highlighted first choice; No
  * presses Escape. The engine refuses unless the CLI still asks the question shown, which takes one answer (M.ORCH-T5571): both are
- * off while one is sent and once it was. Their presses never reach the row.
+ * off while one is sent and, unless it asks several questions, once it was. Their presses never reach the row.
  */
 function AnswerButtons({ cli }: { readonly cli: SidebarCli }) {
   const answer = host.useHostCall("cmd.cli.answer");
@@ -330,7 +330,7 @@ function AnswerButtons({ cli }: { readonly cli: SidebarCli }) {
     setBusy(true);
     try {
       const sent = await answer.call({ tabId: cli.tabId, yes, promptId: promptId ?? null });
-      if (sent?.outcome !== "notSent") setAnswered(promptId);
+      if (sent?.outcome !== "notSent" && !severalQuestions(cli.askingText)) setAnswered(promptId);
       sayKeys(sent, cli.title);
     } finally {
       sending.current = false;

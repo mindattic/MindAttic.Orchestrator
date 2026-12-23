@@ -31,7 +31,7 @@ internal static partial class ShownPrompt
         const string other = "its screen shows a question other than the one you were shown; answer it in its own window";
         var (rule, choice) = Dialog(screen);
         if (choice < 0) return "it shows no choice that Yes or No can answer";
-        if (read.Questions is { } questions) return Shown(questions, screen, rule, choice) is null ? other : null;
+        if (read.Questions is { } questions) return Submits(questions, screen, choice) || Shown(questions, screen, rule, choice) is not null ? null : other;
         if (rule < 0 || read.AskingText is not { } text || Permission().Match(text) is not { Success: true } m ||
             !Dialogs.TryGetValue(m.Groups[1].Value, out var expected)) return null;
         var title = screen.Lines.Skip(rule + 1).Take(choice - rule - 1).Select(l => l.Trim(' ', '│', '|')).FirstOrDefault(l => l.Length > 0);
@@ -39,6 +39,19 @@ internal static partial class ShownPrompt
         bool Titled(string[] titles) => titles.Any(t => title.StartsWith(t, StringComparison.Ordinal));
         return !Titled(expected) && Dialogs.Values.Any(Titled) ? other : null;
     }
+
+    /// <summary>Which part of <paramref name="read"/>'s prompt an answer on <paramref name="screen"/> goes to (M.ORCH-T5574): nothing
+    /// for a prompt that asks once, else the question shown or the submit that follows them. Only after <see cref="Refusal"/> passed.</summary>
+    public static string Part(SessionTurn read, TermScreenText screen)
+    {
+        if (read.Questions is not { Count: > 1 } questions) return "";
+        var (rule, choice) = Dialog(screen);
+        return Submits(questions, screen, choice) ? "#submit" : "#" + Shown(questions, screen, rule, choice);
+    }
+
+    /// <summary>Whether the screen is the review that sends several answers together, which lists their questions.</summary>
+    private static bool Submits(IReadOnlyList<string> questions, TermScreenText screen, int choice) =>
+        questions.Count > 1 && choice >= 0 && screen.Lines[choice].Contains("Submit answers", StringComparison.Ordinal);
 
     /// <summary>The lines of the rule above the dialog (-1: none) and of its highlighted choice (-1: none).</summary>
     private static (int Rule, int Choice) Dialog(TermScreenText screen)
