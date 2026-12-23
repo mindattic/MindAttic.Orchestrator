@@ -27,8 +27,12 @@ public sealed record TermActivityEntry(
     /// <summary>The goal its CLI works toward (/goal, M.ORCH-T5309); null when it has none or it isn't known.</summary>
     [JsonPropertyName("goal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Goal { get; init; }
 
+    /// <summary>With <see cref="TermActivity.Busy"/>: only an /allocate claim nothing works makes it busy (M.ORCH-T5551); no turn, subagent
+    /// or background job of its runs.</summary>
+    [JsonPropertyName("claimOnly"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool ClaimOnly { get; init; }
+
     /// <summary>What a change to this badge is judged by: every field, so a new model or ticket is published too.</summary>
-    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{SessionId}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}/{Goal}";
+    public string ChangeKey => $"{Activity}/{Subagents}/{Agent}/{CliPid}/{SessionId}/{Model}/{Ticket}/{ContextPercent:0}/{PacedUntilUtc:O}/{AskingText}/{Goal}/{ClaimOnly}";
 }
 
 /// <summary>

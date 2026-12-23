@@ -152,6 +152,15 @@ public static class PromptQueue
         return sending;
     }
 
+    /// <summary>Puts an item <paramref name="node"/> took for sending back in its place in the queue, nothing of it typed
+    /// (M.ORCH-T5551). Answers whether it did.</summary>
+    public static bool Release(MeshUiReplica replica, string sessionId, string itemId, string node)
+    {
+        if (Get(replica, sessionId, itemId) is not { IsSending: true } item || !string.Equals(item.Node, node, StringComparison.OrdinalIgnoreCase)) return false;
+        Write(replica, sessionId, item with { State = Queued, Node = null });
+        return true;
+    }
+
     /// <summary>Removes item <paramref name="itemId"/> once delivered (or given up), whatever its state, leaving a tombstone, and
     /// drops the image rows no other item names. Answers whether it was there.</summary>
     public static bool Remove(MeshUiReplica replica, string sessionId, string itemId)

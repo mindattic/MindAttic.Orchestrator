@@ -15,6 +15,10 @@ namespace MindAttic.SideBar.Mesh;
 /// (<see cref="TermSendKeys.SendAsync(string, string, IReadOnlyList{string}, TimeSpan, bool)"/>, M.ORCH-T3334), then removed. Busy, asking or no fresh badge never delivers. Delivery is
 /// at most once: a send that fails is removed and logged, never retried, and a sending item stamped with this machine that a
 /// tick finds (left by a crash mid-send) is removed and logged, never resent.
+/// <para>A prompt a machine queued (<see cref="MachinePrompts.IsMachines"/>, M.ORCH-T5551) is first asked about
+/// (<see cref="MachinePrompts.WhyWait"/>): held, it stays queued with its reason in <see cref="Waiting"/>, and the first prompt after
+/// it that may go is typed instead, so it never holds up a person's. One of the Foreman's is also typed into a CLI busy only through
+/// a claim nothing works, and into one with no badge yet, which has had no turn.</para>
 /// </summary>
 public sealed class PromptQueueDelivery
 {
@@ -29,7 +33,17 @@ public sealed class PromptQueueDelivery
     private readonly Func<IReadOnlyList<string>> sessions;
     private readonly Func<string, QueuedPrompt, IReadOnlyList<string?>, Task> send;
     private readonly Dictionary<string, DateTime> idleSince = new(StringComparer.OrdinalIgnoreCase);
+    // The same for a CLI only the Foreman's prompts may go to yet: held busy by an unstarted claim, or with no badge.
+    private readonly Dictionary<string, DateTime> foremanSince = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> waiting = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim one = new(1, 1);
+
+    /// <summary>Why a machine's prompt must wait, by session, its badge (null: none) and the prompt; null when it may be typed (seam;
+    /// <see cref="MachinePrompts.AskAsync"/>).</summary>
+    internal Func<string, TermActivityEntry?, QueuedPrompt, Task<string?>> WhyWait { get; init; } = (_, _, _) => Task.FromResult<string?>(null);
+
+    /// <summary>Why each session's machine-made prompt still waits, by session id, as the last pass over it found.</summary>
+    public IReadOnlyDictionary<string, string> Waiting => waiting;
 
     /// <param name="replica">The shared UI replica holding every queue.</param>
     /// <param name="machine">This machine's mesh name, stamped on an item it takes.</param>
@@ -78,7 +92,8 @@ public sealed class PromptQueueDelivery
             {
                 var s = settings();
                 return TermSendKeys.SendAsync(session, prompt.Text, images, ChipTimeout(s), s.PromptImageReplay);
-            });
+            })
+        { WhyWait = (session, badge, prompt) => MachinePrompts.AskAsync(session, badge, prompt, settings(), new ContextCycler()) };
 
     /// <summary><see cref="OrchestratorSettings.PromptImageChipTimeoutMs"/> held to 250..30000 ms.</summary>
     public static TimeSpan ChipTimeout(OrchestratorSettings settings) => TimeSpan.FromMilliseconds(Math.Clamp(settings.PromptImageChipTimeoutMs, 250, 30000));
@@ -97,21 +112,28 @@ public sealed class PromptQueueDelivery
             var badge = badges(now);
             var hosted = new HashSet<string>(sessions(), StringComparer.OrdinalIgnoreCase);
             foreach (var gone in idleSince.Keys.Where(k => !hosted.Contains(k)).ToList()) idleSince.Remove(gone);
+            foreach (var gone in foremanSince.Keys.Where(k => !hosted.Contains(k)).ToList()) foremanSince.Remove(gone);
+            foreach (var gone in waiting.Keys.Where(k => !hosted.Contains(k)).ToList()) waiting.TryRemove(gone, out _);
             var typed = 0;
             foreach (var sessionId in hosted)
             {
                 DropLeftovers(sessionId);
-                if (!badge.TryGetValue(sessionId, out var entry) || entry.Activity != TermActivity.Idle)
+                var entry = badge.GetValueOrDefault(sessionId);
+                var idle = entry?.Activity == TermActivity.Idle;
+                (idle ? foremanSince : idleSince).Remove(sessionId);
+                if (!idle && entry is not (null or { Activity: TermActivity.Busy, ClaimOnly: true }))
                 {
-                    idleSince.Remove(sessionId);
+                    foremanSince.Remove(sessionId);
+                    waiting.TryRemove(sessionId, out _);
                     continue;
                 }
-                if (!idleSince.TryGetValue(sessionId, out var since)) idleSince[sessionId] = since = now;
+                var quiet = idle ? idleSince : foremanSince;
+                if (!quiet.TryGetValue(sessionId, out var since)) quiet[sessionId] = since = now;
                 if (now - since < settle()) continue;
-                if (await DeliverHeadAsync(sessionId).ConfigureAwait(false) is not { } sent) continue;
+                if (await DeliverFirstAsync(sessionId, entry, foremansOnly: !idle).ConfigureAwait(false) is not { } sent) continue;
                 if (sent) typed++;
                 // The settle gap counts again from this delivery (or failed try), whatever the badge says until it turns busy.
-                idleSince[sessionId] = clock();
+                quiet[sessionId] = clock();
             }
             return typed;
         }
@@ -129,19 +151,55 @@ public sealed class PromptQueueDelivery
                     item.Id, sessionId);
     }
 
-    /// <summary>Types the head of <paramref name="sessionId"/>'s queue: true when it was typed, false when typing it failed (it is
-    /// removed either way), null when there is none to send (empty, or the head is being sent by another machine).</summary>
-    private async Task<bool?> DeliverHeadAsync(string sessionId)
+    /// <summary>Types the head of <paramref name="sessionId"/>'s queue, or the first after it when a machine's prompts before it must
+    /// wait: true when it was typed, false when typing it failed (it is removed either way), null when there is none to send (empty,
+    /// held, or the head is being sent by another machine). <paramref name="foremansOnly"/>: only the Foreman's may go.</summary>
+    private async Task<bool?> DeliverFirstAsync(string sessionId, TermActivityEntry? badge, bool foremansOnly)
     {
         var items = PromptQueue.Items(replica, sessionId);
-        if (items.Count == 0 || items[0].IsSending) return null;
-        var head = items[0];
+        if (items.Count == 0 || items[0].IsSending) { waiting.TryRemove(sessionId, out _); return null; }
+        QueuedPrompt? next = null;
+        string? held = null;
+        foreach (var item in items)
+        {
+            if (item.IsSending || (foremansOnly && item.By != MachinePrompts.Foreman)) continue;
+            if (MachinePrompts.IsMachines(item) && await WhyWait(sessionId, badge, item).ConfigureAwait(false) is { } why)
+            {
+                held ??= why;
+                continue;
+            }
+            next = item;
+            break;
+        }
+        NoteWaiting(sessionId, held);
+        return next is null ? null : await DeliverAsync(sessionId, next, badge).ConfigureAwait(false);
+    }
+
+    /// <summary>Keeps why <paramref name="sessionId"/>'s machine-made prompt waits, logging each new reason once.</summary>
+    private void NoteWaiting(string sessionId, string? why)
+    {
+        if (why is null) { waiting.TryRemove(sessionId, out _); return; }
+        if (waiting.TryGetValue(sessionId, out var was) && was == why) return;
+        waiting[sessionId] = why;
+        log.Debug("A machine's prompt for {Session} waits: {Why:l}", sessionId, why);
+    }
+
+    /// <summary>Types <paramref name="head"/> into <paramref name="sessionId"/>'s CLI, as <see cref="DeliverFirstAsync"/> answers.</summary>
+    private async Task<bool?> DeliverAsync(string sessionId, QueuedPrompt head, TermActivityEntry? badge)
+    {
         if (PromptQueue.MarkSending(replica, sessionId, head.Id, machine) is not { } taken
             || !string.Equals(taken.Node, machine, StringComparison.OrdinalIgnoreCase)) return null;
         try { flush(); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             log.Warning(ex, "Couldn't flush the sending mark of queued prompt {Item} for {Session}; typing it anyway", head.Id, sessionId);
+        }
+        // The flush can take seconds, in which a person may have started typing: asked again at the last moment.
+        if (MachinePrompts.IsMachines(head) && await WhyWait(sessionId, badge, head).ConfigureAwait(false) is { } late)
+        {
+            NoteWaiting(sessionId, late);
+            PromptQueue.Release(replica, sessionId, head.Id, machine);
+            return null;
         }
         try
         {
