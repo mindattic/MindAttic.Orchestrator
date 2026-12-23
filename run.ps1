@@ -299,6 +299,7 @@ $uiHostDir    = Join-Path $repo 'src\MindAttic.SideBar.UiHost'
 $sourceExts   = @('.cs', '.csproj', '.xaml', '.json', '.props', '.targets', '.resx', '.manifest', '.ico', '.png')
 $failed       = $false
 $treeReady    = $false
+$deployLock   = $null
 
 # ── The shortcuts' launcher (MAT-T67, MAT-T298) ─────────────────────────────
 # The app points its desktop and Start menu shortcuts at <install>\run.bat when it's there
@@ -333,10 +334,43 @@ function Write-Launcher {
 if (-not ($CliOnly -or $DashboardOnly)) { Write-Launcher }
 if ($LauncherOnly) { exit 0 }
 
+# One deploy at a time (M.ORCH-T5579): every deploy builds in the same worktree and stage folder, and starts by unlinking the
+# worktree's node_modules junctions, so a second one broke the first ("Cannot find module '@mindattic/electron-bridge/contract'").
+# The lock is an open file, not a mutex: it works between an elevated and a normal window, and Windows drops it when this
+# process ends, however it ends.
+function Enter-DeployLock {
+    if ($script:deployLock) { return }
+    $file = "$deployTree.lock"
+    New-Item -ItemType Directory -Force (Split-Path -Parent $file) | Out-Null
+    $until = (Get-Date).AddMinutes(30)
+    $told = $false
+    while ($true) {
+        try { $script:deployLock = [IO.File]::Open($file, 'OpenOrCreate', 'ReadWrite', 'Read'); break }
+        catch [IO.IOException] {
+            $holder = try {
+                $reader = New-Object IO.StreamReader ([IO.File]::Open($file, 'Open', 'Read', 'ReadWrite'))
+                try { $reader.ReadToEnd().Trim() } finally { $reader.Dispose() }
+            } catch { '' }
+            if ((Get-Date) -gt $until) { throw "Another deploy ($holder) still holds $file after 30 minutes; nothing was changed." }
+            if (-not $told) { Write-Host "Another deploy is running ($holder). Waiting for it to finish..." -ForegroundColor Yellow; $told = $true }
+            Start-Sleep -Seconds 2
+        }
+    }
+    $said = [Text.Encoding]::UTF8.GetBytes("pid $PID, since $(Get-Date -Format 'HH:mm:ss')")
+    $script:deployLock.SetLength(0)
+    $script:deployLock.Write($said, 0, $said.Length)
+    $script:deployLock.Flush()
+}
+
+function Exit-DeployLock {
+    if ($script:deployLock) { $script:deployLock.Dispose(); $script:deployLock = $null }
+}
+
 # Moves the deploy worktree to origin/main (M.ORCH-T1067), once per run: the checkout this script runs from may be stale,
 # diverged or full of someone's uncommitted work. -Force also cleans bin/obj there.
 function Initialize-BuildTree {
     if ($script:treeReady) { return }
+    Enter-DeployLock
     if (-not $FromHere) {
         & git -C $mainCheckout fetch --quiet origin main
         if ($LASTEXITCODE -ne 0) { throw 'git fetch origin main failed.' }
@@ -1661,7 +1695,8 @@ $Override = @{
     InstallFolder = $appDir   # the menu names the real install, not the Temp stage it installs from (M.ORCH-T2706)
     Plan      = $plan
     PreBuild  = { param($Config, $Out) Invoke-PreBuild $Config $Out }
-    PostBuild = { param($Config, $Out) Invoke-PostBuild $Config $Out }
+    # The menu's window can stay open after a deploy, so the lock goes as soon as the install is done.
+    PostBuild = { param($Config, $Out) try { Invoke-PostBuild $Config $Out } finally { Exit-DeployLock } }
 }
 
 if ($Uninstall) { Remove-UnixInstall; return }
@@ -1681,5 +1716,7 @@ if ($DryRun -and $Redeploy -and -not $UiOnly) {
     elseif (-not $onWindows) { Write-Host "  would install into $appDir and write the menu entry $desktopEntry (orchestrator:// MimeType) and the login start $autostartEntry" -ForegroundColor Yellow }
 }
 
+# Before Invoke-AppRun, which empties the stage folder before PreBuild runs.
+if ($Redeploy -and -not $DryRun) { Enter-DeployLock }
 Invoke-AppRun -Repo $mainCheckout -RepoName 'MindAttic.SideBar' -AppsRoot $stageRoot -Redeploy:$Redeploy -RunDebug:$RunDebug `
     -RunRelease:$RunRelease -DryRun:$DryRun -AppArgs $AppArgs -Override $Override
