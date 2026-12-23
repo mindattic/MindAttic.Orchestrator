@@ -1020,6 +1020,32 @@ public sealed record PendingJoinRow(
 public sealed record MeshJoinsSlice(
     [property: JsonPropertyName("joins")] IReadOnlyList<PendingJoinRow> Joins);
 
+/// <param name="Session">Its CliHost session's id, which is its tab's.</param>
+/// <param name="State">working, idle or left alone.</param>
+public sealed record ForemanCliRow(
+    [property: JsonPropertyName("session")] string Session,
+    [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("idleSince")] string? IdleSince,
+    [property: JsonPropertyName("overLimit")] bool OverLimit,
+    [property: JsonPropertyName("reason")] string? Reason,
+    [property: JsonPropertyName("why")] string? Why,
+    [property: JsonPropertyName("nextTicket")] string? NextTicket);
+
+/// <summary>What the Foreman of this machine last decided about each CLI it hosts, the longest idle first (Core's ForemanFeed, M.ORCH-T5555).</summary>
+/// <param name="Mode">off, watch or on: the ForemanMode setting as this machine holds it, which every mesh machine shares.</param>
+/// <param name="Looked">Whether the Foreman has lately looked at the CLIs; false lists none.</param>
+/// <param name="LeftAlone">Idle, and not to be handed work: reason says why.</param>
+/// <param name="OverLimit">Idle or left alone for longer than ForemanIdleLimitSeconds.</param>
+public sealed record ForemanSlice(
+    [property: JsonPropertyName("mode")] string Mode,
+    [property: JsonPropertyName("daemonRunning")] bool? DaemonRunning,
+    [property: JsonPropertyName("looked")] bool Looked,
+    [property: JsonPropertyName("working")] long Working,
+    [property: JsonPropertyName("idle")] long Idle,
+    [property: JsonPropertyName("leftAlone")] long LeftAlone,
+    [property: JsonPropertyName("overLimit")] long OverLimit,
+    [property: JsonPropertyName("clis")] IReadOnlyList<ForemanCliRow> Clis);
+
 /// <param name="Id">What its dismissal is kept under; empty when it can't be dismissed.</param>
 public sealed record StatusNotice(
     [property: JsonPropertyName("isError")] bool IsError,
@@ -2012,6 +2038,7 @@ public static class OrchestratorStatePaths
     public const string Sessions = "sessions";
     public const string Plans = "plans";
     public const string MeshJoins = "meshJoins";
+    public const string Foreman = "foreman";
     public const string Notices = "notices";
     public const string Notifications = "notifications";
     public const string Inbox = "inbox";

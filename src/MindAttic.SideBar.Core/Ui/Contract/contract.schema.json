@@ -4751,6 +4751,129 @@
       "additionalProperties": false,
       "description": "The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel)."
     },
+    "foreman": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "off, watch or on: the ForemanMode setting as this machine holds it, which every mesh machine shares."
+        },
+        "daemonRunning": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Whether this machine's daemon, which the Foreman runs in, is running; null until a host reads it."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "looked": {
+          "type": "boolean",
+          "description": "Whether the Foreman has lately looked at the CLIs; false lists none."
+        },
+        "working": {
+          "type": "integer"
+        },
+        "idle": {
+          "type": "integer"
+        },
+        "leftAlone": {
+          "type": "integer",
+          "description": "Idle, and not to be handed work: reason says why."
+        },
+        "overLimit": {
+          "type": "integer",
+          "description": "Idle or left alone for longer than ForemanIdleLimitSeconds."
+        },
+        "clis": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "session": {
+                "type": "string",
+                "description": "Its CliHost session's id, which is its tab's."
+              },
+              "state": {
+                "type": "string",
+                "description": "working, idle or left alone."
+              },
+              "idleSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO 8601 UTC time since when nothing of its has run; null while it works."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "overLimit": {
+                "type": "boolean"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Why it is left alone or gets nothing now, by the engine's name for it (NoApprovedWork, Asking...); null when neither."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "why": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "The same in words; plain text."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "nextTicket": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "The ticket it would be handed."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "session",
+              "state",
+              "idleSince",
+              "overLimit",
+              "reason",
+              "why",
+              "nextTicket"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "daemonRunning",
+        "looked",
+        "working",
+        "idle",
+        "leftAlone",
+        "overLimit",
+        "clis"
+      ],
+      "additionalProperties": false,
+      "description": "What the Foreman of this machine last decided about each CLI it hosts, the longest idle first (Core's ForemanFeed, M.ORCH-T5555)."
+    },
     "notices": {
       "type": "object",
       "properties": {

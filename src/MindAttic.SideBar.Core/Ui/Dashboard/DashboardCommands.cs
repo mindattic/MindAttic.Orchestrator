@@ -357,7 +357,12 @@ public sealed class DashboardCommands
         TermKeyCommands.Add(commands, model);
         WallModel.Add(commands, model);
         commands.Declare<SetSettingCommand, bool>(SetSettingCommand.Name, "the Orchestrator's settings (Vault; the dashboard's own switches)", SettingChange.Check);
-        commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p => SettingChange.Apply(model.Store, p));
+        commands.Handle<SetSettingCommand, bool>(SetSettingCommand.Name, p =>
+        {
+            var saved = SettingChange.Apply(model.Store, p);
+            if (saved && p.Setting == nameof(Settings.OrchestratorSettings.ForemanMode)) Sidebar.ForemanFeed.For(model).Tick();
+            return saved;
+        });
         commands.Declare<ListSettingsCommand, IReadOnlyList<Ui.Contract.SettingInfo>>(ListSettingsCommand.Name, "the settings cog's list of every Vault setting (M.ORCH-T5131)", _ => []);
         commands.Handle<ListSettingsCommand, IReadOnlyList<Ui.Contract.SettingInfo>>(ListSettingsCommand.Name, _ => SettingChange.List(model.Store.LoadSettings()));
         Tickets.TicketTreeCommands.Add(commands, model.TicketTree);

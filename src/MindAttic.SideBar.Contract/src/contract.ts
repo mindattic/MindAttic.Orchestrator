@@ -1072,6 +1072,29 @@ export default defineContract({
       })
       .describe("The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel).")
       .named('MeshJoinsSlice'),
+    foreman: t
+      .object({
+        mode: t.string().describe('off, watch or on: the ForemanMode setting as this machine holds it, which every mesh machine shares.'),
+        daemonRunning: t.nullable(t.boolean().describe("Whether this machine's daemon, which the Foreman runs in, is running; null until a host reads it.")),
+        looked: t.boolean().describe('Whether the Foreman has lately looked at the CLIs; false lists none.'),
+        working: t.integer(),
+        idle: t.integer(),
+        leftAlone: t.integer().describe('Idle, and not to be handed work: reason says why.'),
+        overLimit: t.integer().describe('Idle or left alone for longer than ForemanIdleLimitSeconds.'),
+        clis: t.array(
+          t.object({
+            session: t.string().describe("Its CliHost session's id, which is its tab's."),
+            state: t.string().describe('working, idle or left alone.'),
+            idleSince: t.nullable(t.string().describe('ISO 8601 UTC time since when nothing of its has run; null while it works.')),
+            overLimit: t.boolean(),
+            reason: t.nullable(t.string().describe("Why it is left alone or gets nothing now, by the engine's name for it (NoApprovedWork, Asking...); null when neither.")),
+            why: t.nullable(t.string().describe('The same in words; plain text.')),
+            nextTicket: t.nullable(t.string().describe('The ticket it would be handed.')),
+          }).named('ForemanCliRow'),
+        ),
+      })
+      .describe("What the Foreman of this machine last decided about each CLI it hosts, the longest idle first (Core's ForemanFeed, M.ORCH-T5555).")
+      .named('ForemanSlice'),
     notices: t
       .object({
         notices: t.array(
