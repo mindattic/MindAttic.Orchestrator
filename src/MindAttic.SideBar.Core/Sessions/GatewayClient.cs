@@ -109,6 +109,10 @@ public sealed record PeerStart(int ExitCode, string Output, string? Session = nu
 /// <summary>What one look at a gateway found: its sessions, or why it couldn't be read (offline, refused, no token).</summary>
 public sealed record GatewayListing(bool Online, IReadOnlyList<RemoteSessionInfo> Sessions, string? Problem)
 {
+    /// <summary>Not <see cref="Online"/> because the mesh doesn't let this machine and that one talk: one's roster doesn't name the
+    /// other, or refuses it (M.ORCH-T5572). Asking again doesn't change it.</summary>
+    public bool Refused { get; init; }
+
     /// <summary>A listing for a gateway that couldn't be read, with no sessions and <paramref name="problem"/> saying why.</summary>
     public static GatewayListing Offline(string problem) => new(false, [], problem);
 }
@@ -387,6 +391,7 @@ public sealed class GatewayClient : IDisposable
         ListAtAsync("/mesh/peers/" + Uri.EscapeDataString(machine) + "/gw/sessions", machine, status => status switch
         {
             HttpStatusCode.NotFound => $"this machine's gateway runs no mesh links, or its roster doesn't name {machine}",
+            HttpStatusCode.Forbidden => "it refuses this machine",
             HttpStatusCode.BadGateway => "there is no link to it now",
             _ => null,
         }, ct);
@@ -406,7 +411,8 @@ public sealed class GatewayClient : IDisposable
             bounded.CancelAfter(ListTimeout);
             using var response = await http.SendAsync(request, bounded.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Unauthorized) return GatewayListing.Offline("it refused the token (expired or revoked)");
-            if (!response.IsSuccessStatusCode) return GatewayListing.Offline(says?.Invoke(response.StatusCode) ?? $"it answered {(int)response.StatusCode}");
+            if (!response.IsSuccessStatusCode) return GatewayListing.Offline(says?.Invoke(response.StatusCode) ?? $"it answered {(int)response.StatusCode}") with
+                { Refused = says is not null && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden };
             var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var sessions = JsonSerializer.Deserialize<List<RemoteSessionInfo>>(body, Json) ?? [];
             return new GatewayListing(true, sessions.Where(s => Takes(machine, s.Id)).ToList(), null);

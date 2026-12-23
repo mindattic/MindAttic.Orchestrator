@@ -55,6 +55,32 @@ public sealed partial class GatewayTests
     }
 
     [Test]
+    public async Task A_CLI_that_was_paused_before_shows_a_peek_no_screen()
+    {
+        var pipes = new MemoryPipes();
+        var resumed = new TermBroadcastSettings { ShareAll = true }.Pause("s1", true, DateTime.UtcNow).Pause("s1", false, DateTime.UtcNow);
+        var answer = await GatewayPeerCli.AnswerAsync(PeerCliServices(pipes, resumed, TermActivity.Idle), "omni", PeerRpc.CliPeek,
+            new JsonObject { ["id"] = "s1" }, CancellationToken.None);
+
+        Assert.That(answer?["lines"]?.AsArray().Select(l => l!.ToString()), Is.EqualTo(new[] { GatewayPeerCli.FencedPeek }));
+        Assert.That(pipes.Connected, Is.Zero);
+    }
+
+    [Test]
+    public void A_secret_wrapped_over_rows_is_masked_on_each()
+    {
+        var token = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8";
+        foreach (var (before, after) in new[] { ("", ""), ("  ", ""), ("│ ", " │") })
+        {
+            var rows = SecretMasker.ShapesOnly.MaskScreen([$"{before}token: {token[..14]}{after}", $"{before}{token[14..28]}{after}", $"{before}{token[28..]} and more{after}", "plain words here"]);
+            Assert.That(rows[0], Is.EqualTo($"{before}token: {new string('•', 14)}{after}"));
+            Assert.That(rows[1], Is.EqualTo($"{before}{new string('•', 14)}{after}"));
+            Assert.That(rows[2], Is.EqualTo($"{before}{new string('•', token.Length - 28)} and more{after}"));
+            Assert.That(rows[3], Is.EqualTo("plain words here"));
+        }
+    }
+
+    [Test]
     public async Task A_node_the_roster_doesnt_name_gets_no_answer_about_a_CLI()
     {
         var asked = 0;

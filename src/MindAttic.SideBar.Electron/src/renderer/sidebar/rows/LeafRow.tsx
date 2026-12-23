@@ -28,6 +28,7 @@ import {
 import { withAsking, withHeld } from "../../tabs/tabStrip";
 import { PresenceMarks } from "./PresenceMarks";
 import { CliStateMarks } from "./CliStateMarks";
+import { ForemanNote } from "./ForemanNote";
 import { useFocusMode } from "../focusMode";
 import { hoveredCli, setHoveredCli } from "../hoverPreview";
 import { setCliColour, snooze, SNOOZE_LENGTHS, togglePin, useCliPrefs, useIsSnoozed, withPins } from "../cliPrefs";
@@ -674,6 +675,7 @@ function TerminalCliRow({
               {"\u{1F4A4}"}
             </span>
           )}
+          <ForemanNote tabId={row.cli.tabId} />
         </>
       }
       title={withHeld(

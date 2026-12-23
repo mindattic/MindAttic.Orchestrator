@@ -119,6 +119,43 @@ internal sealed class SecretMasker
         return Encoding.UTF8.GetString(bytes);
     }
 
+    /// <summary>A screen's <paramref name="rows"/> with each secret character replaced by <c>•</c>, one wrapped over several rows
+    /// included (M.ORCH-T5572): as the terminal wraps it, or as a CLI does with its own indent and borders. A row and those under it
+    /// are read as one while they hold no space, as the rest of a wrapped token does, up to the first that does.</summary>
+    public IReadOnlyList<string> MaskScreen(IReadOnlyList<string> rows)
+    {
+        var masked = rows.Select(r => r.ToCharArray()).ToList();
+        void Mask(int row, int at) => masked[row][at] = '•';
+        for (var first = 0; first < rows.Count; first++)
+        {
+            foreach (var (start, end) in Find(rows[first]))
+                for (var i = start; i < end; i++) Mask(first, i);
+            var joined = new StringBuilder();
+            var cells = new List<(int Row, int Col)>();
+            for (var row = first; row < rows.Count; row++)
+            {
+                var (from, to) = Inside(rows[row]);
+                if (from == to) break;
+                for (var i = from; i < to; i++) { joined.Append(rows[row][i]); cells.Add((row, i)); }
+                if (row == first) continue;
+                foreach (var (start, end) in Find(joined.ToString()))
+                    for (var i = start; i < end; i++) Mask(cells[i].Row, cells[i].Col);
+                if (rows[row].AsSpan(from, to - from).ContainsAny(' ', '\t')) break;
+            }
+        }
+        // Private-key blocks, which span rows of their own.
+        return MaskText(string.Join('\n', masked.Select(r => new string(r)))).Split('\n');
+
+        static (int From, int To) Inside(string row)
+        {
+            static bool Edge(char c) => char.IsWhiteSpace(c) || c is '│' or '┃' or '║' or '|';
+            var (from, to) = (0, row.Length);
+            while (from < to && Edge(row[from])) from++;
+            while (to > from && Edge(row[to - 1])) to--;
+            return (from, to);
+        }
+    }
+
     private static IEnumerable<Match> SafeMatches(Regex regex, string text)
     {
         MatchCollection matches;

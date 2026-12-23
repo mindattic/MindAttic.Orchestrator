@@ -73,6 +73,37 @@ public class PeerAttachTests
     }
 
     [Test]
+    public async Task A_machine_the_mesh_doesnt_let_in_is_refused()
+    {
+        var found = await PeerAttach.FindAsync(new PeerSession("omni", "abc"), CancellationToken.None,
+            (_, _) => Task.FromResult(GatewayListing.Offline("it refuses this machine") with { Refused = true }));
+        Assert.That(found.State, Is.EqualTo(PeerSessionState.Refused));
+    }
+
+    [Test]
+    public void A_lost_link_is_waited_for_longer_each_time_then_given_up()
+    {
+        var at = new DateTime(2026, 12, 22, 0, 0, 0, DateTimeKind.Utc);
+        var lost = new PeerReattach(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(10));
+        Assert.That(new[] { 0, 1, 2 }.Select(_ => lost.Next(PeerSessionState.Unreachable, at).Wait.TotalSeconds), Is.EqualTo(new[] { 5d, 10d, 15d }));
+        lost.Ended(TimeSpan.FromSeconds(2));
+        Assert.That(lost.Next(PeerSessionState.Running, at).Wait.TotalSeconds, Is.EqualTo(15), "an attach that failed at once doesn't start the waits over");
+        Assert.That(lost.Next(PeerSessionState.Unreachable, at.AddMinutes(10)).Stop, Does.Contain("10 min"));
+        lost.Ended(TimeSpan.FromMinutes(5));
+        Assert.That(lost.Next(PeerSessionState.Unreachable, at.AddMinutes(20)).Wait.TotalSeconds, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void A_machine_refused_twice_running_ends_the_wait()
+    {
+        var lost = new PeerReattach(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(10));
+        Assert.That(lost.Next(PeerSessionState.Refused, DateTime.UtcNow).Stop, Is.Null);
+        Assert.That(lost.Next(PeerSessionState.Unreachable, DateTime.UtcNow).Stop, Is.Null);
+        Assert.That(lost.Next(PeerSessionState.Refused, DateTime.UtcNow).Stop, Is.Null);
+        Assert.That(lost.Next(PeerSessionState.Refused, DateTime.UtcNow).Stop, Does.Contain("mesh"));
+    }
+
+    [Test]
     public async Task A_link_that_cant_be_opened_ends_the_attach_without_an_exit_code()
     {
         var ended = await PeerAttach.AttachAsync(new PeerSession("omni", "abc"), Stream.Null, Stream.Null, () => (80, 24), null,

@@ -897,12 +897,14 @@ in `TabsModel.Peers` while that gateway lists the CLI, attached over UiHost's /t
 (`GatewayClient.ConnectPeerAsync`, M.ORCH-T3882). `MeshMirrorPeerTabs` opens every peer CLI so unasked (M.ORCH-T4181).
 `orchestrator attach <machine>:<session>` (M.ORCH-T5479, `PeerAttach`) makes a console window that CLI's terminal over the
 same peer stream, holding a viewer slot of its own here (`machine:session`); its token goes only in the request's header.
-With `--supervised` a lost link leaves the window waiting, and it attaches again once the machine answers.
+With `--supervised` a lost link leaves the window waiting, still holding its viewer slot, and it attaches again once the machine
+answers. The waits double up to `PeerAttachReattachMaxSeconds`; it stops, saying why, after `PeerAttachGiveUpMinutes` or once
+either roster no longer names or refuses the other machine (M.ORCH-T5572).
 `cmd.cli.focus` and a click on the CLI's sidebar row open it so (M.ORCH-T5480): a Windows Terminal window of its own,
 `wt -w cli-<machine>-<session> orchestrator attach <machine>:<session> --supervised`. Closing that window only detaches; the CLI
 runs on there. Its hover preview, Yes/No and quick reply (`cmd.cli.peek`, `cmd.cli.answer`, `cmd.cli.reply`) go through this
 machine's `POST /mesh/peers/{machine}/cli/{call}` (loopback, the owner's own token) to the peer's rpc methods `cli.peek`,
-`cli.answer` and `cli.reply` (`GatewayPeerCli`). The peer answers only for a session it shares, masked and paused as its stream
+`cli.answer` and `cli.reply` (`GatewayPeerCli`). The peer answers only for a session it shares, masked, paused and fenced after a pause as its stream
 is. An answer names the question it is for (`askingId` in `GET /sessions`, sent back as `promptId`) and a reply the state it was
 written for (`state`: idle or asking); the peer reads the CLI's state, its screen and what a person has typed again right before
 typing and refuses when any of them changed, shows unsent text or can't be told (`CliAnswer`, M.ORCH-T5571). Each question takes one

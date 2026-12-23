@@ -49,7 +49,12 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
     /// <param name="Target">The attach child's argument, which also names the closing mark.</param>
     /// <param name="Name">What the tab calls it.</param>
     /// <param name="State">Whether its CLI still runs, as far as can be told.</param>
-    private sealed record Supervised(string Target, string Name, Func<Task<PeerSessionState>> State);
+    /// <param name="HoldsSlot">Whether the supervisor holds the viewer slot itself, for as long as it runs: while it waits for a lost
+    /// link there is no attach to hold it, and another window would open.</param>
+    private sealed record Supervised(string Target, string Name, Func<Task<PeerSessionState>> State, bool HoldsSlot = false);
+
+    /// <summary>Tells a supervisor's attach which target's viewer slot the supervisor already holds.</summary>
+    private const string SlotHeldVariable = "MINDATTIC_ATTACH_SLOT";
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
     {
@@ -118,7 +123,7 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
         new JsonStore().TryLoadSettings(out _); // the gateway's and the reattach's timings
         if (supervised)
             return await SuperviseAsync(new Supervised(peer.Address, peer.Address,
-                async () => (await PeerAttach.FindAsync(peer, CancellationToken.None).ConfigureAwait(false)).State)).ConfigureAwait(false);
+                async () => (await PeerAttach.FindAsync(peer, CancellationToken.None).ConfigureAwait(false)).State, HoldsSlot: true)).ConfigureAwait(false);
 
         var found = await PeerAttach.FindAsync(peer, CancellationToken.None).ConfigureAwait(false);
         if (found.Session is not { } session)
@@ -128,20 +133,21 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
         }
         peer = peer with { Id = session.Id };
         var name = $"{peer.Machine}: {session.Repo ?? session.Title ?? session.Id}";
-        using var slot = TermAttach.TryHoldSlot(peer.Address);
-        if (slot is null)
+        var held = Environment.GetEnvironmentVariable(SlotHeldVariable) == peer.Address;
+        using var slot = held ? null : TermAttach.TryHoldSlot(peer.Address);
+        if (slot is null && !held)
         { AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(name)} already has a window of its own here.[/]"); return 2; }
         if (string.Equals(session.Access, TermStreamChannel.Watch, StringComparison.OrdinalIgnoreCase)) name += " (watching only)";
         if (await InConsoleAsync(name, (console, keys, size, title) => PeerAttach.AttachAsync(peer, console, keys, size, title, CancellationToken.None))
             .ConfigureAwait(false) is not { } ended) return 1;
         if (ended.ExitCode is not null) return 0;
         // As a local attach's: a stopped CLI leaves its machine's list a moment after its stream ends.
-        for (var tries = 0; tries < 5; tries++)
+        for (var tries = 0; tries < SessionTimings.PeerAttachGoneTries; tries++)
         {
             var state = (await PeerAttach.FindAsync(peer, CancellationToken.None).ConfigureAwait(false)).State;
             if (state == PeerSessionState.Gone) return 0;
-            if (state == PeerSessionState.Unreachable) break;
-            await Task.Delay(1000).ConfigureAwait(false);
+            if (state != PeerSessionState.Running) break;
+            await Task.Delay(SessionTimings.PeerAttachGoneWait).ConfigureAwait(false);
         }
         return LinkLost;
     }
@@ -162,21 +168,27 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
     /// <summary>Runs <c>attach &lt;id&gt;</c> as a child in this console until it exits 0 or 2, which this exits with too. Any
     /// other exit (-1 when it was killed) starts it again after <see cref="ReattachDelay"/>, unless the session is marked as
     /// closing on purpose (exit 0, so the tab closes) or it has already come back <see cref="MaxReattaches"/> times in a minute.
-    /// A peer's CLI whose link is lost is attached to again once its machine answers, however long that takes.</summary>
+    /// A peer's CLI whose link is lost is attached to again once its machine answers, as <see cref="PeerReattach"/> waits and stops.</summary>
     private static async Task<int> SuperviseAsync(Supervised session)
     {
         if (Environment.ProcessPath is not { } self) { AnsiConsole.MarkupLine("[red]This CLI's own exe can't be found to run the attach.[/]"); return 1; }
+        using var slot = session.HoldsSlot ? TermAttach.TryHoldSlot(session.Target) : null;
+        if (session.HoldsSlot && slot is null)
+        { AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(session.Name)} already has a window of its own here.[/]"); return 2; }
         // The keys belong to the attach: Ctrl+C or Ctrl+Break never ends the supervisor under it.
         Console.CancelKeyPress += (_, e) => e.Cancel = true;
         var log = OrchestratorLog.For("Attach");
         var name = session.Name;
         var restarts = new Queue<DateTime>();
+        var lost = new PeerReattach(SessionTimings.PeerTermReattach, SessionTimings.PeerAttachReattachMax, SessionTimings.PeerAttachGiveUp);
         while (true)
         {
             var psi = new ProcessStartInfo(self) { UseShellExecute = false };
             psi.ArgumentList.Add("attach");
             psi.ArgumentList.Add(session.Target);
+            if (session.HoldsSlot) psi.Environment[SlotHeldVariable] = session.Target;
             int code;
+            var ran = Stopwatch.StartNew();
             using (var child = Process.Start(psi))
             {
                 if (child is null) { AnsiConsole.MarkupLine("[red]The attach couldn't start.[/]"); return 1; }
@@ -184,6 +196,7 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
                 code = child.ExitCode;
             }
             if (code is 0 or 2) return code;
+            lost.Ended(ran.Elapsed);
             if (AttachClosing.IsMarked(session.Target))
             {
                 log.Information("{Id:l}'s attach ended (exit {Code}) while its window closes on purpose; the tab closes", session.Target, code);
@@ -196,16 +209,23 @@ internal sealed class AttachCommand : AsyncCommand<AttachCommand.Settings>
                 log.Information("{Id:l}'s attach ended (exit {Code}) and its session is gone; the tab closes", session.Target, code);
                 return 0;
             }
-            if (code == LinkLost || state == PeerSessionState.Unreachable)
+            if (code == LinkLost || state is PeerSessionState.Unreachable or PeerSessionState.Refused)
             {
                 log.Warning("{Id:l}'s link is lost (exit {Code}); waiting for its machine", session.Target, code);
                 AnsiConsole.MarkupLine($"[yellow]Waiting for {Markup.Escape(name)}'s machine; this tab attaches again once it answers...[/]");
                 do
                 {
-                    if (await ClosingWithinAsync(session.Target, SessionTimings.PeerTermReattach).ConfigureAwait(false)) return 0;
+                    var (wait, stop) = lost.Next(state, DateTime.UtcNow);
+                    if (stop is not null)
+                    {
+                        log.Warning("{Id:l}: not attaching again: {Why:l}", session.Target, stop);
+                        AnsiConsole.MarkupLine($"[red]Not attaching to {Markup.Escape(name)} again: {Markup.Escape(stop)}. Its CLI, if it runs, is untouched. Close this tab, and open the CLI from the sidebar once its machine is back.[/]");
+                        return 1;
+                    }
+                    if (await ClosingWithinAsync(session.Target, wait).ConfigureAwait(false)) return 0;
                     state = await session.State().ConfigureAwait(false);
                 }
-                while (state == PeerSessionState.Unreachable);
+                while (state is PeerSessionState.Unreachable or PeerSessionState.Refused);
                 if (state == PeerSessionState.Gone) return 0;
                 continue;
             }

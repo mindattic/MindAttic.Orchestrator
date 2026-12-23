@@ -60,6 +60,36 @@ public enum PeerSessionState
     Gone,
     /// <summary>Its machine couldn't be asked: no link, or no gateway here.</summary>
     Unreachable,
+    /// <summary>This machine's mesh doesn't name its machine, or that one refuses this: revoked, removed or never a member.</summary>
+    Refused,
+}
+
+/// <summary>How a supervised attach waits out a lost link (M.ORCH-T5572): each wait twice the last, up to <paramref name="most"/>, until
+/// <paramref name="giveUp"/> has passed since it was lost, or its machine is refused twice running (once can be a gateway starting).</summary>
+public sealed class PeerReattach(TimeSpan first, TimeSpan most, TimeSpan giveUp)
+{
+    private DateTime? since;
+    private TimeSpan wait;
+    private int refusals;
+
+    /// <summary>The attach ended after it ran for <paramref name="ran"/>: longer than the longest wait, it was attached, and the waits
+    /// start over.</summary>
+    public void Ended(TimeSpan ran)
+    {
+        if (ran <= most) return;
+        (since, wait, refusals) = (null, TimeSpan.Zero, 0);
+    }
+
+    /// <summary>How long to wait before asking again, its machine being <paramref name="state"/> now; or why to stop.</summary>
+    public (TimeSpan Wait, string? Stop) Next(PeerSessionState state, DateTime nowUtc)
+    {
+        refusals = state == PeerSessionState.Refused ? refusals + 1 : 0;
+        if (refusals > 1) return (default, "its machine isn't in this machine's mesh any more, or refuses it");
+        since ??= nowUtc;
+        if (nowUtc - since.Value >= giveUp) return (default, $"its machine couldn't be reached for {giveUp.TotalMinutes:0} min");
+        wait = wait == TimeSpan.Zero ? first : wait * 2 < most ? wait * 2 : most;
+        return (wait, null);
+    }
 }
 
 /// <summary>
@@ -78,7 +108,7 @@ public static class PeerAttach
     public static async Task<Found> FindAsync(PeerSession peer, CancellationToken ct, Func<string, CancellationToken, Task<GatewayListing>>? list = null)
     {
         var listing = await (list ?? ListAsync)(peer.Machine, ct).ConfigureAwait(false);
-        if (!listing.Online) return new Found(PeerSessionState.Unreachable, null, $"{peer.Machine} can't be asked over its mesh link: {listing.Problem}.");
+        if (!listing.Online) return new Found(listing.Refused ? PeerSessionState.Refused : PeerSessionState.Unreachable, null, $"{peer.Machine} can't be asked over its mesh link: {listing.Problem}.");
         var running = listing.Sessions.Where(s => s.State != TermSessionStates.Exited).ToList();
         if (running.FirstOrDefault(s => string.Equals(s.Id, peer.Id, StringComparison.OrdinalIgnoreCase)) is { } exact) return new Found(PeerSessionState.Running, exact, "");
         var matches = running.Where(s => s.Id.StartsWith(peer.Id, StringComparison.OrdinalIgnoreCase)).ToList();

@@ -69,14 +69,18 @@ internal static class GatewayPeerCli
         {
             if (method == PeerRpc.CliPeek)
             {
+                if (broadcast.HistoryFenced(session.Id, session.StartedUtc)) return Lines([FencedPeek]);
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
                 limit.CancelAfter(TermSendKeys.Timeout);
                 await using var pipe = await g.Pipes.ConnectAsync(session, limit.Token).ConfigureAwait(false);
                 var screen = await TermScreenText.RequestAsync(pipe, TermProtocol.LogSafeId(TermProtocol.ViewerIdOn($"peek-{Environment.ProcessId}")), limit.Token).ConfigureAwait(false);
                 IReadOnlyList<string> lines = screen?.Lines ?? [];
+                // Paused while its screen was read.
+                broadcast = g.Broadcast.Current;
+                if (broadcast.IsPaused(session.Id) || broadcast.HistoryFenced(session.Id, session.StartedUtc)) return Failed("sharing it is paused there");
                 // The whole screen before it is cut, so a secret that starts above the cut is still known for one.
-                if (broadcast.IsMasked(session.Id)) lines = g.Secrets.MaskText(string.Join('\n', lines)).Split('\n');
-                return new JsonObject { ["lines"] = new JsonArray([.. CliWindows.PeekLines(lines, CliWindows.PeekLineCount).Select(l => (JsonNode)JsonValue.Create(l)!)]) };
+                if (broadcast.IsMasked(session.Id)) lines = g.Secrets.MaskScreen(lines);
+                return Lines(CliWindows.PeekLines(lines, CliWindows.PeekLineCount));
             }
             if (access < GatewayAccess.Interact) return Failed("this machine may only watch it");
             var reply = method == PeerRpc.CliReply;
@@ -104,6 +108,12 @@ internal static class GatewayPeerCli
             return Failed("its host couldn't be reached");
         }
     }
+
+    /// <summary>A peek's one line once the session's sharing was paused: its screen may still show what was withheld, as an attach's
+    /// history would (<see cref="TermBroadcastSettings.HistoryFenced"/>).</summary>
+    internal const string FencedPeek = "[screen hidden: this session's broadcast was paused before; open its window to see new output]";
+
+    private static JsonObject Lines(IReadOnlyList<string> lines) => new() { ["lines"] = new JsonArray([.. lines.Select(l => (JsonNode)JsonValue.Create(l)!)]) };
 
     private static string? Text(JsonNode? args, string name) =>
         args is JsonObject o && o[name] is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;

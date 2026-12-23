@@ -969,6 +969,22 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int PeerTermReattachSeconds { get; init; } = 5;
 
+    /// <summary>Most seconds a peer CLI's own window waits between tries once its link is lost; the waits double from PeerTermReattachSeconds up to this (M.ORCH-T5572).</summary>
+    [MeshShared]
+    public int PeerAttachReattachMaxSeconds { get; init; } = 60;
+
+    /// <summary>Minutes a peer CLI's own window waits for a lost link before it stops trying and says so (M.ORCH-T5572).</summary>
+    [MeshShared]
+    public int PeerAttachGiveUpMinutes { get; init; } = 1440;
+
+    /// <summary>How often a peer attach whose stream ended asks whether its CLI is gone before it counts as a lost link (M.ORCH-T5572).</summary>
+    [MeshShared]
+    public int PeerAttachGoneTries { get; init; } = 5;
+
+    /// <summary>Milliseconds between those checks (M.ORCH-T5572).</summary>
+    [MeshShared]
+    public int PeerAttachGoneWaitMilliseconds { get; init; } = 1000;
+
     /// <summary>How often a peek, answer or reply to a peer's CLI is sent when its link's rpc channel is taken (M.ORCH-T5480).</summary>
     [MeshShared]
     public int PeerCliTries { get; init; } = 4;

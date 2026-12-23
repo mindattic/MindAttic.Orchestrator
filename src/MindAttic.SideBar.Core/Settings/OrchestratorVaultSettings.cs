@@ -1051,6 +1051,30 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 3600)]
     public int PeerTermReattachSeconds { get; set; } = 5;
 
+    /// <summary>Most seconds a peer CLI's own window waits between tries once its link is lost; the waits double from PeerTermReattachSeconds up to this (M.ORCH-T5572).</summary>
+    [Setting("Peer window longest reattach wait (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Another machine's CLI in its own window waits longer between each try once its link is lost, starting at the peer tab reattach seconds and doubling up to this.")]
+    [SettingRange(1, 3600)]
+    public int PeerAttachReattachMaxSeconds { get; set; } = 60;
+
+    /// <summary>Minutes a peer CLI's own window waits for a lost link before it stops trying and says so (M.ORCH-T5572).</summary>
+    [Setting("Peer window gives up after (minutes)", Group = "Scheduler", Order = 11,
+        Help = "How long another machine's CLI in its own window waits for a lost link before it stops trying and says so. The CLI itself runs on. A machine removed from the mesh ends the wait at once.")]
+    [SettingRange(1, 43200)]
+    public int PeerAttachGiveUpMinutes { get; set; } = 1440;
+
+    /// <summary>How often a peer attach whose stream ended asks whether its CLI is gone before it counts as a lost link (M.ORCH-T5572).</summary>
+    [Setting("Peer window ended-CLI checks", Group = "Scheduler", Order = 11,
+        Help = "When another machine's CLI's stream ends, how often its window asks that machine whether the CLI was stopped before it takes it for a lost link.")]
+    [SettingRange(1, 60)]
+    public int PeerAttachGoneTries { get; set; } = 5;
+
+    /// <summary>Milliseconds between those checks (M.ORCH-T5572).</summary>
+    [Setting("Peer window ended-CLI check wait (milliseconds)", Group = "Scheduler", Order = 11,
+        Help = "Milliseconds between those checks.")]
+    [SettingRange(50, 10000)]
+    public int PeerAttachGoneWaitMilliseconds { get; set; } = 1000;
+
     /// <summary>How often a peek, answer or reply to a peer's CLI is sent when its link is busy (M.ORCH-T5480).</summary>
     [Setting("Peer CLI peek and reply tries", Group = "Scheduler", Order = 11,
         Help = "How often SideBar sends a hover preview, Yes, No or quick reply to another machine's CLI while the mesh link is busy with another call. A refused try never reached that machine, so nothing is typed twice.")]
@@ -3250,6 +3274,10 @@ public sealed class OrchestratorVaultSettings
         MirrorPendingInputMaxBytes = s.MirrorPendingInputMaxBytes,
         PeerTermConnectTimeoutSeconds = s.PeerTermConnectTimeoutSeconds,
         PeerTermReattachSeconds = s.PeerTermReattachSeconds,
+        PeerAttachReattachMaxSeconds = s.PeerAttachReattachMaxSeconds,
+        PeerAttachGiveUpMinutes = s.PeerAttachGiveUpMinutes,
+        PeerAttachGoneTries = s.PeerAttachGoneTries,
+        PeerAttachGoneWaitMilliseconds = s.PeerAttachGoneWaitMilliseconds,
         PeerCliTries = s.PeerCliTries,
         PeerCliRetryMilliseconds = s.PeerCliRetryMilliseconds,
         ContextCyclePercent = s.ContextCyclePercent,
@@ -3790,6 +3818,10 @@ public sealed class OrchestratorVaultSettings
         MirrorPendingInputMaxBytes = MirrorPendingInputMaxBytes,
         PeerTermConnectTimeoutSeconds = PeerTermConnectTimeoutSeconds,
         PeerTermReattachSeconds = PeerTermReattachSeconds,
+        PeerAttachReattachMaxSeconds = PeerAttachReattachMaxSeconds,
+        PeerAttachGiveUpMinutes = PeerAttachGiveUpMinutes,
+        PeerAttachGoneTries = PeerAttachGoneTries,
+        PeerAttachGoneWaitMilliseconds = PeerAttachGoneWaitMilliseconds,
         PeerCliTries = PeerCliTries,
         PeerCliRetryMilliseconds = PeerCliRetryMilliseconds,
         ContextCyclePercent = ContextCyclePercent,
