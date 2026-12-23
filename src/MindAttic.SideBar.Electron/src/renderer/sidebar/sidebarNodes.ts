@@ -77,6 +77,10 @@ export function accountKind(email: string, plan: string | null | undefined): str
   return plan;
 }
 
+/** Whether another machine is lost (M.ORCH-T5478): its gateway doesn't answer, or it has a problem; its section is greyed. */
+export const peerLost = (machine: SidebarMachine): boolean =>
+  !machine.isThis && (!machine.online || machine.problem !== null);
+
 /** A machine's capacity at a glance (M.ORCH-T4992): its RAM total and free, the CLIs running there against what its admission
  * still fits (its mesh_resources row's fits; left out outside a mesh), and each account signed in there with its kind: by the plan
  * its sidebar row carries (another node's published mesh_logins plan, M.ORCH-T5329), else `planOf`'s. */
@@ -212,8 +216,8 @@ function chartNodes(machine: SidebarMachine, login: SidebarLogin): SidebarNode[]
 
 /** A machine's Resources rows (M.ORCH-T5117), the Resources pane's body (M.ORCH-T5414): one block of every bar stacked with
  * no gap between them (M.ORCH-T5242), drawn by the first row and running down over the empty rows after it that hold its room
- * (one row for every BARS_PER_RESOURCE_ROW bars); the capacity lines that followed are gone (owner, M.ORCH-T5388). Another machine's (M.ORCH-T5329) show only while peers
- * are turned on (options.peers), from its mesh_resources row's RAM and fits and its logins' published plans; none while the mesh
+ * (one row for every BARS_PER_RESOURCE_ROW bars); the capacity lines that followed are gone (owner, M.ORCH-T5388). Another machine's (M.ORCH-T5329) show with its
+ * section, from its mesh_resources row's RAM and fits and its logins' published plans; none while the mesh
  * has no reading of it. */
 function resourceNodes(
   machine: SidebarMachine,
@@ -349,8 +353,6 @@ function loginNode(
  */
 /** How the tree is drawn. */
 export interface SidebarOptions {
-  /** Other machines' sections too (shuttered by default, M.ORCH-T5117; localStorage orch.peers = "on" brings them back). */
-  readonly peers?: boolean;
   /** CLIs pinned to the top of their person (M.ORCH-T5129). */
   readonly pinned?: ReadonlySet<string>;
   /** CLIs waiting on you listed next, after the pinned ones (M.ORCH-T5129). */
@@ -427,9 +429,9 @@ export function sidebarNodes(
   const names = slice.machines.map((machine) => machine.name);
   const agentsOf = (email: string) =>
     agents?.logins.find((entry) => entry.login.toLowerCase() === email.toLowerCase())?.agents ?? [];
-  // This machine only unless peers are asked for (owner, 2026-12-14, M.ORCH-T5117): a peer like Omni can't be reached reliably yet.
+  // Another machine shows once its mesh link has come up (M.ORCH-T5478), greyed while it's lost; one never reached doesn't.
   return slice.machines
-    .filter((machine) => machine.isThis || options.peers === true)
+    .filter((machine) => machine.isThis || machine.linked === true)
     .map((machine) => ({
       key: sidebarKeys.machine(machine),
       label: machine.name,

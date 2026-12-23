@@ -7,6 +7,7 @@ import {
   expandedKeysOf,
   expansionChanges,
   peerCliParams,
+  peerLost,
   peerTabId,
   repoGroupKeys,
   rowOfKey,
@@ -20,9 +21,6 @@ import {
   loginsShown,
   paneKeys,
 } from "../src/renderer/sidebar/sidebarNodes.ts";
-
-/** Other machines' sections are shuttered unless asked for (M.ORCH-T5117); the tests of them ask. */
-const withPeers = { peers: true } as const;
 
 const login = (email: string, over: Partial<SidebarLogin> = {}): SidebarLogin => ({
   email,
@@ -70,6 +68,7 @@ const slice: SidebarSlice = {
     ]),
     machine("pc2", [login("a@example.com", { clis: [cli("r1")], expanded: false })], {
       isThis: false,
+      linked: true,
       expanded: false,
     }),
   ],
@@ -168,7 +167,7 @@ void test("+ Add is disabled when the login can't add", () => {
 });
 
 void test("only this machine's logins carry their agents", () => {
-  const nodes = sidebarNodes(slice, agents, undefined, undefined, undefined, withPeers);
+  const nodes = sidebarNodes(slice, agents);
   assert.ok(!kindsOf(userAt(nodes.at(1), 0))?.includes("agents"));
 });
 
@@ -214,18 +213,18 @@ const twoNodes: SidebarSlice = {
           statusWord: "Signed out",
         }),
       ],
-      { isThis: false, colour: "#336699" },
+      { isThis: false, linked: true, colour: "#336699" },
     ),
   ],
 };
 
-void test("other machines are left out unless peers are asked for, and this machine always opens", () => {
+void test("another machine shows once its link has come up, and this machine always opens (M.ORCH-T5478)", () => {
   assert.deepEqual(
-    sidebarNodes(twoNodes).map((n) => n.label),
+    sidebarNodes({ machines: twoNodes.machines.map((m) => ({ ...m, linked: false })) }).map((n) => n.label),
     ["PC1"],
   );
   assert.deepEqual(
-    sidebarNodes(twoNodes, undefined, undefined, undefined, undefined, withPeers).map((n) => n.label),
+    sidebarNodes(twoNodes).map((n) => n.label),
     ["PC1", "PC2"],
   );
   const [here] = twoNodes.machines;
@@ -233,8 +232,21 @@ void test("other machines are left out unless peers are asked for, and this mach
   assert.ok(expandedKeysOf({ machines: [{ ...here, expanded: false }] }).has(sidebarKeys.machine(here)));
 });
 
+void test("a lost machine keeps its section, greyed, and one that answers isn't (M.ORCH-T5478)", () => {
+  const [here, peer] = twoNodes.machines;
+  assert.ok(here && peer);
+  const lost = { ...peer, online: false, problem: "PC2's gateway isn't answering: its mesh link is down" };
+  assert.deepEqual(
+    sidebarNodes({ machines: [here, lost] }).map((n) => n.label),
+    ["PC1", "PC2"],
+  );
+  assert.equal(peerLost(lost), true);
+  assert.equal(peerLost(peer), false);
+  assert.equal(peerLost({ ...here, problem: "x" }), false);
+});
+
 void test("another node is its own section with its logins, their CLIs and + Open Claude last", () => {
-  const peer = sidebarNodes(twoNodes, undefined, undefined, undefined, undefined, withPeers)[1];
+  const peer = sidebarNodes(twoNodes)[1];
   assert.ok(peer);
   assert.equal(peer.label, "PC2");
   const logins = usersOf(peer);
@@ -249,7 +261,7 @@ void test("another node is its own section with its logins, their CLIs and + Ope
 });
 
 void test("another node's + Open Claude is disabled while that login is locked or signed out there, and no General Prompt stands in", () => {
-  const peer = sidebarNodes(twoNodes, undefined, undefined, undefined, undefined, withPeers)[1];
+  const peer = sidebarNodes(twoNodes)[1];
   assert.ok(peer);
   const [, locked, off] = usersOf(peer);
   assert.ok(locked && off);
@@ -268,7 +280,7 @@ void test("another node's + Open Claude is disabled while that login is locked o
 });
 
 void test("a key finds its row, and a peer CLI's key is not this machine's", () => {
-  const nodes = sidebarNodes(twoNodes, undefined, undefined, undefined, undefined, withPeers);
+  const nodes = sidebarNodes(twoNodes);
   const [here, peer] = twoNodes.machines;
   assert.ok(here && peer);
   const own = rowOfKey(nodes, sidebarKeys.cli(here, cli("t1")));
@@ -319,7 +331,7 @@ void test("with no host stats there are no Resources rows, and a peer's section 
   const [here] = sidebarNodes(twoNodes);
   assert.ok(here);
   assert.equal(paneOf(here, "resources"), undefined);
-  const peer = sidebarNodes(twoNodes, undefined, undefined, undefined, statsHere, withPeers)[1];
+  const peer = sidebarNodes(twoNodes, undefined, undefined, undefined, statsHere)[1];
   assert.ok(peer);
   assert.equal(paneOf(peer, "resources"), undefined);
 });

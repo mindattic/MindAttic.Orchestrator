@@ -288,6 +288,19 @@ the slide-in sidebar and one Windows notification per new problem (docs/electron
   joined into the sidebar slice by `SidebarFeed` (`SidebarMachine.link`, `linkFix`); `LinkNotifier.tsx` and
   `linkWarnings.ts` in the renderer give the notification.
 
+### A peer's section and its link (M.ORCH-T5478)
+
+SideBar shows another machine's section once its gateway has answered a mesh read, and greys it by the lost-peer rules
+(M.ORCH-T2567) while it doesn't. That answer comes over the peer's mesh link, or its own URL under Tailscale, but the last read
+is kept when the shared database stops answering, so alone it can call a lost peer live. `SidebarFeed` therefore checks it
+against the link state `MeshLinkWatch` already polls (`MeshLinkWatch.Answers`, then `SidebarRules.StillReached`):
+
+- A read that landed before the link was lost never counts, even once the link is back: the next read brings the CLIs back.
+- While the shared database doesn't answer, a peer counts only while its link is open.
+- This machine's gateway not answering `GET /mesh/paths` says nothing about a link, so no peer is lost by it alone.
+
+Both polls run at SideBar's poll interval, so a lost link greys the section within one interval of the gateway closing it.
+
 ## b. Identity, trust and auth over Tailscale
 
 **The decision.**

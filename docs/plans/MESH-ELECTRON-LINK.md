@@ -35,7 +35,7 @@ Measured from SnowCrash at about 04:20 UTC on 2026-12-20. Nothing was restarted 
 | MindAttic transport | Gateway up (pid 38172, TCP 7443, UDP 7445, `/health` ok, protocol 2). `/mesh/paths` answers `[]`; `peers.json` empty; `meshRendezvous` setting empty. Roster v3 has SNOWCRASH (issuer, node), OMNI (node) and mindattic-01 (rendezvous). | **No link.** With no rendezvous configured the only path is LAN discovery, which needs Omni awake on the same LAN. The rendezvous deploy (M.ORCH-T5157) is still open. |
 | `orchestrator mesh doctor` | ping omni fail, path omni fail ("No both path reaches it"), health omni fail (10 s timeout; "no mesh link to omni"); db, same-instance, DNS, firewall, MTU 1280, clock all ok. | Local side healthy; every path to Omni down. |
 | Builds | `mesh_builds`: omni runs `MindAttic.Helm` v163 (2026-12-15) and the legacy `MindAttic.Orchestrator` v1495 (2026-12-13); SnowCrash runs the split Orchestrator v321 and `MindAttic.SideBar` v202. | **Omni is on the pre-split builds.** M.ORCH-T5158 (deploy the newest to Omni) is still open, and now means Orchestrator + SideBar, not Helm. |
-| SideBar | `SidebarTree.tsx`: other machines are hidden unless localStorage `orch.peers` = `on` (M.ORCH-T5117). | **Remote machines are switched off in the Electron UI by design**, until the link is reliable. |
+| SideBar | `SidebarTree.tsx`: other machines were hidden unless localStorage `orch.peers` = `on` (M.ORCH-T5117). | Fixed since by M.ORCH-T5478: a machine's section shows once its link has come up. |
 | Gateway remote | `orchestrator gateway remote list`: omni `https://100.67.140.16:7443`, token "none here". | The Tailscale-URL fallback has no live token minted; it re-mints when Omni answers. |
 | Data path | Omni still writes SnowCrash's SQL over 1433 (stopgap M.ORCH-T5175); the hub store API (M.ORCH-T5161 to T5163) is not built. | Works only over Tailscale, and contradicts the hub end state. |
 | Side note, RAM | SnowCrash's UiHost working set 1.36 GB. | Not a link fault; it is RAM a rented node will not need (no UiHost there). |
@@ -233,7 +233,7 @@ returns. The owner accepts paying up to the hard end in that case (section 10).
 | Hub store API (M.ORCH-T5161..T5163) | **Build as planned** | the spoke data path for Omni and boxes alike |
 | `node install` / `node exec` / `node update` (SSH bootstrap) | **Generalise** | from tailnet names to any host + pinned host key; Linux targets |
 | Platform seams, Linux pty, systemd installer | **Reuse** | built (T3936..T3972); add a container (no systemd) supervisor mode |
-| UiHost sidebar slice for peers (`SidebarMachine`, lost-peer greying) | **Reuse; re-enable** | drop the `orch.peers` switch once the link is healthy |
+| UiHost sidebar slice for peers (`SidebarMachine`, lost-peer greying) | **Reused** (M.ORCH-T5478) | the `orch.peers` switch is gone; `linked` and `online` follow the mesh link |
 | SideBar's drawn terminal (`renderer/terminal`) for peers | **Demote** to peek/read-only | real windows via `attach <machine>:` instead |
 | Old WPF/Helm peer tabs, Team Wall plumbing | **Retire** with Stage B of ENGINE-UI-PLAN | no new work on them |
 | Tailscale paths (`tailscale ssh`, `file cp`, whois join) | **Keep as fallback for SnowCrash/Omni only**; never on rented boxes | owner sign-off step unchanged |
@@ -252,8 +252,8 @@ Existing tickets this plan relies on are named, not re-filed. New tasks are file
    docs/electron/mesh-transport.md section 6); setting it waits. After M.ORCH-T5157 (rendezvous on mindattic-01,
    Hetzner firewall rules) lands, point both nodes at it so the link survives Omni leaving home.
 4. Existing **M.ORCH-T5161, T5162, T5163**: the hub store API; Omni stops using SQL 1433 (undoes stopgap T5175).
-5. **New: SideBar shows peer machines from link health.** Remove the `orch.peers` switch; show a machine when its link is up,
-   greyed when lost.
+5. **Done, M.ORCH-T5478: SideBar shows peer machines from link health.** The `orch.peers` switch is gone; a machine shows once
+   its link is up, greyed when lost.
 
 **Stage 2: remote CLIs as real windows**
 6. **New: `orchestrator attach <machine>:<session>`** over the local gateway's peer stream.

@@ -27,6 +27,10 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
     /// <summary>Raised on the read's thread after each read that landed.</summary>
     public event Action<MeshDashboardRead>? Passed;
 
+    /// <summary>Raised on the read's thread when the shared database stops answering (<see cref="DownSince"/> starts), so what was
+    /// last read isn't shown as current.</summary>
+    public event Action? WentDown;
+
     /// <summary>Reads now and then every read interval.</summary>
     public void Start() => poll ??= new(Tick, Interval, overNetwork: true);
 
@@ -44,7 +48,9 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
         }
         catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
         {
-            DownSince ??= DateTime.Now;
+            if (DownSince is not null) return;
+            DownSince = DateTime.Now;
+            WentDown?.Invoke();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

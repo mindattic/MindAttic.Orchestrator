@@ -23,6 +23,7 @@ import {
   paneKeys,
   repoGroupKeys,
   peerCliParams,
+  peerLost,
   peerTabId,
   rowOfKey,
   sidebarKeys,
@@ -49,15 +50,6 @@ const closedPanesStored = (): ReadonlySet<string> => {
     return new Set(Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : []);
   } catch {
     return new Set();
-  }
-};
-
-/** Other machines' sections are shuttered (M.ORCH-T5117); localStorage orch.peers = "on" brings them back. */
-const peersOn = (): boolean => {
-  try {
-    return globalThis.localStorage.getItem("orch.peers") === "on";
-  } catch {
-    return false;
   }
 };
 
@@ -101,9 +93,19 @@ function TabDropZone({
   );
 }
 
+/** A row of the tree; every row under a lost machine's header is greyed with it (M.ORCH-T5478). */
 function renderRow(node: TreeNode<SidebarRow>, _state: TreeRowState) {
   const row = node.data;
   if (!row) return node.label;
+  const content = rowContent(row);
+  return row.kind !== "machine" && "machine" in row && peerLost(row.machine) ? (
+    <span className="orch-peer-lost">{content}</span>
+  ) : (
+    content
+  );
+}
+
+function rowContent(row: SidebarRow) {
   switch (row.kind) {
     case "machine":
       return <MachineRow machine={row.machine} />;
@@ -179,7 +181,6 @@ export function SidebarTree() {
   const nodes = useMemo(
     () =>
       sidebarNodes(slice, agents, chats, (email) => cardOf(logins, email)?.color ?? undefined, stats, {
-        peers: peersOn(),
         pinned: prefs.pinned,
         waitingFirst: prefs.waitingFirst,
         byRepo: prefs.byRepo,

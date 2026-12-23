@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MindAttic.SideBar.Billing;
 using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Sessions;
@@ -10,7 +11,8 @@ namespace MindAttic.SideBar.Ui.Dashboard.Sidebar;
 /// (their cards from <see cref="DashboardModel.Logins"/>, in its order, and their CLI tabs from <see cref="DashboardModel.Tabs"/>),
 /// rebuilt whenever either changes; UiHost runs one over its model. This machine is keyed by its mesh machine, else its own name.
 /// Every other mesh machine's section (M.ORCH-T4030) comes from each <see cref="DashboardModel.MeshFeed"/> read, with this
-/// machine's node colour, the shared expansion and the remote start and stop answers.
+/// machine's node colour, the shared expansion and the remote start and stop answers, and stands as its mesh link does
+/// (<see cref="MeshLinkWatch.Answers"/>, M.ORCH-T5478).
 /// </summary>
 public sealed class SidebarFeed(DashboardModel model) : IDisposable
 {
@@ -20,6 +22,8 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
         return (MeshConfig.Load()?.Machine ?? name, name);
     });
     private readonly MeshLinkWatch links = new(model.Store.LoadSettings);
+    /// <summary>The machines that answered over the mesh since this feed started, whose sections show (greyed while lost).</summary>
+    private readonly ConcurrentDictionary<string, bool> linked = new(StringComparer.OrdinalIgnoreCase);
     private int started;
     private int expansionFollowed;
 
@@ -31,6 +35,7 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
         model.Logins.Changed += OnLoginsChanged;
         model.Tabs.Changed += Build;
         model.MeshFeed.Passed += OnMeshRead;
+        model.MeshFeed.WentDown += Build;
         links.Changed += OnLinksChanged;
         links.Start();
         Build();
@@ -69,11 +74,17 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
             string? TitleOf(string login) => model.Logins.Logins.FirstOrDefault(c => c.Email.Equals(login, StringComparison.OrdinalIgnoreCase))?.DisplayName;
             var colour = mesh is null ? null
                 : MeshNodeColours.Assign(mesh.Members.Append(machine).Concat(mesh.Rows.Select(r => r.Machine)), mesh.NodeColours).GetValueOrDefault(machine);
-            IReadOnlyList<SidebarMachine> remotes = mesh is null ? []
-                : [.. SidebarModel.Read(mesh.Sidebar(name), TitleOf, expansion).Select(m => SidebarModel.Remote(m, TitleOf, expansion,
+            var read = mesh?.Sidebar(name);
+            if (read is not null)
+            {
+                read = read with { Sources = SidebarRules.StillReached(read.Sources, m => links.Answers(m, mesh!.ReadUtc, model.MeshFeed.DownSince is null)) };
+                foreach (var up in read.Sources.Where(s => s.Online)) linked[up.Gateway] = true;
+            }
+            IReadOnlyList<SidebarMachine> remotes = mesh is null || read is null ? []
+                : [.. SidebarModel.Read(read, TitleOf, expansion).Select(m => SidebarModel.Remote(m, TitleOf, expansion,
                     model.MeshFeed.Said, SidebarRules.Mirror(mesh.ReadUtc, DateTime.UtcNow, mesh.MirrorStaleSeconds),
                     peerChats.FirstOrDefault(e => e.Machine.Equals(m.Machine, StringComparison.OrdinalIgnoreCase))?.Chats)
-                    with { Link = links.SlowLine(m.Machine, m.Name) })];
+                    with { Link = links.SlowLine(m.Machine, m.Name), Linked = linked.ContainsKey(m.Machine) })];
             var mtu = links.MtuLine;
             var self = SidebarModel.Here(machine, name, colour, tabs, cards, expansion);
             if (self is not null && mtu is not null) self = self with { Link = mtu, LinkFix = MeshLinkWarning.MtuFix };
@@ -92,6 +103,7 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
         model.Logins.Changed -= OnLoginsChanged;
         model.Tabs.Changed -= Build;
         model.MeshFeed.Passed -= OnMeshRead;
+        model.MeshFeed.WentDown -= Build;
         links.Changed -= OnLinksChanged;
         links.Dispose();
         if (Volatile.Read(ref expansionFollowed) == 1) model.MeshUi.Replica.Changed -= OnRowChanged;

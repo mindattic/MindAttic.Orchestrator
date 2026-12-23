@@ -1362,6 +1362,7 @@ export default defineContract({
             mirror: t.nullable(t.string()),
             link: t.optional(t.nullable(t.string().describe('"Slow link to Omni: 412 ms (over 300 ms)", or on this machine that the VPN lowered the packet size (M.ORCH-T5206).'))),
             linkFix: t.optional(t.nullable(t.string().describe('The admin command that fixes link, offered with a copy button.'))),
+            linked: t.optional(t.boolean().describe('Another machine only: its mesh link has come up since UiHost started, so its section shows, greyed while online is false (M.ORCH-T5478).')),
           }).named('SidebarMachine'),
         ),
       })

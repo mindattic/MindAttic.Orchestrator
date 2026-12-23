@@ -67,7 +67,8 @@ public static class MeshLinkWarning
 /// The slow-link warning as the sidebar shows it (M.ORCH-T5206): every <c>MeshSlowLinkSampleSeconds</c> it reads the round trips
 /// this machine's gateway already measures on each peer link (<see cref="MeshPaths.Route"/>, no prober of its own), keeps each
 /// peer's last samples, and judges them by <see cref="MeshLinkWarning"/>. A link that is closed or missing loses its samples, so
-/// it is never called slow on old numbers. <see cref="Changed"/> is raised when a line appears, changes or clears.
+/// it is never called slow on old numbers. <see cref="Changed"/> is raised when a line appears, changes or clears, and when a link
+/// comes up or is lost, which <see cref="Answers"/> tells the sidebar (M.ORCH-T5478).
 /// </summary>
 public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDisposable
 {
@@ -79,7 +80,12 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
     private sealed record Slowness(double Ms, int ThresholdMs, bool ProtonOff);
     private string? mtu;
 
-    /// <summary>Raised on the timer's thread when <see cref="SlowLine"/> or <see cref="MtuLine"/> changed.</summary>
+    // The peers whose link was open when the gateway last answered, whether it answered the last read, and when each lost link was.
+    private HashSet<string> open = new(StringComparer.OrdinalIgnoreCase);
+    private bool known;
+    private readonly Dictionary<string, DateTime> lostUtc = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Raised on the timer's thread when <see cref="SlowLine"/>, <see cref="MtuLine"/> or a link's being open changed.</summary>
     public event Action? Changed;
 
     /// <summary>This machine's packet-size line; null while the overlay's MTU fits QUIC.</summary>
@@ -92,6 +98,16 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
         Slowness? found;
         lock (gate) found = slow.GetValueOrDefault(machine) ?? slow.GetValueOrDefault(name);
         return found is null ? null : MeshLinkWarning.SlowLine(name, found.Ms, found.ThresholdMs, found.ProtonOff);
+    }
+
+    /// <summary>Whether <paramref name="machine"/>, whose gateway answered the mesh read that landed at <paramref name="readUtc"/>, can
+    /// still be taken as reached (M.ORCH-T5478): never on a read from before its link was lost, else while its link is open; with no
+    /// open link known (Tailscale, or this machine's gateway not answering) only while the mesh reads land
+    /// (<paramref name="reading"/>), since then that answer is the only signal.</summary>
+    public bool Answers(string machine, DateTime readUtc, bool reading)
+    {
+        lock (gate)
+            return !(lostUtc.TryGetValue(machine, out var lost) && readUtc <= lost) && (reading || (known && open.Contains(machine)));
     }
 
     /// <summary>Reads now and then as a <see cref="BackgroundPoll"/>, every <c>MeshSlowLinkSampleSeconds</c> when that is longer.</summary>
@@ -114,16 +130,17 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
     }
 
     /// <summary>Adds one read of <paramref name="links"/> (null when the gateway didn't answer) and judges every peer; true when a
-    /// line changed. <paramref name="protonUp"/> is asked only when a link is slow.</summary>
-    public bool Update(IReadOnlyList<MeshPaths.Link>? links, int window, int thresholdMs, Func<bool> protonUp, int? adapterMtu)
+    /// line changed, or a link came up or was lost. <paramref name="protonUp"/> is asked only when a link is slow.</summary>
+    public bool Update(IReadOnlyList<MeshPaths.Link>? links, int window, int thresholdMs, Func<bool> protonUp, int? adapterMtu, DateTime? nowUtc = null)
     {
         window = Math.Max(1, window);
         lock (gate)
         {
-            var open = (links ?? []).Where(l => l.Open && l.RttMs > 0).GroupBy(l => l.Machine, StringComparer.OrdinalIgnoreCase)
+            var linksChanged = Follow(links, nowUtc ?? DateTime.UtcNow);
+            var rtts = (links ?? []).Where(l => l.Open && l.RttMs > 0).GroupBy(l => l.Machine, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Min(l => l.RttMs), StringComparer.OrdinalIgnoreCase);
-            foreach (var gone in samples.Keys.Where(k => !open.ContainsKey(k)).ToList()) samples.Remove(gone);
-            foreach (var (machine, ms) in open)
+            foreach (var gone in samples.Keys.Where(k => !rtts.ContainsKey(k)).ToList()) samples.Remove(gone);
+            foreach (var (machine, ms) in rtts)
             {
                 if (!samples.TryGetValue(machine, out var list)) samples[machine] = list = [];
                 list.Add(ms);
@@ -135,11 +152,25 @@ public sealed class MeshLinkWatch(Func<OrchestratorSettings> settings) : IDispos
             var next = medians.ToDictionary(p => p.Key, p => new Slowness(Math.Round(p.Median!.Value), thresholdMs, protonOff),
                 StringComparer.OrdinalIgnoreCase);
             var nextMtu = MeshLinkWarning.MtuLine(adapterMtu);
-            var changed = nextMtu != mtu || next.Count != slow.Count || next.Any(p => slow.GetValueOrDefault(p.Key) != p.Value);
+            var changed = linksChanged || nextMtu != mtu || next.Count != slow.Count || next.Any(p => slow.GetValueOrDefault(p.Key) != p.Value);
             slow = next;
             mtu = nextMtu;
             return changed;
         }
+    }
+
+    /// <summary>Keeps which links are open and when each was lost; true when that changed. A gateway that didn't answer
+    /// (<paramref name="links"/> null) says nothing about any link, so none counts as lost by it.</summary>
+    private bool Follow(IReadOnlyList<MeshPaths.Link>? links, DateTime nowUtc)
+    {
+        var was = known;
+        known = links is not null;
+        if (links is null) return was;
+        var now = links.Where(l => l.Open).Select(l => l.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var lost in open.Where(m => !now.Contains(m))) lostUtc[lost] = nowUtc;
+        var changed = !was || !now.SetEquals(open);
+        open = now;
+        return changed;
     }
 
     public void Dispose()

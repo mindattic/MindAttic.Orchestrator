@@ -29,7 +29,8 @@ public sealed record SidebarLogin(
 /// <summary>One machine's section (M.ORCH-T3683): its name and key, whether it is this node, whether its gateway answers (always for
 /// this node), its logins in order, why it is greyed (<see cref="Problem"/>) or what it only explains (<see cref="Note"/>), its
 /// presence colour, whether it is expanded, the stale-copy label (<see cref="Mirror"/>), and the slow-link or packet-size warning
-/// (<see cref="Link"/>, M.ORCH-T5206) with the command that fixes it, when one does (<see cref="LinkFix"/>).</summary>
+/// (<see cref="Link"/>, M.ORCH-T5206) with the command that fixes it, when one does (<see cref="LinkFix"/>), and, on another machine,
+/// whether its link has come up since UiHost started (<see cref="Linked"/>, M.ORCH-T5478): only then does its section show.</summary>
 public sealed record SidebarMachine(
     string Name,
     string NodeId,
@@ -42,7 +43,8 @@ public sealed record SidebarMachine(
     bool Expanded = true,
     string? Mirror = null,
     string? Link = null,
-    string? LinkFix = null);
+    string? LinkFix = null,
+    bool Linked = false);
 
 /// <summary>The sidebar slice (M.ORCH-T3683): machines > logins > CLIs, this node first.</summary>
 public sealed record SidebarSlice(IReadOnlyList<SidebarMachine> Machines)

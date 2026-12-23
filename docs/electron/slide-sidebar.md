@@ -97,8 +97,11 @@ panes, and each one folds by its own chevron (M.ORCH-T5414):
 Every pane starts open. A pane you fold stays folded after a restart; the folded panes are kept in the renderer's
 localStorage as `orch.closedPanes`.
 
-Other machines (Omni and peers) are shuttered for now, because they can't be reached reliably yet. To bring them back, set
-`orch.peers` to `on` in the renderer's localStorage.
+Another machine (Omni, a peer) gets its own section once its mesh link has come up (M.ORCH-T5478). While the link is lost the
+whole section greys, its header says why, and its CLI rows go, so nothing there looks live or takes keys; they come back on the
+first mesh read after the link does. A PC with no peer, or one whose peer hasn't answered since UiHost started, shows this PC
+alone. UiHost tells the renderer with `SidebarMachine.linked` (it came up) and `online` (it is up); the rules are in
+docs/MESH_ARCHITECTURE.md, "A peer's section and its link".
 
 A machine row can carry one warning line, in the warn colour (M.ORCH-T5206):
 
@@ -217,7 +220,6 @@ These are packed away, not deleted. Each comes back with one switch:
 |---|---|
 | The full SideBar window (tabs, title bar, status bar, Tickets, Flow) | Start SideBar with `MINDATTIC_SIDEBAR_FULL_WINDOW=1` |
 | The phone (compact) layout | localStorage `orch.phoneLayout` = `on` |
-| Other machines in the tree | localStorage `orch.peers` = `on` |
 | The WPF fallback viewers ("lifeboats") | The daemon's `ShowFallbackViewers` (off) |
 
 ## How it's built

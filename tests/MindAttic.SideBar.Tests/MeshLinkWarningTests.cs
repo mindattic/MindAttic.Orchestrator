@@ -97,6 +97,28 @@ public sealed class MeshLinkWarningTests
     }
 
     [Test]
+    public void A_peer_is_reached_while_its_link_is_open_and_never_on_a_read_from_before_it_was_lost()
+    {
+        using var watch = new MeshLinkWatch(() => new());
+        var at = new DateTime(2026, 12, 23, 8, 0, 0, DateTimeKind.Utc);
+        bool Update(IReadOnlyList<MeshPaths.Link>? links, int second) => watch.Update(links, 3, 300, () => true, null, at.AddSeconds(second));
+
+        Assert.That(watch.Answers("Omni", at, reading: true), Is.True, "no link known: the gateway's answer stands");
+        Assert.That(watch.Answers("Omni", at, reading: false), Is.False, "nothing says it is still there");
+        Assert.That(Update([Link("Omni", 20)], 1), Is.True, "it came up");
+        Assert.That(Update([Link("Omni", 20)], 2), Is.False);
+        Assert.That(watch.Answers("omni", at, reading: false), Is.True, "the database is down, the link isn't");
+        Assert.That(Update([Link("Omni", 20, open: false)], 10), Is.True, "it was lost");
+        Assert.That(watch.Answers("Omni", at.AddSeconds(5), reading: true), Is.False);
+        Update([Link("Omni", 20)], 20);
+        Assert.That(watch.Answers("Omni", at.AddSeconds(5), reading: true), Is.False, "back, but its CLIs were read before");
+        Assert.That(watch.Answers("Omni", at.AddSeconds(25), reading: true), Is.True);
+        Update(null, 30);
+        Assert.That(watch.Answers("Omni", at.AddSeconds(25), reading: true), Is.True, "an unanswered look says nothing of a link");
+        Assert.That(watch.Answers("Omni", at.AddSeconds(25), reading: false), Is.False);
+    }
+
+    [Test]
     public void The_watch_reports_the_packet_size_line_and_its_change()
     {
         using var watch = new MeshLinkWatch(() => new());

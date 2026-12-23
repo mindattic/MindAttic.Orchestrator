@@ -6564,6 +6564,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "linked": {
+                "type": "boolean",
+                "description": "Another machine only: its mesh link has come up since UiHost started, so its section shows, greyed while online is false (M.ORCH-T5478)."
               }
             },
             "required": [

@@ -30,6 +30,18 @@ public sealed class SidebarModelTests
     private static WallSource Online(string machine, params WallSession[] sessions) => new(machine, machine, true, null, sessions);
 
     [Test]
+    public void A_peer_no_longer_reached_is_offline_with_why_and_lists_no_cli()
+    {
+        var read = new[] { Online("omni", Cli("omni", "s1", "amy@x.com", TermActivity.Asking)) };
+        MeshLogins.Row[] rows = [new("omni", "amy@x.com", true)];
+        var lost = Remotes(["omni"], rows, SidebarRules.StillReached(read, _ => false)).Single();
+        Assert.That((lost.Online, lost.Problem), Is.EqualTo((false, "Omni's gateway isn't answering: its mesh link is down")));
+        Assert.That(lost.Logins.Single().Clis, Is.Empty);
+        Assert.That(lost.Logins.Single().CanAdd, Is.False);
+        Assert.That(Remotes(["omni"], rows, SidebarRules.StillReached(read, _ => true)).Single().Logins.Single().Clis, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void Machines_are_named_with_this_one_in_its_own_casing_and_a_lower_case_key_raised()
     {
         Assert.That(SidebarRules.Name("snowcrash", "snowcrash", "SnowCrash"), Is.EqualTo("SnowCrash"));

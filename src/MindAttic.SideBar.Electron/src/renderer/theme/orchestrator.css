@@ -1212,6 +1212,16 @@ html.orch-slide .ma-sidebar {
   outline-offset: -1px;
 }
 
+/* A lost machine's rows (M.ORCH-T5478): greyed with its header. */
+.orch-peer-lost {
+  display: contents;
+}
+
+.orch-peer-lost > *,
+.orch-peer-lost > .orch-tab-drop > * {
+  opacity: 0.5;
+}
+
 .orch-drag-ghost {
   position: fixed;
   top: -1000px;

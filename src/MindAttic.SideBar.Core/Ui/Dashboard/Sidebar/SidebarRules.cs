@@ -233,6 +233,12 @@ public static class SidebarRules
     public static MeshPeers.Reach ReachOf(MeshPeers.Peer? peer, WallSource? source, bool selfLate) =>
         peer is null ? MeshPeers.Reach.Fine : MeshPeers.Judge(peer, source?.Online, selfLate);
 
+    /// <summary><paramref name="sources"/> with every gateway that answered the last read but is no longer reached
+    /// (<paramref name="answers"/> false, <see cref="MeshLinkWatch.Answers"/>) taken as offline and its CLIs dropped, so a lost peer
+    /// greys by the rules below and none of its rows looks live or takes keys (M.ORCH-T5478).</summary>
+    public static IReadOnlyList<WallSource> StillReached(IReadOnlyList<WallSource> sources, Func<string, bool> answers) =>
+        [.. sources.Select(s => !s.Online || answers(s.Gateway) ? s : s with { Online = false, Problem = "its mesh link is down", Sessions = [] })];
+
     /// <summary>Why a machine's pane is greyed, or null: cut off from the shared database, on another protocol, lost, or its gateway
     /// not answering.</summary>
     public static string? Problem(string machine, string name, MeshPeers.Peer? peer, WallSource? source, MeshPeers.Reach reach) =>
