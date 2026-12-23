@@ -121,6 +121,11 @@ Azure Container Instances runs it too, but DPAPI keys don't move between machine
 restart, so the VM is the supported route until keys can come from a vault. Make the key on the VM itself. Open TCP and UDP
 7446 in the network security group.
 
+## Pointing nodes at it
+
+Set the mesh-shared setting `MeshRendezvous` to the host, or to several in order of preference separated by commas; each node
+uses the first that answers ([mesh-transport.md](mesh-transport.md) section 6). A gateway takes the change when it restarts.
+
 ## Checking it
 
 - The log line `rendezvous serving N mesh(es) on <bind>:<port>, echo on UDP <port>` at start.

@@ -126,10 +126,11 @@ try
     await using var dbTunnel = meshLinks is null ? null : GatewayDbTunnel.Start(meshLinks.Manager, options, log.Write);
     // M.ORCH-T4501: while a join code made here is live, joins posted for it to the rendezvous's mailbox are taken and run through the
     // same enrol step as POST /mesh/enrol; each still waits for orchestrator mesh approve.
-    using var joinRendezvous = meshLinks is not null && options.MeshTraversal.RendezvousUri is { } joinUri
-        ? new MindAttic.SideBar.Mesh.Transport.RendezvousClient(joinUri, meshLinks.Manager.Self, TimeSpan.FromSeconds(30)) : null;
-    var joinMailbox = joinRendezvous is null ? null : new MindAttic.SideBar.Mesh.Transport.JoinMailboxIssuer(joinRendezvous,
-        MindAttic.SideBar.Mesh.Transport.JoinCodes.DefaultFile, TicketsRunner.RunMeshEnrolAsync, TimeSpan.FromSeconds(3), log.Write);
+    // M.ORCH-T5477: every rendezvous listed is asked, since the joiner's first to answer may not be the one this node is with.
+    var joinRendezvous = meshLinks is null ? []
+        : options.MeshTraversal.RendezvousUris.Select(uri => new MindAttic.SideBar.Mesh.Transport.RendezvousClient(uri, meshLinks.Manager.Self, TimeSpan.FromSeconds(30))).ToList();
+    var joinMailboxes = joinRendezvous.Select(client => new MindAttic.SideBar.Mesh.Transport.JoinMailboxIssuer(client,
+        MindAttic.SideBar.Mesh.Transport.JoinCodes.DefaultFile, TicketsRunner.RunMeshEnrolAsync, TimeSpan.FromSeconds(3), log.Write)).ToList();
     var services = new GatewayServices
     {
         Options = options,
@@ -243,9 +244,10 @@ try
                   $"{(options.UsesDevCert ? "self-signed dev" : "configured")} SHA-256 {pin}, Tailscale {(MeshOverlayChoice.ForbidTailscale ? "forbidden" : "allowed")}");
     });
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
-    var joining = joinMailbox?.RunAsync(app.Lifetime.ApplicationStopping) ?? Task.CompletedTask;
+    var joining = Task.WhenAll(joinMailboxes.Select(m => m.RunAsync(app.Lifetime.ApplicationStopping)));
     await app.RunAsync().ConfigureAwait(false);
     await Task.WhenAny(Task.WhenAll(feeding, joining), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+    foreach (var client in joinRendezvous) client.Dispose();
     uiSync?.Dispose();
     if (meshLinks is not null) await meshLinks.DisposeAsync().ConfigureAwait(false);
     watchers.Reset();

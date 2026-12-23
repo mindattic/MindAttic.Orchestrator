@@ -156,6 +156,7 @@ public sealed record GatewaySettings
             static string N(double n) => ((long)n).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (!string.IsNullOrWhiteSpace(t.Rendezvous)) args.AddRange(["--mesh-rendezvous", t.Rendezvous.Trim()]);
             args.AddRange(["--mesh-rendezvous-port", N(t.RendezvousPort), "--mesh-rendezvous-register-seconds", N(t.Register.TotalSeconds),
+                "--mesh-rendezvous-answer-seconds", N(t.RendezvousAnswer.TotalSeconds), "--mesh-rendezvous-return-seconds", N(t.RendezvousReturn.TotalSeconds),
                 "--mesh-lan-discovery", t.LanDiscovery ? "on" : "off", "--mesh-lan-announce-seconds", N(t.LanAnnounce.TotalSeconds),
                 "--mesh-punch-timeout-seconds", N(t.Paths.PunchTimeout.TotalSeconds), "--mesh-direct-retry-seconds", N(t.Paths.DirectRetry.TotalSeconds),
                 "--mesh-punch-port", N(t.Paths.PunchPort), "--mesh-punch-probe-ms", N(t.Paths.Probe.TotalMilliseconds)]);

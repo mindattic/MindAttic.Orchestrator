@@ -10,9 +10,10 @@ using MindAttic.SideBar.Settings;
 namespace MindAttic.SideBar.Mesh.Transport;
 
 /// <summary>NAT traversal's numbers as a live node runs them (M.ORCH-T3793, docs/electron/mesh-transport.md section 13): the
-/// rendezvous address (<c>MeshRendezvous</c>, empty for none) and port, how often the node registers, LAN discovery, and the path
-/// selector's numbers. Each is a bounded setting.</summary>
-public sealed record MeshTraversalOptions(string Rendezvous, int RendezvousPort, TimeSpan Register, bool LanDiscovery, TimeSpan LanAnnounce, PathOptions Paths)
+/// rendezvous addresses (<c>MeshRendezvous</c>, in order, comma-separated; empty for none) and port, how often the node registers,
+/// how long one of several may take to answer and how often the earlier ones are tried again (M.ORCH-T5477), LAN discovery, and the
+/// path selector's numbers. Each is a bounded setting.</summary>
+public sealed record MeshTraversalOptions(string Rendezvous, int RendezvousPort, TimeSpan Register, TimeSpan RendezvousAnswer, TimeSpan RendezvousReturn, bool LanDiscovery, TimeSpan LanAnnounce, PathOptions Paths)
 {
     /// <summary>The longest rendezvous address taken (a DNS name's limit).</summary>
     public const int MaxRendezvousLength = 253;
@@ -21,14 +22,28 @@ public sealed record MeshTraversalOptions(string Rendezvous, int RendezvousPort,
         s.MeshRendezvous ?? "",
         s.MeshRendezvousPort,
         TimeSpan.FromSeconds(s.MeshRendezvousRegisterSeconds),
+        TimeSpan.FromSeconds(s.MeshRendezvousAnswerSeconds),
+        TimeSpan.FromSeconds(s.MeshRendezvousReturnSeconds),
         s.MeshLanDiscovery,
         TimeSpan.FromSeconds(s.MeshLanAnnounceSeconds),
         PathOptions.From(s));
 
     public static MeshTraversalOptions Default { get; } = From(new OrchestratorSettings());
 
-    /// <summary>The rendezvous's https address, or null when none is set or it isn't one.</summary>
-    public Uri? RendezvousUri => RendezvousAddress(Rendezvous, RendezvousPort);
+    /// <summary>The rendezvous https addresses in order; empty when none is set or any entry isn't one.</summary>
+    public IReadOnlyList<Uri> RendezvousUris => RendezvousAddresses(Rendezvous, RendezvousPort);
+
+    /// <summary>The entries of a <c>MeshRendezvous</c> value, in order.</summary>
+    public static IReadOnlyList<string> RendezvousEntries(string? text) =>
+        (text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Each of <paramref name="text"/>'s entries as <see cref="RendezvousAddress"/> reads it, repeats left out; empty when
+    /// any entry isn't an address, so a mistyped one isn't silently skipped.</summary>
+    public static IReadOnlyList<Uri> RendezvousAddresses(string? text, int port)
+    {
+        var uris = RendezvousEntries(text).Select(e => RendezvousAddress(e, port)).ToList();
+        return uris.Contains(null) ? [] : [.. uris.OfType<Uri>().Distinct()];
+    }
 
     /// <summary><paramref name="text"/> (<c>host</c>, <c>host:port</c> or <c>https://host[:port]</c>) as the rendezvous's https
     /// address, at <paramref name="port"/> when it names none; null when it is empty or anything else.</summary>
@@ -66,7 +81,8 @@ public interface IRendezvousClient : IDisposable
 }
 
 /// <summary>
-/// NAT traversal wired into a live node (M.ORCH-T3793, docs/electron/mesh-transport.md sections 6 to 8). With a rendezvous set,
+/// NAT traversal wired into a live node (M.ORCH-T3793, docs/electron/mesh-transport.md sections 6 to 8). With a rendezvous set
+/// (one of several through <see cref="RendezvousList"/>),
 /// <see cref="MeshLinkHost"/> dials each roster member through <see cref="DialAsync"/>: <see cref="PathSelector.Dialer"/> over the
 /// member's LAN hint (<see cref="Hint"/>, from <see cref="LanDiscovery"/>), the rendezvous's punch signal and its overlay address.
 /// <see cref="Start"/> registers this node every <see cref="MeshTraversalOptions.Register"/> (its LAN addresses and the public
@@ -96,21 +112,23 @@ public sealed class MeshTraversal(
 
     public MeshTraversalOptions Options => options;
 
-    /// <summary>The traversal of a node whose links <paramref name="manager"/> keeps, through the rendezvous at
-    /// <paramref name="rendezvousUri"/>; a newer roster from it is kept in <paramref name="store"/> (checked against
+    /// <summary>The traversal of a node whose links <paramref name="manager"/> keeps, through the first of
+    /// <paramref name="rendezvousUris"/> that answers; a newer roster from it is kept in <paramref name="store"/> (checked against
     /// <paramref name="root"/>) and <paramref name="rosterKept"/> runs.</summary>
-    public static MeshTraversal For(MeshTraversalOptions options, Uri rendezvousUri, PeerConnectionManager manager, RosterStore store,
+    public static MeshTraversal For(MeshTraversalOptions options, IReadOnlyList<Uri> rendezvousUris, PeerConnectionManager manager, RosterStore store,
         X509Certificate2 root, Func<Task> rosterKept, Action<string> log)
     {
         var link = manager.Options;
-        var client = new RendezvousClient(rendezvousUri, manager.Self, options.Register + options.Register + link.Handshake);
+        var client = new RendezvousList(
+            [.. rendezvousUris.Select(uri => new RendezvousHost(uri, new RendezvousClient(uri, manager.Self, options.Register + options.Register + link.Handshake)))],
+            options.RendezvousAnswer, options.RendezvousReturn, log);
         var punch = new PunchPort(options.Paths.PunchPort);
         var selector = new PathSelector(options.Paths, log);
         return new MeshTraversal(options, link.QuicPort, client,
-            peer => selector.Dial(peer, manager.Self, link, punch, rendezvousUri),
+            peer => selector.Dial(peer, manager.Self, link, punch, client.Address),
             manager.Link,
             l => manager.Adopt(l),
-            cancel => ObserveAsync(client, punch, rendezvousUri, options.Paths.PunchTimeout, cancel),
+            cancel => ObserveAsync(client, punch, client.Address, options.Paths.PunchTimeout, cancel),
             LocalAddresses,
             (machine, cancel) => OverlayAsync(machine, link.QuicPort, cancel),
             () => store.Signed,

@@ -172,7 +172,7 @@ Limits, both rendezvous options: a source address gets `--join-attempts` (defaul
 across every handle, and a collect is free from an address that submitted on that handle but counts as an attempt
 otherwise; letters lapse after `--join-minutes` (default 10, 1 to 60).
 
-The issuer's side is `JoinMailboxIssuer`, in the Gateway of a node with `MeshRendezvous` set: while a code made there is
+The issuer's side is `JoinMailboxIssuer`, one for each host in `MeshRendezvous`, in the Gateway of a node with it set: while a code made there is
 live it asks the rendezvous every 3 s for the letters waiting on that code's handle (`JoinCodes.LiveHashes`), opens each
 under the code, runs it through the step `POST /mesh/enrol` runs (source `rendezvous`) and posts the answer back sealed
 (200, 202 while a person hasn't answered, 403 refused, or a letter that doesn't open). A submit only makes the join wait
@@ -230,6 +230,23 @@ WebSockets on 443 (WebSocket carrier). The end-to-end mutual TLS handshake runs 
 ciphertext, packet sizes and timing. Quotas per node: `MeshRelayMbpsPerNode` (20) and `MeshRelayGbPerDay` (50),
 metrics per node (bytes, sessions, drops) in the service's log. The link manager keeps trying a direct path every
 `MeshDirectRetrySeconds` (60) and moves off the relay when one comes up.
+
+**Several rendezvous hosts (M.ORCH-T5477).** `MeshRendezvous` takes one host, or several separated by commas and in order
+of preference (`rdv1.example.com,rdv2.example.com:7446`). The node uses one at a time (`RendezvousList`):
+
+- It starts with the first. When the host in use doesn't take a registration within `MeshRendezvousAnswerSeconds` (10), the
+  others are tried in list order and the first to take it becomes the one in use; punches, signals, the echo, the roster
+  mirror and the relay go with it. If none does, all are tried again at the next registration.
+- While it is on a later host it tries the earlier ones every `MeshRendezvousReturnSeconds` (300) and goes back to the first
+  that answers. Two nodes meet only when they are on the same host, so this is what brings them together again; until then
+  two nodes that reach different hosts have only their LAN and overlay paths. List the hosts in the same order everywhere.
+- Every host must prove a mesh certificate, as a single one does. One that fails that check is passed over like one that is
+  down, never accepted.
+- An issuer asks every host listed for joiners' letters while a join code is live, and a joiner uses the first that answers.
+- The DB tunnel stays with the host `MeshDbTunnelHost` names, since the database is on that box.
+
+One host behaves as it did before lists, without the answer limit; empty uses no rendezvous. An entry that isn't a host or
+host:port refuses the whole value, as a mistyped single one is refused.
 
 **What the rendezvous knows.** Which nodes are online, their addresses, who connects to whom and when, and relayed byte
 counts. Not the content of any channel, any secret or any key. If it is down, nodes on one LAN and nodes with a link
@@ -493,7 +510,7 @@ by that mesh's roster. Each db-tunnel channel on such a link goes, through Core'
 rendezvous and `MeshDbTunnelPort` to the local port their connection string names.
 
 The rendezvous is no roster member, so a member's Gateway reaches it on a link of its own (M.ORCH-T4661): when
-`MeshDbTunnelHost`, read as a rendezvous address at `MeshRendezvousPort`, is the address `MeshRendezvous` names, the
+`MeshDbTunnelHost`, read as a rendezvous address at `MeshRendezvousPort`, is an address `MeshRendezvous` lists, the
 Gateway learns the rendezvous's NodeId from the certificate it proves on an ordinary HTTPS handshake, dials its
 `/mesh/link` with `WssPeerLink.DialAsync` as that NodeId, and runs `DbTunnel.Listen` on 127.0.0.1:`MeshDbTunnelPort` over
 it. The link is not added to the node's peer links; it is redialled with the mesh's backoff (`MeshLinkRetryMinMs` up to
@@ -655,10 +672,11 @@ still needs a gateway URL on its `mesh_members` row, since the peer remote each 
 
 Every number here is a Vault setting (ORCH-LAW-5); defaults in brackets: `MeshNodeCertDays` (90),
 `MeshJoinCodeMinutes` (10), `MeshJoinCodeAttempts` (5), `MeshRotateGraceHours` (24), `MeshRendezvousPort` (7446),
+`MeshRendezvousRegisterSeconds` (25), `MeshRendezvousAnswerSeconds` (10), `MeshRendezvousReturnSeconds` (300),
 `MeshQuicPort` (7445), `MeshLinkIdleSeconds` (30), `MeshLinkKeepAliveSeconds` (10), `MeshLinkHandshakeSeconds` (10),
 `MeshLinkRetryMinMs` (500), `MeshLinkRetryMaxSeconds` (30), `MeshLinkDialRetryMinSeconds` (8), `MeshLinkDialRetryMaxMinutes` (10), `MeshCloseRetiredKeys` (on), `MeshPunchTimeoutSeconds` (8), `MeshDirectRetrySeconds` (60), `MeshPunchPort` (7448), `MeshPunchProbeMs` (200), `MeshLanAnnounceSeconds` (5), `MeshLanDiscovery` (on),
 `MeshRelayMbpsPerNode` (20), `MeshRelayGbPerDay` (50), `MeshTransportMinProtocol` (1), plus `mesh.transport`
-(`tailscale`), `replica.sync` (`both`) and the rendezvous address.
+(`tailscale`), `replica.sync` (`both`) and the rendezvous addresses (`MeshRendezvous`).
 
 ## 14. Open questions for the owner
 

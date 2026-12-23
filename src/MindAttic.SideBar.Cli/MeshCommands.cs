@@ -330,8 +330,8 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
     {
         if (!string.IsNullOrWhiteSpace(settings.Code))
         {
-            var rendezvous = MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.From(Ctx.Settings).RendezvousUri;
-            var via = string.IsNullOrWhiteSpace(settings.Via) && rendezvous is not null ? "rendezvous" : settings.Via;
+            var rendezvous = MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.From(Ctx.Settings).RendezvousUris;
+            var via = string.IsNullOrWhiteSpace(settings.Via) && rendezvous.Count > 0 ? "rendezvous" : settings.Via;
             if (string.IsNullOrWhiteSpace(via)) { AnsiConsole.MarkupLine("[red]A join code needs --via <the issuer's host name or address>, or MeshRendezvous set.[/]"); return 1; }
             return MeshEnrol.Join(settings.Code, via, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds), rendezvous,
                 TimeSpan.FromMinutes(Ctx.Settings.MeshJoinCodeMinutes));

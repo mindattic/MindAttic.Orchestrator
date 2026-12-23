@@ -27,10 +27,49 @@ public sealed class MeshTraversalTests
     public void RendezvousAddressIsHostOrHostAndPort(string text, string? expected) =>
         Assert.That(MeshTraversalOptions.RendezvousAddress(text, 7446)?.ToString(), Is.EqualTo(expected));
 
+    [TestCase("", "")]
+    [TestCase("a.example.com", "https://a.example.com:7446/")]
+    [TestCase(" a.example.com, b.example.com:9000 ,a.example.com:7446,", "https://a.example.com:7446/ https://b.example.com:9000/")]
+    [TestCase("a.example.com,bad host", "")]
+    public void RendezvousAddressesAreInOrderOrNoneWhenOneIsBad(string text, string expected) =>
+        Assert.That(string.Join(' ', MeshTraversalOptions.RendezvousAddresses(text, 7446)), Is.EqualTo(expected));
+
+    [Test]
+    public async Task TheNextRendezvousIsUsedWhenOneFailsAndTheEarlierWhenItIsBack()
+    {
+        FakeRendezvous first = new() { Down = true }, second = new();
+        using var list = new RendezvousList([new(new Uri("https://a:7446/"), first), new(new Uri("https://b:7446/"), second)],
+            TimeSpan.FromSeconds(1), TimeSpan.Zero, _ => { });
+        var polling = list.SignalsAsync(TimeSpan.FromMinutes(1));
+
+        await list.RegisterAsync([], null);
+        Assert.That(list.Address.Host, Is.EqualTo("b"));
+        await list.PunchAsync("PEER");
+        Assert.That(second.Punched, Is.EqualTo(new[] { "PEER" }));
+
+        await list.RegisterAsync([], null);
+        Assert.That(list.Address.Host, Is.EqualTo("b"), "the first is still down");
+
+        first.Down = false;
+        first.Signals.Enqueue(new PunchSignal("session-1", "PEER", [], null, DateTimeOffset.UtcNow));
+        await list.RegisterAsync([], null);
+        Assert.That(list.Address.Host, Is.EqualTo("a"));
+        Assert.That((await polling.WaitAsync(Wait)).Single().PeerNodeId, Is.EqualTo("PEER"), "a waiting poll follows the node");
+    }
+
+    [Test]
+    public void WithEveryRendezvousDownRegisteringFailsNamingEach()
+    {
+        using var list = new RendezvousList([new(new Uri("https://a:7446/"), new FakeRendezvous { Down = true }), new(new Uri("https://b:7446/"), new FakeRendezvous { Down = true })],
+            TimeSpan.FromSeconds(1), TimeSpan.Zero, _ => { });
+        Assert.That(async () => await list.RegisterAsync([], null), Throws.InstanceOf<IOException>().With.Message.Contains("a:7446").And.Message.Contains("b:7446"));
+        Assert.That(list.Address.Host, Is.EqualTo("a"));
+    }
+
     [Test]
     public void TheDaemonPassesTraversalSettingsToTheGateway()
     {
-        var settings = new OrchestratorSettings { MeshRendezvous = "rdv.example.com:7500", MeshRendezvousRegisterSeconds = 30, MeshLanDiscovery = false, MeshPunchPort = 7600 };
+        var settings = new OrchestratorSettings { MeshRendezvous = "rdv.example.com:7500", MeshRendezvousRegisterSeconds = 30, MeshRendezvousAnswerSeconds = 4, MeshRendezvousReturnSeconds = 90, MeshLanDiscovery = false, MeshPunchPort = 7600 };
         var traversal = MeshTraversalOptions.From(settings);
         Assert.That(new GatewaySettings().Arguments(), Has.No.Member("--mesh-rendezvous"));
         Assert.That(new GatewaySettings { MeshTraversal = MeshTraversalOptions.Default }.Arguments(), Has.No.Member("--mesh-rendezvous-port"));
@@ -38,7 +77,7 @@ public sealed class MeshTraversalTests
         var options = GatewayOptions.Parse(args, out var error);
         Assert.That(error, Is.Empty);
         Assert.That(options!.MeshTraversal, Is.EqualTo(traversal));
-        Assert.That(options.MeshTraversal.RendezvousUri?.ToString(), Is.EqualTo("https://rdv.example.com:7500/"));
+        Assert.That(options.MeshTraversal.RendezvousUris.Select(u => u.ToString()), Is.EqualTo(new[] { "https://rdv.example.com:7500/" }));
         Assert.That(GatewayOptions.Parse(["serve", "--mesh-rendezvous", "not a host"], out _), Is.Null);
     }
 
@@ -163,6 +202,7 @@ public sealed class MeshTraversalTests
 
     private sealed class FakeRendezvous : IRendezvousClient
     {
+        public bool Down { get; set; }
         public List<IReadOnlyList<RendezvousCandidate>> Registrations { get; } = [];
         public ConcurrentQueue<string> Punched { get; } = new();
         public ConcurrentQueue<PunchSignal> Signals { get; } = new();
@@ -172,6 +212,7 @@ public sealed class MeshTraversalTests
 
         public Task<IPEndPoint?> RegisterAsync(IReadOnlyList<RendezvousCandidate> candidates, string? natHint, CancellationToken cancel = default)
         {
+            if (Down) throw new HttpRequestException("down");
             Registrations.Add(candidates);
             return Task.FromResult<IPEndPoint?>(null);
         }

@@ -248,7 +248,8 @@ Existing tickets this plan relies on are named, not re-filed. New tasks are file
    Then existing **M.ORCH-T5158** (deploy newest to Omni, verify link; now Orchestrator + SideBar, not Helm).
 2. **New: LAN path check SnowCrash<->Omni.** With Omni awake: ProtonVPN LAN allowance, HOA client isolation, multicast
    announce seen both ways, QUIC on the LAN address; result in MESH_OPERATIONS.md. Feeds M.ORCH-T5198.
-3. **New: `meshRendezvous` takes an ordered list and is set on SnowCrash.** After M.ORCH-T5157 (rendezvous on mindattic-01,
+3. **New: `meshRendezvous` takes an ordered list and is set on SnowCrash.** The list is built (M.ORCH-T5477,
+   docs/electron/mesh-transport.md section 6); setting it waits. After M.ORCH-T5157 (rendezvous on mindattic-01,
    Hetzner firewall rules) lands, point both nodes at it so the link survives Omni leaving home.
 4. Existing **M.ORCH-T5161, T5162, T5163**: the hub store API; Omni stops using SQL 1433 (undoes stopgap T5175).
 5. **New: SideBar shows peer machines from link health.** Remove the `orch.peers` switch; show a machine when its link is up,

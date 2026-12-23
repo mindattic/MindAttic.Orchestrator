@@ -29,17 +29,17 @@ internal static class GatewayDbTunnel
             return null;
         }
         if (options.MeshDbTunnelPort <= 0) return null;
-        if (NamedRendezvous(host, options.MeshTraversal.RendezvousUri, options.MeshRendezvousPort) is { } rendezvous)
+        if (NamedRendezvous(host, options.MeshTraversal.RendezvousUris, options.MeshRendezvousPort) is { } rendezvous)
             return new RendezvousLink(manager, rendezvous, options.MeshDbTunnelPort, log);
         var tunnel = DbTunnel.Listen(manager.Channels, () => Host() is { } member ? manager.Link(member.NodeId) : null, options.MeshDbTunnelPort, log);
         log($"db-tunnel: 127.0.0.1:{tunnel.Port} tunnels to {host}");
         return tunnel;
     }
 
-    /// <summary><paramref name="rendezvous"/> when <paramref name="host"/>, read as a rendezvous address at <paramref name="port"/>,
-    /// is that address; else null.</summary>
-    internal static Uri? NamedRendezvous(string host, Uri? rendezvous, int port) =>
-        rendezvous is not null && MeshTraversalOptions.RendezvousAddress(host, port) == rendezvous ? rendezvous : null;
+    /// <summary><paramref name="host"/>, read as a rendezvous address at <paramref name="port"/>, when it is one of
+    /// <paramref name="rendezvous"/>; else null. The database is on that box, so the tunnel never moves to another of them.</summary>
+    internal static Uri? NamedRendezvous(string host, IReadOnlyList<Uri> rendezvous, int port) =>
+        MeshTraversalOptions.RendezvousAddress(host, port) is { } named && rendezvous.Contains(named) ? named : null;
 
     /// <summary>The tunnel to the rendezvous: a <see cref="WssPeerLink"/> to its <c>/mesh/link</c>, dialled as the NodeId its
     /// certificate proves and redialled with the mesh's backoff whenever it drops, and the loopback listener riding it.</summary>

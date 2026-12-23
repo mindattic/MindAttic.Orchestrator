@@ -123,17 +123,18 @@ public sealed class MeshLinkHost : IAsyncDisposable
         Term.MeshOverlayChoice.Register(TransportOverlay.For(manager, store));
         MeshLinkHost? started = null;
         MeshTraversal? paths = null;
-        if (dial is null && traversal is not null && Term.MeshOverlayChoice.ForbidTailscale && Term.MeshOverlayChoice.IsTailscale(traversal.Rendezvous))
+        if (dial is null && traversal is not null && Term.MeshOverlayChoice.ForbidTailscale
+            && MeshTraversalOptions.RendezvousEntries(traversal.Rendezvous) is var entries && entries.Any(Term.MeshOverlayChoice.IsTailscale))
         {
             log("mesh links: the rendezvous address is a Tailscale one and Tailscale is forbidden; it isn't used");
-            traversal = traversal with { Rendezvous = "" };
+            traversal = traversal with { Rendezvous = string.Join(',', entries.Where(e => !Term.MeshOverlayChoice.IsTailscale(e))) };
         }
         if (dial is null && traversal is not null && !string.IsNullOrWhiteSpace(traversal.Rendezvous))
         {
-            if (traversal.RendezvousUri is { } rendezvous)
+            if (traversal.RendezvousUris is { Count: > 0 } rendezvous)
                 paths = MeshTraversal.For(traversal, rendezvous, manager, store, enrolled.Root,
                     () => started?.ApplyRosterAsync() ?? Task.CompletedTask, log);
-            else log("mesh links: the rendezvous address isn't a host or host:port; peers are dialled on the overlay");
+            else log("mesh links: the rendezvous address isn't a host or host:port, or a comma-separated list of them; peers are dialled on the overlay");
         }
         else if (dial is null && traversal is { LanDiscovery: true }) paths = MeshTraversal.LanOnly(traversal, manager, log);
         var host = started = new MeshLinkHost(manager, store, dial ?? (paths is null ? null : new Func<RosterMember, CancellationToken, Task<IPeerLink>>(paths.DialAsync)), log, gatewayPort) { paths = paths, enrolled = enrolled };
@@ -153,7 +154,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
             var lan = new LanDiscovery(enrolled.Root, enrolled.Key, enrolled.Certificate, store.Certificate, security.Validator);
             _ = lan.RunAsync(paths.Options.LanDiscovery, paths.Options.LanAnnounce, options.QuicPort, MeshTraversal.LocalAddresses, paths.Hint, host.stop.Token);
             log(paths.HasRendezvous
-                ? $"mesh links: NAT traversal through the rendezvous at {paths.Options.RendezvousUri!.Authority}, LAN discovery {(paths.Options.LanDiscovery ? "on" : "off")}"
+                ? $"mesh links: NAT traversal through the rendezvous at {string.Join(", then ", paths.Options.RendezvousUris.Select(u => u.Authority))}, LAN discovery {(paths.Options.LanDiscovery ? "on" : "off")}"
                 : "mesh links: no rendezvous set, LAN discovery on; peers are dialled on their LAN hints, then the overlay");
         }
         log($"mesh links up as node {security.NodeId[..8]}");

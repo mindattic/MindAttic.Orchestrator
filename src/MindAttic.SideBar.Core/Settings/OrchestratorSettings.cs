@@ -702,8 +702,9 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int MeshPunchProbeMs { get; init; } = 200;
 
-    /// <summary>The mesh rendezvous this node registers with and punches through, as host or host:port; empty for none, when
-    /// peers are dialled on the overlay (M.ORCH-T3793).</summary>
+    /// <summary>The mesh rendezvous this node registers with and punches through, as host or host:port, or several of
+    /// them comma-separated, the first that answers used (M.ORCH-T5477); empty for none, when peers are dialled on the overlay
+    /// (M.ORCH-T3793).</summary>
     [MeshShared]
     public string MeshRendezvous { get; init; } = "";
 
@@ -714,6 +715,14 @@ public sealed record OrchestratorSettings
     /// <summary>Seconds between this node's registrations with the mesh rendezvous (M.ORCH-T3793).</summary>
     [MeshShared]
     public int MeshRendezvousRegisterSeconds { get; init; } = 25;
+
+    /// <summary>Seconds one of several rendezvous hosts has to take a registration before the next is tried (M.ORCH-T5477).</summary>
+    [MeshShared]
+    public int MeshRendezvousAnswerSeconds { get; init; } = 10;
+
+    /// <summary>Seconds between tries of the rendezvous hosts listed before the one in use (M.ORCH-T5477).</summary>
+    [MeshShared]
+    public int MeshRendezvousReturnSeconds { get; init; } = 300;
 
     /// <summary>GB of RAM a mesh node must have free to be placed a ready leaf (M.ORCH-T3775, <see cref="Mesh.LeafPlacement"/>).</summary>
     [MachineLocal]

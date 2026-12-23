@@ -728,7 +728,7 @@ public sealed class OrchestratorVaultSettings
 
     /// <summary>The mesh rendezvous this node registers with and punches through (M.ORCH-T3793).</summary>
     [Setting("Mesh rendezvous", Group = "Scheduler", Order = 11,
-        Help = "The rendezvous mesh machines meet through to reach each other across routers, as host or host:port (e.g. rdv.example.com or rdv.example.com:7446). Empty uses none: machines on one network still find each other, and others are dialled on the overlay (Tailscale). Takes effect when the Gateway restarts.")]
+        Help = "The rendezvous mesh machines meet through to reach each other across routers, as host or host:port (e.g. rdv.example.com or rdv.example.com:7446). Several, separated by commas and in order, are used one at a time: the first that answers, and the next when it stops answering. Empty uses none: machines on one network still find each other, and others are dialled on the overlay (Tailscale). Takes effect when the Gateway restarts.")]
     public string MeshRendezvous { get; set; } = "";
 
     /// <summary>The rendezvous's port when <see cref="MeshRendezvous"/> names none (M.ORCH-T3793).</summary>
@@ -742,6 +742,18 @@ public sealed class OrchestratorVaultSettings
         Help = "Seconds between this machine's registrations with the mesh rendezvous, which refresh its addresses there and keep its router's mappings open. Also how long it waits on the rendezvous for another machine's request to punch through.")]
     [SettingRange(5, 300)]
     public int MeshRendezvousRegisterSeconds { get; set; } = 25;
+
+    /// <summary>Seconds one of several rendezvous hosts has to take a registration (M.ORCH-T5477).</summary>
+    [Setting("Mesh rendezvous answer (seconds)", Group = "Scheduler", Order = 11,
+        Help = "With more than one mesh rendezvous listed, seconds one has to answer this machine's registration before the next in the list is tried.")]
+    [SettingRange(1, 120)]
+    public int MeshRendezvousAnswerSeconds { get; set; } = 10;
+
+    /// <summary>Seconds between tries of the rendezvous hosts listed before the one in use (M.ORCH-T5477).</summary>
+    [Setting("Mesh rendezvous return (seconds)", Group = "Scheduler", Order = 11,
+        Help = "With more than one mesh rendezvous listed, seconds between tries of the ones listed before the one in use. This machine goes back to the first that answers, so machines that ended up on different ones meet again.")]
+    [SettingRange(10, 86400)]
+    public int MeshRendezvousReturnSeconds { get; set; } = 300;
 
     /// <summary>The RAM a mesh node must have free to be placed a ready leaf (M.ORCH-T3775).</summary>
     [Setting("Mesh placement free RAM floor (GB)", Group = "Scheduler", Order = 11,
@@ -3264,6 +3276,8 @@ public sealed class OrchestratorVaultSettings
         MeshRendezvous = s.MeshRendezvous,
         MeshRendezvousPort = s.MeshRendezvousPort,
         MeshRendezvousRegisterSeconds = s.MeshRendezvousRegisterSeconds,
+        MeshRendezvousAnswerSeconds = s.MeshRendezvousAnswerSeconds,
+        MeshRendezvousReturnSeconds = s.MeshRendezvousReturnSeconds,
         MeshPlacementMinFreeRamGb = s.MeshPlacementMinFreeRamGb,
         MeshPlacementMaxCpuPercent = s.MeshPlacementMaxCpuPercent,
         UiHostIdleExitMinutes = s.UiHostIdleExitMinutes,
@@ -3812,6 +3826,8 @@ public sealed class OrchestratorVaultSettings
         MeshRendezvous = MeshRendezvous ?? "",
         MeshRendezvousPort = MeshRendezvousPort,
         MeshRendezvousRegisterSeconds = MeshRendezvousRegisterSeconds,
+        MeshRendezvousAnswerSeconds = MeshRendezvousAnswerSeconds,
+        MeshRendezvousReturnSeconds = MeshRendezvousReturnSeconds,
         MeshPlacementMinFreeRamGb = Math.Clamp(MeshPlacementMinFreeRamGb, 0, 1024),
         MeshPlacementMaxCpuPercent = Math.Clamp(MeshPlacementMaxCpuPercent, 10, 100),
         UiHostIdleExitMinutes = UiHostIdleExitMinutes,

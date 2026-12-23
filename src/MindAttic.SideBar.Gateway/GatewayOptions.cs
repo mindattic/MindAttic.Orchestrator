@@ -153,6 +153,8 @@ internal sealed record GatewayOptions
     public string MeshRendezvous { get; init; } = "";
     public int MeshRendezvousPort { get; init; } = 7446;
     public int MeshRendezvousRegisterSeconds { get; init; } = 25;
+    public int MeshRendezvousAnswerSeconds { get; init; } = 10;
+    public int MeshRendezvousReturnSeconds { get; init; } = 300;
     public bool MeshLanDiscovery { get; init; } = true;
     public int MeshLanAnnounceSeconds { get; init; } = 5;
     public int MeshPunchTimeoutSeconds { get; init; } = 8;
@@ -162,7 +164,8 @@ internal sealed record GatewayOptions
 
     /// <summary>The traversal options these make.</summary>
     public MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions MeshTraversal => new(MeshRendezvous, MeshRendezvousPort,
-        TimeSpan.FromSeconds(MeshRendezvousRegisterSeconds), MeshLanDiscovery, TimeSpan.FromSeconds(MeshLanAnnounceSeconds),
+        TimeSpan.FromSeconds(MeshRendezvousRegisterSeconds), TimeSpan.FromSeconds(MeshRendezvousAnswerSeconds),
+        TimeSpan.FromSeconds(MeshRendezvousReturnSeconds), MeshLanDiscovery, TimeSpan.FromSeconds(MeshLanAnnounceSeconds),
         new(TimeSpan.FromSeconds(MeshPunchTimeoutSeconds), TimeSpan.FromSeconds(MeshDirectRetrySeconds), TimeSpan.FromMilliseconds(MeshPunchProbeMs),
             MeshPunchPort, MindAttic.SideBar.Mesh.Transport.RendezvousRegistry.MaxCandidates));
 
@@ -300,9 +303,11 @@ internal sealed record GatewayOptions
                 case "--mesh-ui-digest-fanout" when int.TryParse(value, out var df) && df is >= 2 and <= 256: o = o with { MeshUiDigestFanout = df }; break;
                 case "--mesh-ui-digest-leaf-keys" when int.TryParse(value, out var dl) && dl is >= 1 and <= 5000: o = o with { MeshUiDigestLeafKeys = dl }; break;
                 case "--mesh-ui-sync" when MindAttic.SideBar.Mesh.Transport.ReplicaSyncChoice.Normalize(value) is { } um: o = o with { MeshUiReplicaSync = um }; break;
-                case "--mesh-rendezvous" when MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.RendezvousAddress(value, 7446) is not null: o = o with { MeshRendezvous = value.Trim() }; break;
+                case "--mesh-rendezvous" when MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.RendezvousAddresses(value, 7446).Count > 0: o = o with { MeshRendezvous = value.Trim() }; break;
                 case "--mesh-rendezvous-port" when int.TryParse(value, out var rp) && rp is >= 1 and <= 65535: o = o with { MeshRendezvousPort = rp }; break;
                 case "--mesh-rendezvous-register-seconds" when int.TryParse(value, out var rr) && rr is >= 5 and <= 300: o = o with { MeshRendezvousRegisterSeconds = rr }; break;
+                case "--mesh-rendezvous-answer-seconds" when int.TryParse(value, out var ra) && ra is >= 1 and <= 120: o = o with { MeshRendezvousAnswerSeconds = ra }; break;
+                case "--mesh-rendezvous-return-seconds" when int.TryParse(value, out var rb) && rb is >= 10 and <= 86400: o = o with { MeshRendezvousReturnSeconds = rb }; break;
                 case "--mesh-lan-discovery" when value is "on" or "off": o = o with { MeshLanDiscovery = value == "on" }; break;
                 case "--mesh-forbid-tailscale" when value is "on" or "off": o = o with { MeshForbidTailscale = value == "on" }; break;
                 case "--mesh-db-tunnel-port" when int.TryParse(value, out var tp) && tp is >= 0 and <= 65535: o = o with { MeshDbTunnelPort = tp }; break;

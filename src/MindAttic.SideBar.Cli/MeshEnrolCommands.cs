@@ -129,50 +129,63 @@ internal sealed class MeshEnrolCommand : Command<MeshEnrolCommand.Settings>
 internal static class MeshEnrol
 {
     /// <summary>Joins the mesh with <paramref name="code"/> through the issuer's gateway at <paramref name="via"/>, or through the
-    /// rendezvous's join mailbox at <paramref name="rendezvous"/> when <paramref name="via"/> is <c>rendezvous</c> (M.ORCH-T4498),
+    /// join mailbox of the first of <paramref name="rendezvous"/> that answers when <paramref name="via"/> is <c>rendezvous</c> (M.ORCH-T4498),
     /// waiting up to <paramref name="patience"/> for the issuer to take each step there, and for a person to approve it. Exit 0
     /// joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 it didn't answer.</summary>
-    public static int Join(string code, string via, TimeSpan timeout, Uri? rendezvous = null, TimeSpan patience = default)
+    public static int Join(string code, string via, TimeSpan timeout, IReadOnlyList<Uri> rendezvous, TimeSpan patience)
     {
         if (JoinCodes.Normalize(code) is not { } normalized) { AnsiConsole.MarkupLine("[red]That isn't a join code: it's 8 words from orchestrator mesh invite.[/]"); return 1; }
-        Uri uri;
+        IReadOnlyList<Uri> uris;
         var mailbox = via.Equals("rendezvous", StringComparison.OrdinalIgnoreCase);
         if (mailbox)
         {
-            if (rendezvous is null) { AnsiConsole.MarkupLine("[red]No mesh rendezvous is set: set MeshRendezvous, or use --via <the issuer's host name or address>.[/]"); return 1; }
-            uri = rendezvous;
+            if (rendezvous.Count == 0) { AnsiConsole.MarkupLine("[red]No mesh rendezvous is set: set MeshRendezvous, or use --via <the issuer's host name or address>.[/]"); return 1; }
+            uris = rendezvous;
         }
-        else if (Gateway(via) is { } gateway) uri = gateway;
+        else if (Gateway(via) is { } gateway) uris = [gateway];
         else return 1;
         using var key = NodeKeys.LoadOrCreate(NodeKeys.NodeKeyFile);
+        for (var i = 0; ; i++)
+        {
+            var (exit, submitted) = JoinAt(uris[i], normalized, key, mailbox, timeout, patience);
+            if (exit != 3 || submitted || i == uris.Count - 1) return exit;
+            AnsiConsole.MarkupLine($"Trying {Markup.Escape(uris[i + 1].Host)}.");
+        }
+    }
+
+    /// <summary>The join at one address: its exit, and whether the issuer had taken the submit there.</summary>
+    private static (int Exit, bool Submitted) JoinAt(Uri uri, string normalized, System.Security.Cryptography.ECDsa key, bool mailbox, TimeSpan timeout, TimeSpan patience)
+    {
+        var submitted = false;
         using IEnrolClient client = mailbox ? new MailboxEnrolClient(uri, timeout, patience) : new EnrolClient(uri, timeout);
         try
         {
             var (answer, problem) = client.SubmitAsync(normalized, key, Environment.MachineName, Environment.UserName,
                 Environment.OSVersion.VersionString, CancellationToken.None).GetAwaiter().GetResult();
-            if (answer is null) { AnsiConsole.MarkupLine($"[red]The join was refused: {Markup.Escape(problem ?? "")}[/]"); return 2; }
+            if (answer is null) { AnsiConsole.MarkupLine($"[red]The join was refused: {Markup.Escape(problem ?? "")}[/]"); return (2, submitted); }
+            submitted = true;
             AnsiConsole.MarkupLine($"Waiting for approval on {Markup.Escape(uri.Host)}: run [bold]orchestrator mesh approve {Markup.Escape(answer.Id)}[/] there (until {answer.Expires.ToLocalTime():HH:mm}).");
             while (true)
             {
                 var (state, grant, trouble) = client.CollectAsync(answer.Id, key, CancellationToken.None).GetAwaiter().GetResult();
-                if (trouble is not null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(trouble)}[/]"); return 2; }
+                if (trouble is not null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(trouble)}[/]"); return (2, submitted); }
                 if (state == PendingJoin.Approved && grant is not null)
                 {
-                    if (EnrolWire.Check(grant, key, DateTimeOffset.UtcNow) is { } bad) { AnsiConsole.MarkupLine($"[red]The certificate the issuer sent doesn't check out: {Markup.Escape(bad)}[/]"); return 2; }
+                    if (EnrolWire.Check(grant, key, DateTimeOffset.UtcNow) is { } bad) { AnsiConsole.MarkupLine($"[red]The certificate the issuer sent doesn't check out: {Markup.Escape(bad)}[/]"); return (2, submitted); }
                     if (EnrolWire.Keep(grant, EnrolWire.NodeCertFile, EnrolWire.ChainFile, MeshCa.RootCertFile, EnrolWire.PeersFile,
                         new RosterStore(RosterStore.DefaultFile)) is { } rosterProblem)
                         AnsiConsole.MarkupLine($"[yellow]The mesh roster wasn't kept: {Markup.Escape(rosterProblem)}; it arrives from a peer once linked.[/]");
                     AnsiConsole.MarkupLine($"[green]Joined[/] mesh {Markup.Escape(MeshCa.MeshId(grant.Root))} as {Markup.Escape(NodeKeys.NodeId(key)[..8])}, certified until {grant.Certificate.NotAfter:yyyy-MM-dd}.");
-                    return 0;
+                    return (0, submitted);
                 }
-                if (state != PendingJoin.Pending) { AnsiConsole.MarkupLine($"[red]The join was {Markup.Escape(state ?? "refused")} on {Markup.Escape(uri.Host)}.[/]"); return 2; }
+                if (state != PendingJoin.Pending) { AnsiConsole.MarkupLine($"[red]The join was {Markup.Escape(state ?? "refused")} on {Markup.Escape(uri.Host)}.[/]"); return (2, submitted); }
                 Thread.Sleep(TimeSpan.FromSeconds(3));
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(uri.Host)} didn't answer: {Markup.Escape(ex.Message)}[/]");
-            return 3;
+            return (3, submitted);
         }
     }
 
