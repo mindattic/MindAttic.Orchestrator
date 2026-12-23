@@ -1,0 +1,40 @@
+/* The Foreman's strip above the machines, and its note on an idle CLI's row (M.ORCH-T5556). */
+.orch-foreman {
+  padding: 6px var(--ma-space-2);
+  border-bottom: 1px solid var(--ma-chrome-border);
+}
+
+.orch-foreman__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--ma-space-2);
+}
+
+.orch-foreman__name {
+  font-weight: 600;
+}
+
+.orch-foreman__modes {
+  display: flex;
+  gap: 4px;
+}
+
+.orch-foreman__line {
+  margin-top: 4px;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
+
+/* In the row's own label, so a narrow sidebar cuts the note short before the CLI's name. */
+.orch-foreman-note {
+  margin-left: 6px;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-foreman-note--over {
+  color: var(--ma-warn);
+  font-weight: 600;
+}
