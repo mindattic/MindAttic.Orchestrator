@@ -27,24 +27,22 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>What the keeper needs of the directory, so it runs against a fake in tests.</summary>
     public interface IStore
     {
-        /// <summary>Whether the shared schema has <c>mesh_agents</c> (<see cref="SchemaVersion"/>).</summary>
-        bool Ready();
-
-        /// <summary>The session ids of this machine's rows.</summary>
-        IReadOnlyList<string> Sessions();
-
-        /// <summary>Writes or refreshes one row per CLI in <paramref name="live"/>.</summary>
-        void Upsert(IReadOnlyList<Local> live);
-
-        /// <summary>Deletes this machine's rows for <paramref name="sessions"/>.</summary>
-        void Delete(IReadOnlyList<string> sessions);
+        /// <summary>Writes or refreshes one row per CLI in <paramref name="live"/> and deletes this machine's rows for
+        /// <paramref name="ended"/>, together. The session ids of this machine's rows after it; null (nothing written) while the
+        /// shared schema is older than <see cref="SchemaVersion"/>.</summary>
+        IReadOnlyList<string>? Publish(IReadOnlyList<Local> live, IReadOnlyList<string> ended);
     }
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5605); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshAgents? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshAgents(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshAgents(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_agents') IS NULL
@@ -105,6 +103,7 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -114,43 +113,22 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
         }
     }
 
-    public bool Ready()
+    public IReadOnlyList<string>? Publish(IReadOnlyList<Local> live, IReadOnlyList<string> ended)
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.AgentsPublishAsync(Guid.NewGuid().ToString(), live, ended));
         using var connection = Open();
-        return MeshSchema.Has(config.ConnectionString, SchemaVersion);
-    }
-
-    public IReadOnlyList<string> Sessions()
-    {
-        using var connection = Open();
-        if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return [];
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT session_id FROM dbo.mesh_agents WHERE machine = @m;";
-        command.Parameters.AddWithValue("@m", config.Machine);
-        var sessions = new List<string>();
-        using var reader = command.ExecuteReader();
-        while (reader.Read()) sessions.Add(reader.GetString(0));
-        return sessions;
-    }
-
-    public void Upsert(IReadOnlyList<Local> live)
-    {
-        using var connection = Open();
-        if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return;
+        if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return null;
+        using var tx = connection.BeginTransaction();
         foreach (var cli in live)
         {
             using var command = connection.CreateCommand();
+            command.Transaction = tx;
             command.CommandText = """
                 UPDATE dbo.mesh_agents SET agent_id = @a, pid = @p, product = @r, folder = @f, login = @l, started_at = @s, last_seen = SYSUTCDATETIME()
                 WHERE machine = @m AND session_id = @id;
                 IF @@ROWCOUNT = 0
-                BEGIN TRY
                     INSERT dbo.mesh_agents (machine, session_id, agent_id, pid, product, folder, login, started_at, last_seen)
                     VALUES (@m, @id, @a, @p, @r, @f, @l, @s, SYSUTCDATETIME());
-                END TRY
-                BEGIN CATCH
-                    IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
-                END CATCH;
                 """;
             command.Parameters.AddWithValue("@m", config.Machine);
             command.Parameters.AddWithValue("@id", cli.SessionId);
@@ -162,42 +140,55 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
             command.Parameters.AddWithValue("@s", (object?)cli.StartedUtc ?? DBNull.Value);
             command.ExecuteNonQuery();
         }
-    }
-
-    public void Delete(IReadOnlyList<string> sessions)
-    {
-        if (sessions.Count == 0) return;
-        using var connection = Open();
-        if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return;
-        foreach (var session in sessions)
+        foreach (var session in ended)
         {
             using var command = connection.CreateCommand();
+            command.Transaction = tx;
             command.CommandText = "DELETE dbo.mesh_agents WHERE machine = @m AND session_id = @id;";
             command.Parameters.AddWithValue("@m", config.Machine);
             command.Parameters.AddWithValue("@id", session);
             command.ExecuteNonQuery();
         }
+        var sessions = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = tx;
+            command.CommandText = "SELECT session_id FROM dbo.mesh_agents WHERE machine = @m;";
+            command.Parameters.AddWithValue("@m", config.Machine);
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) sessions.Add(reader.GetString(0));
+        }
+        tx.Commit();
+        return sessions;
     }
+
+    /// <summary>What <c>store.agents.read</c> reads by: <see cref="List"/>, <see cref="ByAgent"/>, <see cref="ByFolder"/> or
+    /// <see cref="BySession"/>.</summary>
+    public const string ByAll = "all", ByAgentId = "agent", ByFolderName = "folder", BySessionId = "session";
 
     private const string Columns = "machine, session_id, agent_id, pid, product, folder, login, started_at, last_seen";
 
     /// <summary>Every machine's rows, or <paramref name="machine"/>'s alone, by machine and folder; empty while the shared schema is
     /// older than <see cref="SchemaVersion"/>.</summary>
     public IReadOnlyList<Row> List(string? machine = null) =>
+        Hub is { } hub ? MeshDatabases.AskHub(() => hub.AgentsAsync(ByAll, null, machine)) :
         Query($"SELECT {Columns} FROM dbo.mesh_agents" + (machine is null ? "" : " WHERE machine = @v") + " ORDER BY machine, folder, session_id;", machine);
 
     /// <summary>The rows of agent <paramref name="agentId"/> (one agent may run in more than one CLI).</summary>
     public IReadOnlyList<Row> ByAgent(string agentId) =>
+        Hub is { } hub ? MeshDatabases.AskHub(() => hub.AgentsAsync(ByAgentId, agentId)) :
         Query($"SELECT {Columns} FROM dbo.mesh_agents WHERE agent_id = @v ORDER BY machine, session_id;", agentId.Trim().ToLowerInvariant());
 
     /// <summary>The rows whose folder (the repo, or the workspace root's name) is <paramref name="folder"/>, on
     /// <paramref name="machine"/> when given.</summary>
     public IReadOnlyList<Row> ByFolder(string folder, string? machine = null) =>
+        Hub is { } hub ? MeshDatabases.AskHub(() => hub.AgentsAsync(ByFolderName, folder, machine)) :
         Query($"SELECT {Columns} FROM dbo.mesh_agents WHERE folder = @v" + (machine is null ? "" : " AND machine = @w") + " ORDER BY machine, session_id;",
             folder.Trim(), machine);
 
     /// <summary>The row of session <paramref name="sessionId"/>, or null.</summary>
     public Row? BySession(string sessionId) =>
+        Hub is { } hub ? MeshDatabases.AskHub(() => hub.AgentsAsync(BySessionId, sessionId)).FirstOrDefault() :
         Query($"SELECT {Columns} FROM dbo.mesh_agents WHERE session_id = @v;", sessionId.Trim()).FirstOrDefault();
 
     private List<Row> Query(string sql, string? v, string? w = null)
@@ -223,7 +214,8 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
     }
 
     /// <summary>The daemon's side: every <c>MeshAgentPublishSeconds</c> (Vault) a background task writes this machine's live CLIs and
-    /// deletes the rows of those that ended, so the tick never waits on the shared database. An unreachable database is left to the
+    /// deletes the rows of those that ended, in one <see cref="IStore.Publish"/> whose answer is what the next pass finds the ended
+    /// in (so the first pass after a start deletes none), so the tick never waits on the shared database. An unreachable database is left to the
     /// lease pass to report; a shared schema older than <see cref="SchemaVersion"/> is said once and nothing is written.</summary>
     public sealed class Keeper(Func<OrchestratorSettings, IStore?>? storeFor = null, Func<IReadOnlyList<Local>>? here = null)
     {
@@ -232,6 +224,7 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
         private Task? pass;
         private DateTime last = DateTime.MinValue;
         private bool waiting;
+        private IReadOnlyList<string> published = [];
 
         /// <summary>The one line logged while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
         public static string WaitNotice => $"mesh: agent directory waits for schema v{SchemaVersion}; {MeshSchema.UpdateNotice}";
@@ -262,17 +255,15 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             try
             {
-                if (!store.Ready())
+                var live = (here ?? Here)();
+                if (store.Publish(live, Ended(published, live)) is not { } now)
                 {
                     if (!waiting) lock (gate) pending.Add((true, WaitNotice));
                     waiting = true;
                     return;
                 }
                 waiting = false;
-                var live = (here ?? Here)();
-                var ended = Ended(store.Sessions(), live);
-                store.Upsert(live);
-                store.Delete(ended);
+                published = now;
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException) { }
         }

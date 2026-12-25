@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace MindAttic.SideBar.Tests;
 
-/// <summary>M.ORCH-T5604: a spoke's accounts, builds and burn rows go to the hub's store through its Gateway as the spoke's own, with
+/// <summary>M.ORCH-T5604, M.ORCH-T5605: a spoke's accounts, builds, burn, logins, agents, resources and stats rows go to the hub's store through its Gateway as the spoke's own, with
 /// no SQL on the spoke.</summary>
 public sealed class GatewayHubNodeRowsTests
 {
@@ -24,9 +24,13 @@ public sealed class GatewayHubNodeRowsTests
         public List<MeshBuilds.Row> Builds { get; } = [];
         public List<MeshBurn.Row> Burn { get; } = [];
         public List<int> Protocols { get; } = [];
+        public List<MeshLogins.Row> Logins { get; } = [];
+        public List<MeshAgents.Row> Agents { get; } = [];
+        public List<MeshResources.Row> Resources { get; } = [];
+        public List<MeshStats.Row> Stats { get; } = [];
     }
 
-    /// <summary>The store opened as one machine; only this ticket's operations answer.</summary>
+    /// <summary>The store opened as one machine; only the node rows' operations answer.</summary>
     public class FakeStore : DispatchProxy
     {
         private string machine = "";
@@ -62,6 +66,44 @@ public sealed class GatewayHubNodeRowsTests
                 case nameof(IMeshStore.BurnAsync):
                     rows.Protocols.Add((int)args![0]!);
                     return Task.FromResult(new MeshBurn.Snapshot([.. rows.Burn], At));
+                case nameof(IMeshStore.LoginsPublishAsync):
+                    rows.Logins.RemoveAll(r => r.Machine == machine);
+                    rows.Logins.AddRange(((IReadOnlyList<MeshLogins.Local>)args![1]!).Select(r => new MeshLogins.Row(machine, r.Login, r.SignedIn, At)));
+                    return Task.CompletedTask;
+                case nameof(IMeshStore.LoginsUsageAsync):
+                    foreach (var u in (IReadOnlyList<MeshLogins.LocalUsage>)args![1]!)
+                        rows.Logins.Add(new(machine, u.Login, false, MeshLogins.RosterPublished,
+                            new(u.DisplayName, u.WeeklyPercent, u.FiveHourPercent, u.WeeklyResetsUtc, u.FiveHourResetsUtc, 0, u.Status, u.Plan)));
+                    return Task.FromResult(true);
+                case nameof(IMeshStore.LoginsAsync):
+                    return Task.FromResult<IReadOnlyList<MeshLogins.Row>>([.. rows.Logins]);
+                case nameof(IMeshStore.AgentsPublishAsync):
+                    foreach (var a in (IReadOnlyList<MeshAgents.Local>)args![1]!)
+                    {
+                        rows.Agents.RemoveAll(r => r.Machine == machine && r.SessionId == a.SessionId);
+                        rows.Agents.Add(new(machine, a.SessionId, a.AgentId, a.Pid, a.Product, a.Folder, a.Login, a.StartedUtc, At));
+                    }
+                    rows.Agents.RemoveAll(r => r.Machine == machine && ((IReadOnlyList<string>)args[2]!).Contains(r.SessionId));
+                    return Task.FromResult<IReadOnlyList<string>?>([.. rows.Agents.Where(r => r.Machine == machine).Select(r => r.SessionId)]);
+                case nameof(IMeshStore.AgentsAsync):
+                    return Task.FromResult<IReadOnlyList<MeshAgents.Row>>([.. rows.Agents.Where(r => (string)args![0]! switch
+                    {
+                        MeshAgents.ByAgentId => r.AgentId == (string?)args[1],
+                        MeshAgents.ByFolderName => r.Folder == (string?)args[1],
+                        MeshAgents.BySessionId => r.SessionId == (string?)args[1],
+                        _ => true,
+                    } && (args![2] is null || r.Machine == (string)args[2]!))]);
+                case nameof(IMeshStore.ResourcesPublishAsync):
+                    var reading = (MeshResources.Reading)args![1]!;
+                    rows.Resources.Add(new(machine, At, 0, reading.RamTotal, reading.RamFree, reading.CpuPercent, reading.Volumes, AdmissionLevel: reading.AdmissionLevel));
+                    return Task.FromResult(true);
+                case nameof(IMeshStore.ResourcesAsync):
+                    return Task.FromResult<IReadOnlyList<MeshResources.Row>>([.. rows.Resources]);
+                case nameof(IMeshStore.StatsPublishAsync):
+                    rows.Stats.Add(new(machine, (IReadOnlyList<MeshStats.Drive>)args![1]!, (long)args[2]!, (long)args[3]!, 0));
+                    return Task.FromResult(true);
+                case nameof(IMeshStore.StatsAsync):
+                    return Task.FromResult<IReadOnlyList<MeshStats.Row>>([.. rows.Stats]);
                 default:
                     throw new NotSupportedException(method.Name);
             }
@@ -128,6 +170,75 @@ public sealed class GatewayHubNodeRowsTests
         Assert.That(refused!.Reason, Is.EqualTo(MeshStoreException.Refused));
         Assert.That(rows.Burn, Is.Empty);
     }
+
+    [Test]
+    public void Logins_and_their_usage_are_published_as_the_callers()
+    {
+        var rows = new Rows();
+        rows.Logins.Add(new("snowcrash", "a@x.com", true, At));
+        var logins = new MeshLogins(Omni) { Hub = Spoke(rows) };
+        logins.Publish([new("b@x.com", true)], 120);
+        Assert.That(logins.PublishUsage([new("c@x.com", "Cat", 40, 12, At.AddDays(3), null, MeshLogins.StatusUsable) { Plan = "Max" }]), Is.True);
+
+        var read = logins.Read();
+        Assert.That(read.Select(r => (r.Machine, r.Login)), Is.EqualTo(new[] { ("snowcrash", "a@x.com"), ("omni", "b@x.com"), ("omni", "c@x.com") }));
+        Assert.That(read[2].IsRoster, Is.True);
+        Assert.That(read[2].Usage, Is.EqualTo(new MeshLogins.Usage("Cat", 40, 12, At.AddDays(3), null, 0, MeshLogins.StatusUsable, "Max")));
+    }
+
+    [Test]
+    public void The_agent_keeper_publishes_in_one_call_and_another_nodes_session_stays()
+    {
+        var rows = new Rows();
+        rows.Agents.Add(new("snowcrash", "s-1", "agt-1", 1, "claude", "Repo", null, null, At));
+        rows.Agents.Add(new("omni", "s-gone", "agt-2", 2, "claude", "Repo", null, null, At));
+        var agents = new MeshAgents(Omni) { Hub = Spoke(rows) };
+        var keeper = new MeshAgents.Keeper(_ => agents, () => [new("s-new", "agt-3", 3, "claude", "Repo", "a@x.com", At)]);
+        keeper.Pass(agents);
+        keeper.Pass(agents);
+
+        Assert.That(agents.List().Select(r => (r.Machine, r.SessionId)), Is.EqualTo(new[] { ("snowcrash", "s-1"), ("omni", "s-new") }));
+        Assert.That(agents.List("omni"), Has.Count.EqualTo(1));
+        Assert.That(agents.BySession("s-new")!.StartedUtc, Is.EqualTo(At));
+        Assert.That(agents.BySession("nope"), Is.Null);
+        Assert.That(agents.ByAgent("agt-1").Single().Machine, Is.EqualTo("snowcrash"));
+        Assert.That(agents.ByFolder("Repo", "snowcrash").Single().SessionId, Is.EqualTo("s-1"));
+    }
+
+    [Test]
+    public void Resources_and_stats_are_published_as_the_callers()
+    {
+        var rows = new Rows();
+        var resources = new MeshResources(Omni) { Hub = Spoke(rows) };
+        Assert.That(resources.Publish(new(64, 16, 12.5, [new("C:", "id", ["D:"], 1, 2, null)], AdmissionLevel: MindAttic.SideBar.Activity.MemoryLevel.Ok)), Is.True);
+        var row = resources.Read().Single();
+        Assert.That((row.Machine, row.RamTotal, row.CpuPercent, row.AdmissionLevel), Is.EqualTo(("omni", 64L, (double?)12.5, (MindAttic.SideBar.Activity.MemoryLevel?)MindAttic.SideBar.Activity.MemoryLevel.Ok)));
+        Assert.That(row.Volumes.Single().Aliases, Is.EqualTo(new[] { "D:" }));
+
+        var stats = new MeshStats(Omni) { Hub = Spoke(rows) };
+        Assert.That(stats.Publish([new("C:", 20, 100, "System")], 5, 64), Is.True);
+        Assert.That(stats.Read().Single().Machine, Is.EqualTo("omni"));
+        Assert.That(stats.Read().Single().Drives, Is.EqualTo(new[] { new MeshStats.Drive("C:", 20, 100, "System") }));
+    }
+
+    [Test]
+    public void Another_machines_agent_or_login_row_is_refused()
+    {
+        var gateway = Gateway(new Rows());
+        foreach (var (method, list) in new[] { (HubMeshStore.AgentsPublish, "upsert"), (HubMeshStore.LoginsPublish, "rows"), (HubMeshStore.LoginsUsage, "rows") })
+        {
+            var args = new JsonObject
+            {
+                ["requestId"] = Guid.NewGuid().ToString(), ["rosterSeconds"] = 0, ["delete"] = new JsonArray(),
+                [list] = new JsonArray(new JsonObject { ["machine"] = "snowcrash", ["login"] = "a@x.com", ["sessionId"] = "s-1" }),
+            };
+            Assert.That(Assert.ThrowsAsync<MeshStoreException>(() => gateway.CallAsync(method, "node-omni", args, default))!.Reason, Is.EqualTo(MeshStoreException.Refused), method);
+        }
+    }
+
+    [Test]
+    public void The_peers_read_is_empty_with_the_hub_down() =>
+        Assert.That(MeshResources.PeersFor(new OrchestratorSettings { MeshStoreAccess = MeshHubOptions.Hub }, Omni)!(), Is.Empty);
 
     [Test]
     public void A_burn_pass_with_the_hub_down_leaves_the_keeper_offline_and_says_why()

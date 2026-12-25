@@ -108,7 +108,7 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
             return 1;
         }
         var s = Ctx.Store().LoadSettings();
-        var agents = new MeshAgents(config, s.MeshConnectTimeoutSeconds);
+        var agents = MeshAgents.For(s, config)!;
         var mail = new MeshMail(config, s.MeshConnectTimeoutSeconds);
         try
         {
@@ -138,7 +138,7 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
                     mail.Find(id) is { } m ? (m.DeliveredUtc, m.DeliveredTo, m.ReadUtc) : (null, null, null));
             return 0;
         }
-        catch (Exception ex) when (ex is SqlException or MeshSchemaException)
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException or MeshStoreException)
         {
             if (!mustReach) return null;
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(Why(ex is SqlException sql ? MeshTls.Explain(sql, config.ConnectionString) : ex.Message))}[/]");

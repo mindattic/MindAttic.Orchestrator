@@ -24,11 +24,22 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
 
     public string Machine => config.Machine;
 
-    internal string Key => config.ConnectionString;
+    /// <summary>Why the shared schema is behind this build, or null (<see cref="MeshSchema.Behind"/>); a spoke asks its hub, whose
+    /// version it notes, until that is current.</summary>
+    internal string? Behind()
+    {
+        if (Hub is { } hub) MeshSchema.EnsureHub(hub, config.ConnectionString);
+        return MeshSchema.Behind(config.ConnectionString);
+    }
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5605); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshStats? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshStats(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshStats(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_machine_stats') IS NULL
@@ -69,6 +80,7 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -79,9 +91,11 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
     }
 
     /// <summary>Writes this machine's row; false (nothing written) while the shared schema is older than <see cref="SchemaVersion"/>.
-    /// Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
+    /// Throws <see cref="SqlException"/> when the shared database can't be reached, and on a spoke <see cref="MeshStoreException"/>
+    /// when the hub refuses it or can't answer.</summary>
     public bool Publish(IReadOnlyList<Drive> drives, long ramUsed, long ramTotal)
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.StatsPublishAsync(Guid.NewGuid().ToString(), drives, ramUsed, ramTotal));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return false;
         using var command = connection.CreateCommand();
@@ -106,6 +120,7 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>Every machine's row, by name; empty while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
     public IReadOnlyList<Row> Read()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.StatsAsync());
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return [];
         using var command = connection.CreateCommand();
@@ -167,7 +182,7 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
             {
                 var (drives, used, total) = (here ?? Here)();
                 var published = mesh.Publish(drives, used, total);
-                var behind = MeshSchema.Behind(mesh.Key);
+                var behind = mesh.Behind();
                 if (behind == said) return;
                 said = behind;
                 if (behind is not null) lock (gate) pending.Add((true, $"mesh: {behind}; " + (published

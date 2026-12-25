@@ -49,17 +49,22 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5605); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshResources? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshResources(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshResources(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     /// <summary>A read of every other machine's row (M.ORCH-T3142), for a held node's <c>next</c> to name a peer with room; null when
-    /// this machine isn't in a mesh. The read returns nothing when the shared database can't be reached.</summary>
+    /// this machine isn't in a mesh. The read returns nothing when the shared database, or a spoke's hub, can't be reached.</summary>
     public static Func<IReadOnlyList<Row>>? PeersFor(OrchestratorSettings settings, MeshConfig? config = null) =>
         For(settings, config) is { } mesh ? () =>
         {
             try { return [.. mesh.Read().Where(r => !string.Equals(r.Machine, mesh.Machine, StringComparison.OrdinalIgnoreCase))]; }
-            catch (Exception ex) when (ex is SqlException or InvalidOperationException) { return []; }
+            catch (Exception ex) when (ex is SqlException or InvalidOperationException or MeshStoreException) { return []; }
         } : null;
 
     internal const string Schema = """
@@ -117,6 +122,7 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -127,9 +133,11 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
     }
 
     /// <summary>Writes this machine's row; false (nothing written) while the shared schema is older than <see cref="SchemaVersion"/>.
-    /// Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
+    /// Throws <see cref="SqlException"/> when the shared database can't be reached, and on a spoke <see cref="MeshStoreException"/>
+    /// when the hub refuses it or can't answer.</summary>
     public bool Publish(Reading reading)
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.ResourcesPublishAsync(Guid.NewGuid().ToString(), reading));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return false;
         var admission = MeshSchema.Has(config.ConnectionString, AdmissionSchemaVersion);
@@ -176,6 +184,7 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
     /// <summary>Every machine's row, by name; empty while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
     public IReadOnlyList<Row> Read()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.ResourcesAsync());
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return [];
         using var command = connection.CreateCommand();

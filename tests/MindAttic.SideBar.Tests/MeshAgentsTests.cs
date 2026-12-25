@@ -76,6 +76,9 @@ public sealed class MeshAgentsTests
         var store = new FakeStore(ready: true, sessions: ["s-1", "s-gone"]);
         var keeper = new MeshAgents.Keeper(_ => store, () => [Cli("s-1"), Cli("s-new")]);
         keeper.Pass(store);
+        Assert.That(store.Deleted, Is.Empty, "the first pass learns which rows are there");
+        store.Upserted.Clear();
+        keeper.Pass(store);
         Assert.That(store.Upserted.Select(l => l.SessionId), Is.EqualTo(new[] { "s-1", "s-new" }));
         Assert.That(store.Deleted, Is.EqualTo(new[] { "s-gone" }));
     }
@@ -98,7 +101,6 @@ public sealed class MeshAgentsTests
         Assert.That(MeshAgents.Keeper.WaitNotice, Does.Contain($"v{MeshAgents.SchemaVersion}"));
         Assert.That(store.Upserted, Is.Empty);
         Assert.That(store.Deleted, Is.Empty);
-        Assert.That(store.SessionsRead, Is.Zero);
     }
 
     private static MeshAgents.Local Cli(string session) => new(session, "agt-0000", 1, "claude", "Repo", null, null);
@@ -107,18 +109,13 @@ public sealed class MeshAgentsTests
     {
         public List<MeshAgents.Local> Upserted { get; } = [];
         public List<string> Deleted { get; } = [];
-        public int SessionsRead { get; private set; }
 
-        public bool Ready() => ready;
-
-        public IReadOnlyList<string> Sessions()
+        public IReadOnlyList<string>? Publish(IReadOnlyList<MeshAgents.Local> live, IReadOnlyList<string> ended)
         {
-            SessionsRead++;
-            return sessions;
+            if (!ready) return null;
+            Upserted.AddRange(live);
+            Deleted.AddRange(ended);
+            return [.. sessions.Union(live.Select(l => l.SessionId)).Except(ended)];
         }
-
-        public void Upsert(IReadOnlyList<MeshAgents.Local> live) => Upserted.AddRange(live);
-
-        public void Delete(IReadOnlyList<string> ended) => Deleted.AddRange(ended);
     }
 }

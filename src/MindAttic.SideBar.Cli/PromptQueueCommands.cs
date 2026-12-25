@@ -245,7 +245,7 @@ internal static class PromptQueueTarget
             var (row, error) = SendKeysRemote.PickRow(agents.BySession(target), agents.ByAgent(target), target);
             return (row is null && error is null) || (row is not null && SendKeysRemote.IsHere(row.Machine)) ? null : (row, error);
         }
-        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or TimeoutException)
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or TimeoutException or MeshStoreException)
         {
             return (null, $"No open CLI here matches {target.Trim()}, and the mesh's agent directory can't be read: {ex.Message}");
         }

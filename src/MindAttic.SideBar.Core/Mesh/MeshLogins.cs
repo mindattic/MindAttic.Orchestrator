@@ -63,9 +63,14 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5605); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshLogins? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshLogins(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshLogins(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_logins') IS NULL
@@ -116,6 +121,7 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -128,9 +134,19 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>Makes this machine's rows <paramref name="mine"/>, in one transaction: a login no longer listed is removed, one still
     /// listed is updated in place, so the usage its dashboard published (<see cref="PublishUsage"/>) stays. A login its dashboard still
     /// lists (usage written within <paramref name="rosterSeconds"/>, from schema v8 on) stays as a roster row, signed out
-    /// (M.ORCH-T3548). Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
+    /// (M.ORCH-T3548). Throws <see cref="SqlException"/> when the shared database can't be reached, and on a spoke
+    /// <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public void Publish(IReadOnlyList<Local> mine, int rosterSeconds = 0)
     {
+        if (Hub is { } hub)
+        {
+            MeshDatabases.AskHub(async () =>
+            {
+                await hub.LoginsPublishAsync(Guid.NewGuid().ToString(), mine, rosterSeconds).ConfigureAwait(false);
+                return true;
+            });
+            return;
+        }
         using var connection = Open();
         var roster = rosterSeconds > 0 && MeshSchema.Has(config.ConnectionString, UsageSchemaVersion);
         using var tx = connection.BeginTransaction();
@@ -178,9 +194,14 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <see cref="StatusSchemaVersion"/> on each one's status and from <see cref="PlanSchemaVersion"/> on its plan; a login with no row here gets a signed-out roster row
     /// (<see cref="RosterPublished"/>, M.ORCH-T3548), so the other nodes list every user this machine's sidebar does. False (nothing
     /// written) while the shared schema is older than <see cref="UsageSchemaVersion"/>. Throws <see cref="SqlException"/> when the
-    /// shared database can't be reached.</summary>
+    /// shared database can't be reached, and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public bool PublishUsage(IReadOnlyList<LocalUsage> usage)
     {
+        if (Hub is { } hub)
+            return MeshDatabases.AskHub(() => hub.LoginsUsageAsync(Guid.NewGuid().ToString(), [.. usage.Select(u => u with
+            {
+                WeeklyResetsUtc = u.WeeklyResetsUtc?.ToUniversalTime(), FiveHourResetsUtc = u.FiveHourResetsUtc?.ToUniversalTime(),
+            })]));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, UsageSchemaVersion)) return false;
         var status = MeshSchema.Has(config.ConnectionString, StatusSchemaVersion);
@@ -223,6 +244,7 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     /// v17 on.</summary>
     public IReadOnlyList<Row> Read()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.LoginsAsync());
         using var connection = Open();
         var usage = MeshSchema.Has(config.ConnectionString, UsageSchemaVersion);
         var status = MeshSchema.Has(config.ConnectionString, StatusSchemaVersion);

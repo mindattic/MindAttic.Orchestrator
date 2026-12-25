@@ -46,7 +46,7 @@ public sealed class MeshFeed(DashboardModel model, Func<DateTime, MeshDashboardR
                 Passed?.Invoke(r);
             }
         }
-        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or MeshStoreException)
         {
             if (DownSince is not null) return;
             DownSince = DateTime.Now;

@@ -161,13 +161,13 @@ Each publish replaces the caller's own rows in one transaction, as today. A read
 | `store.members.nonceMatches` | `{ machine, nonce, windowSec }` | `{ ok }` | any member | `NonceMatches` |
 | `store.members.spendNonce` | `{ requestId, machine, nonce, windowSec }` | `{ ok }` | any member; clears only the nonce | `SpendNonce` |
 | `store.members.read` | `{ machine? }` | rows | any member | `Find`, `List` |
-| `store.agents.publish` | `{ requestId, upsert[], delete[] }` | `{}` | own rows | `MeshAgents.Upsert`, `Delete`, `Keeper.Pass` |
-| `store.agents.read` | `{ by: ready \| sessions \| all \| agent \| folder \| session, key? }` | rows | any member | `Ready`, `Sessions`, `List`, `ByAgent`, `ByFolder`, `BySession` |
+| `store.agents.publish` | `{ requestId, upsert[], delete[] }` | `{ sessions }`: the caller's session ids after it, null under schema 5 | own rows | `MeshAgents.Publish`, `Keeper.Pass` |
+| `store.agents.read` | `{ by: all \| agent \| folder \| session, key?, machine? }` | rows | any member | `List`, `ByAgent`, `ByFolder`, `BySession` |
 | `store.accounts.publish` / `.read` | `{ requestId, rows[] }` / `{}` | `{ ok }` / rows | own rows / any member | `MeshAccounts.Publish`, `Read` |
 | `store.builds.report` / `.read` | `{ requestId, app, commit, label, dirty, at }` / `{}` | `{ ok }` / rows | own row / any member | `MeshBuilds.Report`, `List` |
 | `store.burn.publishAndRead` | `{ requestId, rows[], protocol }` | snapshot with `dbNow` | own rows | `MeshBurn.PublishAndRead`, `Keeper.Pass` |
 | `store.burn.read` | `{ protocol }` | rows with `dbNow` | any member | `MeshBurn.Read` |
-| `store.logins.publish` | `{ requestId, rows[], roster[] }` | `{}` | own rows | `MeshLogins.Publish`, `Keeper.Pass` |
+| `store.logins.publish` | `{ requestId, rows[], rosterSeconds }` | `{}` | own rows | `MeshLogins.Publish`, `Keeper.Pass` |
 | `store.logins.usage` | `{ requestId, rows[] }` | `{ ok }` | own rows | `MeshLogins.PublishUsage` |
 | `store.logins.read` | `{}` | rows | any member | `MeshLogins.Read` |
 | `store.stats.publish` / `.read` | `{ requestId, drives[], ramUsed, ramTotal }` / `{}` | `{ ok }` / rows | own row / any member | `MeshStats` |
@@ -176,6 +176,10 @@ Each publish replaces the caller's own rows in one transaction, as today. A read
 
 The accounts, builds and burn rows are served by `GatewayHubNodeRows` (M.ORCH-T5604). Burn's `protocol` is the caller's own mesh
 protocol: machines on another one are left out of its answer, judged for the spoke and not the hub.
+
+It serves the logins, agents, resources and stats rows too (M.ORCH-T5605). `rosterSeconds` is the caller's `MeshPeerStaleSeconds`: a
+login its dashboard published usage for within it stays as a signed-out roster row. The agents keeper makes one call a pass: it
+deletes the sessions of the last answer that no CLI runs any more, so the first pass after a daemon start deletes none.
 
 `MeshMembers.Remove` is not served to spokes. Removing a member is the owner's act on the hub (`orchestrator mesh remove`
 there). This closes the gap where any login could delete any member row.

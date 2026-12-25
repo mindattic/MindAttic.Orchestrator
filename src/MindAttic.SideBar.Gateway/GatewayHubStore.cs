@@ -10,7 +10,7 @@ using MindAttic.SideBar.Settings;
 namespace MindAttic.SideBar.Gateway;
 
 /// <summary>One <c>store.*</c> operation: <paramref name="Run"/> takes the caller's roster machine and the params, and answers the result
-/// with how many rows it read or wrote. <paramref name="Write"/> takes a request id, is audited and may name no other machine, at the top or in its <c>rows</c>.</summary>
+/// with how many rows it read or wrote. <paramref name="Write"/> takes a request id, is audited and may name no other machine, at the top or in a row of any list.</summary>
 internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(JsonNode? Result, int Rows)>> Run)
 {
     /// <summary>Whether a write's answer is also kept in <c>mesh_hub_requests</c>, so its retry gets it after a Gateway restart
@@ -157,10 +157,10 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
     /// <summary>Refuses a write with a row that names another machine than <paramref name="machine"/>, its caller, whichever way the call came.</summary>
     private static void CheckRows(JsonObject args, string machine)
     {
-        if (args["rows"] is not JsonArray rows) return;
-        for (var i = 0; i < rows.Count; i++)
-            if (rows[i] is JsonObject row && Text(row, "machine", 128) is { Length: > 0 } named && !string.Equals(named, machine, StringComparison.OrdinalIgnoreCase))
-                throw Refused($"row {i}: a node writes only its own rows");
+        foreach (var rows in args.Select(a => a.Value).OfType<JsonArray>())
+            for (var i = 0; i < rows.Count; i++)
+                if (rows[i] is JsonObject row && Text(row, "machine", 128) is { Length: > 0 } named && !string.Equals(named, machine, StringComparison.OrdinalIgnoreCase))
+                    throw Refused($"row {i}: a node writes only its own rows");
     }
 
     private void Prune()

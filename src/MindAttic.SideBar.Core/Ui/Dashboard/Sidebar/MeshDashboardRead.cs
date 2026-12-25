@@ -30,20 +30,21 @@ public sealed record MeshDashboardRead(string Machine, IReadOnlyList<MeshLogins.
     /// <summary>Reads the mesh at <paramref name="config"/> with <paramref name="settings"/>' timeouts. First publishes
     /// <paramref name="usage"/> (this machine's logins as its dashboard shows them, M.ORCH-T2814) and <paramref name="local"/> (this
     /// machine's own roster, never a merged one), when given. Throws <see cref="Microsoft.Data.SqlClient.SqlException"/> or
-    /// <see cref="InvalidOperationException"/> when the shared database can't be reached.</summary>
+    /// <see cref="InvalidOperationException"/> when the shared database can't be reached, and on a spoke
+    /// <see cref="MeshStoreException"/> when the hub can't answer.</summary>
     public static MeshDashboardRead Read(MeshConfig config, OrchestratorSettings settings, IReadOnlyList<AccountRow>? local = null,
         IReadOnlyList<MeshLogins.LocalUsage>? usage = null)
     {
         var timeoutSeconds = settings.MeshConnectTimeoutSeconds;
-        var logins = new MeshLogins(config, timeoutSeconds);
+        var logins = MeshLogins.For(settings, config)!;
         if (usage is { Count: > 0 }) logins.PublishUsage(usage);
         var rows = logins.Read();
         var mesh = new MeshMembers(config, timeoutSeconds);
         var members = mesh.List().Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
         var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
         var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
-        var stats = new MeshStats(config, timeoutSeconds).Read();
-        var resources = new MeshResources(config, timeoutSeconds).Read();
+        var stats = MeshStats.For(settings, config)!.Read();
+        var resources = MeshResources.For(settings, config)!.Read();
         var accounts = MeshAccounts.For(settings, config)!;
         if (local is not null) accounts.Publish(local);
         return new(config.Machine, rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),

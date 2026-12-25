@@ -161,6 +161,8 @@ public sealed class GatewayHubStoreTests
         Assert.That(GatewayHubStore.Sql(Hub).Keys, Is.EquivalentTo(new[] { HubMeshStore.MembersRead, HubMeshStore.Heartbeat, GatewayHubActivity.Append,
             HubMeshStore.SchemaRead, HubMeshStore.UiFlush, HubMeshStore.UiSince, HubMeshStore.OrgSnapshot, HubMeshStore.DatabasesRead, HubMeshStore.DatabasesUpsert,
             HubMeshStore.AccountsPublish, HubMeshStore.AccountsRead, HubMeshStore.BuildsReport, HubMeshStore.BuildsRead, HubMeshStore.BurnPublishAndRead, HubMeshStore.BurnRead,
+            HubMeshStore.LoginsPublish, HubMeshStore.LoginsUsage, HubMeshStore.LoginsRead, HubMeshStore.AgentsPublish, HubMeshStore.AgentsRead,
+            HubMeshStore.ResourcesPublish, HubMeshStore.ResourcesRead, HubMeshStore.StatsPublish, HubMeshStore.StatsRead,
             HubMeshStore.Claim, HubMeshStore.Renew, HubMeshStore.Release, HubMeshStore.MayClose, HubMeshStore.CloseRefusal, HubMeshStore.ClaimsRead, HubMeshStore.Recovered,
             GatewayHubTickets.List, GatewayHubTickets.Show, GatewayHubTickets.Queue, GatewayHubTickets.New, GatewayHubTickets.Note, GatewayHubTickets.Link,
             GatewayHubTickets.Level, GatewayHubTickets.Priority, GatewayHubTickets.Label, GatewayHubTickets.Describe, GatewayHubTickets.Changes }));
