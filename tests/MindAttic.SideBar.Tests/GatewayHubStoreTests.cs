@@ -70,6 +70,24 @@ public sealed class GatewayHubStoreTests
     }
 
     [Test]
+    public async Task A_write_with_a_row_naming_another_machine_is_refused()
+    {
+        foreach (var other in new JsonNode[] { "third", 7 })
+        {
+            var args = Args(Guid.NewGuid());
+            args["rows"] = new JsonArray(new JsonObject { ["machine"] = "OMNI" }, new JsonObject { ["machine"] = other });
+            Assert.That(Refusal(Store(), "node-omni", args), Is.EqualTo(MeshStoreException.Refused));
+        }
+        Assert.That(ran, Is.Empty);
+        Assert.That(log, Has.Count.EqualTo(2).And.All.EndsWith("0 rows, refused"));
+
+        var own = Args(Guid.NewGuid());
+        own["rows"] = new JsonArray(new JsonObject { ["machine"] = "OMNI" }, new JsonObject());
+        await Store().Methods[Write]("node-omni", own, default);
+        Assert.That(ran, Is.EqualTo(new[] { "omni" }));
+    }
+
+    [Test]
     public void A_revoked_rotated_out_or_unknown_node_is_refused()
     {
         var revoked = Roster with { Revoked = [new RosterRevocation("node-omni", "lost", now.AddMinutes(-1), "test")] };

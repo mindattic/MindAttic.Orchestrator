@@ -27,7 +27,8 @@ answer, and a spoke refuses a hub whose major version differs from its own.
    below). So the SQL, the transactions and the database clock are unchanged. Only the machine that issues them changes.
 3. **Ownership: a per-NodeId rule enforced by the hub, and still by the database.** The hub maps the link's NodeId to its
    roster machine, and a revoked or unknown NodeId is refused. Every write takes `machine` from that mapping. A `machine` in
-   a write's params that names another node is refused; a `holder` or `from_machine` is ignored. The owner triggers (M.ORCH-T2600, `MeshOwners.cs`) keep
+   a write's params, or in one of its `rows[]`, that names another node is refused on every path (link, HTTPS, local
+   route); a `holder` or `from_machine` is ignored. The owner triggers (M.ORCH-T2600, `MeshOwners.cs`) keep
    working: before it runs a spoke's call, the Gateway sets
    `sp_set_session_context @key=N'mesh.caller', @value=N'mesh_<machine>', @read_only=1` on the connection. Schema
    version 19 makes `dbo.mesh_caller()` answer `SESSION_CONTEXT(N'mesh.caller')` when the login is the administrator, and
@@ -59,9 +60,23 @@ answer, and a spoke refuses a hub whose major version differs from its own.
    The node picks its path from these settings, that is, from its role and config. It never picks it from an IP range or an
    address.
 6. **HTTPS fallback while Tailscale is kept** (M.ORCH-T5167). The same handlers are served at `POST /mesh/hub/{op}` on the
-   hub Gateway's HTTPS, for a peer-scope token only. The token's machine stands in for the link NodeId, and every check
-   and the audit line are the same. `HubMeshStore` tries the link first. Only under `mesh.transport=both` does it fall
-   back to the hub's recorded Tailscale URL. The route and the fallback are removed when the owner signs off the cut-over.
+   hub Gateway's HTTPS (`GatewayHubHttp`), for a peer-scope token only. `{op}` is the method without its `store.`:
+   `store.members.read` is `POST /mesh/hub/members.read`. The body is the params object. The roster node of the token's
+   machine stands in for the link NodeId, and the call then runs through the same `GatewayHubStore.CallAsync`, so every
+   check and the audit line are the same. A machine the roster names no node or several for is `refused` before that,
+   with no audit line.
+
+   The answer is 200 with the method's result, or `{ code, error, retryAfterMs }`: 403 `refused`, 413 `too-large`,
+   429 `busy`, 503 `unavailable`, 409 for the rest. These have no `code`: 401 with no valid token, 403 for a token that
+   isn't a peer's, 400 for a body that isn't a JSON object, 404 for an unknown op or a node with no mesh links, and 500.
+   The spoke reads an answer with no `code` as `unavailable`.
+
+   On the spoke, `HubUrlFallback` wraps the link call that `HubMeshStore` makes. It tries the link first. Only under
+   `mesh.transport=both`, when there is no link or it drops, does it post to the hub's recorded Tailscale URL, with the
+   same request id. An answer or refusal the hub gave over the link is never asked again there. Under `both` the spoke's
+   Gateway logs one line per call, never its params: `hub store call: <method> over the mesh link`, or
+   `hub store call: <method> over the hub's URL, since its link didn't carry it`. The route and the fallback are removed
+   when the owner signs off the cut-over.
 7. **Hub down.** The constraint is accepted: a spoke works only while the hub is up. While it can't reach the hub, a spoke
    does what an unreachable database does today (M.ORCH-T2566):
    - It takes no new claims.

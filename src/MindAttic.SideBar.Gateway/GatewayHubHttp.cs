@@ -40,10 +40,6 @@ internal sealed class GatewayHubHttp(GatewayHubStore hub, Func<RosterBody?> rost
             }
             catch (Exception e) when (e is JsonException or ArgumentException) { args = null; }
             if (args is null) return Results.Text("the body isn't a JSON object", statusCode: StatusCodes.Status400BadRequest);
-            // A row naming another machine is named at the top too, where the hub refuses the write and leaves its audit line.
-            if (args["rows"] is JsonArray rows && rows.OfType<JsonObject>().Select(r => r["machine"]).FirstOrDefault(m => m is not null
-                && !(m is JsonValue v && v.TryGetValue<string>(out var named) && string.Equals(named, member.Machine, StringComparison.OrdinalIgnoreCase))) is { } foreign)
-                args["machine"] = foreign.DeepClone();
             var answer = await call(member.NodeId, args, cancel).ConfigureAwait(false);
             return Results.Text(answer?.ToJsonString() ?? "null", "application/json");
         }
