@@ -935,6 +935,66 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="ForemanWakeWaitSeconds"/>.</summary>
     public const int DefaultForemanWakeWaitSeconds = 300;
 
+    /// <summary>How often the Foreman reviews the stories of each repo with an open CLI (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanReviewHours { get; init; } = DefaultForemanReviewHours;
+
+    /// <summary>The default <see cref="ForemanReviewHours"/>.</summary>
+    public const int DefaultForemanReviewHours = 6;
+
+    /// <summary>The least time between two reviews of one repo, which a repo out of approved work is held to too (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanReviewMinMinutes { get; init; } = DefaultForemanReviewMinMinutes;
+
+    /// <summary>The default <see cref="ForemanReviewMinMinutes"/>.</summary>
+    public const int DefaultForemanReviewMinMinutes = 30;
+
+    /// <summary>How long one review may run before it is stopped (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanReviewTimeoutSeconds { get; init; } = DefaultForemanReviewTimeoutSeconds;
+
+    /// <summary>The default <see cref="ForemanReviewTimeoutSeconds"/>.</summary>
+    public const int DefaultForemanReviewTimeoutSeconds = 600;
+
+    /// <summary>How often a review also asks a small model about a repo's doubtful tickets (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanJudgeHours { get; init; } = DefaultForemanJudgeHours;
+
+    /// <summary>The default <see cref="ForemanJudgeHours"/>.</summary>
+    public const int DefaultForemanJudgeHours = 24;
+
+    /// <summary>The most tickets one review closes (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanCloseMax { get; init; } = DefaultForemanCloseMax;
+
+    /// <summary>The default <see cref="ForemanCloseMax"/>.</summary>
+    public const int DefaultForemanCloseMax = 10;
+
+    /// <summary>The most tickets one review asks the model about (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanJudgeMax { get; init; } = DefaultForemanJudgeMax;
+
+    /// <summary>The default <see cref="ForemanJudgeMax"/>.</summary>
+    public const int DefaultForemanJudgeMax = 40;
+
+    /// <summary>How long no new commit may have named a ticket before its commits count as finished work (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanDoneQuietHours { get; init; } = DefaultForemanDoneQuietHours;
+
+    /// <summary>The default <see cref="ForemanDoneQuietHours"/>.</summary>
+    public const int DefaultForemanDoneQuietHours = 24;
+
+    /// <summary>How long nothing has happened to a ticket when it becomes worth a judgement (M.ORCH-T5559).</summary>
+    [MeshShared]
+    public int ForemanStaleDays { get; init; } = DefaultForemanStaleDays;
+
+    /// <summary>The default <see cref="ForemanStaleDays"/>.</summary>
+    public const int DefaultForemanStaleDays = 30;
+
+    /// <summary>The model a review asks (M.ORCH-T5559); empty is the provider's smallest.</summary>
+    [MeshShared]
+    public string ForemanJudgeModel { get; init; } = "";
+
     /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333, <see cref="Mesh.PromptImages"/>).</summary>
     [MeshShared]
     public int PromptImageMaxKB { get; init; } = 5120;

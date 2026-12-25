@@ -42,6 +42,15 @@ internal sealed class ForemanCommand : Command<ForemanCommand.Settings>
                     c.PromptedUtc is { } at ? Markup.Escape($"{at.ToLocalTime():HH:mm:ss} {c.Result}") : "");
             AnsiConsole.Write(table);
         }
+        if (status.Reviews.Count > 0)
+        {
+            // M.ORCH-T5559: each repo's last review.
+            var table = new Table().Border(TableBorder.Rounded).AddColumns("Repo", "Reviewed", "Result", "Judged", "Problem");
+            foreach (var r in status.Reviews)
+                table.AddRow(Markup.Escape(r.Repo), r.AtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "", r.AtUtc is null ? "" : Markup.Escape(ForemanReview.InWords(r)),
+                    r.JudgedUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "", Markup.Escape(r.Problem ?? ""));
+            AnsiConsole.Write(table);
+        }
         if (status.IdleSecondsByReason.Count > 0)
             AnsiConsole.MarkupLine(Markup.Escape($"Idle past the limit on {status.Day:yyyy-MM-dd}: {TimeSpan.FromSeconds(status.IdleSeconds).TotalMinutes:0} min over every CLI (" +
                 string.Join(", ", status.IdleSecondsByReason.OrderByDescending(r => r.Value).Select(r => $"{r.Key} {r.Value / 60:0}")) + ")"));

@@ -24,6 +24,15 @@ public sealed class ForemanSettingsTests
         ForemanBackoffMaxSeconds = 3601,
         ForemanTypingQuietSeconds = 121,
         ForemanWakeWaitSeconds = 301,
+        ForemanReviewHours = 7,
+        ForemanReviewMinMinutes = 31,
+        ForemanReviewTimeoutSeconds = 601,
+        ForemanJudgeHours = 25,
+        ForemanCloseMax = 11,
+        ForemanJudgeMax = 41,
+        ForemanDoneQuietHours = 25,
+        ForemanStaleDays = 31,
+        ForemanJudgeModel = "claude-haiku-5-5",
     };
 
     [Test]
@@ -39,7 +48,7 @@ public sealed class ForemanSettingsTests
         var listed = SettingChange.List(new OrchestratorSettings()).Select(r => r.Name).ToList();
         var custom = Custom();
         var back = OrchestratorVaultSettings.From(custom).ApplyTo(new OrchestratorSettings(), null);
-        Assert.That(Foreman, Has.Length.EqualTo(10));
+        Assert.That(Foreman, Has.Length.EqualTo(19));
         foreach (var p in Foreman)
         {
             Assert.That(listed, Does.Contain(p.Name));

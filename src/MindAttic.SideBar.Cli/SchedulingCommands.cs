@@ -913,6 +913,42 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("A CLI whose own scheduled wake is due within this isn't idle (0 to 86400, default 300).")]
         public int? ForemanWakeWaitSeconds { get; init; }
 
+        [CommandOption("--foreman-review-hours <HOURS>")]
+        [Description("How often the Foreman reviews the stories of each repo with an open CLI (1 to 720, default 6).")]
+        public int? ForemanReviewHours { get; init; }
+
+        [CommandOption("--foreman-review-min-minutes <MINUTES>")]
+        [Description("The least time between two reviews of one repo, which a repo out of approved work is held to too (1 to 10080, default 30).")]
+        public int? ForemanReviewMinMinutes { get; init; }
+
+        [CommandOption("--foreman-review-timeout-seconds <SECONDS>")]
+        [Description("How long one review may run before it is stopped (150 to 3600, default 600).")]
+        public int? ForemanReviewTimeoutSeconds { get; init; }
+
+        [CommandOption("--foreman-judge-hours <HOURS>")]
+        [Description("How often a review also asks a small model about a repo's doubtful tickets (1 to 8760, default 24).")]
+        public int? ForemanJudgeHours { get; init; }
+
+        [CommandOption("--foreman-close-max <N>")]
+        [Description("The most tickets one review closes (0 to 1000, default 10).")]
+        public int? ForemanCloseMax { get; init; }
+
+        [CommandOption("--foreman-judge-max <N>")]
+        [Description("The most tickets one review asks the model about (1 to 500, default 40).")]
+        public int? ForemanJudgeMax { get; init; }
+
+        [CommandOption("--foreman-done-quiet-hours <HOURS>")]
+        [Description("How long no new commit may have named a ticket before its commits count as finished work (0 to 8760, default 24).")]
+        public int? ForemanDoneQuietHours { get; init; }
+
+        [CommandOption("--foreman-stale-days <DAYS>")]
+        [Description("How long nothing has happened to a ticket when it becomes worth a judgement (1 to 3650, default 30).")]
+        public int? ForemanStaleDays { get; init; }
+
+        [CommandOption("--foreman-judge-model <MODEL>")]
+        [Description("The model a Foreman's review asks about the doubtful tickets; \"\" is the provider's smallest (default).")]
+        public string? ForemanJudgeModel { get; init; }
+
         [CommandOption("--model <REPO_OR_TICKET=MODEL>")]
         [Description("The model /allocate starts a repo's (or one ticket's) subagents on, overriding the pick: Prose=opus, M.ORCH-T12=sonnet, GTFO.*=sonnet; =auto clears. A ticket's wins over its repo's. Repeatable.")]
         public string[] Model { get; init; } = [];
@@ -998,7 +1034,16 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             (nameof(Settings.ForemanBackoffSeconds), flags.ForemanBackoffSeconds?.ToString(CultureInfo.InvariantCulture)),
             (nameof(Settings.ForemanBackoffMaxSeconds), flags.ForemanBackoffMaxSeconds?.ToString(CultureInfo.InvariantCulture)),
             (nameof(Settings.ForemanTypingQuietSeconds), flags.ForemanTypingQuietSeconds?.ToString(CultureInfo.InvariantCulture)),
-            (nameof(Settings.ForemanWakeWaitSeconds), flags.ForemanWakeWaitSeconds?.ToString(CultureInfo.InvariantCulture))];
+            (nameof(Settings.ForemanWakeWaitSeconds), flags.ForemanWakeWaitSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanReviewHours), flags.ForemanReviewHours?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanReviewMinMinutes), flags.ForemanReviewMinMinutes?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanReviewTimeoutSeconds), flags.ForemanReviewTimeoutSeconds?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanJudgeHours), flags.ForemanJudgeHours?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanCloseMax), flags.ForemanCloseMax?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanJudgeMax), flags.ForemanJudgeMax?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanDoneQuietHours), flags.ForemanDoneQuietHours?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanStaleDays), flags.ForemanStaleDays?.ToString(CultureInfo.InvariantCulture)),
+            (nameof(Settings.ForemanJudgeModel), flags.ForemanJudgeModel)];
 
     /// <summary>What's wrong with the Foreman flags given, by the settings' own ranges and choices; null when nothing is.</summary>
     internal static string? ForemanError(Settings flags) => ForemanFlags(flags)
@@ -1018,12 +1063,23 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             ForemanBackoffMaxSeconds = flags.ForemanBackoffMaxSeconds ?? s.ForemanBackoffMaxSeconds,
             ForemanTypingQuietSeconds = flags.ForemanTypingQuietSeconds ?? s.ForemanTypingQuietSeconds,
             ForemanWakeWaitSeconds = flags.ForemanWakeWaitSeconds ?? s.ForemanWakeWaitSeconds,
+            ForemanReviewHours = flags.ForemanReviewHours ?? s.ForemanReviewHours,
+            ForemanReviewMinMinutes = flags.ForemanReviewMinMinutes ?? s.ForemanReviewMinMinutes,
+            ForemanReviewTimeoutSeconds = flags.ForemanReviewTimeoutSeconds ?? s.ForemanReviewTimeoutSeconds,
+            ForemanJudgeHours = flags.ForemanJudgeHours ?? s.ForemanJudgeHours,
+            ForemanCloseMax = flags.ForemanCloseMax ?? s.ForemanCloseMax,
+            ForemanJudgeMax = flags.ForemanJudgeMax ?? s.ForemanJudgeMax,
+            ForemanDoneQuietHours = flags.ForemanDoneQuietHours ?? s.ForemanDoneQuietHours,
+            ForemanStaleDays = flags.ForemanStaleDays ?? s.ForemanStaleDays,
+            ForemanJudgeModel = flags.ForemanJudgeModel?.Trim() ?? s.ForemanJudgeModel,
         };
 
     internal static string ForemanStatus(OrchestratorSettings s) =>
         $"foreman {s.ForemanMode} (--foreman off|watch|on) · idle limit {s.ForemanIdleLimitSeconds} s, acts after {s.ForemanActAfterSeconds} s, looks every {s.ForemanTickSeconds} s · " +
         $"{s.ForemanStartsPerMinute} starts a minute · {s.ForemanCooldownSeconds} s between prompts to one CLI · back-off {s.ForemanBackoffSeconds} s to {s.ForemanBackoffMaxSeconds} s · " +
-        $"quiet {s.ForemanTypingQuietSeconds} s after typing · a CLI waking itself within {s.ForemanWakeWaitSeconds} s isn't idle";
+        $"quiet {s.ForemanTypingQuietSeconds} s after typing · a CLI waking itself within {s.ForemanWakeWaitSeconds} s isn't idle · " +
+        $"reviews each open repo every {s.ForemanReviewHours} h (at most every {s.ForemanReviewMinMinutes} min, {s.ForemanReviewTimeoutSeconds} s each), closing up to {s.ForemanCloseMax}; judges up to {s.ForemanJudgeMax} every {s.ForemanJudgeHours} h" +
+        $"{(s.ForemanJudgeModel.Length > 0 ? $" with {s.ForemanJudgeModel}" : "")}; done after {s.ForemanDoneQuietHours} quiet h, stale after {s.ForemanStaleDays} days";
 
     public override int Execute(CommandContext context, Settings settings)
     {

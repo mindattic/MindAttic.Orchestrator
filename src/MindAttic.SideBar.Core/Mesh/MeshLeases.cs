@@ -73,14 +73,24 @@ public static class MeshLeases
     /// finishes it.</summary>
     public const string SchedulerJobPrefix = "SCHED_JOB:";
 
+    /// <summary>The <c>mesh_claims</c> key prefix of a repo's Foreman review lease (M.ORCH-T5559), so one machine at a time reviews a
+    /// repo's stories: not a ticket, so the lease pass neither releases nor renews it.</summary>
+    public const string ForemanReviewPrefix = "FOREMAN_REVIEW:";
+
+    public static string ForemanReviewKey(string repo) => ForemanReviewPrefix + repo;
+
     /// <summary>Whether <paramref name="key"/> is a lease the mesh holds for something other than a ticket.</summary>
     public static bool IsNonTicketKey(string key) =>
-        key.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase) || key.StartsWith(SchedulerJobPrefix, StringComparison.OrdinalIgnoreCase);
+        key.StartsWith(DumpCommitPrefix, StringComparison.OrdinalIgnoreCase) || key.StartsWith(SchedulerJobPrefix, StringComparison.OrdinalIgnoreCase)
+        || key.StartsWith(ForemanReviewPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Takes the <c>dump_commit</c> lease <paramref name="key"/> before this machine stages and commits a shared database
     /// dump (M.ORCH-T2569, docs/MESH_ARCHITECTURE.md f): its generation when granted, else null with why (another machine is
     /// committing it, or the shared database is unreachable, when nothing may be committed).</summary>
-    public static long? TakeDumpCommit(INodeClaims mesh, string key, out string? refused)
+    public static long? TakeDumpCommit(INodeClaims mesh, string key, out string? refused) => TakeRepoLease(mesh, key, out refused);
+
+    /// <summary>Takes a lease that isn't a ticket's (<see cref="IsNonTicketKey"/>): its generation when granted, else null with why.</summary>
+    public static long? TakeRepoLease(INodeClaims mesh, string key, out string? refused)
     {
         try
         {
@@ -101,7 +111,10 @@ public static class MeshLeases
     }
 
     /// <summary>Gives the <c>dump_commit</c> lease back once its commit landed or failed; an unreachable database lets it lapse.</summary>
-    public static void ReleaseDumpCommit(INodeClaims mesh, string key, long generation)
+    public static void ReleaseDumpCommit(INodeClaims mesh, string key, long generation) => ReleaseRepoLease(mesh, key, generation);
+
+    /// <summary>Gives back a lease <see cref="TakeRepoLease"/> took; an unreachable database lets it lapse.</summary>
+    public static void ReleaseRepoLease(INodeClaims mesh, string key, long generation)
     {
         try { mesh.Release(key, generation); }
         catch (Exception ex) when (IsOutage(ex) || ex is Transport.PeerRpcException) { }

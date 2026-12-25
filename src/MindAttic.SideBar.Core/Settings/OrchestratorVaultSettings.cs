@@ -1036,6 +1036,59 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 86400)]
     public int ForemanWakeWaitSeconds { get; set; } = OrchestratorSettings.DefaultForemanWakeWaitSeconds;
 
+    /// <summary>How often the Foreman reviews the stories of each repo with an open CLI.</summary>
+    [Setting("Foreman: review every (h)", Group = "Scheduler", Order = 12,
+        Help = "How often the Foreman reviews the stories of each repo with an open CLI. When it is on, a review closes the ones clearly finished or replaced and gives a priority to those without one; on watch it only lists them.")]
+    [SettingRange(1, 720)]
+    public int ForemanReviewHours { get; set; } = OrchestratorSettings.DefaultForemanReviewHours;
+
+    /// <summary>The least time between two reviews of one repo, which a repo out of approved work is held to too.</summary>
+    [Setting("Foreman: least time between reviews (min)", Group = "Scheduler", Order = 12,
+        Help = "A repo that runs out of approved work is reviewed at once, but never sooner than this after its last review. A review that failed is tried again after this too.")]
+    [SettingRange(1, 10080)]
+    public int ForemanReviewMinMinutes { get; set; } = OrchestratorSettings.DefaultForemanReviewMinMinutes;
+
+    /// <summary>How long one review may run before it is stopped.</summary>
+    [Setting("Foreman: review timeout (s)", Group = "Scheduler", Order = 12,
+        Help = "How long one review of one repo may run before it is stopped.")]
+    [SettingRange(150, 3600)]
+    public int ForemanReviewTimeoutSeconds { get; set; } = OrchestratorSettings.DefaultForemanReviewTimeoutSeconds;
+
+    /// <summary>How often a review also asks a small model about a repo's doubtful tickets.</summary>
+    [Setting("Foreman: judge every (h)", Group = "Scheduler", Order = 12,
+        Help = "How often a review also asks a small model about a repo's doubtful tickets that changed since. What it finds obsolete or misranked is only proposed to you.")]
+    [SettingRange(1, 8760)]
+    public int ForemanJudgeHours { get; set; } = OrchestratorSettings.DefaultForemanJudgeHours;
+
+    /// <summary>The most tickets one review closes.</summary>
+    [Setting("Foreman: closes a review", Group = "Scheduler", Order = 12,
+        Help = "The most tickets one review closes; the next review takes the rest.")]
+    [SettingRange(0, 1000)]
+    public int ForemanCloseMax { get; set; } = OrchestratorSettings.DefaultForemanCloseMax;
+
+    /// <summary>The most tickets one review asks the model about.</summary>
+    [Setting("Foreman: tickets judged a review", Group = "Scheduler", Order = 12,
+        Help = "The most tickets one review asks the model about; the rest wait for the next judgement.")]
+    [SettingRange(1, 500)]
+    public int ForemanJudgeMax { get; set; } = OrchestratorSettings.DefaultForemanJudgeMax;
+
+    /// <summary>How long no new commit may have named a ticket before its commits count as finished work.</summary>
+    [Setting("Foreman: done after quiet (h)", Group = "Scheduler", Order = 12,
+        Help = "A ticket with commits on main counts as finished once no newer commit has named it for this long.")]
+    [SettingRange(0, 8760)]
+    public int ForemanDoneQuietHours { get; set; } = OrchestratorSettings.DefaultForemanDoneQuietHours;
+
+    /// <summary>How long nothing has happened to a ticket when it becomes worth a judgement.</summary>
+    [Setting("Foreman: stale after (days)", Group = "Scheduler", Order = 12,
+        Help = "A ticket nothing has happened to for this long is worth asking the model about. Age alone never closes one.")]
+    [SettingRange(1, 3650)]
+    public int ForemanStaleDays { get; set; } = OrchestratorSettings.DefaultForemanStaleDays;
+
+    /// <summary>The model a review asks; empty is the provider's smallest.</summary>
+    [Setting("Foreman: judge model", Group = "Scheduler", Order = 12,
+        Help = "The model a review asks about the doubtful tickets. Empty uses the provider's smallest.")]
+    public string ForemanJudgeModel { get; set; } = "";
+
     /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333).</summary>
     [Setting("Queued image max (KB)", Group = "Scheduler", Order = 11,
         Help = "The largest image, in KB, a queued prompt may carry. Each image syncs to every mesh machine with the queue, so a bigger one costs every node.")]
@@ -3372,6 +3425,15 @@ public sealed class OrchestratorVaultSettings
         ForemanBackoffMaxSeconds = s.ForemanBackoffMaxSeconds,
         ForemanTypingQuietSeconds = s.ForemanTypingQuietSeconds,
         ForemanWakeWaitSeconds = s.ForemanWakeWaitSeconds,
+        ForemanReviewHours = s.ForemanReviewHours,
+        ForemanReviewMinMinutes = s.ForemanReviewMinMinutes,
+        ForemanReviewTimeoutSeconds = s.ForemanReviewTimeoutSeconds,
+        ForemanJudgeHours = s.ForemanJudgeHours,
+        ForemanCloseMax = s.ForemanCloseMax,
+        ForemanJudgeMax = s.ForemanJudgeMax,
+        ForemanDoneQuietHours = s.ForemanDoneQuietHours,
+        ForemanStaleDays = s.ForemanStaleDays,
+        ForemanJudgeModel = s.ForemanJudgeModel,
         PromptImageMaxKB = s.PromptImageMaxKB,
         PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
         PromptImageReplay = s.PromptImageReplay,
@@ -3930,6 +3992,15 @@ public sealed class OrchestratorVaultSettings
         ForemanBackoffMaxSeconds = Math.Clamp(ForemanBackoffMaxSeconds, 1, 604800),
         ForemanTypingQuietSeconds = Math.Clamp(ForemanTypingQuietSeconds, 0, 86400),
         ForemanWakeWaitSeconds = Math.Clamp(ForemanWakeWaitSeconds, 0, 86400),
+        ForemanReviewHours = Math.Clamp(ForemanReviewHours, 1, 720),
+        ForemanReviewMinMinutes = Math.Clamp(ForemanReviewMinMinutes, 1, 10080),
+        ForemanReviewTimeoutSeconds = Math.Clamp(ForemanReviewTimeoutSeconds, 150, 3600),
+        ForemanJudgeHours = Math.Clamp(ForemanJudgeHours, 1, 8760),
+        ForemanCloseMax = Math.Clamp(ForemanCloseMax, 0, 1000),
+        ForemanJudgeMax = Math.Clamp(ForemanJudgeMax, 1, 500),
+        ForemanDoneQuietHours = Math.Clamp(ForemanDoneQuietHours, 0, 8760),
+        ForemanStaleDays = Math.Clamp(ForemanStaleDays, 1, 3650),
+        ForemanJudgeModel = (ForemanJudgeModel ?? "").Trim(),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),
         PromptImageReplay = PromptImageReplay,

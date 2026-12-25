@@ -27,6 +27,35 @@ public sealed record ForemanCli
     public int Failures { get; init; }
 }
 
+/// <summary>A repo's last review by the Foreman (M.ORCH-T5559, <see cref="ForemanReview"/>).</summary>
+public sealed record ForemanReviewed
+{
+    /// <summary>The repo.</summary>
+    public string Repo { get; init; } = "";
+    /// <summary>When it was last reviewed; null when no review of it has finished.</summary>
+    public DateTime? AtUtc { get; init; }
+    /// <summary>Whether that review acted (the mode was on) or only listed.</summary>
+    public bool Applied { get; init; }
+    /// <summary>The tickets it found clearly finished or replaced: in watch mode, what it would have closed.</summary>
+    public IReadOnlyList<string> Clear { get; init; } = [];
+    /// <summary>The tickets it found with no priority of their own.</summary>
+    public IReadOnlyList<string> Order { get; init; } = [];
+    /// <summary>How many it found doubtful.</summary>
+    public int Doubtful { get; init; }
+    /// <summary>The tickets it closed, those closed with their last part included.</summary>
+    public IReadOnlyList<string> Closed { get; init; } = [];
+    /// <summary>The tickets it gave a priority.</summary>
+    public IReadOnlyList<string> Ordered { get; init; } = [];
+    /// <summary>The tickets it proposed something about, for the owner to answer.</summary>
+    public IReadOnlyList<string> Proposed { get; init; } = [];
+    /// <summary>When a model last judged the doubtful ones.</summary>
+    public DateTime? JudgedUtc { get; init; }
+    /// <summary>Whether it had no approved work left at that review; false again once it has some.</summary>
+    public bool Dry { get; init; }
+    /// <summary>What went wrong the last time it was tried; null when nothing did.</summary>
+    public string? Problem { get; init; }
+}
+
 /// <summary>The <c>foreman</c> state row (M.ORCH-T5553): what the Foreman of this machine decided at its last pass, and today's idle
 /// time past the limit. Read by <c>orchestrator foreman</c> and the UI; written only by the daemon that holds its lease.</summary>
 public sealed record ForemanStatus
@@ -41,6 +70,9 @@ public sealed record ForemanStatus
     public DateOnly Day { get; init; }
     /// <summary>That day's seconds CLIs sat idle past the limit, all together, by what kept them so.</summary>
     public IReadOnlyDictionary<string, double> IdleSecondsByReason { get; init; } = new Dictionary<string, double>();
+
+    /// <summary>Each repo's last review (M.ORCH-T5559).</summary>
+    public IReadOnlyList<ForemanReviewed> Reviews { get; init; } = [];
 
     /// <summary>All of <see cref="IdleSecondsByReason"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

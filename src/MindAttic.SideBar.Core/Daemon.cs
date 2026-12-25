@@ -273,7 +273,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     Say(LogEventLevel.Information, "settings read again; the tick's work runs again");
                 }
                 var plan = Scheduler.Plan(snapshot, s, store.LoadAssignments());
-                foremanInput = new(snapshot, plan, s);
+                foremanInput = new(snapshot, plan, s, options.WorkspaceRoot);
                 notifyUrl = s.NotifyUrl;
 
                 EnsureHooks(s);

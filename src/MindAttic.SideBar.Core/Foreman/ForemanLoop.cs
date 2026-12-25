@@ -10,8 +10,10 @@ namespace MindAttic.SideBar.Foreman;
 /// <see cref="OrchestratorSettings.ForemanActAfterSeconds"/>, longest first, what it would be handed (<see cref="CliWork"/>, on the
 /// daemon's latest snapshot and plan; it makes none of its own), written to the <see cref="StateName"/> row. Two CLIs are never named
 /// the same ticket. In watch mode that is all it does; on, <paramref name="hands"/> then prompts them (M.ORCH-T5554).
+/// In either, <paramref name="reviews"/> has the repos with an open CLI reviewed (M.ORCH-T5559).
 /// </summary>
-public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<string> say, ForemanReads? reads = null, ForemanHands? hands = null) : IDisposable
+public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<string> say, ForemanReads? reads = null, ForemanHands? hands = null,
+    ForemanReview? reviews = null) : IDisposable
 {
     /// <summary>The state row it writes, this machine's own.</summary>
     public const string StateName = "foreman";
@@ -53,6 +55,8 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
     internal ForemanStatus Pass(string mode, IReadOnlyList<ForemanVerdict> verdicts, IReadOnlyList<TermSessionRecord> hosts, Snapshot snapshot,
         SchedulePlan plan, OrchestratorSettings settings, DateTime nowUtc)
     {
+        // Before anything is decided: a row that can't be read must not be written over without its reviews.
+        reviews?.Load();
         foreach (var v in verdicts.Where(v => v is { State: ForemanState.Working, Pid: not null })) lastWorking[v.Pid!.Value] = nowUtc;
         var here = verdicts.Select(v => v.Pid).OfType<int>().ToHashSet();
         foreach (var gone in lastWorking.Keys.Where(p => !here.Contains(p)).ToList()) lastWorking.Remove(gone);
@@ -71,9 +75,10 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
         foreach (var c in clis) Say(c, mode);
         foreach (var gone in said.Keys.Where(k => !clis.Any(c => c.Session.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList()) said.Remove(gone);
         lastPassUtc = nowUtc;
+        var reviewed = reviews?.Tick(mode, verdicts, hosts, snapshot, plan, settings, nowUtc) ?? [];
 
-        var status = new ForemanStatus { Mode = mode, AtUtc = nowUtc, Clis = clis, Day = day, IdleSecondsByReason = new Dictionary<string, double>(idleSeconds!) };
-        var key = mode + "|" + string.Join("|", clis.Select(Key));
+        var status = new ForemanStatus { Mode = mode, AtUtc = nowUtc, Clis = clis, Day = day, IdleSecondsByReason = new Dictionary<string, double>(idleSeconds!), Reviews = reviewed };
+        var key = mode + "|" + string.Join("|", clis.Select(Key)) + "|" + string.Join("|", reviewed.Select(r => $"{r.Repo}/{r.AtUtc:O}/{r.Dry}/{r.Problem}"));
         if (key != savedKey || nowUtc - savedUtc >= ActivityTunables.StatusHeartbeat)
         {
             store.Save(StateName, status);

@@ -16,7 +16,7 @@ public sealed partial class Daemon
 
     private static bool ForemanOn(OrchestratorSettings s) => ForemanModes.Normalize(s.ForemanMode) == ForemanModes.On;
 
-    private sealed record ForemanInput(Snapshot Snapshot, SchedulePlan Plan, OrchestratorSettings Settings);
+    private sealed record ForemanInput(Snapshot Snapshot, SchedulePlan Plan, OrchestratorSettings Settings, string Root);
 
     /// <summary>
     /// The Foreman (M.ORCH-T5553), on a thread and a lease of its own so neither waits for the other: the daemon's loop runs up to
@@ -41,6 +41,8 @@ public sealed partial class Daemon
     private void RunForeman(ContextCycler cycler, CancellationToken cancel)
     {
         ForemanLoop? loop = null;
+        // One for the thread's whole life: a review may still run when the mode changes.
+        var reviews = new ForemanReview(cycler, store, Runner, () => foremanInput!.Root, line => Say(LogEventLevel.Information, line));
         DispatchLease? lease = null;
         string? failure = null, mode = null;
         var undo = false;
@@ -89,7 +91,7 @@ public sealed partial class Daemon
                 loop ??= new ForemanLoop(cycler, store, line => Say(LogEventLevel.Information, line), hands: now == ForemanModes.On
                     ? new ForemanHands(MeshUi.Replica, store, (pid, repos) => AllocateForForeman(cycler, pid, repos), line => Say(LogEventLevel.Information, line))
                       { Waiting = session => promptDelivery?.Waiting.GetValueOrDefault(session), Flush = () => MeshUi.Tick() }
-                    : null);
+                    : null, reviews: reviews);
                 loop.Tick(now, input.Snapshot, input.Plan, input.Settings, DateTime.UtcNow);
                 failure = null;
             }
