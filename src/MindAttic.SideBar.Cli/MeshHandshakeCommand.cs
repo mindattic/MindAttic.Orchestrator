@@ -10,7 +10,8 @@ using Spectre.Console.Cli;
 /// (M.ORCH-T2755): waits up to <c>MeshHandshakeTimeoutSeconds</c> (Vault; <c>--timeout</c> overrides) until the node's daemon
 /// answers, it speaks mesh protocol 2 on a schema-10 shared database (M.ORCH-T3031), its gateway answers, its dashboard runs in an interactive desktop session (M.ORCH-T2817), <c>mesh doctor</c> passes for it and its <c>mesh_builds</c> rows show each app's expected commit
 /// (<see cref="MeshHandshake"/>). A node kept here by its link address alone is checked over its link, never by its mesh_members
-/// row's pin (M.ORCH-T4563). Exit 0 when all pass, 2 naming the first that failed, 1 on bad arguments or no mesh here.
+/// row's pin (M.ORCH-T4563). On a spoke the members, builds, clock and schema version come from the hub, no SQL opened for them
+/// (M.ORCH-T5664). Exit 0 when all pass, 2 naming the first that failed, 1 on bad arguments or no mesh here.
 /// </summary>
 internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settings>
 {
@@ -52,8 +53,8 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
 
         var s = Ctx.Settings;
         var node = settings.Here ? config.Machine : settings.Node!.Trim();
-        var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
-        var builds = new MeshBuilds(config, s.MeshConnectTimeoutSeconds);
+        var store = config.Store(s);
+        var builds = MeshBuilds.For(s, config)!;
         var health = MeshDoctor.HttpHealth(TimeSpan.FromSeconds(10));
         var linkHealth = MeshDoctor.LinkHealth(TimeSpan.FromSeconds(10));
         var timeout = TimeSpan.FromSeconds(settings.Timeout ?? s.MeshHandshakeTimeoutSeconds);
@@ -68,16 +69,19 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
             string? problem = null;
             try
             {
-                member = members.List().FirstOrDefault(m => string.Equals(m.Machine, node, StringComparison.OrdinalIgnoreCase)
+                member = store.MembersAsync().GetAwaiter().GetResult().FirstOrDefault(m => string.Equals(m.Machine, node, StringComparison.OrdinalIgnoreCase)
                                                            || string.Equals(m.DisplayName, node, StringComparison.OrdinalIgnoreCase));
                 if (member is not null) node = member.Machine;
-                dbNow = members.DbNow();
+                // The hub's burn answer carries the database's clock, which a spoke has no other read of yet (store.now is M.ORCH-T5606's).
+                dbNow = store is HubMeshStore ? store.BurnAsync(MeshClaims.Protocol).GetAwaiter().GetResult().DbNowUtc
+                    : new MeshMembers(config, s.MeshConnectTimeoutSeconds).DbNow();
                 rows = builds.List();
-                schema = MeshSchema.Has(config.ConnectionString, MeshBuilds.SchemaVersion);
-                uiSchema = MeshSchema.Has(config.ConnectionString, MeshUiState.SchemaVersion);
+                var version = store.SchemaVersionAsync().GetAwaiter().GetResult();
+                schema = version >= MeshBuilds.SchemaVersion;
+                uiSchema = version >= MeshUiState.SchemaVersion;
             }
             catch (SqlException ex) { problem = MeshTls.Explain(ex, config.ConnectionString); }
-            catch (MeshSchemaException ex) { problem = ex.Message; }
+            catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { problem = ex.Message; }
             var gateway = member is null ? null
                 : GatewayRemotes.Find(Ctx.Store().LoadSettings().Gateway, member.Machine) is { } kept && GatewayRemotes.IsLinkOnly(kept) ? linkHealth(member)
                 : MeshDoctor.HealthOver(s.Gateway.MeshTransport, member, linkHealth, health);

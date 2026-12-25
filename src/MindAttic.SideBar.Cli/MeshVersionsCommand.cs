@@ -7,7 +7,8 @@ using Spectre.Console.Cli;
 /// <c>orchestrator mesh versions [--json]</c> (M.ORCH-T2737): every mesh node's build of each core app from <c>mesh_builds</c>, a
 /// node per row and an app per column, each cell the short commit and its label; a cell behind its app's target
 /// (<see cref="MeshBuilds.Behind"/>) is marked. Each node's OS is the runtime identifier its heartbeat reports on <c>mesh_members</c>
-/// (M.ORCH-T4751), "?" for a node or schema older than that. Exit 1 when this machine isn't in a mesh, 3 when the shared database can't be read.
+/// (M.ORCH-T4751), "?" for a node or schema older than that. On a spoke the hub answers
+/// all of it (M.ORCH-T5664). Exit 1 when this machine isn't in a mesh, 3 when the shared database or the hub can't be read.
 /// </summary>
 internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings>
 {
@@ -23,14 +24,17 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
         if (MeshConfig.Load() is not { } config) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)} (setup-node.ps1 makes it).[/]"); return 1; }
         IReadOnlyList<MeshBuilds.Row> rows;
         Dictionary<string, string?> os;
+        var hasBuilds = true;
         try
         {
-            rows = new MeshBuilds(config, Ctx.Settings.MeshConnectTimeoutSeconds).List();
-            os = new MeshMembers(config, Ctx.Settings.MeshConnectTimeoutSeconds).List()
+            var store = config.Store(Ctx.Settings);
+            rows = MeshBuilds.For(Ctx.Settings, config)!.List();
+            os = store.MembersAsync().GetAwaiter().GetResult()
                 .ToDictionary(m => m.Machine, m => m.RuntimeId, StringComparer.OrdinalIgnoreCase);
+            if (rows.Count == 0) hasBuilds = store.SchemaVersionAsync().GetAwaiter().GetResult() >= MeshBuilds.SchemaVersion;
         }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]"); return 3; }
-        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
 
         var behind = MeshBuilds.Behind(rows).ToHashSet();
         var paths = Paths(rows.Select(r => r.Machine), config.Machine, MeshPaths.Reader(Ctx.Settings));
@@ -46,7 +50,7 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
         }
         if (rows.Count == 0)
         {
-            AnsiConsole.MarkupLine(MeshSchema.Has(config.ConnectionString, MeshBuilds.SchemaVersion)
+            AnsiConsole.MarkupLine(hasBuilds
                 ? "No builds reported yet: each node's daemon reports its core apps' .publish.json."
                 : $"[yellow]No builds: the shared database is older than schema v{MeshBuilds.SchemaVersion}. {Markup.Escape(MeshSchema.UpdateNotice)}[/]");
             return 0;
