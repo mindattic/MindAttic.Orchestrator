@@ -508,6 +508,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("true (default): a CLI that typed /allocate and ends its turn while its repos have workable tickets is told to carry on; false lets it stop.")]
         public bool? KeepGoing { get; init; }
 
+        [CommandOption("--allocate-switch-repos <true|false>")]
+        [Description("true (default): a CLI with /allocate on whose own repos have nothing approved left for it is handed another repo's approved tickets, one repo at a time and its own first; false keeps it to its own repos.")]
+        public bool? AllocateSwitchRepos { get; init; }
+
         [CommandOption("--resume-after-reset <ON>")]
         [Description("true (default): once the window a CLI stopped for resets, a resume nudge is left for its hook to add at its next prompt (nothing is typed into its box); false only alerts you that it's waiting.")]
         public bool? ResumeAfterReset { get; init; }
@@ -1356,6 +1360,11 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             s = s with { AllocateHandMinutes = hand };
             changed = true;
         }
+        if (settings.AllocateSwitchRepos is { } switchRepos)
+        {
+            s = s with { AllocateSwitchRepos = switchRepos };
+            changed = true;
+        }
         if (settings.KeepGoing is { } keep)
         {
             s = s with { KeepGoing = keep };
@@ -1664,6 +1673,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
                   Markup.Escape(string.Join("; ", clis.Select(c => $"CLI {c.Key} for {string.Join(", ", c.Value)}")))) +
             " · a new CLI starts with it off until /allocate is typed there" +
             (s.KeepGoing ? " · /allocate CLIs keep going through their workable tickets without asking" : " · /allocate CLIs may stop between tickets") +
+            (s.AllocateSwitchRepos ? " · one whose repos ran dry works another repo's approved tickets" : " · one whose repos ran dry stays idle") +
             (s.ResumeAfterReset ? $" · a CLI stopped for a window is told to carry on once it resets (a 5-hour stop {s.LimitResumeDelayMinutes:0.#} min after)" : " · you're alerted when a CLI stopped for a window could carry on after its reset") +
             (s.OrphanRedispatches > 0 ? $" · a ticket whose CLI or tab exited mid-task is orphaned after {s.OrphanQuietMinutes} quiet min and redispatched in its repo's checkout, up to {s.OrphanRedispatches} times"
                 : $" · a ticket whose CLI or tab exited mid-task is shown as orphaned after {s.OrphanQuietMinutes} quiet min, not redispatched") +

@@ -254,6 +254,11 @@ public sealed class OrchestratorVaultSettings
         Help = "A CLI whose turn ends asking whether to go on while its repo still has open tickets is told to carry on. Off lets it stop and ask.")]
     public bool KeepGoing { get; set; } = true;
 
+    /// <summary>Whether an /allocate CLI whose repos ran dry is handed another repo's approved tickets.</summary>
+    [Setting("Switch repos when dry", Group = "Scheduler", Order = 6,
+        Help = "A CLI with /allocate on whose own repos have nothing approved left for it is handed another repo's approved tickets instead of going idle, one repo at a time and its own first. Off keeps it to its own repos.")]
+    public bool AllocateSwitchRepos { get; set; } = true;
+
     /// <summary>Once the window a CLI stopped for has reset, it's told to carry on.</summary>
     [Setting("Resume after a reset", Group = "Scheduler", Order = 7,
         Help = "Once the window a CLI stopped for has reset, it's told to carry on. Off only alerts you that it's waiting.")]
@@ -3425,6 +3430,7 @@ public sealed class OrchestratorVaultSettings
         DefaultProvider = s.DefaultProvider,
         ProviderSpillover = s.ProviderSpillover,
         KeepGoing = s.KeepGoing,
+        AllocateSwitchRepos = s.AllocateSwitchRepos,
         ResumeAfterReset = s.ResumeAfterReset,
         QuietHours = [.. s.QuietHours ?? []],
         AllocateSkip = [.. s.AllocateSkip ?? []],
@@ -4017,6 +4023,7 @@ public sealed class OrchestratorVaultSettings
         DefaultProvider = string.IsNullOrWhiteSpace(DefaultProvider) ? s.DefaultProvider : DefaultProvider,
         ProviderSpillover = Scheduling.ProviderChoice.Normalize(ProviderSpillover) ?? Scheduling.ProviderChoice.Off,
         KeepGoing = KeepGoing,
+        AllocateSwitchRepos = AllocateSwitchRepos,
         ResumeAfterReset = ResumeAfterReset,
         QuietHours = [.. QuietHours ?? []],
         AllocateSkip = [.. AllocateSkip ?? []],

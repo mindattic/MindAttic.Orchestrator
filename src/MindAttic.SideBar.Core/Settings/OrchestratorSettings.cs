@@ -1224,6 +1224,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public bool KeepGoing { get; init; } = true;
 
+    /// <summary>Whether a CLI with /allocate on whose repos have nothing it can take is handed another repo's approved tickets
+    /// (M.ORCH-T5653) instead of going idle: one repo at a time, its own asked first every time. False keeps it to its own repos.</summary>
+    [MeshShared]
+    public bool AllocateSwitchRepos { get; init; } = true;
+
     /// <summary>Once the window a CLI stopped for has reset, type a resume prompt into it (a Launcher tab) so it carries on
     /// (<see cref="Sessions.LimitWaker"/>). False only alerts you that it's waiting; so does a CLI in a plain terminal.</summary>
     [MeshShared]
