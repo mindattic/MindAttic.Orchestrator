@@ -88,18 +88,11 @@ internal static class GatewayHubPins
     public static Func<string, Func<IReadOnlyList<MeshPins.Pin>, IReadOnlyList<MeshPins.Pin>>?> ByRoster(Func<RosterBody?>? roster, Func<OrgDirectory>? orgs,
         Func<OrchestratorSettings?>? settings, Func<TicketsDb?> tickets) => machine =>
     {
-        var keepers = Keepers(roster, machine);
-        if (keepers.Count == 0) return null;
-        if (keepers.Count > 1 || keepers[0].Length == 0) throw GatewayHubStore.Refused("the roster doesn't name this node's one keeper");
-        if (settings?.Invoke() is not { } set || orgs is null) throw Unknown();
+        if (GatewayHubTicketScope.Kept(roster, orgs, settings, machine) is not { } node) return null;
         return pins =>
         {
             try
             {
-                var routing = new OrgRouting(orgs(), set.RepoOrgs);
-                // A login no org names would count as the default org's, and that org's repos are the owner's.
-                if (!routing.Orgs.Members.Any(m => m.IsClaude && m.Login == keepers[0])) throw GatewayHubStore.Refused("this node's keeper isn't in an org");
-                var node = new KeptNode(keepers[0], () => routing, _ => null);
                 using var db = tickets() ?? throw Unknown();
                 return [.. pins.Where(p => node.Repo(p.Kind == MeshPins.RepoKind ? p.Target : db.Ticket(p.Target)?.Repo))];
             }

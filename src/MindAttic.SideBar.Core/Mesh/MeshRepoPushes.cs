@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Mesh;
@@ -10,6 +11,8 @@ namespace MindAttic.SideBar.Mesh;
 /// (<see cref="RepoPushFanOut"/>) reads each repo and branch's newest row besides the peers' repo-heads, so a node that was offline
 /// while the poke went out, and whose peers are offline now too, still finds the push. On a shared database older than
 /// <see cref="SchemaVersion"/> nothing is written or read.
+/// A spoke asks its hub for both, no SQL opened (M.ORCH-T5713). There a kept node reads only its keeper's org's repos' pushes and records
+/// none: the owner's machines pull on a recorded push, and one dated later than the real ones would hide them.
 /// </summary>
 public sealed class MeshRepoPushes(MeshConfig config, int connectTimeoutSeconds = 0)
 {
@@ -19,9 +22,16 @@ public sealed class MeshRepoPushes(MeshConfig config, int connectTimeoutSeconds 
     /// <summary>How far back the catch-up reads: a branch with no webhook push in this long has nothing here to catch up on.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromDays(30);
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which both the write and the read then go through, no SQL opened (M.ORCH-T5713); null for
+    /// this machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Whose machine this is, asked before a spoke records a push.</summary>
+    internal Func<NodeOwnership> Ownership { get; init; } = NodeOwnership.Here;
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshRepoPushes? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshRepoPushes(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshRepoPushes(c, settings.MeshConnectTimeoutSeconds) { Hub = c.Store(settings) as HubMeshStore } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_repo_pushes') IS NULL
@@ -51,6 +61,7 @@ public sealed class MeshRepoPushes(MeshConfig config, int connectTimeoutSeconds 
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -62,9 +73,14 @@ public sealed class MeshRepoPushes(MeshConfig config, int connectTimeoutSeconds 
 
     /// <summary>Writes <paramref name="e"/> as this machine's row; a repeat of an event id already there is a no-op. False (nothing
     /// written) while the shared schema is older than <see cref="SchemaVersion"/>. Throws <see cref="SqlException"/> when the shared
-    /// database can't be reached.</summary>
+    /// database can't be reached, and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public bool Record(RepoPushedEvent e)
     {
+        if (Hub is { } hub)
+        {
+            if (Ownership().Refusal("repo pushes recorded from it, since the owner's machines pull on them") is { } why) throw new MeshStoreException(MeshStoreException.Refused, why);
+            return MeshDatabases.AskHub(() => hub.PushRecordAsync(Guid.NewGuid().ToString(), e));
+        }
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return false;
         using var command = connection.CreateCommand();
@@ -93,9 +109,11 @@ public sealed class MeshRepoPushes(MeshConfig config, int connectTimeoutSeconds 
     }
 
     /// <summary>Each repo and branch's newest recorded push within <see cref="Window"/>, any machine's; a row that isn't a valid
-    /// event is skipped. Empty while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
+    /// event is skipped. Empty while the shared schema is older than <see cref="SchemaVersion"/>. On a kept node only those of its
+    /// keeper's org's repos.</summary>
     public IReadOnlyList<RepoPushedEvent> Latest()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.PushesAsync());
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return [];
         using var command = connection.CreateCommand();

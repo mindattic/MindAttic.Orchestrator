@@ -101,6 +101,23 @@ internal sealed partial class GatewayHubTicketScope(TicketsDb db, string machine
             : [.. members.Where(m => m.Keeper is not null).Select(m => OrgMember.NormalizeLogin(Providers.Claude, m.Keeper)).Distinct()];
     }
 
+    /// <summary>The kept node <paramref name="machine"/> is, whose <see cref="KeptNode.Repo"/> says which repos are its keeper's org's, a
+    /// repo no one mapped being nobody's (M.ORCH-T5712, M.ORCH-T5713); null for one of the owner's own. When the roster, the orgs or the
+    /// settings can't be read the call fails.</summary>
+    public static KeptNode? Kept(Func<RosterBody?>? roster, Func<OrgDirectory>? orgs, Func<OrchestratorSettings?>? settings, string machine)
+    {
+        if (Keepers(roster?.Invoke(), machine) is not { } keepers) throw Unknown();
+        if (keepers.Count == 0) return null;
+        if (keepers.Count > 1 || keepers[0].Length == 0) throw GatewayHubStore.Refused("the roster doesn't name this node's one keeper");
+        if (settings?.Invoke() is not { } set || orgs is null) throw Unknown();
+        OrgRouting routing;
+        try { routing = new(orgs(), set.RepoOrgs); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or DbException) { throw Unknown(); }
+        // A login no org names would count as the default org's, and that org's repos are the owner's.
+        if (!routing.Orgs.Members.Any(m => m.IsClaude && m.Login == keepers[0])) throw GatewayHubStore.Refused("this node's keeper isn't in an org");
+        return new(keepers[0], () => routing, _ => null);
+    }
+
     private static MeshStoreException Unknown() => new(MeshStoreException.Unavailable, "the hub can't tell which repos this node may see");
 
     [GeneratedRegex(@"\b(?:(?:[A-Z]\.)?[A-Z][A-Z0-9]*-(?:T\d+|(?:US|EPIC)-[A-Z0-9-]*[A-Z0-9])|MS-\d+)\b", RegexOptions.IgnoreCase)]

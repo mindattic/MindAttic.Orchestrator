@@ -61,7 +61,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
 
     /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).
     /// The ticket operations tell a kept node by <paramref name="roster"/> and its repos by <paramref name="orgs"/>, and refuse every call without them;
-    /// the organization write and mail refuse a kept node by <paramref name="roster"/> too, and the pins show it its org's repos' alone.</summary>
+    /// the organization write and mail refuse a kept node by <paramref name="roster"/> too, and the pins and repo pushes show it its org's repos' alone.</summary>
     public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null,
         Func<RosterBody?>? roster = null, Func<OrgDirectory>? orgs = null)
     {
@@ -80,6 +80,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
                 var judged = Judged(machine);
                 return new SqlMeshStore(judged.Config) { ClaimSettings = judged.ClaimSettings, Asked = asked };
             }, roster, GatewayHubPins.ByRoster(roster, orgs, settings, () => TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot)), options))
+            .Concat(GatewayHubPushes.Ops(For, machine => GatewayHubTicketScope.Kept(roster, orgs, settings, machine), options))
             .Concat(GatewayHubTickets.Ops(() => TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
                 GatewayHubTicketScope.ByRoster(roster, orgs, settings))))
         {

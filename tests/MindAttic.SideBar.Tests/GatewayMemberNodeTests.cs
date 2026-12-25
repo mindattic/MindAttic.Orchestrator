@@ -139,9 +139,9 @@ public sealed class GatewayMemberNodeTests
         Assert.That(new[] { ChannelKinds.Deploy, ChannelKinds.FileTransfer, ChannelKinds.ChatSession, ChannelKinds.UiSync, ChannelKinds.Capacity, ChannelKinds.DbTunnel }
             .Any(MemberNodeScope.AllowsChannel), Is.False);
         Assert.That(new[] { PeerRpc.CliAnswer, PeerRpc.CliReply, PeerRpc.Capture, PeerRpc.UiDump, PeerRpc.UiLive, PeerRpc.Join, "store.agents.read", "store.ui.since", "store.ui.flush",
-                HubMeshStore.MailSend, HubMeshStore.PinsSet, HubMeshStore.PinsClear, "store.added.later" }
+                HubMeshStore.MailSend, HubMeshStore.PinsSet, HubMeshStore.PinsClear, HubMeshStore.PushesRecord, "store.added.later" }
             .Any(MemberNodeScope.AllowsRpc), Is.False);
-        Assert.That(MemberNodeScope.AllowsRpc(HubMeshStore.PinsRead));
+        Assert.That(MemberNodeScope.AllowsRpc(HubMeshStore.PinsRead) && MemberNodeScope.AllowsRpc(HubMeshStore.PushesLatest));
         Assert.That(MemberNodeScope.AllowsRoute("GET", "/sessions"));
         foreach (var (method, path) in new[] { ("POST", "/sessions"), ("DELETE", "/sessions/s1"), ("GET", "/sessions/s1/stream"), ("GET", "/chats"), ("POST", "/mesh/poke") })
             Assert.That(MemberNodeScope.AllowsRoute(method, path), Is.False, $"{method} {path}");

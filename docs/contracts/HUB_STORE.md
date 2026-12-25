@@ -204,7 +204,8 @@ there); on a spoke the command says so and changes nothing. This closes the gap 
 | `store.mail.delivered` / `.read` | `{ requestId, id, to }` / `{ requestId, id }` | `{ ok }`, false when it isn't the caller's or is already set | the recipient; only while unset | `MarkDelivered`, `MarkRead` |
 | `store.pins.set` / `.clear` | `{ requestId, target, machine, login, hard, forMin }` / `{ requestId, target }` | Pin / `{ ok }`, false when it had none | any of the owner's own nodes, for any pin; a kept node none | `MeshPins.Set`, `Clear` |
 | `store.pins.read` | `{ what: all \| present }` | `{ pins }` / `{ machines, signedIn }` | any member; a kept node only its org's repos' pins | `All`, `Present`, and `PinOf` and `ElsewhereFor`, which the spoke works out from them |
-| `store.pushes.record` / `.latest` | `{ requestId, event }` / `{}` | `{ ok }` / events | own rows; idempotent on `event_id` / any member | `MeshRepoPushes` |
+| `store.pushes.record` | `{ requestId, event }`, the event as [REPO_PUSHED.md](REPO_PUSHED.md) has it | `{ ok }`, false on a schema without the table | the owner's own nodes, own rows; idempotent on `event_id`. A kept node none | `MeshRepoPushes.Record` |
+| `store.pushes.latest` | `{ after?: { repo, branch } }` | `{ events, more }`, the newest of each repo and branch, by repo and branch | any member; a kept node only its org's repos' | `MeshRepoPushes.Latest` |
 
 **Mail** is served by `GatewayHubMail` (M.ORCH-T5711):
 
@@ -232,6 +233,21 @@ there); on a spoke the command says so and changes nothing. This closes the gap 
 - An answer over `MeshHubMaxRequestKb` is `too-large`, never cut short: a pin left out would read as work open to anyone.
 - While the hub can't answer, a spoke's selection takes no pins into account, as with a database it can't reach; the claim checks them on
   the hub.
+
+**Repo pushes** are served by `GatewayHubPushes` (M.ORCH-T5713):
+
+- A kept node records none, its org's repos' included. Every node whose checkout is behind a recorded push pulls that repo or marks the
+  checkout stale, and only a branch's newest is read, so a forged one would send the owner's machines pulling or hide the real pushes.
+  `MemberNodeScope` doesn't list the op, and the hub and the node itself refuse it too.
+- A kept node reads the pushes of the repos someone mapped to its keeper's org, everything else left out without saying so. The map has
+  only a repo's name, so a name recorded under two owners is left out too. The refusals are the pins' own.
+- The newest is by `pushedAt`, not by when the row landed, so a late or retried record never passes a newer push. A `pushedAt` ahead of
+  the hub's clock is taken as now, and one over 30 days old is `refused`.
+- One `latest` answer holds at most `MeshHubMaxBatchRows` events and half of `MeshHubMaxRequestKb`, one at least. The spoke asks on from
+  the last one while `more`.
+- No `git push` waits on this: only GitHub's webhook pushes are recorded, by the daemon, after GitHub has its answer and the peers were
+  told. While the hub can't take one, `RepoPushRecorder` warns in the log, keeps each branch's newest and tries it each data sync pass.
+  They are in memory, so a daemon that stops first logs the ones the hub never got.
 
 ### UI state, org tables, databases (M.ORCH-T5171)
 

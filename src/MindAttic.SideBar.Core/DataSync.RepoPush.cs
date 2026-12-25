@@ -32,6 +32,7 @@ public sealed partial class DataSync
         {
             Mesh.RepoPushDetector.Detected -= detected;
             pull.Dispose();
+            PushRecorder.Stop();
         });
     }
 
@@ -48,6 +49,7 @@ public sealed partial class DataSync
         {
             RepoPushes.Tick(() => settings, meshDownSinceUtc, DateTime.UtcNow);
             RepoPull.Recheck(DateTime.UtcNow);
+            PushRecorder.Retry();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { log.Warning(ex, "Catching up on the peers' pushes failed; contained"); }
     }

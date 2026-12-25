@@ -18,22 +18,13 @@ public sealed partial class DataSync
             return;
         }
         if (RepoPushes.Announce(pushed, store.LoadSettings) is null) return;
-        _ = Task.Run(() => RecordGitHubPush(pushed));
+        _ = Task.Run(() => PushRecorder.Record(pushed));
     }
 
-    /// <summary>Writes <paramref name="pushed"/> as this machine's <c>mesh_repo_pushes</c> row; never throws.</summary>
-    private void RecordGitHubPush(Mesh.RepoPushedEvent pushed)
-    {
-        try
-        {
-            if (Mesh.MeshRepoPushes.For(store.LoadSettings()) is not { } pushes) return;
-            if (!pushes.Record(pushed))
-                log.Information("GitHub push {EventId} isn't recorded in the mesh database: its schema is older than version {Version}",
-                    pushed.EventId, Mesh.MeshRepoPushes.SchemaVersion);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            log.Warning("Recording GitHub push {EventId} in the mesh database failed: {Message:l}", pushed.EventId, ex.Message);
-        }
-    }
+    private Mesh.RepoPushRecorder? pushRecorder;
+
+    /// <summary>Writes each push as this machine's <c>mesh_repo_pushes</c> row, on a spoke keeping those its hub can't take yet
+    /// (M.ORCH-T5713).</summary>
+    private Mesh.RepoPushRecorder PushRecorder =>
+        LazyInitializer.EnsureInitialized(ref pushRecorder, () => new(() => Mesh.MeshRepoPushes.For(store.LoadSettings()), log));
 }

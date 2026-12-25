@@ -17,7 +17,8 @@ public static class MemberNodeScope
     /// past the keyboard gap a member's typing keeps, so a kept node types over a term stream alone. Nor are <c>store.agents.read</c> and
     /// <c>store.ui.since</c>: the hub answers them with every machine's CLIs, those outside the keeper's org too. Nor is
     /// <c>store.ui.flush</c>: the hub takes any shared key, and a <c>queue/</c> row is a prompt its CLI's host types. Nor are
-    /// <c>store.pins.set</c> and <c>store.pins.clear</c>: a pin steers the owner's machines and logins too (M.ORCH-T5712).</summary>
+    /// <c>store.pins.set</c> and <c>store.pins.clear</c>: a pin steers the owner's machines and logins too (M.ORCH-T5712).
+    /// Nor is <c>store.pushes.record</c>: the owner's machines pull on a recorded push (M.ORCH-T5713).</summary>
     private static readonly HashSet<string> RpcMethods = new(StringComparer.Ordinal)
     {
         PeerRpc.Health, PeerRpc.CliPeek,
@@ -30,7 +31,7 @@ public static class MemberNodeScope
         "store.org.snapshot", "store.org.write", "store.databases.read", "store.databases.upsert",
         "store.tickets.list", "store.tickets.show", "store.tickets.queue", "store.tickets.new", "store.tickets.note", "store.tickets.link",
         "store.tickets.level", "store.tickets.priority", "store.tickets.label", "store.tickets.describe", "store.tickets.changes",
-        "store.activity.append", "store.pins.read",
+        "store.activity.append", "store.pins.read", "store.pushes.latest",
     };
 
     public static bool AllowsChannel(ChannelKind kind) => Channels.Contains(kind.Name);

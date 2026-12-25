@@ -66,6 +66,7 @@ Both ends refuse, so an older or altered peer changes nothing.
 | rpc `store.ui.flush` | yes | refused: it can write a `queue/` row, a prompt another machine's CLI is sent. So nothing of a kept node's shared UI state reaches the hub until the hub limits its keys |
 | rpc `store.*`, the others the hub has today | yes | yes, each named in `MemberNodeScope`; the hub's own checks apply ([HUB_STORE.md](HUB_STORE.md)) |
 | rpc `store.pins.set`, `store.pins.clear` | yes | refused: a pin on a repo steers the owner's machines and logins too. `store.pins.read` gives it its org's repos' pins alone |
+| rpc `store.pushes.record` | yes | refused: the owner's machines pull on a recorded push. `store.pushes.latest` gives it its org's repos' pushes alone |
 | rpc `store.mail.*` | yes | refused, by the hub's handlers as well: a message can't be tied to a repo of the keeper's org. Nor can mail be sent to a kept node |
 | `GET /sessions` | yes | filtered by the rules above |
 | `GET /sessions/{id}/stream` | yes | refused; the `term-stream` channel carries it |
