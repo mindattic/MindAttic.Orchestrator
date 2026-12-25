@@ -143,3 +143,83 @@ fix below.
 | | | 11 | | |
 
 A failure becomes a `--type fix` ticket in MindAttic.Orchestrator naming the step.
+
+## Outbound-only, hub model: Omni through SnowCrash (M.ORCH-T5199)
+
+The sign-off run for epic M.ORCH-T5153, owner-run on SnowCrash (the hub) and Omni (the spoke). Both machines only dial
+out: no router port forward and no UPnP. SnowCrash keeps the databases on its own SQL Server, and Omni reads and writes
+shared data only through SnowCrash's Gateway ([contracts/HUB_STORE.md](contracts/HUB_STORE.md)). It replaces steps 1-11
+for this topology; don't run their Tailscale steps as part of it. Steps H4-H7 expect the contract's behaviour, so a
+difference from it is a failure.
+
+### Before you start
+
+- The hub store, outbound-only link and no-Tailscale setup features have closed: `tickets ticket show` says so for
+  M.ORCH-T5161, T5162, T5163, T5167, T5178, T5179 and T5186. Until then, don't start.
+- The rendezvous and relay serve on the public host you picked
+  ([rendezvous runbook](electron/rendezvous-runbook.md)), and `MeshRendezvous` names it on both machines.
+- Both machines run the same vN (`orchestrator mesh versions`).
+- You have a test repo with a few small open tickets, and an administrator PowerShell on SnowCrash.
+- `<hub>` is SnowCrash's name on the mesh roster and `<spoke>` is Omni's. The `Mesh...` settings named below are Vault
+  settings: change them in the Vault app or the dashboard's settings. After changing one, or the transport, restart that
+  machine's gateway (`orchestrator gateway off`, then `orchestrator gateway on`).
+
+"Path line" means the `path <machine>` line of `orchestrator mesh doctor`: write down its kind (lan, direct, punched,
+relay or tailscale) and round trip.
+
+### Steps
+
+- **H1. Enrol.** On SnowCrash: `orchestrator mesh invite` (add `--found` only if no mesh was ever founded there). On
+  Omni, on the HOA LAN: `orchestrator mesh join <code>`, with no `--via` and no Tailscale address. On SnowCrash:
+  `orchestrator mesh approve`, then `orchestrator mesh approve <key>`. If both rosters already name both machines, record
+  that and skip the join.
+  *Pass:* the join completes only after the approval, and both rosters name both machines.
+- **H2. LAN path at home.** On both: `orchestrator gateway on --transport both`. On SnowCrash set `MeshHubMachine` to
+  `<hub>`; on Omni set `MeshHubMachine` to `<hub>` and `MeshStoreAccess` to `hub`. Stop Tailscale on both
+  (`tailscale down`), with both machines on the HOA LAN.
+  *Pass:* each machine's path line says `lan`, and `health <other>` is ok.
+- **H3. Omni on another network.** Move Omni to a network that isn't the HOA's (a phone hotspot), Tailscale still stopped.
+  *Pass:* within a minute the path lines say `punched`, `direct` or `relay` (never `tailscale`), with no setting changed
+  and no inbound port opened. If UDP is available, record whether it left `relay` for a direct path.
+- **H4. Hub reads and writes, 1433 closed.** On SnowCrash, as administrator:
+  `Disable-NetFirewallRule -Name MindAttic-SQL-Tailnet`. On Omni, still away: `Test-NetConnection <address> -Port 1433`
+  for each address of SnowCrash you know (its LAN and Tailscale ones), then `orchestrator pin <test repo> --machine
+  <spoke>` and let Omni's /allocate take one ticket to closed. Send a message each way with `orchestrator tell`.
+  *Pass:* every 1433 test says `TcpTestSucceeded : False`; Omni claims, renews and closes through the hub; both dashboards
+  show the claim, the closed ticket and Omni's machine rows; both messages arrive. `orchestrator mesh doctor` may warn that
+  the firewall rule is disabled.
+- **H5. Hub down.** While Omni holds a claim, run `orchestrator gateway off` on SnowCrash.
+  *Pass:* Omni keeps its CLIs, takes no new claim, stops work on the held ticket before its lease ends, reads tickets from
+  its local copy and refuses ticket writes naming the hub. `mesh doctor` on Omni reports `hub unreachable` and the path it
+  tried. SnowCrash's own CLIs carry on.
+- **H6. Hub back.** `orchestrator gateway on` on SnowCrash.
+  *Pass:* Omni reconnects by itself; what it queued arrives once, not twice; no ticket was worked by both machines.
+  Then `orchestrator unpin <test repo>`.
+- **H7. Tailscale fallback.** `tailscale up` on both, Omni still away. Cut the MindAttic link: clear `MeshRendezvous` on
+  Omni (note the value first) and restart its gateway. Repeat one ticket claim and one message.
+  *Pass:* both succeed over Tailscale with `MeshStoreAccess` still `hub` and 1433 still closed. Put `MeshRendezvous` back
+  and restart the gateway: the path line leaves `tailscale`.
+- **H8. Rollback.** Return Omni to direct SQL: set `MeshStoreAccess` to `sql`, run
+  `orchestrator gateway on --transport tailscale` on both, and `Enable-NetFirewallRule -Name MindAttic-SQL-Tailnet` on
+  SnowCrash.
+  *Pass:* `orchestrator mesh doctor` on Omni passes `db mesh` and `db tickets`, and Omni claims and closes a ticket.
+- **H9. Leave it as you want it.** To keep the hub model while Tailscale is still the fallback: `--transport both` on both,
+  `MeshStoreAccess` `hub` on Omni, and disable the firewall rule again. Keep Omni's SQL login until the cut-over is signed
+  off (M.ORCH-T5201), because H8 needs it.
+  *Pass:* a last `orchestrator mesh doctor` on each machine matches the state you chose.
+
+### Results, hub model
+
+| Step | Date | Build (SnowCrash / Omni) | Omni's network | Pass? | Path and round trip | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| H1 Enrol | | | | | | |
+| H2 LAN path | | | | | | |
+| H3 Other network | | | | | | |
+| H4 Hub, 1433 closed | | | | | | |
+| H5 Hub down | | | | | | |
+| H6 Hub back | | | | | | |
+| H7 Tailscale fallback | | | | | | |
+| H8 Rollback | | | | | | |
+| H9 End state | | | | | | |
+
+A failure becomes a `--type fix` ticket under M.ORCH-T5153 naming the step.
