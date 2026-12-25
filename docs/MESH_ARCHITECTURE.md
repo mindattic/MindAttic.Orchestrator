@@ -985,9 +985,8 @@ Legion panel between named options (2026-12-14); the owner signs it off by appro
   second SAN URI, `mindattic-mesh://<meshId>/keeper/<email>`) and the roster; nothing the joiner sends can say it. A code or
   join that says neither "the owner's own" nor a member is refused. Every node refuses a roster whose `Keeper` isn't the one in
   that member's signed certificate, or that gives a kept node another role, so an issuer from before keepers can't drop it. A
-  machine name or key already in the mesh keeps its keeper until it is revoked. Until M.ORCH-T5004 mints `member-node`, a link to
-  or from a kept node carries only the roster, the health and the hub's `store.*`, and no peer key is traded with one, because
-  every other channel serves its peer as the owner.
+  machine name or key already in the mesh keeps its keeper until it is revoked. No peer key is traded with a
+  kept node; what a link to or from one carries is part 4's `member-node` scope.
 
 **2. Which work it takes: its org's repos, enforced by the database.**
 - The kept node's SQL login `mesh_<machine>` goes in role `mesh_member_node`, not the data-rights role of b. A new schema
@@ -1034,6 +1033,14 @@ Legion panel between named options (2026-12-14); the owner signs it off by appro
   machine with its keeper, from the signed roster, and whether lending is on.
 - On owner nodes a `member-node` caller gets what `term_grants` gives its keeper, and is refused start-CLI, deploy and
   file transfer.
+- *Built (M.ORCH-T5004).* [GATEWAY_SCOPES.md](contracts/GATEWAY_SCOPES.md) has every channel, route and method's answer.
+  `MemberNodeScope` lists what such a link carries, and both ends refuse the rest. `MemberNodes` works out the keeper from the
+  certificate and the signed roster on every call and at every check of an open stream, and refuses when it can't; a peer key or token
+  is refused to and from a kept node whenever it was made. A CLI shows only when it is shared and `KeptNode`'s rule puts it in the
+  keeper's org. The keeper types into the kept node from the node itself. From one of the owner's machines they need a grant like
+  anyone else, since a link proves the machine and not who sits at it: `orchestrator gateway grant node:<machine> interact --for 1h`,
+  run on the kept node. The hub's calls that list every machine's CLIs or write any shared UI key are refused to a kept node, so its
+  shared UI state doesn't reach the hub until M.ORCH-T5708.
 - *Rejected:* the owner watching and typing into every CLI on it as on his own machines. It is someone else's computer.
 
 **5. Updates and remote control: by the keeper's consent.**

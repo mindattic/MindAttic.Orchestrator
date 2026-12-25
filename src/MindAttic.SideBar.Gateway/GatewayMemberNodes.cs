@@ -1,3 +1,4 @@
+using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
@@ -99,16 +100,12 @@ internal sealed class MemberNodes(Func<NodeOwnership> self, Func<RosterBody?> ro
         who.Scope != GatewayScopes.MemberNode || Link(who.Peer) is { CallerKept: true } || Same(session.Login, who.Subject) ? session.Login : null;
 
     /// <summary>Whether <paramref name="session"/> is a CLI in a repo mapped to <paramref name="keeper"/>'s org, both by its folder and by what
-    /// it was started for. A repo no one mapped is the default org's to dispatch, but could as well be someone's own, so here it is
-    /// nobody's: the rule a kept node publishes by (M.ORCH-T5006).</summary>
+    /// it was started for: <see cref="KeptNode.Session"/>, the rule a kept node publishes by (M.ORCH-T5006), over one reading of the
+    /// orgs.</summary>
     internal bool Works(string keeper, TermSessionRecord session)
     {
-        if (session.IsMenu || string.IsNullOrWhiteSpace(session.Cwd) || Orgs is not { } all) return false;
-        var org = all.OrgOfLogin(keeper);
-        bool Mapped(string? repo) => !string.IsNullOrWhiteSpace(repo)
-            && all.RepoOrgs.FirstOrDefault(kv => kv.Key.Equals(repo.Trim(), StringComparison.OrdinalIgnoreCase)).Value is { } id
-            && all.Orgs.Find(id.Trim())?.Id == org;
-        return Mapped(Path.GetFileName(Path.TrimEndingDirectorySeparator(session.Cwd.Trim()))) && (string.IsNullOrWhiteSpace(session.Repo) || Mapped(session.Repo));
+        var all = Orgs;
+        return new KeptNode(keeper, () => all, _ => session).Session(session.Id);
     }
 
     private static bool Same(string? a, string? b) => a is not null && b is not null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
