@@ -74,7 +74,7 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
             builds.Add((app, commit, folder));
         }
 
-        var members = new MeshMembers(config, options.MeshConnectTimeoutSeconds);
+        var members = MeshMembers.For(options, config)!;
         var roster = members.List();
         var plan = MeshDeployPlan.Build(config.Machine, roster, DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds, linkOnly);
         var rids = MeshDeployPlan.Rids(roster);

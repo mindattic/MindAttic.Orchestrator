@@ -16,6 +16,10 @@ internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(Jso
     /// <summary>Whether a write's answer is also kept in <c>mesh_hub_requests</c>, so its retry gets it after a Gateway restart
     /// (M.ORCH-T5597): for an operation that would do its work twice.</summary>
     public bool Durable { get; init; }
+
+    /// <summary>Whether a write's <c>machine</c> is the row it asks about and may be another node's: only spending a join nonce
+    /// (M.ORCH-T5606), which the owner trigger holds to clearing it.</summary>
+    public bool NamesAnother { get; init; }
 }
 
 /// <summary>
@@ -48,12 +52,13 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
     {
         SqlMeshStore For(string machine) => new(HubConfig(options) with { Machine = machine, Caller = "mesh_" + machine });
         // The lease and the grace are the hub's own settings, so nothing is granted while they can't be read.
-        IMeshClaimStore Claims(string machine) => new SqlMeshStore(For(machine).Config)
+        SqlMeshStore Judged(string machine) => new(For(machine).Config)
         {
             ClaimSettings = settings?.Invoke() ?? throw new MeshStoreException(MeshStoreException.Unavailable, "the hub's settings can't be read"),
         };
 
-        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubOrg.Ops(For, options)).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Claims))
+        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubOrg.Ops(For, options)).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Judged))
+            .Concat(GatewayHubMembers.Ops(machine => For(machine), Judged))
             .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
                 GatewayHubTicketScope.ByRoster(roster, orgs, settings))))
         {
@@ -103,7 +108,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
 
             if (!Guid.TryParse(Text(args, "requestId", 64), out var request)) throw Refused("requestId isn't a GUID");
             id = request;
-            if (Text(args, "machine", 128) is { } named && !string.Equals(named, machine, StringComparison.OrdinalIgnoreCase))
+            if (!op.NamesAnother && Text(args, "machine", 128) is { } named && !string.Equals(named, machine, StringComparison.OrdinalIgnoreCase))
                 throw Refused("a node writes only its own rows");
             CheckRows(args, machine);
             Prune();

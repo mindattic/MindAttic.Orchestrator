@@ -210,8 +210,8 @@ internal static class NodePick
         IReadOnlyList<string> members = [];
         if (MeshConfig.Load() is { } config)
         {
-            try { members = new MeshMembers(config, Ctx.Settings.MeshConnectTimeoutSeconds).List().Select(m => m.Machine).ToList(); }
-            catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { AnsiConsole.MarkupLine($"[yellow]Couldn't read mesh_members ({Markup.Escape(ex.Message)}); listing every Windows peer.[/]"); }
+            try { members = MeshMembers.For(Ctx.Settings, config)!.List().Select(m => m.Machine).ToList(); }
+            catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or MeshStoreException) { AnsiConsole.MarkupLine($"[yellow]Couldn't read mesh_members ({Markup.Escape(ex.Message)}); listing every Windows peer.[/]"); }
         }
         return NodeInstall.NewPeers(overlay.Peers(), members);
     }

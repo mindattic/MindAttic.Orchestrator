@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.SqlClient;
+using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Mesh;
 
@@ -20,6 +21,16 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
         string? DisplayName = null, string? RuntimeId = null);
 
     public string Machine => config.Machine;
+
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5606); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke, where each call throws
+    /// <see cref="MeshStoreException"/> when the hub refuses it or can't answer; null when it isn't in a mesh.</summary>
+    public static MeshMembers? For(OrchestratorSettings settings, MeshConfig? config = null) =>
+        (config ?? MeshConfig.Load()) is { } c ? new MeshMembers(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     /// <summary>The schema version that has <c>display_name</c> (M.ORCH-T2615).</summary>
     public const int DisplayNameVersion = 2;
@@ -71,6 +82,15 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
     /// <summary>Writes this machine's gateway URL and certificate pin on its own row (made when it has none yet).</summary>
     public void Serve(string gatewayUrl, string? pin)
     {
+        if (Hub is { } hub)
+        {
+            MeshDatabases.AskHub(async () =>
+            {
+                await hub.MemberServeAsync(Guid.NewGuid().ToString(), gatewayUrl, pin).ConfigureAwait(false);
+                return true;
+            });
+            return;
+        }
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = Upsert("gateway_url = @u, gateway_pin = @pin", "gateway_url, gateway_pin", "@u, @pin");
@@ -84,6 +104,7 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
     /// <summary>Writes a fresh join nonce on this machine's own row, stamped by the database's clock, and returns it.</summary>
     public string NewJoinNonce()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.MemberNonceAsync(Guid.NewGuid().ToString()));
         var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         using var connection = Open();
         using var command = connection.CreateCommand();
@@ -97,17 +118,21 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
 
     /// <summary>Whether <paramref name="nonce"/> is the one on <paramref name="machine"/>'s row, written no more than
     /// <paramref name="windowMinutes"/> ago by the database's clock. Compared in constant time.</summary>
-    public bool NonceMatches(string machine, string? nonce, int windowMinutes)
+    public bool NonceMatches(string machine, string? nonce, int windowMinutes) => NonceMatches(machine, nonce, Window(windowMinutes));
+
+    /// <inheritdoc cref="NonceMatches(string, string?, int)"/>
+    internal bool NonceMatches(string machine, string? nonce, TimeSpan window)
     {
         if (string.IsNullOrWhiteSpace(nonce) || nonce.Length > 128) return false;
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.NonceMatchesAsync(machine.Trim(), nonce.Trim(), Seconds(window)));
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT join_nonce FROM dbo.mesh_members
-            WHERE machine = @m AND join_nonce IS NOT NULL AND join_nonce_at >= DATEADD(MINUTE, -@w, SYSUTCDATETIME());
+            WHERE machine = @m AND join_nonce IS NOT NULL AND join_nonce_at >= DATEADD(SECOND, -@w, SYSUTCDATETIME());
             """;
         command.Parameters.AddWithValue("@m", machine.Trim());
-        command.Parameters.AddWithValue("@w", Math.Max(1, windowMinutes));
+        command.Parameters.AddWithValue("@w", Seconds(window));
         if (command.ExecuteScalar() is not string stored) return false;
         var expected = Encoding.ASCII.GetBytes(stored);
         var given = Encoding.ASCII.GetBytes(nonce.Trim());
@@ -118,20 +143,29 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
     /// that cleared it from <paramref name="machine"/>'s row while still within the window by the database's clock (M.ORCH-T2638), so a
     /// nonce admits once, a replayed one fails and one that lapsed between the check and the spend fails too. Clearing a nonce is the
     /// one change <see cref="MeshOwners"/> lets another machine's login make to a row.</summary>
-    public bool SpendNonce(string machine, string? nonce, int windowMinutes)
+    public bool SpendNonce(string machine, string? nonce, int windowMinutes) => SpendNonce(machine, nonce, Window(windowMinutes));
+
+    /// <inheritdoc cref="SpendNonce(string, string?, int)"/>
+    internal bool SpendNonce(string machine, string? nonce, TimeSpan window)
     {
-        if (!NonceMatches(machine, nonce, windowMinutes)) return false;
+        if (string.IsNullOrWhiteSpace(nonce) || nonce.Length > 128) return false;
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.SpendNonceAsync(Guid.NewGuid().ToString(), machine.Trim(), nonce.Trim(), Seconds(window)));
+        if (!NonceMatches(machine, nonce, window)) return false;
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE dbo.mesh_members SET join_nonce = NULL, join_nonce_at = NULL
-            WHERE machine = @m AND join_nonce = @n AND join_nonce_at >= DATEADD(MINUTE, -@w, SYSUTCDATETIME());
+            WHERE machine = @m AND join_nonce = @n AND join_nonce_at >= DATEADD(SECOND, -@w, SYSUTCDATETIME());
             """;
         command.Parameters.AddWithValue("@m", machine.Trim());
-        command.Parameters.AddWithValue("@n", nonce!.Trim());
-        command.Parameters.AddWithValue("@w", Math.Max(1, windowMinutes));
+        command.Parameters.AddWithValue("@n", nonce.Trim());
+        command.Parameters.AddWithValue("@w", Seconds(window));
         return command.ExecuteNonQuery() == 1;
     }
+
+    private static TimeSpan Window(int minutes) => TimeSpan.FromMinutes(Math.Max(1, minutes));
+
+    private static int Seconds(TimeSpan window) => (int)Math.Clamp(window.TotalSeconds, 1, int.MaxValue);
 
     /// <summary><paramref name="machine"/>'s row, or null when it isn't a member.</summary>
     public Member? Find(string machine) => Read("WHERE machine = @m", machine.Trim()).FirstOrDefault();
@@ -143,15 +177,17 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
     /// machine's own clock or its own last heartbeat matters.</summary>
     public DateTime DbNow()
     {
+        if (Hub is { } hub) return DateTime.SpecifyKind(MeshDatabases.AskHub(() => hub.NowAsync()), DateTimeKind.Unspecified);
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT SYSUTCDATETIME();";
         return (DateTime)command.ExecuteScalar()!;
     }
 
-    /// <summary>Deletes <paramref name="machine"/>'s row; false when it had none.</summary>
+    /// <summary>Deletes <paramref name="machine"/>'s row; false when it had none. The owner's act on the hub, so refused on a spoke.</summary>
     public bool Remove(string machine)
     {
+        if (Hub is not null) throw new MeshStoreException(MeshStoreException.Refused, "a member is removed on the mesh's hub, not from a spoke");
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = "DELETE dbo.mesh_members WHERE machine = @m;";
@@ -161,6 +197,7 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
 
     private IReadOnlyList<Member> Read(string where, string? machine)
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.MembersAsync(machine));
         using var connection = Open();
         using var command = connection.CreateCommand();
         var displayName = MeshSchema.Has(config.ConnectionString, DisplayNameVersion) ? "display_name" : "CAST(NULL AS NVARCHAR(128))";

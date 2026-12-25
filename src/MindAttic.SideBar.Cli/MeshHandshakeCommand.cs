@@ -72,9 +72,7 @@ internal sealed class MeshHandshakeCommand : Command<MeshHandshakeCommand.Settin
                 member = store.MembersAsync().GetAwaiter().GetResult().FirstOrDefault(m => string.Equals(m.Machine, node, StringComparison.OrdinalIgnoreCase)
                                                            || string.Equals(m.DisplayName, node, StringComparison.OrdinalIgnoreCase));
                 if (member is not null) node = member.Machine;
-                // The hub's burn answer carries the database's clock, which a spoke has no other read of yet (store.now is M.ORCH-T5606's).
-                dbNow = store is HubMeshStore ? store.BurnAsync(MeshClaims.Protocol).GetAwaiter().GetResult().DbNowUtc
-                    : new MeshMembers(config, s.MeshConnectTimeoutSeconds).DbNow();
+                dbNow = store.NowAsync().GetAwaiter().GetResult();
                 rows = builds.List();
                 var version = store.SchemaVersionAsync().GetAwaiter().GetResult();
                 schema = version >= MeshBuilds.SchemaVersion;

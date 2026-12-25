@@ -181,8 +181,14 @@ It serves the logins, agents, resources and stats rows too (M.ORCH-T5605). `rost
 login its dashboard published usage for within it stays as a signed-out roster row. The agents keeper makes one call a pass: it
 deletes the sessions of the last answer that no CLI runs any more, so the first pass after a daemon start deletes none.
 
+The members' gateway columns and nonces, `store.now` and `store.peers.read` are served by `GatewayHubMembers` (M.ORCH-T5606).
+`spendNonce` is the one write whose `machine` may be another node's: the owner trigger lets it clear that row's nonce and nothing
+else. A repeated `nonce` request id gets the first nonce, kept in the hub Gateway's memory only. The hub builds the
+`store.peers.read` snapshot with the caller as `self`, by the hub's own `MeshPeerStaleSeconds` and `ClaimOrphanGraceMinutes`, since
+it is the hub that frees a claim.
+
 `MeshMembers.Remove` is not served to spokes. Removing a member is the owner's act on the hub (`orchestrator mesh remove`
-there). This closes the gap where any login could delete any member row.
+there); on a spoke the command says so and changes nothing. This closes the gap where any login could delete any member row.
 
 ### Mail, pins, pushes (M.ORCH-T5170)
 

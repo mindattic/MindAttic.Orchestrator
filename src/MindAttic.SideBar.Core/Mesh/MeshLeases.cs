@@ -401,7 +401,7 @@ public static class MeshLeases
         public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, DateTime nowUtc)
         {
             if ((pass is null || pass.IsCompleted) && nowUtc - last >= TimeSpan.FromSeconds(Math.Max(1, settings.MeshPairCheckSeconds))
-                && (membersFor ?? (s => MeshConfig.Load() is { } c ? new MeshMembers(c, s.MeshConnectTimeoutSeconds) : null))(settings) is { } members)
+                && (membersFor ?? (s => MeshMembers.For(s)))(settings) is { } members)
             {
                 last = nowUtc;
                 var remotes = settings.Gateway.Remotes.ToList();
@@ -473,7 +473,7 @@ public static class MeshLeases
                     Report(results, refusing, lines);
                 }
             }
-            catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+            catch (Exception ex) when (IsOutage(ex))
             {
                 // The lease pass reports the shared database being unreachable; pairing waits for the next look.
             }

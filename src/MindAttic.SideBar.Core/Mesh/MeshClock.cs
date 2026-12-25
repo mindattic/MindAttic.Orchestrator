@@ -93,6 +93,6 @@ public static class MeshClock
         }
 
         private static Func<DateTime>? DbNowFor(OrchestratorSettings settings) =>
-            MeshConfig.Load() is { } c ? new MeshMembers(c, settings.MeshConnectTimeoutSeconds).DbNow : null;
+            MeshMembers.For(settings) is { } members ? members.DbNow : null;
     }
 }

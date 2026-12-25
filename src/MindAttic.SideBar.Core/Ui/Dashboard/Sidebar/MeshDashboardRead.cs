@@ -35,11 +35,12 @@ public sealed record MeshDashboardRead(string Machine, IReadOnlyList<MeshLogins.
     public static MeshDashboardRead Read(MeshConfig config, OrchestratorSettings settings, IReadOnlyList<AccountRow>? local = null,
         IReadOnlyList<MeshLogins.LocalUsage>? usage = null)
     {
-        var timeoutSeconds = settings.MeshConnectTimeoutSeconds;
+        // On a spoke no SQL open notes the schema's version, which SchemaBehind below reads.
+        if (config.Store(settings) is HubMeshStore hub) MeshSchema.EnsureHub(hub, config.ConnectionString);
         var logins = MeshLogins.For(settings, config)!;
         if (usage is { Count: > 0 }) logins.PublishUsage(usage);
         var rows = logins.Read();
-        var mesh = new MeshMembers(config, timeoutSeconds);
+        var mesh = MeshMembers.For(settings, config)!;
         var members = mesh.List().Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
         var now = DateTime.SpecifyKind(mesh.DbNow(), DateTimeKind.Utc);
         var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;

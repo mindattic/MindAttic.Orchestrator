@@ -64,13 +64,13 @@ internal sealed class MeshServeCommand : Command
             return 2;
         }
         var url = $"https://{ip}:{running.Port}";
-        try { new MeshMembers(config, s.MeshConnectTimeoutSeconds).Serve(url, GatewayRemotes.NormalizePin(running.CertSha256)); }
+        try { MeshMembers.For(s, config)!.Serve(url, GatewayRemotes.NormalizePin(running.CertSha256)); }
         catch (SqlException ex)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]");
             return 3;
         }
-        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         AnsiConsole.MarkupLine($"[green]Serving[/] {Markup.Escape(config.Machine)} to the mesh at {Markup.Escape(url)}, pin {Markup.Escape(running.CertSha256)}.");
         return 0;
     }
@@ -287,12 +287,12 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
         GatewayRemote? remote;
         try
         {
-            refusal = MeshJoin.Admit(new MeshMembers(config, s.MeshConnectTimeoutSeconds), settings.Machine, settings.Nonce, peerKey, s.MeshJoinNonceMinutes,
+            refusal = MeshJoin.Admit(MeshMembers.For(s, config)!, settings.Machine, settings.Nonce, peerKey, s.MeshJoinNonceMinutes,
                 null, DateTime.UtcNow, out key, out remote, s.MeshPeerKeyGraceMinutes,
                 MeshPaths.UsesTransport(s.Gateway.MeshTransport) ? new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile).Roster : null);
         }
         catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
-        catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { Console.Error.WriteLine(ex.Message); return 3; }
         if (refusal is not null || key is null || remote is null) { Console.Error.WriteLine(refusal ?? "refused"); return 2; }
         MeshJoin.Keep(store, remote);
         Console.WriteLine(key);
@@ -366,7 +366,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             return 1;
         }
         ShareWithMesh();
-        var members = new MeshMembers(config, s.MeshConnectTimeoutSeconds);
+        var members = MeshMembers.For(s, config)!;
         IReadOnlyList<MeshJoin.Paired> results;
         try
         {
@@ -386,7 +386,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]");
             return 3;
         }
-        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         if (results.Count == 0)
         {
             AnsiConsole.MarkupLine(roster is not null
@@ -603,6 +603,8 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
         if (MeshJoin.DropLoginSql(machine) is not { } sql) { AnsiConsole.MarkupLine("[red]A machine name is 1 to 40 letters, digits, dots, dashes or underscores.[/]"); return 1; }
         if (string.Equals(machine, config.Machine, StringComparison.OrdinalIgnoreCase)) { AnsiConsole.MarkupLine("[red]Remove a machine from another one of the mesh, not from itself.[/]"); return 1; }
         var s = Ctx.Settings;
+        var options = MeshHubOptions.From(s);
+        if (options.IsSpoke(config.Machine)) { AnsiConsole.MarkupLine($"[red]A machine is removed on the mesh's hub{Markup.Escape(options.HubMachine is { } hub ? $" ({hub})" : "")}: run orchestrator mesh remove there.[/]"); return 1; }
         var problems = 0;
 
         try { AnsiConsole.MarkupLine(new MeshMembers(config, s.MeshConnectTimeoutSeconds).Remove(machine) ? $"[green]Deleted[/] {Markup.Escape(machine)}'s mesh_members row." : $"[grey]{Markup.Escape(machine)} had no mesh_members row.[/]"); }

@@ -98,15 +98,17 @@ public static class MeshPeers
                 .Select(p => new Route(o.Kind, p)))
             .OrderBy(r => r.Peer.Online ? 0 : 1)];
 
-    /// <summary>Reads the mesh for a dashboard; null when this machine isn't in a mesh. The members come
-    /// from <see cref="MeshConfig.Store"/> (M.ORCH-T5165), the claims still from SQL. Throws <see cref="SqlException"/> when the shared
-    /// database can't be reached, <see cref="MeshStoreException"/> when a spoke's hub can't.</summary>
-    public static Snapshot? Read(OrchestratorSettings settings, MeshConfig? config = null)
+    /// <summary>Reads the mesh for a dashboard through <see cref="MeshConfig.Store"/>, in one <c>store.peers.read</c> on a spoke
+    /// (M.ORCH-T5606), judged there by the hub's settings; null when this machine isn't in a mesh. Throws <see cref="SqlException"/>
+    /// when the shared database can't be reached, <see cref="MeshStoreException"/> when a spoke's hub can't.</summary>
+    public static Snapshot? Read(OrchestratorSettings settings, MeshConfig? config = null) =>
+        (config ?? MeshConfig.Load()) is { } c ? MeshDatabases.AskHub(() => c.Store(settings).PeersAsync()) : null;
+
+    /// <summary>The snapshot as <paramref name="c"/>'s machine sees it, from its <paramref name="members"/> and the claims in SQL.</summary>
+    internal static Snapshot ReadSql(MeshConfig c, IReadOnlyList<MeshMembers.Member> members, int staleSeconds, int graceMinutes, int connectTimeoutSeconds)
     {
-        if ((config ?? MeshConfig.Load()) is not { } c) return null;
-        var members = c.Store(settings).MembersAsync().GetAwaiter().GetResult();
-        using var connection = new SqlConnection(settings.MeshConnectTimeoutSeconds > 0
-            ? new SqlConnectionStringBuilder(c.ConnectionString) { ConnectTimeout = settings.MeshConnectTimeoutSeconds }.ConnectionString
+        using var connection = new SqlConnection(connectTimeoutSeconds > 0
+            ? new SqlConnectionStringBuilder(c.ConnectionString) { ConnectTimeout = connectTimeoutSeconds }.ConnectionString
             : c.ConnectionString);
         connection.Open();
         using var command = connection.CreateCommand();
@@ -129,6 +131,6 @@ public static class MeshPeers
             recovered = reader.IsDBNull(1) ? null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc);
         }
         var utcMembers = members.Select(m => m with { LastSeen = DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc) }).ToList();
-        return Build(c.Machine, utcMembers, claims, now, settings.MeshPeerStaleSeconds, settings.ClaimOrphanGraceMinutes, recovered);
+        return Build(c.Machine, utcMembers, claims, now, staleSeconds, graceMinutes, recovered);
     }
 }
