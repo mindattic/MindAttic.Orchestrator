@@ -20,6 +20,14 @@ export function MachineRow({ machine }: { readonly machine: SidebarMachine }) {
       <span className="orch-sidebar-machine__dot" style={colour} aria-hidden />
       <span className="orch-sidebar-row__label orch-sidebar-machine__name">{machine.name}</span>
       {machine.isThis && <span className="orch-sidebar-row__muted">this PC</span>}
+      {machine.keeper && (
+        <span
+          className="orch-sidebar-row__muted orch-sidebar-row__note"
+          title={`${machine.keeper}'s own machine, lending ${machine.lending ? "on" : "off"}. It shows only its CLIs on the org's repos and the logins they lend.`}
+        >
+          {`kept by ${machine.keeper} · lending ${machine.lending ? "on" : "off"}`}
+        </span>
+      )}
       {machine.isThis && waiting > 0 && (
         <span
           className="orch-machine-waiting"

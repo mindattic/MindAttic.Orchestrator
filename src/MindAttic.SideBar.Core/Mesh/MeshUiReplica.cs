@@ -27,6 +27,8 @@ namespace MindAttic.SideBar.Mesh;
 /// Edits made without the store arrive from mesh peers as <see cref="PeerEdit"/>s (M.ORCH-T3803): of two for a key the higher HLC
 /// wins, and one shows over the store's row until the store numbers a revision above the one it was made on; they are kept with the
 /// rows and dropped with them when the epoch changes.
+/// On a member's own machine (<see cref="KeptNode"/>, M.ORCH-T5006) an edit <see cref="KeptNode.Shares"/> doesn't let out never enters
+/// the outbox: it is kept and shown here alone, over whatever the store holds for the key, and is in no <see cref="Dump"/>.
 /// </summary>
 public sealed class MeshUiReplica
 {
@@ -42,6 +44,9 @@ public sealed class MeshUiReplica
         public List<MeshUiState.Row> Rows { get; set; } = [];
         public List<Op> Outbox { get; set; } = [];
         public List<PeerEdit> Peer { get; set; } = [];
+
+        /// <summary>The edits a kept node keeps to itself (M.ORCH-T5006); never sent anywhere.</summary>
+        public List<Op> Own { get; set; } = [];
     }
 
     /// <summary>One key whose row changed: what it held before (null: nothing) and what it holds now (null: dropped by a snapshot).</summary>
@@ -97,6 +102,7 @@ public sealed class MeshUiReplica
     private readonly Dictionary<string, MeshUiState.Row> rows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<PeerEdit>> peer = new(StringComparer.Ordinal);
     private readonly List<Op> outbox = [];
+    private readonly List<Op> own = [];
     private readonly HashSet<Guid> unsaved = [];
     private readonly HashSet<Guid> dropped = [];
     private long epoch;
@@ -125,6 +131,12 @@ public sealed class MeshUiReplica
 
     public string Scope { get; }
 
+    /// <summary>What this machine may send when it is a member's own, asked at each edit and send; null on the owner's.</summary>
+    internal Func<KeptNode?> Kept { get; init; } = KeptNode.Here;
+
+    /// <summary><see cref="Kept"/> as it is now.</summary>
+    internal KeptNode? KeptHere => Kept();
+
     /// <summary>Starts from what <paramref name="store"/> keeps for <paramref name="scope"/> (nothing when it keeps none, keeps another
     /// scope's, or can't be read now); a null store keeps nothing.</summary>
     public MeshUiReplica(JsonStore? store, string scope = MeshUiState.OwnerScope)
@@ -140,6 +152,7 @@ public sealed class MeshUiReplica
                 foreach (var row in saved.Rows.Where(Shared)) MeshUiState.Apply(rows, row);
                 outbox.AddRange((saved.Outbox ?? []).Where(o => MeshUiKeys.IsShared(o.Key)));
                 foreach (var edit in saved.Peer ?? []) MergePeer(edit);
+                own.AddRange((saved.Own ?? []).Where(o => MeshUiKeys.IsShared(o.Key)));
                 caughtUp = saved.Watermark > 0;
             }
         }
@@ -163,6 +176,7 @@ public sealed class MeshUiReplica
                 var shown = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
                 foreach (var key in peer.Keys) if (Winner(key) is { } edit) shown[key] = PeerRow(edit);
                 foreach (var op in outbox) shown[op.Key] = PendingRow(op);
+                foreach (var op in own) shown[op.Key] = PendingRow(op);
                 return shown;
             }
         }
@@ -236,11 +250,13 @@ public sealed class MeshUiReplica
 
     /// <summary>Shows <paramref name="value"/> (JSON; null deletes) as <paramref name="key"/>'s at once, pending under a new op id, and
     /// queues it for the store, replacing an edit of the same key still waiting. Throws <see cref="ArgumentException"/> for a key
-    /// outside <see cref="MeshUiKeys"/>.</summary>
+    /// outside <see cref="MeshUiKeys"/>. On a kept node an edit that may not leave it is only kept here (M.ORCH-T5006); a delete
+    /// leaves it only when there is a shared value to delete.</summary>
     public Op Edit(string key, string? value)
     {
         MeshUiKeys.Require(key);
         var now = DateTime.UtcNow;
+        if (Kept() is { } kept && !(value is null ? HasShared(key) : kept.Shares(key, value))) return KeepHere(key, value, now);
         Op op;
         Change change;
         lock (gate)
@@ -249,6 +265,7 @@ public sealed class MeshUiReplica
             op = new(Guid.NewGuid(), key, value, value is null, rows.GetValueOrDefault(key)?.Rev ?? 0, now, 0, now, offline);
             foreach (var superseded in outbox.Where(o => o.Key == key)) Drop(superseded.OpId);
             outbox.RemoveAll(o => o.Key == key);
+            DropOwn(key);
             outbox.Add(op);
             unsaved.Add(op.OpId);
             change = new(key, old, PendingRow(op));
@@ -256,6 +273,68 @@ public sealed class MeshUiReplica
         }
         Raise([change]);
         return op;
+    }
+
+    /// <summary>Whether <paramref name="key"/> has a value outside this machine, or one on its way there.</summary>
+    private bool HasShared(string key)
+    {
+        lock (gate)
+            return outbox.Exists(o => o.Key == key) || Winner(key) is { Value: not null } || rows.GetValueOrDefault(key) is { Deleted: false };
+    }
+
+    /// <summary>An edit that stays on this machine: kept in <see cref="Saved.Own"/> (a delete just drops the one held). A setting is
+    /// already in this machine's own settings, so nothing is kept over the mesh's later value of it.</summary>
+    private Op KeepHere(string key, string? value, DateTime now)
+    {
+        var op = new Op(Guid.NewGuid(), key, value, value is null, 0, now, 0, now);
+        if (key.StartsWith(MeshUiKeys.Setting, StringComparison.Ordinal)) return op;
+        var changes = new List<Change>();
+        lock (gate)
+        {
+            var old = Shown(key);
+            foreach (var superseded in outbox.Where(o => o.Key == key)) Drop(superseded.OpId);
+            outbox.RemoveAll(o => o.Key == key);
+            DropOwn(key);
+            if (value is not null)
+            {
+                own.Add(op);
+                unsaved.Add(op.OpId);
+            }
+            if (Shown(key) is var shown && !Equals(old, shown)) changes.Add(new(key, old, shown));
+            Keep();
+        }
+        Raise(changes);
+        return op;
+    }
+
+    private void DropOwn(string key)
+    {
+        foreach (var held in own.Where(o => o.Key == key)) Drop(held.OpId);
+        own.RemoveAll(o => o.Key == key);
+    }
+
+    /// <summary>On a kept node, takes out of the outbox each edit that may no longer leave it (its CLI ended or moved to another repo
+    /// before the edit was sent) and keeps it here alone. Called before every send.</summary>
+    internal void Withhold()
+    {
+        if (Kept() is not { } kept) return;
+        var held = Outbox.Where(o => !o.Deleted && !kept.Shares(o.Key, o.Value)).Select(o => o.OpId).ToHashSet();
+        if (held.Count == 0) return;
+        lock (gate)
+        {
+            foreach (var op in outbox.Where(o => held.Contains(o.OpId)).ToList())
+            {
+                outbox.Remove(op);
+                Drop(op.OpId);
+                if (op.Key.StartsWith(MeshUiKeys.Setting, StringComparison.Ordinal)) continue;
+                DropOwn(op.Key);
+                var mine = op with { OpId = Guid.NewGuid() };
+                own.Add(mine);
+                unsaved.Add(mine.OpId);
+            }
+            Keep();
+        }
+        Raise([]);
     }
 
     /// <summary>Takes edit <paramref name="opId"/> out of the outbox without the store's answer (M.ORCH-T3913): with
@@ -292,6 +371,7 @@ public sealed class MeshUiReplica
     public int Flush(Func<Op, MeshUiState.Result> send, int backoffMs, int backoffMaxMs, DateTime? now = null, Func<long>? storeEpoch = null)
     {
         Sync();
+        Withhold();
         var at = now ?? DateTime.UtcNow;
         List<Op> due;
         bool live;
@@ -501,9 +581,10 @@ public sealed class MeshUiReplica
         lost.Add(new(key, old, now));
     }
 
-    private bool IsPending(string key) => outbox.Exists(o => o.Key == key);
+    private bool IsPending(string key) => outbox.Exists(o => o.Key == key) || own.Exists(o => o.Key == key);
 
     private MeshUiState.Row? Shown(string key) =>
+        own.Find(o => o.Key == key) is { } mine ? PendingRow(mine) :
         outbox.Find(o => o.Key == key) is { } op ? PendingRow(op)
         : Winner(key) is { } edit ? PeerRow(edit)
         : rows.GetValueOrDefault(key);
@@ -524,7 +605,7 @@ public sealed class MeshUiReplica
         {
             var held = new Dictionary<string, MeshUiState.Row>(rows, StringComparer.Ordinal);
             var before = new Dictionary<string, MeshUiState.Row>(held, StringComparer.Ordinal);
-            foreach (var op in outbox) before[op.Key] = PendingRow(op);
+            foreach (var op in outbox.Concat(own)) before[op.Key] = PendingRow(op);
             try
             {
                 if (store.TryLoad<Saved>(StateName, out var saved) && saved.Scope == Scope) Absorb(saved);
@@ -533,7 +614,7 @@ public sealed class MeshUiReplica
             took.AddRange(rows.Values.Where(row => !Equals(held.GetValueOrDefault(row.Key), row)));
             var keys = new HashSet<string>(before.Keys, StringComparer.Ordinal);
             keys.UnionWith(rows.Keys);
-            keys.UnionWith(outbox.Select(o => o.Key));
+            keys.UnionWith(outbox.Concat(own).Select(o => o.Key));
             foreach (var key in keys)
                 if (before.GetValueOrDefault(key) is var old && Shown(key) is var now && !Equals(old, now)) changes.Add(new(key, old, now));
         }
@@ -575,11 +656,12 @@ public sealed class MeshUiReplica
                 saved.Rows = [.. rows.Values.Where(r => !(IsToastTombstone(r) && r.SetAt < cutoff)).OrderBy(r => r.Rev)];
                 saved.Outbox = [.. outbox];
                 saved.Peer = [.. HeldEdits()];
+                saved.Own = [.. own];
             });
         }
         catch (InvalidDataException)
         {
-            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox], Peer = [.. HeldEdits()] }); }
+            try { store.Save(StateName, new Saved { Scope = Scope, Epoch = epoch, Watermark = watermark, Rows = [.. rows.Values.OrderBy(r => r.Rev)], Outbox = [.. outbox], Peer = [.. HeldEdits()], Own = [.. own] }); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException) { return; }
@@ -632,6 +714,11 @@ public sealed class MeshUiReplica
             foreach (var older in group.OrderByDescending(o => o.At).Skip(1)) Drop(older.OpId);
         outbox.Clear();
         outbox.AddRange(merged.Where(o => !dropped.Contains(o.OpId)).OrderBy(o => o.At));
+        // The edits kept here alone merge as the outbox does: another process's join, one it dropped goes, the later of a key stands.
+        List<Op> mineOnly = [.. (saved.Own ?? []).Where(o => MeshUiKeys.IsShared(o.Key) && !dropped.Contains(o.OpId))];
+        mineOnly.AddRange(own.Where(o => unsaved.Contains(o.OpId) && !mineOnly.Exists(m => m.OpId == o.OpId)));
+        own.Clear();
+        own.AddRange(mineOnly.GroupBy(o => o.Key, StringComparer.Ordinal).Select(g => g.MaxBy(o => o.At)!).OrderBy(o => o.At));
     }
 
     private void Raise(List<Change> changes)

@@ -39,10 +39,13 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
     /// machine's own SQL.</summary>
     internal IMeshStore? Hub { get; init; }
 
+    /// <summary>What this machine may publish when it is a member's own (M.ORCH-T5006); null on the owner's, where every row goes.</summary>
+    internal KeptNode? Kept { get; init; }
+
     /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshAgents? For(OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c ? new MeshAgents(c, settings.MeshConnectTimeoutSeconds)
-            { Hub = c.Store(settings) as HubMeshStore } : null;
+            { Hub = c.Store(settings) as HubMeshStore, Kept = KeptNode.Here() } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_agents') IS NULL
@@ -64,7 +67,12 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
 
     /// <summary>This machine's live CLIs, as mail addresses them (<see cref="MailTargets.Live"/>), with each process's product and
     /// start where they can be read.</summary>
-    public static IReadOnlyList<Local> Here() => From(MailTargets.Live(new ContextCycler(), new AccountDirs()));
+    public static IReadOnlyList<Local> Here() => Shared(KeptNode.Here(), From(MailTargets.Live(new ContextCycler(), new AccountDirs())));
+
+    /// <summary><paramref name="live"/> as <paramref name="kept"/> lets it out: on a kept node only the CLIs in its org's repos, each
+    /// naming its login only when that is lent (M.ORCH-T5006); all of it on the owner's machine.</summary>
+    internal static IReadOnlyList<Local> Shared(KeptNode? kept, IReadOnlyList<Local> live) => kept is null ? live
+        : [.. live.Where(c => kept.Repo(c.Folder)).Select(c => kept.Lent(c.Login) ? c : c with { Login = null })];
 
     /// <summary><paramref name="live"/> as directory rows, one per session.</summary>
     public static IReadOnlyList<Local> From(IReadOnlyList<LiveCli> live, Func<int, (string? Product, DateTime? StartedUtc)>? process = null) =>
@@ -115,6 +123,7 @@ public sealed class MeshAgents(MeshConfig config, int connectTimeoutSeconds = 0)
 
     public IReadOnlyList<string>? Publish(IReadOnlyList<Local> live, IReadOnlyList<string> ended)
     {
+        live = Shared(Kept, live);
         if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.AgentsPublishAsync(Guid.NewGuid().ToString(), live, ended));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return null;

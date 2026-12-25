@@ -440,9 +440,10 @@ export function sidebarNodes(
   const names = slice.machines.map((machine) => machine.name);
   const agentsOf = (email: string) =>
     agents?.logins.find((entry) => entry.login.toLowerCase() === email.toLowerCase())?.agents ?? [];
-  // Another machine shows once its mesh link has come up (M.ORCH-T5478), greyed while it's lost; one never reached doesn't.
+  // Another machine shows once its mesh link has come up (M.ORCH-T5478), greyed while it's lost; one never reached doesn't,
+  // unless it is a member's own (M.ORCH-T5006): it opens no session link here, and its row says whose it is.
   return slice.machines
-    .filter((machine) => machine.isThis || machine.linked === true)
+    .filter((machine) => machine.isThis || machine.linked === true || Boolean(machine.keeper))
     .map((machine) => ({
       key: sidebarKeys.machine(machine),
       label: machine.name,

@@ -212,8 +212,14 @@ public static class LoginLocks
                 seeds = Seeds(LoadBook(store), replica.Rows);
             }
             long top = 0;
+            var kept = Mesh.KeptNode.Here();
             foreach (var seed in seeds)
             {
+                if (kept is not null && !kept.Shares(seed.Key, seed.Value))
+                {
+                    replica.Edit(seed.Key, seed.Value);
+                    continue;
+                }
                 var result = shared.SetIfUnchanged(seed.Key, seed.Value, seed.BaseRev, Guid.NewGuid());
                 if (result.Current is { } current) replica.Apply(current);
                 if (result.Status == MeshUiState.Status.Applied) { written++; top = Math.Max(top, result.Rev); }
@@ -252,7 +258,8 @@ public static class LoginLocks
             : null;
         foreach (var write in writes)
         {
-            if (share is not null)
+            // On a member's own machine the replica decides what leaves it (M.ORCH-T5006).
+            if (share is not null && Mesh.KeptNode.Here() is null)
                 try
                 {
                     if (share(write.Key, write.Value).Current is { } current) replica.Apply(current);

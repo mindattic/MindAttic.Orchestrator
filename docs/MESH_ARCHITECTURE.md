@@ -1025,6 +1025,13 @@ Legion panel between named options (2026-12-14); the owner signs it off by appro
   member-viewer keyboard gap of c applies.
 - CLIs on repos outside the org are the keeper's personal ones: never written to the shared store (`mesh_ui_state`,
   presence, agents, term activity) and never sent on a peer link. Only lent logins appear in its `mesh_logins` rows.
+- *Built (M.ORCH-T5006).* `KeptNode` is the one filter, asked on the node before anything reaches the shared store, the hub or a
+  link: agents, logins, account readings, burn, presence, chats and every shared UI edit. A CLI goes out only when its folder is a
+  repo `RepoOrgs` maps to the keeper's org, the default org named like any other (`orgs repo <repo> <default org>`); an unmapped
+  repo, unreadable orgs or an unreadable certificate let nothing out. Its agent row leaves out a login that isn't lent. What stays
+  shows on the node itself (`MeshUiReplica.Saved.Own`), and so do its notices and any setting that isn't a number or a yes or no.
+  No login is lent until M.ORCH-T5005, which plugs into `KeptNode.Lent` and `KeptNode.Lending`. Every node's sidebar lists a kept
+  machine with its keeper, from the signed roster, and whether lending is on.
 - On owner nodes a `member-node` caller gets what `term_grants` gives its keeper, and is refused start-CLI, deploy and
   file transfer.
 - *Rejected:* the owner watching and typing into every CLI on it as on his own machines. It is someone else's computer.

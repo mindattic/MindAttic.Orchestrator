@@ -65,6 +65,10 @@ public sealed record RosterBody(string MeshId, long Version, IReadOnlyList<Roste
     /// <summary>Whether a node still accepted at <paramref name="now"/> under the name <paramref name="machine"/> is a kept node (M.ORCH-T5002).</summary>
     public bool IsKept(string machine, DateTimeOffset now) => Named(machine, now).Any(m => m.Keeper is not null);
 
+    /// <summary>The member who keeps the node still accepted at <paramref name="now"/> under the name <paramref name="machine"/>; null
+    /// for the owner's own (M.ORCH-T5006).</summary>
+    public string? KeeperOf(string machine, DateTimeOffset now) => Named(machine, now).Select(m => m.Keeper).FirstOrDefault(k => k is not null);
+
     /// <summary>Why <paramref name="machine"/> on the key <paramref name="nodeId"/> can't join as <paramref name="keeper"/>'s (null: the
     /// owner's own), or null when it can: a machine name or key already here keeps the keeper it has until it is revoked, so no join
     /// passes for another person's machine.</summary>

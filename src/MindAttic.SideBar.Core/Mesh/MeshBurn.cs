@@ -24,10 +24,13 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
     /// machine's own SQL.</summary>
     internal IMeshStore? Hub { get; init; }
 
+    /// <summary>What this machine may publish when it is a member's own (M.ORCH-T5006); null on the owner's, where every row goes.</summary>
+    internal KeptNode? Kept { get; init; }
+
     /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshBurn? For(OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c ? new MeshBurn(c, settings.MeshConnectTimeoutSeconds)
-            { Hub = c.Store(settings) as HubMeshStore } : null;
+            { Hub = c.Store(settings) as HubMeshStore, Kept = KeptNode.Here() } : null;
 
     /// <summary>The mesh protocol the reader is on: this build's, or the spoke's whose call the hub is running.</summary>
     internal int Protocol { get; init; } = MeshClaims.Protocol;
@@ -73,6 +76,7 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
     /// reached, and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public Snapshot PublishAndRead(IReadOnlyList<Row> mine)
     {
+        if (Kept is { } kept) mine = [.. mine.Where(r => kept.Lent(r.Login))];
         if (Hub is { } hub)
             return MeshDatabases.AskHub(() => hub.BurnPublishAndReadAsync(Guid.NewGuid().ToString(), [.. mine.Select(r => r with { Machine = config.Machine })], Protocol));
         using var connection = Open();

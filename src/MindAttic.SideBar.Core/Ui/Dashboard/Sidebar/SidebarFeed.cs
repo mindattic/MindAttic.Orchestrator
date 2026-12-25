@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using MindAttic.SideBar.Billing;
 using MindAttic.SideBar.Mesh;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Ui.Dashboard.Tabs;
 
@@ -24,6 +25,8 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
     private readonly MeshLinkWatch links = new(model.Store.LoadSettings);
     /// <summary>The machines that answered over the mesh since this feed started, whose sections show (greyed while lost).</summary>
     private readonly ConcurrentDictionary<string, bool> linked = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Which machines are a member's own, and whose (M.ORCH-T5006).</summary>
+    private readonly RosterStore roster = new(RosterStore.DefaultFile);
     private int started;
     private int expansionFollowed;
 
@@ -85,10 +88,12 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
                 : [.. SidebarModel.Read(read, TitleOf, expansion).Select(m => SidebarModel.Remote(m, TitleOf, expansion,
                     model.MeshFeed.Said, SidebarRules.Mirror(mesh.ReadUtc, DateTime.UtcNow, mesh.MirrorStaleSeconds),
                     peerChats.FirstOrDefault(e => e.Machine.Equals(m.Machine, StringComparison.OrdinalIgnoreCase))?.Chats)
-                    with { Link = links.SlowLine(m.Machine, m.Name), Linked = linked.ContainsKey(m.Machine) })];
+                    with { Link = links.SlowLine(m.Machine, m.Name), Linked = linked.ContainsKey(m.Machine) })
+                    .Select(m => roster.Roster?.KeeperOf(m.NodeId, DateTimeOffset.UtcNow) is { } keeper ? m with { Keeper = keeper, Lending = KeptNode.Lending(m.NodeId) } : m)];
             var mtu = links.MtuLine;
             var self = SidebarModel.Here(machine, name, colour, tabs, cards, expansion, ParkedClis.All());
             if (self is not null && mtu is not null) self = self with { Link = mtu, LinkFix = MeshLinkWarning.MtuFix };
+            if (self is not null && KeptNode.Here() is { Keeper: { } mine }) self = self with { Keeper = mine, Lending = KeptNode.Lending(machine) };
             lock (model.Sidebar) model.Sidebar.Update(self, remotes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

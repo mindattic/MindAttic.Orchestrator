@@ -1419,7 +1419,9 @@ public sealed record SidebarMachine(
     [property: JsonPropertyName("mirror")] string? Mirror,
     [property: JsonPropertyName("link"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Link = null,
     [property: JsonPropertyName("linkFix"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LinkFix = null,
-    [property: JsonPropertyName("linked"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Linked = null);
+    [property: JsonPropertyName("linked"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Linked = null,
+    [property: JsonPropertyName("keeper"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Keeper = null,
+    [property: JsonPropertyName("lending"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Lending = null);
 
 /// <summary>The machines &gt; logins &gt; CLIs tree, this node first, with each node's expansion and each login's lock (Core's SidebarModel).</summary>
 public sealed record SidebarSlice(

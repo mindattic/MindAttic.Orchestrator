@@ -67,10 +67,13 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     /// machine's own SQL.</summary>
     internal IMeshStore? Hub { get; init; }
 
+    /// <summary>What this machine may publish when it is a member's own (M.ORCH-T5006); null on the owner's, where every row goes.</summary>
+    internal KeptNode? Kept { get; init; }
+
     /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshLogins? For(OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c ? new MeshLogins(c, settings.MeshConnectTimeoutSeconds)
-            { Hub = c.Store(settings) as HubMeshStore } : null;
+            { Hub = c.Store(settings) as HubMeshStore, Kept = KeptNode.Here() } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_logins') IS NULL
@@ -138,6 +141,8 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public void Publish(IReadOnlyList<Local> mine, int rosterSeconds = 0)
     {
+        // A login that isn't lent, or no longer is, keeps no roster row either.
+        if (Kept is { } kept) (mine, rosterSeconds) = ([.. mine.Where(l => kept.Lent(l.Login))], 0);
         if (Hub is { } hub)
         {
             MeshDatabases.AskHub(async () =>
@@ -197,6 +202,7 @@ public sealed class MeshLogins(MeshConfig config, int connectTimeoutSeconds = 0)
     /// shared database can't be reached, and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public bool PublishUsage(IReadOnlyList<LocalUsage> usage)
     {
+        if (Kept is { } kept && (usage = [.. usage.Where(u => kept.Lent(u.Login))]).Count == 0) return true;
         if (Hub is { } hub)
             return MeshDatabases.AskHub(() => hub.LoginsUsageAsync(Guid.NewGuid().ToString(), [.. usage.Select(u => u with
             {

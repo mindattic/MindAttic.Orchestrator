@@ -88,6 +88,11 @@ public static class MeshPresence
         /// clears when <paramref name="idle"/> or showing nothing; true when it wrote.</summary>
         public bool Publish(string? shown, IEnumerable<string> opened, bool idle, DateTime now, int expirySeconds, IEnumerable<string>? everyShown = null)
         {
+            if (replica.KeptHere is { } kept)
+            {
+                (opened, everyShown) = ([.. opened.Where(kept.Session)], everyShown is null ? null : [.. everyShown.Where(kept.Session)]);
+                if (!kept.Session(shown)) shown = null;
+            }
             string[] list = [.. opened.Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             string[] all = [.. (everyShown ?? (shown is null ? [] : [shown])).Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             if (idle || (shown is null && list.Length == 0 && all.Length == 0)) return Clear();

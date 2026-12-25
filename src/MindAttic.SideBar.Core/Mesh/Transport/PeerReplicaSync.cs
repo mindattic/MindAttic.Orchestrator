@@ -416,6 +416,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     /// With <c>peer</c> each stamped edit then leaves the outbox. Answers how many were stamped.</summary>
     private int StampPending()
     {
+        replica.Withhold();
         var outbox = replica.Outbox;
         foreach (var id in stamped.Keys.Where(id => !outbox.Any(o => o.OpId == id))) stamped.TryRemove(id, out _);
         if (options.Mode == ReplicaSyncChoice.Sql) return 0;

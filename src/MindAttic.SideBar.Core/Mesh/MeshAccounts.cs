@@ -26,10 +26,13 @@ public sealed class MeshAccounts(MeshConfig config, int connectTimeoutSeconds = 
     /// machine's own SQL.</summary>
     internal IMeshStore? Hub { get; init; }
 
+    /// <summary>What this machine may publish when it is a member's own (M.ORCH-T5006); null on the owner's, where every row goes.</summary>
+    internal KeptNode? Kept { get; init; }
+
     /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshAccounts? For(OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c ? new MeshAccounts(c, settings.MeshConnectTimeoutSeconds)
-            { Hub = c.Store(settings) as HubMeshStore } : null;
+            { Hub = c.Store(settings) as HubMeshStore, Kept = KeptNode.Here() } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_accounts') IS NULL
@@ -71,6 +74,7 @@ public sealed class MeshAccounts(MeshConfig config, int connectTimeoutSeconds = 
     /// and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public bool Publish(IEnumerable<AccountRow> local)
     {
+        if (Kept is { } kept && (local = [.. local.Where(r => kept.Lent(r.Email))]).Any() is false) return true;
         List<AccountRow> read = [.. local.Where(r => r.ReadUtc is not null && r.Account.Length > 0).GroupBy(r => r.Account).Select(g => g.MaxBy(r => r.ReadUtc)!)];
         if (Hub is { } hub)
             return MeshDatabases.AskHub(() => hub.AccountsPublishAsync(Guid.NewGuid().ToString(),

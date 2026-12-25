@@ -231,7 +231,8 @@ internal sealed class OrgsRepoCommand : Command<OrgsRepoCommand.Settings>
         store.Update<MindAttic.SideBar.Settings.OrchestratorSettings>(MindAttic.SideBar.Settings.JsonStore.SettingsName, s =>
         {
             foreach (var key in s.RepoOrgs.Keys.Where(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList()) s.RepoOrgs.Remove(key);
-            if (!org.IsDefault) s.RepoOrgs[name] = org.Id;
+            // Naming the default org records it: a member's own machine lets out only repos someone mapped (M.ORCH-T5006).
+            if (!settings.Default) s.RepoOrgs[name] = org.Id;
         });
         AnsiConsole.MarkupLine($"{Markup.Escape(name)}'s tickets are {Markup.Escape(org.Name)}'s: they go only to its members' logins" +
             (orgs.HasOrgs ? "." : " (with one org, that's every login)."));

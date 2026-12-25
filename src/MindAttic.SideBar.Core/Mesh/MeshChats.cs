@@ -114,6 +114,7 @@ public static class MeshChats
         public bool Publish(IEnumerable<ChatRow> rows)
         {
             var list = Of(rows);
+            if (replica.KeptHere is { } kept) list = [.. list.Where(kept.Chat)];
             if (list.Count == 0) return Clear();
             lock (gate)
             {

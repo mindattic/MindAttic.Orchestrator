@@ -148,10 +148,13 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
     /// machine's own SQL.</summary>
     internal IMeshStore? Hub { get; init; }
 
+    /// <summary>What this machine may publish when it is a member's own (M.ORCH-T5006); null on the owner's, where every row goes.</summary>
+    internal KeptNode? Kept { get; init; }
+
     /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshUiState? For(OrchestratorSettings settings, MeshConfig? config = null) =>
         (config ?? MeshConfig.Load()) is { } c ? new MeshUiState(c, settings.MeshConnectTimeoutSeconds, settings.MeshUiOpsSeenDays)
-            { Hub = c.Store(settings) as HubMeshStore } : null;
+            { Hub = c.Store(settings) as HubMeshStore, Kept = KeptNode.Here() } : null;
 
     /// <summary>Whether <paramref name="have"/> gives way to <paramref name="incoming"/>: nothing held yet, or a higher revision.</summary>
     public static bool Keeps(Row? have, Row incoming) => have is null || incoming.Rev > have.Rev;
@@ -232,6 +235,8 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
     private Result Write(string scope, string key, string? value, bool deleted, Guid opId, long? baseRev, string mode, string? byUser)
     {
         MeshUiKeys.Require(key);
+        if (!deleted && Kept is { } kept && !kept.Shares(key, value))
+            throw new MeshStoreException(MeshStoreException.Refused, $"{key} stays on this machine: it isn't its org's work or a lent login");
         if (Hub is not null)
         {
             OwnerOnly(scope);

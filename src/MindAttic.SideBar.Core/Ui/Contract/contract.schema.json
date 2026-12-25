@@ -6819,6 +6819,28 @@
               "linked": {
                 "type": "boolean",
                 "description": "Another machine only: its mesh link has come up since UiHost started, so its section shows, greyed while online is false (M.ORCH-T5478)."
+              },
+              "keeper": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "A member's own machine: the email of the member who keeps it; null or absent for the owner's (M.ORCH-T5006)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lending": {
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "With keeper: whether they lend the org a login on it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
