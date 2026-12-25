@@ -98,6 +98,8 @@ public static partial class MeshDoctor
         public Func<int?> TailscaleMtu { get; init; } = MeshLinkWarning.TailscaleMtu;
         /// <summary>Inbound allow rules with explicit TCP ports; null when the firewall can't be read.</summary>
         public Func<IReadOnlyList<FirewallRule>?> FirewallRules { get; init; } = ReadFirewallRules;
+        /// <summary>This machine's listening sockets and mesh firewall rules, for the <c>exposure</c> check (M.ORCH-T5195).</summary>
+        public Func<MeshExposure.Snapshot> Exposure { get; init; } = MeshExposure.Read;
         /// <summary>The database clock minus this machine's.</summary>
         public Func<MeshConfig, TimeSpan> ClockSkew { get; init; } = c =>
         {
@@ -183,6 +185,8 @@ public static partial class MeshDoctor
         if (tailnet) checks.Add(Guard("firewall", () => !p.IsWindows
             ? new("firewall", Verdict.Ok, "Not Windows; skipped.")
             : Firewall(p.SqlListens1433(), p.TailscaleAdapterExists(), p.FirewallRules())));
+
+        checks.Add(Guard("exposure", () => MeshExposure.Judge(p.Exposure(), settings)));
 
         if (tailnet && MeshPaths.UsesTransport(transport)) checks.Add(Guard("mtu", () => Mtu(p.TailscaleMtu())));
 

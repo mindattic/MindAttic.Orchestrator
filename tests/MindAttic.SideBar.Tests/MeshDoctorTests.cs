@@ -152,6 +152,7 @@ public sealed class MeshDoctorTests
         SqlListens1433 = () => false,
         TailscaleAdapterExists = () => true,
         FirewallRules = () => [],
+        Exposure = () => new([], []),
         ClockSkew = _ => TimeSpan.Zero,
     };
 
@@ -172,7 +173,7 @@ public sealed class MeshDoctorTests
         {
             Config = relayed.Config, TicketsConnection = relayed.TicketsConnection, TailscaleState = relayed.TailscaleState, SelfIpv4 = relayed.SelfIpv4,
             Members = relayed.Members, Ping = _ => "pong from rig (100.64.0.7) via DERP(nyc) in 40ms", Health = relayed.Health, Open = relayed.Open,
-            TailscaleIp = relayed.TailscaleIp, Resolve = relayed.Resolve, IsWindows = false, ClockSkew = relayed.ClockSkew,
+            TailscaleIp = relayed.TailscaleIp, Resolve = relayed.Resolve, IsWindows = false, Exposure = relayed.Exposure, ClockSkew = relayed.ClockSkew,
         }, new OrchestratorSettings());
         Assert.That(ExitCode(warn), Is.EqualTo(1));
 
@@ -180,7 +181,7 @@ public sealed class MeshDoctorTests
         {
             Config = relayed.Config, TicketsConnection = relayed.TicketsConnection, TailscaleState = relayed.TailscaleState, SelfIpv4 = relayed.SelfIpv4,
             Members = relayed.Members, Ping = relayed.Ping, Health = relayed.Health, Open = relayed.Open, TailscaleIp = relayed.TailscaleIp,
-            Resolve = relayed.Resolve, IsWindows = false, ClockSkew = _ => throw new InvalidOperationException("down"),
+            Resolve = relayed.Resolve, IsWindows = false, Exposure = relayed.Exposure, ClockSkew = _ => throw new InvalidOperationException("down"),
         }, new OrchestratorSettings());
         Assert.That(ExitCode(fail), Is.EqualTo(2));
         Assert.That(fail.Single(c => c.Verdict == Verdict.Fail).Name, Is.EqualTo("clock"));
