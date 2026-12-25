@@ -45,7 +45,7 @@ public sealed class OrphanWatchTests
         Inspect = (_, _, _, _) => (2, ["src/Half.cs", "docs/notes.md"]),
         StillOpen = (_, _) => true,
         MainlineOf = _ => "main",
-        OpenTab = (item, prompt) =>
+        OpenTab = (item, prompt, _) =>
         {
             opened.Add((item, prompt));
             return new Dispatcher.Result(openOk, openOk ? "Opened Claude on A-T1." : "no login of its own has room and API billing is off", null);

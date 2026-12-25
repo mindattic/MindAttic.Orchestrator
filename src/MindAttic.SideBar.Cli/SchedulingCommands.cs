@@ -480,6 +480,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [CommandOption("--provider <PROVIDER>")]
         public string? Provider { get; init; }
 
+        [CommandOption("--spillover <PROVIDER>")]
+        [Description("codex: while every Claude login is at its cutoff, the daemon starts the next tickets on Codex as long as Codex's own limits are under its cap, and on Claude again once a login has room; off (default): they wait for Claude.")]
+        public string? Spillover { get; init; }
+
         [CommandOption("--pace-profile <PROFILE>")]
         [Description("linear (default): what's left of the target spread evenly to the reset; front-loaded: aim at target x elapsed^k (--pace-curve-k), faster early, and no new subagent or ticket past 85%. Applies at the next pace check, mid-window too.")]
         public string? PaceProfile { get; init; }
@@ -1033,6 +1037,11 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             AnsiConsole.MarkupLine($"[red]No provider \"{Markup.Escape(typed)}\"; use one of {Markup.Escape(string.Join(", ", MindAttic.SideBar.Sessions.SessionControl.Providers))}.[/]");
             return 1;
         }
+        if (settings.Spillover is { } spill && ProviderChoice.Normalize(spill) is null)
+        {
+            AnsiConsole.MarkupLine($"[red]--spillover is one of {Markup.Escape(string.Join(", ", ProviderChoice.Names).ToLowerInvariant())}.[/]");
+            return 1;
+        }
         if (LockedRule(settings) is { } locked) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(locked)}[/]"); return 1; }
         var store = Ctx.Store();
         // Shown as defaults when settings.json can't be read, but never saved over it (that would wipe everything in it).
@@ -1042,6 +1051,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             MaxConcurrentSessions = settings.MaxSessions ?? s.MaxConcurrentSessions,
             Allocate = settings.Allocate ?? s.Allocate,
             DefaultProvider = provider ?? s.DefaultProvider,
+            ProviderSpillover = ProviderChoice.Normalize(settings.Spillover) ?? s.ProviderSpillover,
             StaleAfterHours = settings.StaleHours ?? s.StaleAfterHours,
             GroomAfterDays = settings.GroomDays ?? s.GroomAfterDays,
         };
@@ -1576,7 +1586,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
 
         var clis = new MindAttic.SideBar.Sessions.ContextCycler().AllocateClis();
         AnsiConsole.MarkupLine($"settings: {Markup.Escape(store.Describe(JsonStore.SettingsName))}");
-        AnsiConsole.MarkupLine($"  max sessions {s.MaxConcurrentSessions} · provider {Markup.Escape(s.DefaultProvider)} · allocate " +
+        AnsiConsole.MarkupLine($"  max sessions {s.MaxConcurrentSessions} · provider {Markup.Escape(s.DefaultProvider)} · spillover {Markup.Escape(s.ProviderSpillover.ToLowerInvariant())} · allocate " +
             (clis.Count == 0 ? "off in every CLI (type /allocate in the CLI that should work tickets)"
                 : (s.Allocate ? "[green]on[/] in " : "[yellow]paused[/] (--allocate true resumes it) in ") +
                   Markup.Escape(string.Join("; ", clis.Select(c => $"CLI {c.Key} for {string.Join(", ", c.Value)}")))) +

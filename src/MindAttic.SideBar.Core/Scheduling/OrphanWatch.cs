@@ -108,8 +108,8 @@ public sealed class OrphanWatch(JsonStore store)
     /// commits ahead of the main line and its uncommitted paths; null when it can't be read.</summary>
     internal Func<string, string, string, bool, (int Ahead, IReadOnlyList<string> Dirty)?> Inspect { get; init; } = InspectWork;
 
-    /// <summary>Opens a new tab on a ticket in its repo's checkout with the prompt given (seam); null opens none.</summary>
-    internal Func<QueueItem, string, Dispatcher.Result>? OpenTab { get; init; }
+    /// <summary>Opens a new tab on a ticket in its repo's checkout with the prompt and on the provider given (seam); null opens none.</summary>
+    internal Func<QueueItem, string, string, Dispatcher.Result>? OpenTab { get; init; }
 
     /// <summary>Whether a ticket is still open right now (seam; <see cref="Allocate.StillOpen"/>).</summary>
     internal Func<string, string, bool> StillOpen { get; init; } = Allocate.StillOpen;
@@ -202,7 +202,7 @@ public sealed class OrphanWatch(JsonStore store)
                 events.Add(new Event($"orphaned: {text}", true, ("Orphaned ticket", text, false)));
             }
             if (rec.State == OrphanRecord.Orphaned)
-                rec = Redispatch(q, rec, plan, settings, orgs is { Active: true } ? AllocateWaker.OfOrg(pilots, orgs, cliLogins, q) : pilots, nowUtc, events);
+                rec = Redispatch(q, ProviderChoice.For(q, snapshot, settings, orgs ?? OrgRouting.Single), rec, plan, settings, orgs is { Active: true } ? AllocateWaker.OfOrg(pilots, orgs, cliLogins, q) : pilots, nowUtc, events);
             if (i >= 0) records[i] = rec; else records.Add(rec);
         }
 
@@ -228,7 +228,9 @@ public sealed class OrphanWatch(JsonStore store)
     }
 
     /// <summary>Redispatches <paramref name="q"/> when it may go now, else says what it waits on (once per reason).</summary>
-    private OrphanRecord Redispatch(QueueItem q, OrphanRecord rec, SchedulePlan plan, OrchestratorSettings settings,
+    /// <param name="provider">What it starts on (<see cref="ProviderChoice"/>, M.ORCH-T5632): another than Claude only while every Claude
+    /// login is at its cutoff, so neither Claude's stop nor an /allocate CLI, stopped too, holds it.</param>
+    private OrphanRecord Redispatch(QueueItem q, string provider, OrphanRecord rec, SchedulePlan plan, OrchestratorSettings settings,
         IReadOnlyDictionary<int, IReadOnlyList<string>> pilots, DateTime nowUtc, List<Event> events)
     {
         OrphanRecord Wait(string why)
@@ -254,10 +256,10 @@ public sealed class OrphanWatch(JsonStore store)
             return GiveUp($"its work is in {rec.Directory}, not {tree} where a redispatch would start, so it isn't redispatched (that would leave the work behind)");
         if (!settings.Allocate) return Wait("allocate is paused");
         if (QuietHours.Active(settings.QuietHours, nowUtc.ToLocalTime()) is { } quietHours) return Wait($"quiet hours ({quietHours})");
-        if (plan.Stopped) return Wait(plan.Pace?.StopKind is not null ? $"{plan.Pace.StopWhy}; it's redispatched once that's lifted" : $"the {plan.Pace?.Governing ?? "5-hour"} window is at its target; it's redispatched after the reset");
+        if (plan.Stopped && provider == Providers.Claude) return Wait(plan.Pace?.StopKind is not null ? $"{plan.Pace.StopWhy}; it's redispatched once that's lifted" : $"the {plan.Pace?.Governing ?? "5-hour"} window is at its target; it's redispatched after the reset");
         if (!StillOpen(q.RepoPath, q.Id)) return rec;
 
-        var cli = pilots.Where(p => Allocate.Named(p.Value, q.Repo)).Select(p => (int?)p.Key).Order().FirstOrDefault();
+        var cli = provider != Providers.Claude ? null : pilots.Where(p => Allocate.Named(p.Value, q.Repo)).Select(p => (int?)p.Key).Order().FirstOrDefault();
         if (cli is { } pilot)
         {
             // Handed back: the dead claim goes, so the /allocate CLI's next `orchestrator next --claim` claims it again in the repo's
@@ -273,7 +275,7 @@ public sealed class OrphanWatch(JsonStore store)
         // M.ORCH-T1633: on its own work branch on the remote host with branch builds on; else in the checkout on main, as ever.
         var prompt = CarryForward(rec) + Allocate.PromptFor(q, tree, MainlineOf(q.RepoPath),
             branch: Allocate.BranchWorkFor(settings, Setup.MachineTopology.Current, store, q));
-        var result = open(q, prompt);
+        var result = open(q, prompt, provider);
         if (!result.Ok) return Wait(result.Message);
         events.Add(new Event($"orphaned: started {q.Id} again in a new tab: {result.Message}", false, ("Redispatched", $"{q.Id} in {q.Repo} went dark; started again in a new tab in its checkout.", false)));
         return rec with { State = OrphanRecord.Reopened, Redispatches = rec.Redispatches + 1, RedispatchedUtc = nowUtc, Why = "started again in a new tab" };

@@ -1026,6 +1026,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public string DefaultProvider { get; init; } = "Claude";
 
+    /// <summary>Where the daemon's automatic dispatch goes while every Claude login is at its cutoff (M.ORCH-T5632,
+    /// <see cref="Scheduling.ProviderChoice"/>): "Off" (the default, tickets wait for Claude) or "Codex".</summary>
+    [MeshShared]
+    public string ProviderSpillover { get; init; } = Scheduling.ProviderChoice.Off;
+
     /// <summary>Where the tools' own clean worktrees of origin/main live (MainlineTests' main-tests, deploy, /test's verify-main),
     /// outside the workspace root so they never show up as repos of their own. Tickets got a worktree each here before
     /// M.ORCH-T1122; now every ticket is worked in its repo's own checkout on main, and the sweep only tidies those old ones.</summary>

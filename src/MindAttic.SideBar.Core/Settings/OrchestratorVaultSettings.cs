@@ -243,6 +243,12 @@ public sealed class OrchestratorVaultSettings
     [SettingChoices("Claude", "Codex", "Gemini", "Kimi")]
     public string DefaultProvider { get; set; } = "Claude";
 
+    /// <summary>Where automatic dispatch goes while every Claude login is at its cutoff (M.ORCH-T5632).</summary>
+    [Setting("Spillover provider", Group = "Scheduler", Order = 5,
+        Help = "While every Claude login is at its cutoff, the daemon starts the next tickets on this provider, as long as its own limits are under \"Other providers hold at (%)\"; back to Claude once a login has room. Off: they wait for Claude.")]
+    [SettingChoices(Scheduling.ProviderChoice.Off, Providers.Codex)]
+    public string ProviderSpillover { get; set; } = Scheduling.ProviderChoice.Off;
+
     /// <summary>A CLI whose turn ends asking whether to go on while its repo still has open tickets is told to carry on.</summary>
     [Setting("Keep going", Group = "Scheduler", Order = 6,
         Help = "A CLI whose turn ends asking whether to go on while its repo still has open tickets is told to carry on. Off lets it stop and ask.")]
@@ -3231,6 +3237,7 @@ public sealed class OrchestratorVaultSettings
         MaxClisPerLogin = s.MaxClisPerLogin,
         MaxSubagents = s.MaxSubagents,
         DefaultProvider = s.DefaultProvider,
+        ProviderSpillover = s.ProviderSpillover,
         KeepGoing = s.KeepGoing,
         ResumeAfterReset = s.ResumeAfterReset,
         QuietHours = [.. s.QuietHours ?? []],
@@ -3788,6 +3795,7 @@ public sealed class OrchestratorVaultSettings
         MaxClisPerLogin = MaxClisPerLogin,
         MaxSubagents = MaxSubagents,
         DefaultProvider = string.IsNullOrWhiteSpace(DefaultProvider) ? s.DefaultProvider : DefaultProvider,
+        ProviderSpillover = Scheduling.ProviderChoice.Normalize(ProviderSpillover) ?? Scheduling.ProviderChoice.Off,
         KeepGoing = KeepGoing,
         ResumeAfterReset = ResumeAfterReset,
         QuietHours = [.. QuietHours ?? []],

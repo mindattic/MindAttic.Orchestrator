@@ -18,8 +18,8 @@ public sealed class AssignedDispatch(JsonStore store)
     /// suite runs before it closes.</summary>
     public const string GateLabel = TicketsDb.GateTestsLabel;
 
-    /// <summary>Opens a new tab on a ticket in its repo's checkout with the prompt given (seam); null opens none.</summary>
-    internal Func<QueueItem, string, Dispatcher.Result>? OpenTab { get; init; }
+    /// <summary>Opens a new tab on a ticket in its repo's checkout with the prompt and on the provider given (seam); null opens none.</summary>
+    internal Func<QueueItem, string, string, Dispatcher.Result>? OpenTab { get; init; }
 
     /// <summary>Whether a ticket is still open right now (seam; <see cref="Allocate.StillOpen"/>).</summary>
     internal Func<string, string, bool> StillOpen { get; init; } = Allocate.StillOpen;
@@ -77,7 +77,8 @@ public sealed class AssignedDispatch(JsonStore store)
                 if (room <= 0) break;
                 if (!StillOpen(q.RepoPath, q.Id)) continue;
                 var result = open(q, Allocate.PromptFor(q, q.RepoPath, MainlineOf(q.RepoPath),
-                    branch: Allocate.BranchWorkFor(settings, Setup.MachineTopology.Current, store, q)));
+                    branch: Allocate.BranchWorkFor(settings, Setup.MachineTopology.Current, store, q)),
+                    ProviderChoice.For(q, snapshot, settings, OrgRouting.Single));
                 if (!result.Ok)
                 {
                     // Not signed in, locked, or claimed elsewhere: the rest of this user's wait for the same reason.

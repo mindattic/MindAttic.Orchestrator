@@ -411,7 +411,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     {
                         orphans ??= new OrphanWatch(store)
                         {
-                            OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
+                            OpenTab = (item, prompt, provider) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, provider, submit: true, prompt: prompt),
                         };
                         // Per org (M.ORCH-T758): handed back only to an /allocate CLI of the ticket's org.
                         var allocateClis = cycler.AllocateClis();
@@ -419,20 +419,18 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                         var cliLogins = orgs.Active ? pilotWaker.LoginsOf(allocateClis.Keys, snapshot.GlobalEmail) : null;
                         ReportOrphans(orphans.Tick(plan, snapshot, s, allocateClis, DateTime.UtcNow, orgs, cliLogins));
                         // An org none of whose members runs /allocate has its tickets started in a tab on one of their logins
-                        // (M.ORCH-T758), where they'd otherwise wait.
-                        if (orgs.Active)
+                        // (M.ORCH-T758), where they'd otherwise wait; and while every Claude login is at its cutoff the next ticket
+                        // spills to the provider with room (M.ORCH-T5632), with one org too.
+                        orgReach ??= new OrgReach(store)
                         {
-                            orgReach ??= new OrgReach(store)
-                            {
-                                OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
-                            };
-                            foreach (var line in orgReach.Tick(plan, s, orgs, allocateClis, cliLogins!, DateTime.UtcNow))
-                                Say(LogEventLevel.Information, line);
-                        }
+                            OpenTab = (item, prompt, provider) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, provider, submit: true, prompt: prompt),
+                        };
+                        foreach (var line in orgReach.Tick(plan, snapshot, s, orgs, allocateClis, cliLogins ?? new Dictionary<int, string?>(), DateTime.UtcNow))
+                            Say(LogEventLevel.Information, line);
                         // A branch the owner assigned to a user (M.ORCH-T2397): each of its tasks in its own tab on their login.
                         assignedDispatch ??= new AssignedDispatch(store)
                         {
-                            OpenTab = (item, prompt) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, Providers.Claude, submit: true, prompt: prompt),
+                            OpenTab = (item, prompt, provider) => new Dispatcher(new SessionControl(options), store) { OpenChat = DaemonChat }.Dispatch(item, provider, submit: true, prompt: prompt),
                         };
                         foreach (var line in assignedDispatch.Tick(plan, snapshot, s, options.WorkspaceRoot, DateTime.UtcNow))
                             Say(LogEventLevel.Information, line);

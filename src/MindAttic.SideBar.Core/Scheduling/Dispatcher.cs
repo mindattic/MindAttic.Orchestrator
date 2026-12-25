@@ -29,7 +29,7 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
     /// <param name="prompt">The tab's opening prompt; null is <see cref="BriefFor"/>'s (M.ORCH-T748: a redispatch carries its work forward).</param>
     public Result Dispatch(QueueItem item, string provider, bool submit = false, TabLogin? login = null, string? prompt = null)
     {
-        prompt ??= BriefFor(item, provider);
+        prompt = prompt is null ? BriefFor(item, provider) : prompt + ClaimNote(item, provider);
         // The caller's plan may be seconds old: an /allocate CLI's `next --claim` (or another window) may have taken the
         // ticket since. Only the assignment the plan saw (a stale one) may be replaced.
         bool ClaimedElsewhere(IEnumerable<Assignment> all) => all.Any(a => a.TicketId == item.Id && a != item.Assignment);
@@ -144,9 +144,11 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
 
     /// <summary>What <paramref name="provider"/>'s agent is told about <paramref name="item"/>: <see cref="Scheduler.PromptFor"/>'s brief,
     /// and for Codex (M.ORCH-T5629), whose CLI has no claim hooks, that the ticket is claimed for it already.</summary>
-    internal static string BriefFor(QueueItem item, string provider) => Scheduler.PromptFor(item) + (provider == Providers.Codex
+    internal static string BriefFor(QueueItem item, string provider) => Scheduler.PromptFor(item) + ClaimNote(item, provider);
+
+    private static string ClaimNote(QueueItem item, string provider) => provider == Providers.Codex
         ? $" {item.Id} is already claimed for you, so don't claim it again, and work no other ticket."
-        : "");
+        : "";
 
     /// <summary>Why a Codex chat under <paramref name="email"/>'s login may not work <paramref name="item"/> (M.ORCH-T5629): the login is
     /// locked, or it is another org's. Null when it may.</summary>
