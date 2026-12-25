@@ -41,14 +41,28 @@ public static partial class CrossReview
     }
 
     /// <summary>The commits on <paramref name="directory"/>'s HEAD that name <paramref name="ticketId"/>, newest first; none when git can't say.</summary>
-    internal static IReadOnlyList<string> CommitsOf(string directory, string ticketId, Func<string, string[], (int Code, string Output)>? git = null)
+    public static IReadOnlyList<string> CommitsOf(string directory, string ticketId, Func<string, string[], (int Code, string Output)>? git = null)
     {
         var (code, log) = (git ?? RunGit)(directory, ["log", "--no-merges", "--format=%H", .. Dispatcher.TicketGrep(ticketId), "HEAD"]);
         return code == 0 ? log.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [];
     }
 
+    /// <summary>The full hash of the commit <paramref name="text"/> names in <paramref name="directory"/>'s repo; null when it isn't a
+    /// commit hash there (a ticket ID never is one).</summary>
+    public static string? CommitIn(string directory, string text)
+    {
+        var hash = text.Trim();
+        if (hash.Length is < 7 or > 40 || !hash.All(char.IsAsciiHexDigit)) return null;
+        var (code, full) = RunGit(directory, ["rev-parse", "--verify", "--quiet", hash + "^{commit}"]);
+        return code == 0 ? full.Trim() : null;
+    }
+
+    /// <summary>The ticket a commit's message is for: the ID in brackets its subject ends in; null when there is none.</summary>
+    public static string? TicketOf(string message) =>
+        SubjectTicket().Match(message.TrimStart().Split('\n')[0].Trim()) is { Success: true } m ? m.Groups[1].Value : null;
+
     /// <summary>The messages of <paramref name="commits"/>; empty when git can't say.</summary>
-    internal static string MessagesOf(string directory, IReadOnlyList<string> commits, Func<string, string[], (int Code, string Output)>? git = null)
+    public static string MessagesOf(string directory, IReadOnlyList<string> commits, Func<string, string[], (int Code, string Output)>? git = null)
     {
         if (commits.Count == 0) return "";
         var (code, text) = (git ?? RunGit)(directory, ["log", "--no-walk", "--format=%B", .. commits]);
@@ -126,6 +140,9 @@ public static partial class CrossReview
     private static string Short(string text) => OneLine(text) is { Length: > 300 } long_ ? long_[..297] + "..." : OneLine(text);
 
     private static (int Code, string Output) RunGit(string directory, string[] args) => Dispatcher.Git(directory, args);
+
+    [GeneratedRegex(@"\(([A-Za-z][A-Za-z0-9.]*-T\d+)\)$")]
+    private static partial Regex SubjectTicket();
 
     [GeneratedRegex(@"^\s*Co-Authored-By:.*$", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex CoAuthor();

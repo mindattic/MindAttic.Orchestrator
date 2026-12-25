@@ -1393,6 +1393,11 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public int ReviewTimeoutMinutes { get; set; } = OrchestratorSettings.DefaultReviewTimeoutMinutes;
 
+    /// <summary>Whether the other vendor reviews a ticket's commits when it closes.</summary>
+    [Setting("Cross-review closed tickets", Group = "Reviews", Order = 2,
+        Help = "When a ticket closes, the vendor that didn't write its commits (Codex for Claude's, Claude for Codex's) reviews them, and each finding is filed under the ticket as a proposed fix. Spends the reviewing vendor's usage.")]
+    public bool CrossReviewOnClose { get; set; }
+
     /// <summary>The fewest independent streams on one login for the pace cool-off to apply.</summary>
     [Setting("Cool-off needs at least (streams)", Group = "Pacing", Order = 10,
         Help = "The fewest independent streams on one login (CLIs spending at once, or one CLI's running subagents) for the pace cool-off to slow new subagent starts (M.ORCH-T785/M.ORCH-T1767).")]
@@ -3616,6 +3621,7 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffLines = s.ReviewDiffLines,
         ReviewDiffMaxChars = s.ReviewDiffMaxChars,
         ReviewTimeoutMinutes = s.ReviewTimeoutMinutes,
+        CrossReviewOnClose = s.CrossReviewOnClose,
         CoolOffMinClis = s.CoolOffMinClis,
         ScreenUsageTailChars = s.ScreenUsageTailChars,
         BudgetTurnCap = s.BudgetTurnCap,
@@ -4210,6 +4216,7 @@ public sealed class OrchestratorVaultSettings
         ReviewDiffLines = ReviewDiffLines,
         ReviewDiffMaxChars = ReviewDiffMaxChars,
         ReviewTimeoutMinutes = ReviewTimeoutMinutes,
+        CrossReviewOnClose = CrossReviewOnClose,
         CoolOffMinClis = CoolOffMinClis,
         ScreenUsageTailChars = ScreenUsageTailChars,
         BudgetTurnCap = BudgetTurnCap,

@@ -15,7 +15,7 @@ public sealed partial class GateRunner
 
     private const string SuiteRunningReason = "a main-line suite is running";
 
-    private readonly Lane mainLane, milestoneLane, featureLane, releaseLane, branchLane, auditLane;
+    private readonly Lane mainLane, milestoneLane, featureLane, releaseLane, branchLane, auditLane, crossReviewLane;
     private readonly Lane[] lanes;
 
     internal IReadOnlyList<Lane> Lanes => lanes;
@@ -28,6 +28,7 @@ public sealed partial class GateRunner
     private readonly MilestoneAcceptance milestoneChecks;
     private readonly MilestoneForecasts milestoneForecasts;
     private readonly MilestoneStewards milestoneStewards;
+    private readonly CrossReviews crossReviews;
 
     /// <summary>The settings of the last pass, for the holds read while a step runs.</summary>
     private volatile OrchestratorSettings current = new();
@@ -86,6 +87,7 @@ public sealed partial class GateRunner
         };
         milestoneForecasts = new MilestoneForecasts(store);
         milestoneStewards = new MilestoneStewards(store);
+        crossReviews = new CrossReviews(store) { Spawn = Spawn };
 
         mainLane = new("main-line tests", waited: true) { Doing = () => Names([.. mainTests.Running, .. mainTests.Bisecting.Select(r => $"{r} (bisect)")]) };
         milestoneLane = new("milestone checks", waited: false);
@@ -93,7 +95,8 @@ public sealed partial class GateRunner
         releaseLane = new("release gate", waited: true) { Doing = () => releaseGate.Running ? "the candidate's Release build" : null };
         branchLane = new("branch builds", waited: true) { Doing = () => Names([.. branchBuilds.Running, .. branchMerges.Running ? ["merges"] : Array.Empty<string>()]) };
         auditLane = new("audit", waited: false);
-        lanes = [mainLane, milestoneLane, featureLane, releaseLane, branchLane, auditLane];
+        crossReviewLane = new("cross reviews", waited: false) { Doing = () => crossReviews.Running };
+        lanes = [mainLane, milestoneLane, featureLane, releaseLane, branchLane, auditLane, crossReviewLane];
     }
 
     private static string? Names(IReadOnlyCollection<string> names) => names.Count == 0 ? null : string.Join(", ", names);
@@ -119,6 +122,7 @@ public sealed partial class GateRunner
         Step(releaseLane, () => RunReleaseGate(s, root));
         Step(branchLane, () => RunBranchBuilds(repos, s, root));
         Step(auditLane, () => RunAuditIfDue(now.Options, s));
+        Step(crossReviewLane, () => RunCrossReviews(repos, Open, now.Snapshot, s));
         SaveStatus();
     }
 
@@ -215,6 +219,13 @@ public sealed partial class GateRunner
         branchMerges.WorkspaceRoot = root;
         foreach (var line in branchBuilds.Tick(repos, s.WorktreeRoot, DateTime.UtcNow, s.RemoteBranchBuilds && MayStart())) Say(line.Warn, line.Text);
         foreach (var line in branchMerges.Tick(repos, s.WorktreeRoot, DateTime.UtcNow, s.RemoteBranchBuilds && MayStart())) Say(line.Warn, line.Text);
+    }
+
+    /// <summary>The other vendor's review of each ticket that closes (M.ORCH-T5636), while CrossReviewOnClose is on. It waits on a
+    /// model, not this machine, so no memory or disk hold applies.</summary>
+    private void RunCrossReviews(IReadOnlyList<(string Name, string Path)> repos, Func<TicketsDb?> open, Snapshot snapshot, OrchestratorSettings s)
+    {
+        foreach (var line in crossReviews.Tick(repos, open, snapshot, s, DateTime.UtcNow, MayStart())) Say(line.Warn, line.Text);
     }
 
     /// <summary>

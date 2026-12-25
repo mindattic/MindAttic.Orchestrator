@@ -159,6 +159,7 @@ OpenAI Codex works beside Claude, on the machine's own Codex sign-in (`CODEX_HOM
 - **Pacing pane.** SideBar shows a Codex line with its 5-hour and weekly bars and resets.
 - **Dispatch.** `orchestrator dispatch <ID> --provider Codex` starts a Codex chat on the ticket, and the claim is Codex's.
 - **Spillover.** `orchestrator settings --spillover codex` (off by default): while every Claude login that may take a ticket is at its cutoff and Codex is under its cap, automatic dispatch starts it on Codex, and on Claude again once a login has room. A ticket assigned to a person is always Claude's.
+- **Checking each other.** `orchestrator review <ticket|commit> --by codex|claude` has one vendor review the other's commits, read-only, and files each finding under the ticket as a proposed fix. `orchestrator settings --cross-review true` (off by default) does it as each ticket closes.
 - **Asking each other.** A Claude chat has an `ask_codex` tool: a read-only Codex run in the chat's folder, ended after 10 minutes, three at once, its answer cut at 40,000 characters. A Codex chat is told to run `orchestrator ask claude "<question>"` (its sandbox can block the network that needs). Any shell can run `orchestrator ask <codex|claude>` (see [Commands](#commands)).
 - **Not yet.** `orchestrator review` doesn't send a commit to the other vendor, and nothing reviews a ticket's commits when it closes: Core can run that review (M.ORCH-T5635), and the verb and setting are M.ORCH-T5636.
 
@@ -305,6 +306,7 @@ The same core drives a CLI, deployed as `orchestrator.exe` in `<Release folder>\
 | `audit [--latest] [--top 15]` | convention drift and cross-repo duplication; `--latest` shows the last saved report |
 | `dryrun` / `next [--repos "A,B"] [--count n] [--claim]` | which CLIs have `/allocate` on and what each would hand its subagents next; `--repos` (also `--repo`) takes comma-separated names or wildcards (`GTFO.*`, `*`), by default the current folder's repo; `next --claim` claims them (assignment and prompt; worked in the repo's own checkout on main) and prints each one's `model:`, which `/allocate` starts that subagent on: Sonnet 5.5 for fixes, failed tests and tightly specified chores and docs; Opus 5.5 for features, design work, changes across many files and anything that must be right the first time (migrations, security). A `settings --model` override for the ticket, else its repo, wins |
 | `review <ID> [--dry-run] [--force]` | run from a Sonnet ticket's repo checkout after its commit, before it lands (its prompt says to): when its diff (its commits past `origin/main` that name the ticket) changes more than `--review-lines` lines or touches a `--risky-files` file (the gates, pacing, git landing), one headless Opus 5.5 run with no tools reviews the diff alone, never the repo, and is recorded on the claim so it isn't run twice. Its cost is charged to the ticket; `--dry-run` only says whether it gets one; `--force` reviews it whatever its size |
+| `review <ID\|COMMIT> [--by codex\|claude] [--model <id>] [--dry-run]` | with `--by`, or a commit instead of a ticket, the other vendor reviews the commits, landed or not: headless, able to read the repo and change nothing. The reviewer is `--by`, else the vendor that didn't write them (by their `Co-Authored-By` lines). The result is printed and noted on the ticket (for a commit, the one its subject ends in), and each finding is filed under it as a fix labelled `source:auto` and `cross-review` that waits for your approval (M.ORCH-T5636) |
 | `show <ID>` | the sessions dispatched on a ticket; the ticket itself (row, links, history, commits) is `tickets ticket show <ID>` |
 | `mockup [dashboard\|queue\|settings]` | a Braille-dot wireframe of one of the orchestrator's own screens, drawn with MindAttic.Helpers.Ascii.AsciiMockup; no screen, or one it doesn't know, lists the names |
 | `ledger [--days 7] [--csv FILE]` | the pace ledger: every 5-hour window graded ok/under/blind/over, the running one, and the record ("26 windows since Sep 16: 23 over, ..."); windows before the usage samples began are known only from their limit hits. Exits 1 if a window went over in `--days` |
@@ -358,6 +360,7 @@ Sessions, `/allocate` and queue:
 | `--max-subagents <N>` | 16 | most subagents running at once across every CLI; `0` holds every new one |
 | `--allocate <true\|false>` | true | `false` pauses every CLI where `/allocate` is on; `true` lets them go again |
 | `--provider <name>` | Claude | default provider (Claude, Codex, Gemini or Kimi) |
+| `--spillover <off\|codex>` | off | while every Claude login that may take a ticket is at its cutoff, start it on Codex if Codex is under its cap (M.ORCH-T5632) |
 | `--repo-cap <Repo=pct>` | none | most of the 5-hour limit one repo may spend per block (`0` clears); repeatable |
 | `--repo-sessions <Repo=N>` | 2 for a repo with none set | sessions one repo may run at once (`0` clears); repeatable |
 | `--allocate-skip <A,B>` | none | repos `/allocate` never starts agents in (`none` clears) |
@@ -375,6 +378,7 @@ Sessions, `/allocate` and queue:
 | `--model <Repo=model>` | none | model `/allocate` starts a repo's or one ticket's subagents on (`Prose=opus`, `M.ORCH-T12=sonnet`, `=auto` clears); a ticket's wins; repeatable |
 | `--review-lines <N>` | 300 | lines changed past which a Sonnet ticket's diff gets one Opus review (`0` every one, `-1` none for size) |
 | `--risky-files <globs>` | the gates, pacing and git landing | files whose change by a Sonnet ticket always gets that review (`none` clears, `default` restores) |
+| `--cross-review <true\|false>` | false | as each ticket closes, the vendor that didn't write its commits reviews them as `review --by` does, one at a time, while that vendor has room; it spends that vendor's usage, and the fixes it files aren't reviewed in turn (M.ORCH-T5636) |
 | `--github-intake <true\|false>` | false | hourly, file GitHub issues labelled `orchestrator` and CI failures on main as tickets |
 | `--notify <URL>` | none | where alerts go off the desktop (an ntfy.sh topic or any webhook; `none` stops them) |
 | `--alert-to <contact>` | `global` (follows Vault Global, else ryan) | who an urgent owner alert is texted to through Psst (a contact or US number; `none` stops it) |

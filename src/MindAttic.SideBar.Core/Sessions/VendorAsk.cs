@@ -28,6 +28,9 @@ public static class VendorAsk
     /// <summary>How a <see cref="Command"/> ended: its exit code (null when it ran past its timeout and was stopped), and what it wrote.</summary>
     public sealed record Run(int? ExitCode, string Output, string Error);
 
+    /// <summary>The most of a failed run's output an error carries, its end.</summary>
+    private const int MaxErrorChars = 2000;
+
     /// <summary>Where the Codex exe is: this variable, else <c>codex</c> on PATH (as ChatHost's Codex engine finds it).</summary>
     public const string CodexExeEnvVar = "MINDATTIC_CODEX_EXE";
 
@@ -67,6 +70,8 @@ public static class VendorAsk
             var said = codex ? (File.Exists(answerPath) ? File.ReadAllText(answerPath).Trim() : "") : ran.Output.Trim();
             if (code == 0 && said.Length > 0) return new(said, null);
             var why = ran.Error.Trim() is { Length: > 0 } error ? error : ran.Output.Trim();
+            // Codex writes its whole session to stderr; why it failed is at the end.
+            if (why.Length > MaxErrorChars) why = "..." + why[^MaxErrorChars..];
             return new(null, why.Length > 0 ? $"{name} exited {code}: {why}" : $"{name} exited {code} without an answer");
         }
         catch (OperationCanceledException)

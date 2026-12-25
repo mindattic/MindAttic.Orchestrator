@@ -762,11 +762,10 @@ with every Claude login at its cutoff the next ticket goes to Codex.
   - S28.3.2 Work spills to the vendor with room — M.ORCH-T5631 (M.ORCH-T5632) — built. Given the spillover setting on, when
     every Claude login is at its cutoff and Codex has room, then the daemon starts the next ticket on Codex, and on Claude
     again once a login has room; off by default.
-- **F28.4 Each vendor checks the other** — M.ORCH-T5633 — built in part.
-  - S28.4.1 Cross-vendor review — M.ORCH-T5634 (M.ORCH-T5635, M.ORCH-T5636) — built in part. Given `orchestrator review <ticket or
+- **F28.4 Each vendor checks the other** — M.ORCH-T5633 — built.
+  - S28.4.1 Cross-vendor review — M.ORCH-T5634 (M.ORCH-T5635, M.ORCH-T5636) — built. Given `orchestrator review <ticket or
     commit>`, then the other vendor reads the diff read-only and each finding is noted on the ticket and filed as a proposed
-    fix. Built: the review engine (Core `CrossReview`, M.ORCH-T5635). Not built: the `orchestrator review` form that runs it,
-    and the review when a ticket closes (M.ORCH-T5636).
+    fix; given the `CrossReviewOnClose` setting on (off by default), when a ticket closes, then the same happens by itself.
 - **F28.5 Each can ask the other** — M.ORCH-T5637 — built.
   - S28.5.1 Ask from any CLI — M.ORCH-T5638 (M.ORCH-T5639) — built. Given `orchestrator ask codex|claude <question>`, then
     the other vendor's read-only answer prints on stdout and nothing in the repo changes.

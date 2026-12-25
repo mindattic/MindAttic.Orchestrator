@@ -41,7 +41,7 @@ public static class ProviderChoice
 
     /// <summary>Whether none of <paramref name="provider"/>'s own unexpired windows, 5-hour or weekly, is at
     /// <paramref name="capPercent"/> (0: never held), as its hooks judge it (M.ORCH-T5624). One it hasn't reported counts as untouched.</summary>
-    private static bool HasRoom(string provider, Snapshot snapshot, int capPercent) =>
+    internal static bool HasRoom(string provider, Snapshot snapshot, int capPercent) =>
         capPercent <= 0 || !snapshot.ProviderUsage.Where(u => u.Provider == provider).SelectMany(u => u.Limits)
             .Any(l => l.ResetsUtc > snapshot.TakenUtc && l.UsedPercent >= capPercent);
 }

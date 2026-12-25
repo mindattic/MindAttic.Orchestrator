@@ -155,13 +155,22 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
     }
 }
 
-/// <summary>A Sonnet ticket's one Opus review of its diff before it lands (M.ORCH-T563), run from the ticket's repo checkout.</summary>
-internal sealed class ReviewCommand : Command<ReviewCommand.Settings>
+/// <summary>A Sonnet ticket's one Opus review of its diff before it lands (M.ORCH-T563), run from the ticket's repo checkout; or,
+/// given a commit or <c>--by</c>, a review by the other vendor (M.ORCH-T5636, <see cref="CrossReview"/>).</summary>
+internal sealed class ReviewCommand : AsyncCommand<ReviewCommand.Settings>
 {
     public sealed class Settings : CommandSettings
     {
-        [CommandArgument(0, "<TICKET>")]
+        [CommandArgument(0, "<TICKET|COMMIT>")]
         public string Ticket { get; init; } = "";
+
+        [CommandOption("--by <codex|claude>")]
+        [Description("Have this vendor review the ticket's commits, landed or not, noting the result on the ticket and filing each finding under it as a proposed fix. A commit is always reviewed so, by the vendor that didn't write it unless this names one.")]
+        public string? By { get; init; }
+
+        [CommandOption("--model <ID>")]
+        [Description("The model a --by or commit review runs on. Default: the vendor's own.")]
+        public string? Model { get; init; }
 
         [CommandOption("--dry-run")]
         [Description("Only say whether the diff gets its review, and why.")]
@@ -172,11 +181,13 @@ internal sealed class ReviewCommand : Command<ReviewCommand.Settings>
         public bool Force { get; init; }
     }
 
-    public override int Execute(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
     {
         var store = Ctx.Store();
-        var id = Ctx.Id(settings.Ticket);
         var root = OrchestratorOptions.Load(store).WorkspaceRoot;
+        if (settings.By is not null || CrossReview.CommitIn(Environment.CurrentDirectory, settings.Ticket) is not null) return await CrossAsync(store, root, settings);
+        if (settings.Model is not null) { Console.Error.WriteLine("--model goes with --by or a commit."); return 1; }
+        var id = Ctx.Id(settings.Ticket);
         MindAttic.SideBar.Tickets.TicketQueue.Found? found = null;
         // The review needs only the diff; a ticket database that's locked or unreachable costs it the ticket's type and summary,
         // not the review itself (M.ORCH-T4547).
@@ -192,6 +203,46 @@ internal sealed class ReviewCommand : Command<ReviewCommand.Settings>
         var outcome = DiffReview.Review(store, store.LoadSettings(), Environment.CurrentDirectory, id, found?.Ticket, found?.Repo,
             settings.Force, settings.DryRun, DateTime.UtcNow);
         Console.WriteLine(outcome.Text);
+        return 0;
+    }
+
+    /// <summary>The other vendor's review of a commit here or of a ticket's commits, recorded on the ticket: the one named, else the one
+    /// the commit's own subject ends in.</summary>
+    private static async Task<int> CrossAsync(JsonStore store, string root, Settings settings)
+    {
+        string? by = null;
+        if (settings.By is { } named)
+        {
+            by = new[] { Providers.Codex, Providers.Claude }.FirstOrDefault(v => v.Equals(named.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (by is null) { Console.Error.WriteLine($"--by is codex or claude, not \"{named}\"."); return 1; }
+        }
+        var directory = Environment.CurrentDirectory;
+        var commit = CrossReview.CommitIn(directory, settings.Ticket);
+        var id = commit is null ? Ctx.Id(settings.Ticket)
+            : CrossReview.TicketOf(CrossReview.MessagesOf(directory, [commit]));
+        using var db = MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(root);
+        var found = id is null || db is null ? null : MindAttic.SideBar.Tickets.TicketQueue.Find(db, root, id);
+        if (commit is null)
+        {
+            if (found is null) { Console.Error.WriteLine($"No ticket {id}."); return 1; }
+            var checkout = Path.Combine(root, found.Repo);
+            if (Directory.Exists(checkout)) directory = checkout;
+        }
+        IReadOnlyList<string> commits = commit is null ? CrossReview.CommitsOf(directory, id!) : [commit];
+        if (commits.Count == 0) { Console.Error.WriteLine($"No commits name {id} in {directory}."); return 1; }
+        if (settings.DryRun)
+        {
+            by ??= CrossReview.Reviewer(CrossReview.AuthorOf(CrossReview.MessagesOf(directory, commits)));
+            Console.WriteLine($"{by} would review {commits.Count} commit{(commits.Count == 1 ? "" : "s")} (not run: --dry-run).");
+            return 0;
+        }
+        var review = await CrossReview.ReviewAsync(directory, commits, by, settings.Model, store.LoadSettings());
+        if (!review.Ok) { Console.Error.WriteLine($"No review: {review.Error}."); return 1; }
+        Console.WriteLine(CrossReviews.Said(review));
+        if (found is null) Console.WriteLine("\nNot recorded: no ticket is named for it.");
+        else if (CrossReviews.Record(db!, found.Repo, found.Ticket.Id, review) is { Count: > 0 } filed)
+            Console.WriteLine($"\nFiled under {found.Ticket.Id}, waiting for approval: {string.Join(", ", filed)}.");
+        else Console.WriteLine($"\nNoted on {found.Ticket.Id}.");
         return 0;
     }
 }

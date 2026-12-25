@@ -3025,6 +3025,12 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int ReviewTimeoutMinutes { get; init; } = DefaultReviewTimeoutMinutes;
 
+    /// <summary>Whether the daemon has the vendor that didn't write a ticket's commits review them when it closes (M.ORCH-T5636,
+    /// <see cref="Scheduling.CrossReviews"/>): Codex reads Claude's work and Claude reads Codex's. Off by default: every closed
+    /// ticket spends the other vendor's usage.</summary>
+    [MeshShared]
+    public bool CrossReviewOnClose { get; init; }
+
     /// <summary>The default <see cref="ReviewTimeoutMinutes"/>.</summary>
     public const int DefaultReviewTimeoutMinutes = 15;
 

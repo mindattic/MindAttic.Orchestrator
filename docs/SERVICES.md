@@ -123,6 +123,7 @@ sign-in (`CODEX_HOME`, else `~/.codex`), which Codex owns.
 | Codex's use (its 5-hour and weekly meter) | daemon: `ProviderLogReader` reads Codex's session logs, and whichever process keeps the pace status publishes the limits and the cap | the machine-local `provider-limits` state row (`Budget/ProviderLimitsState.cs`), read by `pace-gate.py codex`, Codex's `PreToolUse` hook: it holds, then refuses, a tool call while either window is at `ProviderCapPercent` (90) and hasn't reset, and a missing or old row holds nothing. UiHost's `providerUsage` slice draws the same use in SideBar's Pacing pane |
 | Dispatch to Codex | Core's `Dispatcher` | `orchestrator dispatch <ID> --provider Codex`; the claim and assignment say Codex, and a live Codex session or open Codex chat counts as working the ticket |
 | Which vendor automatic dispatch starts on | daemon (`Scheduling/ProviderChoice.cs`) | the `ProviderSpillover` setting (`orchestrator settings --spillover off\|codex`, off by default): Claude while any login that may take the ticket has room, else Codex under its cap; a ticket assigned to a person is always Claude's |
+| Reviewing the other vendor's commits | Core's `CrossReview`, over `VendorAsk`; `CrossReviews` notes it on the ticket and files the findings | `orchestrator review <ticket\|commit> [--by codex\|claude]`, or the daemon's gate runner (section 3b) as each ticket closes while `CrossReviewOnClose` is on; what it has still to review is the machine-local `cross-review` state row |
 | Asking Codex from a Claude chat | ChatHost (`engines/askCodex.ts`) | the `mcp__orchestrator__ask_codex` tool: a read-only `codex exec` in the chat's folder, 10 minutes, three at once, the answer capped |
 | Asking either vendor from a shell | CLI `ask` over Core's `VendorAsk` | `orchestrator ask <codex\|claude> "<question>"`, headless and read-only; a Codex thread's first message tells it how to ask Claude |
 | Cross-vendor review | Core (`Scheduling/CrossReview.cs`) | the other vendor reads a commit's diff read-only and returns findings (file, line, summary); no verb or setting runs it yet (M.ORCH-T5636) |
@@ -267,6 +268,8 @@ gate never delays pacing, wakes or the bus. The daemon's tick only hands it the 
   beside the rest. A gate still in its last step gets no other. A gate that takes longer than `GateStepWaitSeconds` is left to
   finish while the others go on; past `GateHungMinutes` it counts as hung and the lease is let go for a while. A gate that
   throws is said in the daemon's log and the others still run.
+- **Cross reviews** (M.ORCH-T5636) are its last gate: with `CrossReviewOnClose` on, the other vendor's review of each ticket that
+  closes, one at a time, while that vendor has room. They wait on a model, not the machine, so no memory or disk hold applies.
 - **What may start** is as before: `MainTestsEnabled` (suites, bisects and the feature gate), `RemoteBranchBuilds` and
   `AuditEveryHours`, read afresh each pass; no suite or build starts while memory is short or the disk is under its floor.
 

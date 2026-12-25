@@ -961,6 +961,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Lines changed past which a Sonnet ticket's diff gets one Opus review before it lands (default 300; 0 reviews every one, -1 none for size).")]
         public int? ReviewLines { get; init; }
 
+        [CommandOption("--cross-review <true|false>")]
+        [Description("Whether the vendor that didn't write a ticket's commits (Codex for Claude's, Claude for Codex's) reviews them when it closes, filing its findings under it as proposed fixes (default false).")]
+        public bool? CrossReview { get; init; }
+
         [CommandOption("--risky-files <GLOBS>")]
         [Description("Files whose change by a Sonnet ticket always gets that review, comma-separated wildcards: \"*AgentGate*.cs,*/Budget/Pacer.cs\"; \"default\" restores the gates, pacing and git landing; \"none\" clears.")]
         public string? RiskyFiles { get; init; }
@@ -1617,6 +1621,11 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             s = s with { ReviewDiffLines = reviewLines };
             changed = true;
         }
+        if (settings.CrossReview is { } crossReview)
+        {
+            s = s with { CrossReviewOnClose = crossReview };
+            changed = true;
+        }
         if (settings.RiskyFiles is { } risky)
         {
             s = s with
@@ -1743,7 +1752,8 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         AnsiConsole.MarkupLine("  models: Sonnet for fixes, failed tests and tightly specified changes, Opus for features, design and wide changes" +
             (s.ModelOverrides.Count > 0 ? " · overrides " + Markup.Escape(string.Join(", ", s.ModelOverrides.Select(kv => $"{kv.Key} {kv.Value}"))) : "") +
             " · a Sonnet diff gets one Opus review " + (s.ReviewDiffLines >= 0 ? $"past {s.ReviewDiffLines} lines or " : "") +
-            (s.RiskyFiles.Count > 0 ? $"touching {s.RiskyFiles.Count} risky file patterns" : "never for files (no risky files set)"));
+            (s.RiskyFiles.Count > 0 ? $"touching {s.RiskyFiles.Count} risky file patterns" : "never for files (no risky files set)") +
+            (s.CrossReviewOnClose ? " · a closed ticket's commits are reviewed by the vendor that didn't write them" : " · closed tickets aren't cross-reviewed"));
         return 0;
     }
 }
