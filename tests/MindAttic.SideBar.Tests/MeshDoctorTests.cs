@@ -1,6 +1,7 @@
 using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Settings;
+using System.Text.Json.Nodes;
 using NUnit.Framework;
 using static MindAttic.SideBar.Mesh.MeshDoctor;
 
@@ -185,6 +186,82 @@ public sealed class MeshDoctorTests
         }, new OrchestratorSettings());
         Assert.That(ExitCode(fail), Is.EqualTo(2));
         Assert.That(fail.Single(c => c.Verdict == Verdict.Fail).Name, Is.EqualTo("clock"));
+    }
+
+    private static readonly OrchestratorSettings SpokeSettings = new() { MeshStoreAccess = "hub", MeshHubMachine = "rig" };
+
+    private static MeshHubOptions Spoke => MeshHubOptions.From(SpokeSettings);
+
+    [Test]
+    public void Hub_ReachableIsOk_WithItsPathLatencyAndAccess()
+    {
+        var checks = MeshDoctor.Hub(Spoke, new(PeerPaths.Relay, null), () => MeshSchema.Version, 60_000);
+        Assert.That(checks.Select(c => (c.Name, c.Verdict)), Is.EqualTo(new[] { ("hub", Verdict.Ok), ("hub schema", Verdict.Ok) }));
+        Assert.That(checks[0].Detail, Does.Contain("relay").And.Contain("MeshStoreAccess is hub"));
+        var figures = System.Text.Json.JsonSerializer.SerializeToNode(checks[0].Figures)!;
+        Assert.That(figures["path"]!.GetValue<string>(), Is.EqualTo(PeerPaths.Relay));
+        Assert.That(figures["latencyMs"]!.GetValue<double>(), Is.GreaterThanOrEqualTo(0));
+    }
+
+    [Test]
+    public void Hub_UnreachableFails_NamingTheUrlTried()
+    {
+        var check = MeshDoctor.Hub(Spoke, new(null, "https://100.64.0.7:7443"), () => throw new MeshStoreException(MeshStoreException.Unavailable, "no route"), 60_000).Single();
+        Assert.That(check.Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(check.Detail, Does.StartWith("Hub unreachable").And.Contain("https://100.64.0.7:7443").And.Contain("no route"));
+        Assert.That(MeshDoctor.Hub(Spoke with { HubMachine = null }, new(null, null), () => MeshSchema.Version, 60_000).Single().Detail, Does.Contain("no hub is named"));
+    }
+
+    [Test]
+    public void HubSchema_BehindWarns_UnderTheRequiredFails()
+    {
+        Assert.That(HubSchema(MeshSchema.Required - 1).Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(HubSchema(MeshSchema.Version - 1).Verdict, Is.EqualTo(MeshSchema.Version - 1 < MeshSchema.Required ? Verdict.Fail : Verdict.Warn));
+        Assert.That(HubSchema(MeshSchema.Version + 1).Verdict, Is.EqualTo(Verdict.Ok));
+    }
+
+    private static IReadOnlyList<Check> RunSpoke(Func<string, JsonNode?> hub) => Run(new Probes
+    {
+        Config = () => new MeshConfig(MeshConn, "pc"), TailscaleState = () => "Running", SelfIpv4 = () => "100.64.0.8",
+        TicketsConnection = () => throw new InvalidOperationException("a spoke has no Tickets connection"),
+        Members = _ => throw new InvalidOperationException("a spoke opens no SQL"), Open = _ => throw new InvalidOperationException("a spoke opens no SQL"),
+        ClockSkew = _ => throw new InvalidOperationException("a spoke opens no SQL"),
+        HubStore = (c, s) => c.Store(s, (method, _, _) => Task.FromResult(hub(method))),
+        Ping = _ => "pong from rig (100.64.0.7) via 192.0.2.4:41641 in 3ms", Health = _ => new(true, false, "Answered in 9 ms"),
+        LinkHealth = _ => new(true, false, "Answered in 9 ms", Via: ViaLink), Links = _ => [Link(PeerPaths.Lan)], Rendezvous = _ => null,
+        TailscaleIp = _ => "100.64.0.7", Resolve = _ => ["100.64.0.7"], IsWindows = false, IsLinux = false, TailscaleMtu = () => 1280, Exposure = () => new([], []),
+    }, SpokeSettings);
+
+    [Test]
+    public void Run_OnASpoke_AsksTheHubAndNeverSql()
+    {
+        var checks = RunSpoke(method => method switch
+        {
+            HubMeshStore.MembersRead => new JsonArray(new JsonObject { ["machine"] = "rig", ["protocol"] = 1, ["gatewayUrl"] = "https://100.64.0.7:7443", ["gatewayPin"] = "AB", ["lastSeen"] = "2026-12-24T10:00:00" }),
+            HubMeshStore.SchemaRead => new JsonObject { ["version"] = MeshSchema.Version },
+            HubMeshStore.Now => new JsonObject { ["dbNow"] = DateTime.UtcNow },
+            _ => throw new InvalidOperationException(method),
+        });
+        Assert.That(checks.Select(c => c.Verdict), Is.All.EqualTo(Verdict.Ok), string.Join("\n", checks));
+        Assert.That(checks.Select(c => c.Name), Does.Contain("hub").And.Contain("hub schema").And.Contain("clock").And.Contain("health rig")
+            .And.Not.Contain("db mesh").And.Not.Contain("db tickets").And.Not.Contain("same instance"));
+    }
+
+    [Test]
+    public void Run_OnASpokeWithTheHubDown_FailsMembersAndHubOnly()
+    {
+        var checks = RunSpoke(_ => throw new MeshStoreException(MeshStoreException.Unavailable, "down"));
+        Assert.That(checks.Where(c => c.Verdict == Verdict.Fail).Select(c => c.Name), Is.EqualTo(new[] { "members", "hub" }));
+        Assert.That(checks.Select(c => c.Name), Does.Not.Contain("clock"));
+    }
+
+    [Test]
+    public void SqlSteps_DontApplyOnASpoke_AndTheSummaryNamesTheHub()
+    {
+        Assert.That(Spoke.NotOnSpoke("pc", "The mesh SQL login"), Does.Contain("doesn't apply on a spoke").And.Contain("rig"));
+        Assert.That(Spoke.NotOnSpoke("rig", "The mesh SQL login"), Is.Null, "the hub keeps its own SQL");
+        Assert.That(MeshHubOptions.Default.NotOnSpoke("pc", "The mesh SQL login"), Is.Null);
+        Assert.That(Spoke.Describe("pc"), Does.Contain("Store access: hub").And.Contain("the hub rig"));
     }
 
     private static MeshPaths.Link Link(string path) => new("PEER", "rig", path, 12, true);

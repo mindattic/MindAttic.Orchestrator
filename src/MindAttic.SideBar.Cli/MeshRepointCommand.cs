@@ -12,7 +12,7 @@ using Spectre.Console.Cli;
 /// pins the new server's certificate and checks it presents it (as <c>mesh tls --apply</c>); without, the old pin is cleared and
 /// setup-node.ps1 pins the new one. <c>orchestrator mesh repoint --tunnel</c> (M.ORCH-T4516) instead points both at this machine's
 /// db tunnel, <c>tcp:127.0.0.1,&lt;MeshDbTunnelPort&gt;</c>, keeping the pin, the sealed login and a certificate check by the server's
-/// name (<see cref="MeshRepoint.Tunnel"/>). Exit 0 done, 1 refused (no mesh, no address, no file, no tunnel port), 2/3 as <c>mesh tls</c>.
+/// name (<see cref="MeshRepoint.Tunnel"/>). On a spoke it says it doesn't apply and changes nothing. Exit 0 done, 1 refused (no mesh, no address, no file, no tunnel port), 2/3 as <c>mesh tls</c>.
 /// </summary>
 internal sealed class MeshRepointCommand : Command<MeshRepointCommand.Settings>
 {
@@ -37,6 +37,7 @@ internal sealed class MeshRepointCommand : Command<MeshRepointCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
+        if (MeshHubOptions.From(Ctx.Settings).NotOnSpoke(MeshConfig.Load()?.Machine ?? Environment.MachineName, "Repointing the shared connections") is { } spoke) { AnsiConsole.WriteLine(spoke); return 0; }
         if (MeshConfig.Load() is null) { AnsiConsole.MarkupLine($"[red]This machine isn't in a mesh: no {Markup.Escape(MeshConfig.FilePath)}.[/]"); return 1; }
         if (Environment.GetEnvironmentVariable(MeshConfig.EnvVar) is { Length: > 0 })
         {

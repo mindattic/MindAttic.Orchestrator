@@ -52,6 +52,18 @@ public sealed record MeshHubOptions(string Access, string? HubMachine, int MaxRe
     /// With no hub named every call says so, rather than going to SQL unasked.</summary>
     public bool IsSpoke(string machine) => Access == Hub && !IsHub(machine);
 
+    /// <summary>One line naming how <paramref name="machine"/> reaches the shared data and which machine is the hub (M.ORCH-T5172).</summary>
+    public string Describe(string machine) => $"Store access: {Access}. " + (IsSpoke(machine)
+        ? HubMachine is { } hub ? $"{machine} reads and writes the shared data through the hub {hub}." : "No hub is named (MeshHubMachine)."
+        : Access == Hub ? $"{machine} is the hub, on its own SQL Server."
+        : $"{machine} opens the shared database itself" + (HubMachine is { } named ? $"; the hub is {named}." : "; no hub is named."));
+
+    /// <summary>What a command that edits or checks <paramref name="machine"/>'s own SQL connection says on a spoke, where
+    /// <paramref name="what"/> ("The SQL login") doesn't apply (M.ORCH-T5172); null when it does.</summary>
+    public string? NotOnSpoke(string machine, string what) => !IsSpoke(machine) ? null
+        : $"{what} doesn't apply on a spoke: {machine} opens no SQL connection, it reaches the shared data through " +
+          $"{(HubMachine is { } hub ? $"the hub {hub}" : "the hub (none is named: set MeshHubMachine)")} (MeshStoreAccess is hub). Nothing was changed.";
+
     public TimeSpan CallTimeout => TimeSpan.FromSeconds(Math.Max(1, CallTimeoutSeconds));
 }
 

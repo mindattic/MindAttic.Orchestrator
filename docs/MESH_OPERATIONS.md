@@ -717,10 +717,17 @@ when anything about the mesh looks wrong, and after a VPN or network change.
 | `rendezvous` (with `MeshRendezvous` set) | registered; shows the round trip, this PC's public address and the roster version | only the relay works: the echo gave no public address, or every open link is relayed | not registered, or the gateway reports no registration |
 | `db mesh`, `db tickets` | the connection opened within `MeshDoctorSlowConnectMilliseconds` | slower than that, or no Tickets `database.json` | it didn't open (`MeshConnectTimeoutSeconds` bounds the wait) |
 | `same instance` | Mesh and Tickets name the same SQL instance (compared as Tickets' fence compares them) | | they differ: fenced close is off |
+| `hub` (on a spoke, instead of the `db` and `same instance` checks) | the hub answered; names the path (the mesh link's, or the fallback URL), the round trip and `MeshStoreAccess` | slower than `MeshDoctorSlowConnectMilliseconds` | hub unreachable, naming the path tried; the hub refused; or `MeshHubMachine` names no hub |
+| `hub schema` (on a spoke) | the hub's schema is this build's or newer | behind: this build runs without the newer features | older than this build requires |
 | `dns <pc>` | the OS resolver agrees with `tailscale ip -4 <pc>` | it disagrees or can't resolve the name: a VPN's DNS overrides MagicDNS | |
 | `firewall` (Windows) | `MindAttic-SQL-Tailnet` admits 1433 on the `Tailscale` adapter only, or no local SQL on 1433 | local SQL on 1433 with no rule, or the rule disabled | the rule scoped to another adapter, the adapter missing, or another enabled inbound allow rule with an explicit TCP port covering 1433 on any interface |
 | `exposure` | lists every socket the Orchestrator's processes and SQL Server listen on beyond loopback, the mesh's UDP ports with their firewall scope ([mesh-transport.md](electron/mesh-transport.md) 11.1) | under `mesh.transport` = `mindattic`, the `MindAttic-SQL-Tailnet` rule is still there; under any, another Orchestrator process listens on TCP, a transport rule admits Public networks, or the firewall can't be read | under `mindattic`, the gateway or SQL Server listens on TCP beyond loopback |
 | `clock` | within `MeshClockOffsetAlertSeconds` of the database clock | further off | |
+
+A spoke (`MeshStoreAccess` = `hub`, and not the hub itself) opens no SQL: its members and clock are read through the hub
+too, and `clock` is left out while the hub is down. `mesh repoint`, `mesh seal-password` and `mesh tls` say they don't apply
+there, change nothing and exit 0. The line under the `mesh doctor` and `mesh versions` tables names this PC's store access
+and the hub.
 
 The firewall check reads the active policy (`Get-NetFirewallRule -PolicyStore ActiveStore`) and counts only rules that
 name port 1433 (alone, in a list or a range); program rules with any port are not counted.

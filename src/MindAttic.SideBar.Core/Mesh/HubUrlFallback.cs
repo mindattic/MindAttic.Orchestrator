@@ -40,6 +40,9 @@ public static class HubUrlFallback
             return await (post ?? PostAsync)(url, method, args, cancel).ConfigureAwait(false);
         };
 
+    /// <summary>The URL a call to <paramref name="hub"/> falls back to under these settings; null when it only ever goes over the link.</summary>
+    public static string? UrlFor(OrchestratorSettings settings, string hub) => Falls(settings) ? Remote(settings.Gateway, hub)?.Url : null;
+
     private static bool Falls(OrchestratorSettings s) =>
         MeshTransportChoice.Normalize(s.Gateway.MeshTransport) == MeshTransportChoice.Both && MeshPaths.UsesTailscale(s.Gateway.MeshTransport);
 

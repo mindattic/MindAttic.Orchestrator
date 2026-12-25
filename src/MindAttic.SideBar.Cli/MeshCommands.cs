@@ -171,6 +171,7 @@ internal sealed class MeshDoctorCommand : Command<MeshDoctorCommand.Settings>
             table.AddRow(Markup.Escape(c.Name), verdict, Markup.Escape(c.Detail), Markup.Escape(c.Fix ?? ""));
         }
         AnsiConsole.Write(table);
+        if (MeshConfig.Load() is { } config) AnsiConsole.WriteLine(MeshHubOptions.From(Ctx.Settings).Describe(config.Machine));
         return MeshDoctor.ExitCode(checks);
     }
 }
@@ -525,7 +526,7 @@ internal sealed class MeshSchemaCommand : Command<MeshSchemaCommand.Settings>
 /// the shared server with this machine's own login, accepting only the certificate in <c>--cert</c>; with <c>--apply</c> and a
 /// match, copies it to <see cref="MeshTls.CertFile"/> and pins it in the mesh connection and in the Tickets one when that names
 /// the same server. Nothing changes until the server presents that certificate, so running it before the server's restart is
-/// harmless. Exit 0 verified, 2 the server presents another certificate, 3 it didn't answer, 1 no mesh or no file.
+/// harmless. On a spoke it says it doesn't apply (exit 0). Exit 0 verified, 2 the server presents another certificate, 3 it didn't answer, 1 no mesh or no file.
 /// </summary>
 internal sealed class MeshTlsCommand : Command<MeshTlsCommand.Settings>
 {
@@ -540,6 +541,7 @@ internal sealed class MeshTlsCommand : Command<MeshTlsCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
+        if (MeshHubOptions.From(Ctx.Settings).NotOnSpoke(MeshConfig.Load()?.Machine ?? Environment.MachineName, "Pinning the shared server's certificate") is { } spoke) { Console.WriteLine(spoke); return 0; }
         if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 1; }
         var cert = settings.Cert is { Length: > 0 } c ? Path.GetFullPath(c) : MeshTls.CertFile;
         if (!File.Exists(cert)) { Console.Error.WriteLine($"No certificate file at {cert}."); return 1; }

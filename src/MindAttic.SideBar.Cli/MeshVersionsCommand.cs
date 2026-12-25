@@ -48,6 +48,7 @@ internal sealed class MeshVersionsCommand : Command<MeshVersionsCommand.Settings
             }), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             return 0;
         }
+        AnsiConsole.WriteLine(MeshHubOptions.From(Ctx.Settings).Describe(config.Machine));
         if (rows.Count == 0)
         {
             AnsiConsole.MarkupLine(hasBuilds

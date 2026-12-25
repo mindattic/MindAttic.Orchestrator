@@ -48,10 +48,10 @@ public static class MeshHandshake
 
     /// <summary>Of <c>mesh doctor</c>'s checks, those about <paramref name="machine"/>: on this machine every one but those about
     /// another member (ping, health, dns), so a peer that is down doesn't fail this one; for another node, the ones naming it and
-    /// this machine's own links to the mesh (Tailscale, the mesh database).</summary>
+    /// this machine's own links to the mesh (Tailscale, the mesh database or the hub).</summary>
     public static IReadOnlyList<MeshDoctor.Check> DoctorChecksFor(IEnumerable<MeshDoctor.Check> checks, string machine, bool here) =>
         here ? [.. checks.Where(c => !PerMember.Any(p => c.Name.StartsWith(p, StringComparison.Ordinal)))]
-        : [.. checks.Where(c => c.Name is "tailscale" or "mesh" or "members" or "db mesh" || c.Name.EndsWith(" " + machine, StringComparison.OrdinalIgnoreCase))];
+        : [.. checks.Where(c => c.Name is "tailscale" or "mesh" or "members" or "db mesh" or "hub" or "hub schema" || c.Name.EndsWith(" " + machine, StringComparison.OrdinalIgnoreCase))];
 
     private static readonly string[] PerMember = ["ping ", "path ", "health ", "dns "];
 

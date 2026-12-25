@@ -76,6 +76,8 @@ public static partial class MeshDoctor
         public Func<string?> SelfIpv4 { get; init; } = () => TermTailscale.Overlay.SelfAddresses
             .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString();
         public Func<MeshConfig, IReadOnlyList<MeshMembers.Member>> Members { get; init; } = c => new MeshMembers(c, MeshOrgTables.ConnectTimeoutSeconds).List();
+        /// <summary>The hub's store on a spoke, which reads the members, the clock and the schema there instead of SQL (M.ORCH-T5172).</summary>
+        public Func<MeshConfig, OrchestratorSettings, IMeshStore> HubStore { get; init; } = (c, s) => c.Store(s);
         /// <summary><c>tailscale ping -c 1</c>'s output for a target.</summary>
         public Func<string, string?> Ping { get; init; } = TermTailscale.Ping;
         public Func<MeshMembers.Member, Health> Health { get; init; } = HttpHealth(TimeSpan.FromSeconds(10));
@@ -143,15 +145,17 @@ public static partial class MeshDoctor
             return checks;
         }
 
+        var hub = MeshHubOptions.From(settings);
+        var spoke = hub.IsSpoke(config.Machine);
         IReadOnlyList<MeshMembers.Member> others = [];
         try
         {
-            others = p.Members(config).Where(m => !string.Equals(m.Machine, config.Machine, StringComparison.OrdinalIgnoreCase)).ToList();
+            others = MembersOf(p, config, settings).Where(m => !string.Equals(m.Machine, config.Machine, StringComparison.OrdinalIgnoreCase)).ToList();
             if (others.Count == 0) checks.Add(new("members", Verdict.Warn, "No other machine is in mesh_members.", "Run orchestrator node invite <its name> here, double-click Add-This-PC-As-Mesh-Node.cmd that it sends on that PC, then orchestrator node install <its name>."));
         }
-        catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException)
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException or MeshStoreException or InvalidOperationException)
         {
-            checks.Add(new("members", Verdict.Fail, "Couldn't read mesh_members: " + OneLine(ex), "See the db mesh check."));
+            checks.Add(new("members", Verdict.Fail, "Couldn't read mesh_members: " + OneLine(ex), $"See the {(spoke ? "hub" : "db mesh")} check."));
         }
 
         var pongs = new Dictionary<string, Pong?>(StringComparer.OrdinalIgnoreCase);
@@ -162,7 +166,7 @@ public static partial class MeshDoctor
         }
         if (tailnet) foreach (var m in others) checks.Add(Guard($"ping {m.Machine}", () => Ping(m.Machine, PongOf(m))));
         IReadOnlyList<MeshPaths.Link>? links = null;
-        if (others.Count > 0 && MeshPaths.UsesTransport(transport))
+        if ((others.Count > 0 || spoke) && MeshPaths.UsesTransport(transport))
         {
             try { links = p.Links(settings); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { checks.Add(new("links", Verdict.Fail, "Couldn't read the gateway's links: " + OneLine(ex), "Check the gateway runs here (orchestrator gateway).")); }
@@ -173,12 +177,30 @@ public static partial class MeshDoctor
         foreach (var m in others) checks.Add(Guard($"health {m.Machine}", () => GatewayHealth(m, HealthOver(transport, m, p.LinkHealth, p.Health))));
 
         var slow = settings.MeshDoctorSlowConnectMilliseconds;
-        checks.Add(Database("db mesh", config.ConnectionString, p.Open, slow));
-        var tickets = p.TicketsConnection();
-        checks.Add(tickets is null
-            ? new("db tickets", Verdict.Warn, $"No Tickets connection at {MeshTls.TicketsFile}.", "Run setup-node.ps1 so Tickets uses the shared server.")
-            : Database("db tickets", tickets, p.Open, slow));
-        checks.Add(Guard("same instance", () => SameInstance(config.ConnectionString, tickets)));
+        var hubDown = false;
+        if (spoke)
+        {
+            try
+            {
+                var asked = Hub(hub, RouteToHub(settings, hub.HubMachine, links), () => MeshDatabases.AskHub(() => p.HubStore(config, settings).SchemaVersionAsync()), slow);
+                hubDown = asked.Any(c => c.Name == "hub" && c.Verdict == Verdict.Fail);
+                checks.AddRange(asked);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                hubDown = true;
+                checks.Add(new("hub", Verdict.Fail, "The check itself failed: " + OneLine(ex), "Run it again; report the message if it repeats."));
+            }
+        }
+        else
+        {
+            checks.Add(Database("db mesh", config.ConnectionString, p.Open, slow));
+            var tickets = p.TicketsConnection();
+            checks.Add(tickets is null
+                ? new("db tickets", Verdict.Warn, $"No Tickets connection at {MeshTls.TicketsFile}.", "Run setup-node.ps1 so Tickets uses the shared server.")
+                : Database("db tickets", tickets, p.Open, slow));
+            checks.Add(Guard("same instance", () => SameInstance(config.ConnectionString, tickets)));
+        }
 
         if (tailnet) foreach (var m in others) checks.Add(Guard($"dns {m.Machine}", () => Dns(m.Machine, p.TailscaleIp(m.Machine), p.Resolve(m.Machine))));
 
@@ -190,7 +212,8 @@ public static partial class MeshDoctor
 
         if (tailnet && MeshPaths.UsesTransport(transport)) checks.Add(Guard("mtu", () => Mtu(p.TailscaleMtu())));
 
-        checks.Add(Guard("clock", () => Clock(p.ClockSkew(config), settings.MeshClockOffsetAlertSeconds)));
+        // With the hub down there is no clock to compare with, and the hub check has said so.
+        if (!hubDown) checks.Add(Guard("clock", () => Clock(spoke ? HubClockSkew(p.HubStore(config, settings)) : p.ClockSkew(config), settings.MeshClockOffsetAlertSeconds)));
         if (p.IsLinux) checks.Add(Guard("linger", () => Linger(p.Linger())));
         try
         {
@@ -201,6 +224,17 @@ public static partial class MeshDoctor
             checks.Add(new("ui-latency", Verdict.Fail, "The check itself failed: " + OneLine(ex), "Run it again; report the message if it repeats."));
         }
         return checks;
+    }
+
+    /// <summary>The member rows, from the hub on a spoke.</summary>
+    private static IReadOnlyList<MeshMembers.Member> MembersOf(Probes p, MeshConfig config, OrchestratorSettings settings) =>
+        MeshHubOptions.From(settings).IsSpoke(config.Machine) ? MeshDatabases.AskHub(() => p.HubStore(config, settings).MembersAsync()) : p.Members(config);
+
+    private static TimeSpan HubClockSkew(IMeshStore hub)
+    {
+        var sent = DateTime.UtcNow;
+        var now = MeshDatabases.AskHub(() => hub.NowAsync());
+        return MeshClock.Skew(now, sent, DateTime.UtcNow);
     }
 
     /// <summary>0 when every check is ok, 1 when any warns, 2 when any fails.</summary>
@@ -222,10 +256,12 @@ public static partial class MeshDoctor
         var config = p.Config();
         IReadOnlyList<MeshMembers.Member>? members = null;
         if (config is not null)
-            try { members = p.Members(config); }
-            catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException) { }
+            try { members = MembersOf(p, config, settings); }
+            catch (Exception ex) when (ex is SqlException or MeshSchemaException or MeshStoreException or InvalidOperationException) { }
+        // A spoke opens no SQL, so a leftover connection's address is not in use.
+        var connection = config is not null && MeshHubOptions.From(settings).IsSpoke(config.Machine) ? null : config?.ConnectionString;
         return NoTailscale(p.Links(settings), p.Flow(settings), settings.Gateway.Remotes.Select(r => (r.Name, r.Url)),
-            members?.Select(m => (m.Machine, m.GatewayUrl)), config?.ConnectionString, GatewaySettings.BindList(settings.Gateway.Bind));
+            members?.Select(m => (m.Machine, m.GatewayUrl)), connection, GatewaySettings.BindList(settings.Gateway.Bind));
     }
 
     /// <summary>Fails naming each use of a Tailscale address (<see cref="MeshOverlayChoice.IsTailscale(string?)"/>): a mesh link whose
