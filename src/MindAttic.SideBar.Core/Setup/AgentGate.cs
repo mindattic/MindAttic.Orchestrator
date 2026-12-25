@@ -2443,7 +2443,7 @@ public static class AgentGate
         If the arguments start with "off" (and have no -target): reply with one short line confirming /allocate is off in this CLI (with -repo, just for those repos; "off all": in every CLI). Claim no new ticket and start no new subagent; subagents already working finish, land and close their tickets. Once it's off for every repo here and this CLI's last subagent has, the orchestrator has it quicksave this repo's handoff, as /quicksave does, and say "<repo> quiet, handoff saved" (with nothing working, that's at the end of this turn). Then end your turn.
 
         Otherwise you work the tickets yourself, through subagents, now:
-        1. Run `orchestrator next --repos "<repos>" --claim`, where <repos> is the -repo list as typed (wildcards included), * for all, or when none are named this CLI's own repo; at the workspace root, drill down: pass * so every child repo's tickets are found, never just the root's own; keep the quotes so no shell expands a wildcard. It claims the next workable tickets (fixes and tickets the user approved, in queue order, as many as the pace allows right now), records each as this CLI's, and prints each ticket's id, its `model:` line and a full prompt. Every ticket is worked in its repo's own checkout on main: no worktree or branch is made.
+        1. Run `orchestrator next --repos "<repos>" --claim`, where <repos> is the -repo list as typed (wildcards included), * for all, or when none are named this CLI's own repo; at the workspace root, drill down: pass * so every child repo's tickets are found, never just the root's own; keep the quotes so no shell expands a wildcard. It claims the next workable tickets (fixes and tickets the user approved, in queue order, as many as the pace allows right now), records each as this CLI's, and prints each ticket's id, its `model:` line and a full prompt. When this CLI works one repo and that has nothing for it, next may hand out another repo's approved tickets instead, saying so on a `switched:` line: work them the same way, in their repo, and keep asking for this CLI's own repo, which always comes first. Every ticket is worked in its repo's own checkout on main: no worktree or branch is made.
         2. Start one subagent per ticket it printed, every one of them at once, all in one message, each with exactly the prompt printed for it and on the model its `model:` line names (the Agent tool's model: sonnet or opus; a general-purpose subagent, in the foreground). Don't hold a claimed ticket back because its files overlap another's: they share the checkout, and each touches only its own ticket's files, stages them by explicit path (never git add -A), commits one ticket per commit naming its paths (git commit -m ... -- <path> ..., so another agent's staged files never ride along, M.ORCH-T1149), lands with git fetch + git merge --no-edit origin/main (never a stash, M.ORCH-T1417), pushes to main, and closes its ticket with --ref.
         3. When they've returned, say in one line per ticket what happened, and go back to step 1.
         4. Stop when `orchestrator next` hands out nothing (it says why: none left, waiting for approval, or the pace), and say so in one short line. Don't start anything else on your own. Nothing works these tickets in the background: it's this CLI's own subagents or nobody. /allocate stays on here, so when this turn ends while the repos still have workable tickets and the pace has room, the orchestrator sends this CLI back to step 1; /allocate off stops that.
@@ -2762,6 +2762,17 @@ public static class AgentGate
                 # when /crossrepo named repos, only those are excepted; /allocate's own list adds nothing beyond them.
                 if kind == "crossrepo" and found:
                     return {"all" if r == "*" else r for r in found}
+            # The one other repo orchestrator next handed this CLI tickets from while its own was dry (M.ORCH-T5655), while /allocate
+            # is on here or winds down (its last subagents still land there).
+            try:
+                if found or cli_mark("noallocate", pid) == "wind":
+                    mark, known = cli_mark_sure("switch", pid, until)
+                    if not known:
+                        unread.append("/allocate")
+                    elif (mark or "").strip():
+                        found.add(mark.strip().lower())
+            except Exception:
+                pass
             return {"all" if r == "*" else r for r in found}
 
         here = repo_of(data.get("cwd") or "")
@@ -4425,6 +4436,15 @@ public static class AgentGate
             except Exception:
                 return None
 
+        def others_workable(repos, sid=None):
+            # Whether another repo has tickets `orchestrator next` may hand this CLI while its own is dry (M.ORCH-T5655): only with
+            # AllocateSwitchRepos on, and for a CLI on one plain repo (a list, a wildcard or * is the user's own choice of repos).
+            # None when it couldn't tell: next is then asked.
+            if len(repos) != 1 or any(c in repos[0] for c in "*?") or repos[0].lower() == "all" or orch_settings().get("AllocateSwitchRepos") is False:
+                return False
+            left = workable(["*"], sid)
+            return None if left is None else bool(left)
+
         def story_file_repos(repos):
             # Whether a repo named (or matched by a wildcard) keeps its tickets in its own docs/USER_STORIES.md, not the
             # ticket database: workable() can't see those (only their fixes can be worked: approval lives in the database
@@ -4879,7 +4899,7 @@ public static class AgentGate
         # runs a new one (M.ORCH-T5503), so marks kept per CLI process (/pacing off's unthrottled-<pid>, /allocate,
         # /allocate off, /crossrepo) would reset at each park. The chat's marks are saved under its chat id as a prompt and a turn
         # end leave this hook, and a new claude.exe for the chat takes them back at its first hook. Never fails the hook.
-        CHAT_CARRY_KINDS = ("allocate", "noallocate", "crossrepo", "foreman")
+        CHAT_CARRY_KINDS = ("allocate", "noallocate", "crossrepo", "foreman", "switch")
         def chat_carry_path():
             # The chat's saved marks (chat-carry-<chat id>.json beside the marks), or None outside a ChatHost chat.
             chat = re.sub(r"[^A-Za-z0-9-]", "", os.environ.get("MINDATTIC_CHAT_ID") or "")
@@ -5410,6 +5430,8 @@ public static class AgentGate
                     if not ask:
                         found = story_file_repos(repos)
                         ask = found is None or bool(found)
+                    if not ask:
+                        ask = others_workable(repos, sid) is not False
                     ids = list(cheap or [])
                     if ask:
                         handed = next_hands_out(repos, my_pid())
