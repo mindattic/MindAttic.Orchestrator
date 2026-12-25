@@ -220,6 +220,10 @@ public sealed class CliHostOpenClis(DashboardModel model, Func<IReadOnlyList<Ter
     /// (<see cref="NewCli.Start"/>, M.ORCH-T5045); throws with why when the memory or disk guard holds new work, or it couldn't start.</summary>
     private string Start(PaneRequest request) => NewCli.StartPaneThroughEngine(model.Store, request);
 
+    /// <summary>The Claude session the last run's autosave had for CliHost session <paramref name="id"/>.</summary>
+    private string? SavedSession(string id) =>
+        previous?.Tabs.FirstOrDefault(t => string.Equals(t.HostId, id, StringComparison.OrdinalIgnoreCase))?.SessionId;
+
     private Dictionary<string, TermSessionRecord> Running()
     {
         var running = new Dictionary<string, TermSessionRecord>(StringComparer.OrdinalIgnoreCase);
@@ -309,7 +313,13 @@ public sealed class CliHostOpenClis(DashboardModel model, Func<IReadOnlyList<Ter
 
         public string? Login { get; set; }
 
-        public string? SessionId => owner.Badges().TryGetValue(id, out var entry) ? entry.SessionId : null;
+        private string? lastSession;
+
+        /// <summary>Its badge's Claude session, else the last one known (M.ORCH-T5768): badges read as none once their file is 90
+        /// seconds old and name no session before a CLI's first turn, and an autosave then must not forget what to resume.</summary>
+        public string? SessionId => owner.Badges().TryGetValue(id, out var entry) && entry.SessionId is { Length: > 0 } now
+            ? lastSession = now
+            : lastSession ??= owner.SavedSession(id) ?? SessionRestoreStore.ResumedSession(Request);
 
         public string? TermId => id;
 

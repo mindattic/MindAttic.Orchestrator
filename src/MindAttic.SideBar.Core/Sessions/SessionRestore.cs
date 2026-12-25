@@ -333,6 +333,17 @@ public sealed class SessionRestoreStore(string? directory = null)
         catch (Exception ex) when (ex is not OutOfMemoryException) { return []; }
     }
 
+    /// <summary>The Claude session <paramref name="request"/>'s own command resumes (<c>--resume &lt;session&gt;</c>, M.ORCH-T5768);
+    /// null when it resumes none.</summary>
+    public static string? ResumedSession(PaneRequest request)
+    {
+        IReadOnlyList<string> args = request.Command is { Count: > 0 } command ? command
+            : request.CommandLine is { Length: > 0 } line ? SplitArgs(line) : [];
+        for (var i = 0; i + 1 < args.Count; i++)
+            if (args[i].Equals("--resume", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(args[i + 1], out _)) return args[i + 1];
+        return null;
+    }
+
     /// <summary>Whether <paramref name="tab"/> reopens with <c>--resume</c> (<see cref="ReopenRequest"/>): a tab whose command
     /// isn't a Launcher host command reopens as it was started, so its session isn't resumed.</summary>
     public static bool Resumes(RestoreTab tab)

@@ -68,4 +68,29 @@ public sealed class CliHostOpenClisSessionTests
         Assert.That(TermActivity.Read(DateTime.UtcNow, path)["t1"].SessionId, Is.EqualTo("claude-1"));
         Assert.That((entry with { SessionId = "claude-2" }).ChangeKey, Is.Not.EqualTo(entry.ChangeKey));
     }
+
+    [Test]
+    public void An_autosave_keeps_the_last_known_session_when_the_badges_go_stale()
+    {
+        var model = NewModel();
+        model.Tabs.Put("a@x.com", new TabEntry("t1", TabKind.Terminal, "Alpha", TabState.Idle, null, ""));
+        var badges = Badges(("t1", "claude-1", 41));
+        var clis = new CliHostOpenClis(model, () => [new TermSessionRecord { Id = "t1", Cwd = @"D:\a" }], badges: () => badges);
+        OpenCliSaveAll.Capture(clis, "change", clean: false);
+
+        badges = [];
+
+        Assert.That(OpenCliSaveAll.Capture(clis, "change", clean: false).Tabs.Single().SessionId, Is.EqualTo("claude-1"));
+    }
+
+    [Test]
+    public void A_cli_reopened_on_a_session_has_it_before_its_first_turn()
+    {
+        const string session = "0e263272-1a9a-433c-9595-5883418090a9";
+        var model = NewModel();
+        model.Tabs.Put("a@x.com", new TabEntry("t1", TabKind.Terminal, "Alpha", TabState.Idle, null, ""));
+        var clis = new CliHostOpenClis(model, () => [new TermSessionRecord { Id = "t1", Cwd = @"D:\a", CommandLine = $"claude.exe --resume {session}" }], badges: () => Badges(("t1", null, null)));
+
+        Assert.That(clis.Open.Single().SessionId, Is.EqualTo(session));
+    }
 }

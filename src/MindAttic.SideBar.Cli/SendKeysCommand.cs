@@ -74,6 +74,10 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         }
 
         var (row, cliError) = SendKeysTarget.ResolveCli(roster.Clis, target);
+        // A hosted CLI by its CliHost id (orchestrator term list): the roster has no row for one before its first turn, such as one
+        // just reopened after a crash.
+        if (row is null && TermSessions.Enumerate().FirstOrDefault(s => !s.Exited && s.Id.Equals(target.Trim(), StringComparison.OrdinalIgnoreCase)) is { } hosted)
+            return await TypeAsync(hosted.Id, $"{hosted.Repo ?? "CLI"} (session {hosted.Id})", settings.Text, queue).ConfigureAwait(false);
         if (row is null && !int.TryParse(target.Trim(), out _) && MeshRow(target) is { } elsewhere)
         {
             if (elsewhere.Row is not { } mesh) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(elsewhere.Error!)}[/]"); return 2; }
@@ -89,19 +93,26 @@ internal sealed class SendKeysCommand : AsyncCommand<SendKeysCommand.Settings>
         var (session, sessionError) = SendKeysTarget.ResolveSession(row, TermSessions.Enumerate());
         if (session is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(sessionError!)}[/]"); return 1; }
 
-        var activity = TermActivity.Read(DateTime.UtcNow).TryGetValue(session.Id, out var badge) ? badge.Activity : null;
-        if (queue?.Route(session.Id, activity, settings.Text, $"{row.Repo} (pid {row.Pid})") is { } queued) return Say(queued);
+        return await TypeAsync(session.Id, $"{row.Repo} (pid {row.Pid})", settings.Text, queue).ConfigureAwait(false);
+    }
+
+    /// <summary>Types <paramref name="text"/> into CliHost session <paramref name="id"/>, or leaves it in its prompt queue when that
+    /// is where it belongs; <paramref name="who"/> names the CLI in what is printed.</summary>
+    private static async Task<int> TypeAsync(string id, string who, string text, SendKeysQueue? queue)
+    {
+        var activity = TermActivity.Read(DateTime.UtcNow).TryGetValue(id, out var badge) ? badge.Activity : null;
+        if (queue?.Route(id, activity, text, who) is { } queued) return Say(queued);
 
         try
         {
-            await TermSendKeys.SendAsync(session.Id, settings.Text).ConfigureAwait(false);
+            await TermSendKeys.SendAsync(id, text).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or InvalidDataException or EndOfStreamException or UnauthorizedAccessException)
         {
-            AnsiConsole.MarkupLine($"[red]Couldn't send to {Markup.Escape(row.Repo)} (pid {row.Pid}): {Markup.Escape(ex.Message)}.[/]");
+            AnsiConsole.MarkupLine($"[red]Couldn't send to {Markup.Escape(who)}: {Markup.Escape(ex.Message)}.[/]");
             return 1;
         }
-        AnsiConsole.MarkupLine($"[green]Sent to {Markup.Escape(row.Repo)} (pid {row.Pid}).[/]");
+        AnsiConsole.MarkupLine($"[green]Sent to {Markup.Escape(who)}.[/]");
         return 0;
     }
 
