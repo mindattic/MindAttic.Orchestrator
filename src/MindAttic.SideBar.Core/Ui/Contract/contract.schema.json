@@ -1522,6 +1522,74 @@
         "description": "What a waiting join's Approve or Refuse did."
       }
     },
+    "cmd.update.accept": {
+      "description": "An update prompt's Update now, on a member's own machine (M.ORCH-T5007): installs exactly this version and commit, checked against the owner's signed notice here and again right before it installs. null when it started, else why not; a newer version out since is a reason, and is shown to answer afresh.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string",
+            "description": "All 40 digits, as memberUpdates lists it."
+          }
+        },
+        "required": [
+          "app",
+          "version",
+          "commit"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "cmd.update.decline": {
+      "description": "An update prompt's Not now (M.ORCH-T5007): this version isn't offered again, a later one is; nothing else changes. null when kept, else why not.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string",
+            "description": "All 40 digits, as memberUpdates lists it."
+          }
+        },
+        "required": [
+          "app",
+          "version",
+          "commit"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
     "cmd.cli.new": {
       "description": "Dashboard menu > New CLI: started headless; its tab docks once its host registers.",
       "params": {
@@ -4759,6 +4827,79 @@
       ],
       "additionalProperties": false,
       "description": "The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel)."
+    },
+    "memberUpdates": {
+      "type": "object",
+      "properties": {
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "app": {
+                "type": "string",
+                "description": "The repo, as accept and decline take it."
+              },
+              "name": {
+                "type": "string",
+                "description": "What people call it."
+              },
+              "version": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string",
+                "description": "The full commit that gets installed."
+              },
+              "from": {
+                "type": "string",
+                "description": "The machine that signed the notice."
+              },
+              "installed": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "The version here now."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "installing": {
+                "type": "boolean"
+              },
+              "problem": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Why the last try at this version stopped."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "app",
+              "name",
+              "version",
+              "commit",
+              "from",
+              "installed",
+              "installing",
+              "problem"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "updates"
+      ],
+      "additionalProperties": false,
+      "description": "The updates waiting for this machine's keeper (Core's MemberUpdatesModel); always empty on the owner's own machines."
     },
     "providerUsage": {
       "type": "object",

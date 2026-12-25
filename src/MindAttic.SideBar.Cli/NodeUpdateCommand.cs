@@ -26,6 +26,11 @@ internal sealed class NodeUpdateCommand : Command<NodeUpdateCommand.Settings>
         [CommandOption("--staged <folder>")]
         public string? Staged { get; init; }
 
+        /// <summary>The version the keeper of this machine accepted (M.ORCH-T5007): the install runs only while the owner's signed notice
+        /// still names that version at --commit, and SideBar shows how it ended.</summary>
+        [CommandOption("--accepted <version>")]
+        public string? Accepted { get; init; }
+
         public override ValidationResult Validate() =>
             NodeUpdate.Validate(this) is { } error ? ValidationResult.Error(error) : ValidationResult.Success();
     }
@@ -39,6 +44,7 @@ internal sealed class NodeUpdateCommand : Command<NodeUpdateCommand.Settings>
         if (NodeUpdate.IsHere(settings.Name, Environment.MachineName))
         {
             var script = scripts.First(s => Path.GetFileName(s) == NodeUpdate.ScriptName);
+            if (settings.Accepted is { } version) return Accepted(MemberUpdates.Here, script, settings.App, version, settings.Commit);
             AnsiConsole.MarkupLine($"Running {NodeUpdate.ScriptName} here.");
             string[] staged = settings.Staged is { } folder ? ["-Staged", folder] : [];
             return Report(NodeInstall.Run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-App", settings.App, "-Commit", settings.Commit, .. staged]), Environment.MachineName, settings.App);
@@ -59,6 +65,25 @@ internal sealed class NodeUpdateCommand : Command<NodeUpdateCommand.Settings>
             return Report(NodeInstall.Run("ssh", NodeInstall.SshArgs(keyFile, target, NodeInstall.PowerShell(NodeUpdate.UpdateScript(settings.App, settings.Commit)))), settings.Name, settings.App);
         }
         finally { File.Delete(keyFile); }
+    }
+
+    /// <summary>Installs what this machine's keeper accepted: checked against the owner's signed notice here, right before the script
+    /// that installs it runs, and how it ended left for SideBar to show.</summary>
+    private static int Accepted(MemberUpdates updates, string script, string app, string version, string commit)
+    {
+        if (updates.Begin(app, version, commit, Environment.ProcessId, DateTimeOffset.UtcNow) is { } refused)
+        { AnsiConsole.MarkupLine($"[red]{Markup.Escape(refused)} Nothing was installed.[/]"); return 1; }
+        AnsiConsole.MarkupLine($"Installing {Markup.Escape(MemberUpdates.Name(app))} {Markup.Escape(version)}, as you accepted it.");
+        string? problem = "The update stopped before it finished.";
+        try
+        {
+            var exit = NodeInstall.Run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-App", app, "-Commit", commit]);
+            // Exit 10 is a missing desktop shortcut: the build itself is in.
+            problem = exit is 0 or 10 ? null : $"The update stopped: {NodeUpdate.Step(exit)}. The log says how far it got: "
+                + $"{Path.Combine(MindAttic.SideBar.Term.SetupConfig.Current.TempFolder, "MindAttic", "Setup", $"update-{app}.log")}";
+            return Report(exit, Environment.MachineName, app);
+        }
+        finally { updates.End(app, commit, problem); }
     }
 
     private static int Report(int exit, string node, string app)
@@ -86,6 +111,9 @@ internal static class NodeUpdate
         if (!MeshBuildReport.IsCoreApp(s.App)) return $"--app '{s.App}' isn't a core app ({string.Join(", ", CoreApps)}).";
         if (!Sha.IsMatch(s.Commit)) return $"--commit '{s.Commit}' isn't a commit hash (7 to 40 hex digits).";
         if (s.Staged is not null && !IsHere(s.Name, Environment.MachineName)) return "--staged names a folder on this machine; it doesn't go with a node's name.";
+        if (s.Accepted is not null && !IsHere(s.Name, Environment.MachineName)) return "--accepted is this machine's keeper's answer; it doesn't go with a node's name.";
+        if (s.Accepted is not null && s.Staged is not null) return "--accepted installs the commit the keeper saw; it doesn't go with --staged.";
+        if (s.Accepted is not null && s.Commit.Length != 40) return "--accepted goes with the full commit, all 40 digits.";
         return null;
     }
 

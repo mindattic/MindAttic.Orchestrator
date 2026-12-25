@@ -14,6 +14,9 @@ internal sealed class KeptNodes(RosterBody? roster)
         return store.Unreadable ? (null, "This machine's mesh roster can't be read, so it can't tell a member's own machine from yours; nothing was sent.") : (new(store.Roster), null);
     }
 
+    /// <summary>Whether the mesh has any member's own machine, so there is a keeper to tell of an update.</summary>
+    internal bool Any => roster?.Members.Any(m => m.Keeper is not null && !roster.Refuses(m.NodeId, DateTimeOffset.UtcNow)) == true;
+
     /// <summary>The member who keeps <paramref name="machine"/> (a tailnet name's first label counts), null for the owner's own.</summary>
     internal string? KeeperOf(string machine)
     {

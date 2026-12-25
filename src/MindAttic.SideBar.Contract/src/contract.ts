@@ -361,6 +361,16 @@ export default defineContract({
       meshJoinAnswer,
       "A waiting join's Refuse (orchestrator mesh approve <key> --refuse). Not ok when the join isn't waiting.",
     ),
+    'cmd.update.accept': command(
+      t.object({ app: t.string(), version: t.string(), commit: t.string().describe('All 40 digits, as memberUpdates lists it.') }),
+      t.nullable(t.string()),
+      "An update prompt's Update now, on a member's own machine (M.ORCH-T5007): installs exactly this version and commit, checked against the owner's signed notice here and again right before it installs. null when it started, else why not; a newer version out since is a reason, and is shown to answer afresh.",
+    ),
+    'cmd.update.decline': command(
+      t.object({ app: t.string(), version: t.string(), commit: t.string().describe('All 40 digits, as memberUpdates lists it.') }),
+      t.nullable(t.string()),
+      "An update prompt's Not now (M.ORCH-T5007): this version isn't offered again, a later one is; nothing else changes. null when kept, else why not.",
+    ),
     'cmd.cli.new': command(
       t.object({
         login: t.string(),
@@ -1084,6 +1094,23 @@ export default defineContract({
       })
       .describe("The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel).")
       .named('MeshJoinsSlice'),
+    memberUpdates: t
+      .object({
+        updates: t.array(
+          t.object({
+            app: t.string().describe('The repo, as accept and decline take it.'),
+            name: t.string().describe('What people call it.'),
+            version: t.string(),
+            commit: t.string().describe('The full commit that gets installed.'),
+            from: t.string().describe('The machine that signed the notice.'),
+            installed: t.nullable(t.string().describe('The version here now.')),
+            installing: t.boolean(),
+            problem: t.nullable(t.string().describe('Why the last try at this version stopped.')),
+          }).named('MemberUpdateRow'),
+        ),
+      })
+      .describe("The updates waiting for this machine's keeper (Core's MemberUpdatesModel); always empty on the owner's own machines.")
+      .named('MemberUpdatesSlice'),
     providerUsage: t
       .object({
         capPercent: t.nullable(t.number().describe("The ProviderCapPercent setting: the used percent these providers' CLIs hold at; null when nothing holds them.")),

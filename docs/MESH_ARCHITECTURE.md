@@ -1048,6 +1048,17 @@ Legion panel between named options (2026-12-14); the owner signs it off by appro
   node. Deploy fan-out skips it and reports it as waiting for its keeper.
 - It shows its keeper an update prompt, or applies the update under its own `MemberAutoUpdate` setting. Until it updates,
   version skew (summary 11) leaves it watching but not claiming.
+- *Built (M.ORCH-T5007), refusals.* `NodeOwnership` says whose machine this is, from its own certificate and roster; one that can't say
+  refuses like a kept one, and one with no certificate or no keeper in it is the owner's. A kept node's deploy and file receivers, its
+  gateway's routes that start something (`GatewayApp.StartingRoutes`) and `update-node-app.ps1` over SSH refuse whoever asks. `mesh deploy`
+  lists it as skipped, waiting for its keeper.
+- *Built (M.ORCH-T5007), updates.* `mesh deploy` on an issuer signs a notice of each version (`UpdateNotice`: app, version, full
+  commit), and the roster channel's `hello` carries it from node to node, so a kept link needs no channel more. The kept node checks the
+  signature, and that the signer is still an issuer, when it takes the notice, when it shows it, when the keeper accepts it and once more
+  in the process that installs it (`MemberUpdates`, `node update --accepted`). What is installed is that commit, built there once
+  `update-node-app.ps1` has found it on origin/main. A newer notice makes an older yes void; a no lasts until the next version; a
+  notice of a build this machine already has or is past is not shown. `MemberAutoUpdate` (off, machine-local) has the daemon accept
+  each new version once.
 - This narrows "CLI runs where its UI is" (M.ORCH-T4891) to the strict case: on a kept node nothing starts but what its
   own window starts.
 

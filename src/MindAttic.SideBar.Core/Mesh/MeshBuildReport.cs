@@ -92,8 +92,9 @@ public static class MeshBuildReport
     /// <summary>The daemon's side: every <c>MeshBuildReportSeconds</c> (Vault) a background task reads the core apps' sidecars and reports
     /// each one whose commit, dirty flag or publish time changed since it was last written, so the tick never waits on the shared
     /// database. A missing or unreadable sidecar is skipped; a schema older than v6, an unreachable database or a hub that can't answer writes nothing, quietly,
-    /// and the next pass tries again.</summary>
-    public sealed class Keeper(Func<OrchestratorSettings, Reporter?>? reporterFor = null, Func<string>? releaseFolder = null)
+    /// and the next pass tries again. On a member's own machine whose keeper turned <c>MemberAutoUpdate</c> on, the same pass starts the
+    /// update waiting for them (<see cref="MemberUpdates.Auto"/>, M.ORCH-T5007); <paramref name="autoUpdate"/> stands in for that.</summary>
+    public sealed class Keeper(Func<OrchestratorSettings, Reporter?>? reporterFor = null, Func<string>? releaseFolder = null, Func<string?>? autoUpdate = null)
     {
         private readonly object gate = new();
         private readonly List<(bool, string)> pending = [];
@@ -109,7 +110,13 @@ public static class MeshBuildReport
             {
                 last = nowUtc;
                 var folder = (releaseFolder ?? (() => Term.SetupConfig.Current.ReleaseFolder))();
-                pass = Task.Run(() => Pass(reporter, folder));
+                // Only the real daemon's keeper, reporting to the real mesh, installs anything unless told how.
+                var auto = settings.MemberAutoUpdate ? autoUpdate ?? (reporterFor is null ? AutoUpdate : null) : null;
+                pass = Task.Run(() =>
+                {
+                    Pass(reporter, folder);
+                    if (auto?.Invoke() is { } line) lock (gate) pending.Add((false, line));
+                });
             }
             lock (gate)
             {
@@ -140,6 +147,9 @@ public static class MeshBuildReport
                     pending.Add((false, $"mesh: {app} build {sidecar.Commit[..Math.Min(7, sidecar.Commit.Length)]}{(label is null ? "" : $" ({label})")}{(sidecar.Dirty ? " dirty" : "")} reported"));
             }
         }
+
+        private static string? AutoUpdate() =>
+            MemberUpdates.Here.Auto(DateTimeOffset.UtcNow, (app, version, commit) => MemberUpdates.Start(app, version, commit, hidden: true));
 
         private static Reporter? Default(OrchestratorSettings settings) => MeshBuilds.For(settings) is { } builds ? builds.Report : null;
     }

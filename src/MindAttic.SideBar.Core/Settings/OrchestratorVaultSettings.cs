@@ -1195,6 +1195,11 @@ public sealed class OrchestratorVaultSettings
         Help = "Every CLI another of your mesh machines shares opens as a tab of this dashboard on its own, live and typeable as \"Open as a tab here\" opens it, and closes when it ends there or that machine goes stale. A mirrored tab you close stays closed until that CLI restarts.")]
     public bool MeshMirrorPeerTabs { get; set; } = true;
 
+    /// <summary>Whether a member's own machine installs announced updates without asking its keeper (M.ORCH-T5007).</summary>
+    [Setting("Install updates without asking", Group = "Scheduler", Order = 11,
+        Help = "Only for a member's own computer in the mesh. On: each new version the owner deploys installs here on its own. Off (the default): SideBar asks you first, and until you accept, this computer keeps the version it has. Set on this computer only; no other machine can turn it on.")]
+    public bool MemberAutoUpdate { get; set; }
+
     /// <summary>Seconds after a mirrored tab whose stream ended is replaced before it may be replaced again (M.ORCH-T2694).</summary>
     [Setting("Mirrored tab retry (seconds)", Group = "Scheduler", Order = 11,
         Help = "Seconds after a mirrored peer tab whose stream ended (while its CLI still runs there) is reopened before it may be reopened again, so a stream that keeps dropping doesn't flap the tab.")]
@@ -3574,6 +3579,7 @@ public sealed class OrchestratorVaultSettings
         CloneTimeoutSeconds = s.CloneTimeoutSeconds,
         CliWindows = s.CliWindows,
         MeshMirrorPeerTabs = s.MeshMirrorPeerTabs,
+        MemberAutoUpdate = s.MemberAutoUpdate,
         MeshMirrorRetrySeconds = s.MeshMirrorRetrySeconds,
         PresenceIdleMinutes = s.PresenceIdleMinutes,
         PresenceExpirySeconds = s.PresenceExpirySeconds,
@@ -4167,6 +4173,7 @@ public sealed class OrchestratorVaultSettings
         CliFlashThickness = Math.Clamp(CliFlashThickness, 2, 40),
         CliFocusWarpPointer = CliFocusWarpPointer,
         MeshMirrorPeerTabs = MeshMirrorPeerTabs,
+        MemberAutoUpdate = MemberAutoUpdate,
         MeshMirrorRetrySeconds = MeshMirrorRetrySeconds,
         PresenceIdleMinutes = PresenceIdleMinutes,
         PresenceExpirySeconds = PresenceExpirySeconds,

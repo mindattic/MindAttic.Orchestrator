@@ -1079,6 +1079,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public bool MeshMirrorPeerTabs { get; init; } = true;
 
+    /// <summary>Whether a member's own machine installs the updates the owner's deploys announce without asking its keeper (M.ORCH-T5007).
+    /// This machine's own, so no other can turn it on.</summary>
+    [MachineLocal]
+    public bool MemberAutoUpdate { get; init; }
+
     /// <summary>Seconds after a mirrored tab whose stream ended is replaced before it may be replaced again (M.ORCH-T2694).</summary>
     [MeshShared]
     public int MeshMirrorRetrySeconds { get; init; } = 30;

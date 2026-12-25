@@ -308,6 +308,18 @@ public sealed record MeshJoinAnswer(
 public sealed record CmdMeshRefuseParams(
     [property: JsonPropertyName("key")] string Key);
 
+/// <param name="Commit">All 40 digits, as memberUpdates lists it.</param>
+public sealed record CmdUpdateAcceptParams(
+    [property: JsonPropertyName("app")] string App,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("commit")] string Commit);
+
+/// <param name="Commit">All 40 digits, as memberUpdates lists it.</param>
+public sealed record CmdUpdateDeclineParams(
+    [property: JsonPropertyName("app")] string App,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("commit")] string Commit);
+
 /// <summary>chat only for Claude; none is chat for a local Claude CLI (no commandLine, not elevated), else terminal (M.ORCH-T4853).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CliPageKind>))]
 public enum CliPageKind
@@ -1021,6 +1033,24 @@ public sealed record PendingJoinRow(
 /// <summary>The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel).</summary>
 public sealed record MeshJoinsSlice(
     [property: JsonPropertyName("joins")] IReadOnlyList<PendingJoinRow> Joins);
+
+/// <param name="App">The repo, as accept and decline take it.</param>
+/// <param name="Name">What people call it.</param>
+/// <param name="Commit">The full commit that gets installed.</param>
+/// <param name="From">The machine that signed the notice.</param>
+public sealed record MemberUpdateRow(
+    [property: JsonPropertyName("app")] string App,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("commit")] string Commit,
+    [property: JsonPropertyName("from")] string From,
+    [property: JsonPropertyName("installed")] string? Installed,
+    [property: JsonPropertyName("installing")] bool Installing,
+    [property: JsonPropertyName("problem")] string? Problem);
+
+/// <summary>The updates waiting for this machine's keeper (Core's MemberUpdatesModel); always empty on the owner's own machines.</summary>
+public sealed record MemberUpdatesSlice(
+    [property: JsonPropertyName("updates")] IReadOnlyList<MemberUpdateRow> Updates);
 
 [JsonConverter(typeof(JsonStringEnumConverter<UsageBand>))]
 public enum UsageBand
@@ -1989,6 +2019,8 @@ public static class OrchestratorMethodNames
     public const string CmdMeshInvite = "cmd.mesh.invite";
     public const string CmdMeshApprove = "cmd.mesh.approve";
     public const string CmdMeshRefuse = "cmd.mesh.refuse";
+    public const string CmdUpdateAccept = "cmd.update.accept";
+    public const string CmdUpdateDecline = "cmd.update.decline";
     public const string CmdCliNew = "cmd.cli.new";
     public const string CmdCliProviders = "cmd.cli.providers";
     public const string CmdTabClose = "cmd.tab.close";
@@ -2077,6 +2109,7 @@ public static class OrchestratorStatePaths
     public const string Sessions = "sessions";
     public const string Plans = "plans";
     public const string MeshJoins = "meshJoins";
+    public const string MemberUpdates = "memberUpdates";
     public const string ProviderUsage = "providerUsage";
     public const string Foreman = "foreman";
     public const string Stories = "stories";

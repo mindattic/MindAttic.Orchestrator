@@ -211,6 +211,14 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdMeshRefuse)]
     Task<MeshJoinAnswer> CmdMeshRefuseAsync(CmdMeshRefuseParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>An update prompt's Update now, on a member's own machine (M.ORCH-T5007): installs exactly this version and commit, checked against the owner's signed notice here and again right before it installs. null when it started, else why not; a newer version out since is a reason, and is shown to answer afresh.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUpdateAccept)]
+    Task<string?> CmdUpdateAcceptAsync(CmdUpdateAcceptParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>An update prompt's Not now (M.ORCH-T5007): this version isn't offered again, a later one is; nothing else changes. null when kept, else why not.</summary>
+    [HostMethod(OrchestratorMethodNames.CmdUpdateDecline)]
+    Task<string?> CmdUpdateDeclineAsync(CmdUpdateDeclineParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Dashboard menu &gt; New CLI: started headless; its tab docks once its host registers.</summary>
     [HostMethod(OrchestratorMethodNames.CmdCliNew)]
     Task<bool> CmdCliNewAsync(CmdCliNewParams parameters, CancellationToken cancellationToken);

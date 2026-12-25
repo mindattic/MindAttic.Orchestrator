@@ -83,6 +83,7 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
         var rids = MeshDeployPlan.Rids(roster);
         var ownRid = MindAttic.SideBar.Platform.Os.CurrentRuntimeId;
         foreach (var skip in plan.Skipped) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(skip.Node)}: {Markup.Escape(skip.Reason)}[/]");
+        if (enrolled?.Any == true) TellKeepers(setup, [.. builds.Select(b => (b.App, b.Commit))]);
         if (plan.Targets.Count == 0) { AnsiConsole.MarkupLine("No other online node to update."); return 0; }
 
         var logDir = Path.Combine(setup.TempFolder, "MindAttic", "MeshDeploy");
@@ -142,6 +143,39 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
             }
         });
         return failed == 0 ? 0 : 4;
+    }
+
+    /// <summary>Signs a notice of each build with this machine's issuer, which this machine's gateway passes on, so the keepers of the kept
+    /// nodes skipped above are asked (M.ORCH-T5007). The nodes this deploy does update don't need it, so it never fails the deploy.</summary>
+    private static void TellKeepers(SetupConfig setup, IReadOnlyList<(string App, string Commit)> builds)
+    {
+        try
+        {
+            using var issuer = MindAttic.SideBar.Mesh.Transport.MeshCa.LoadIssuer(MindAttic.SideBar.Mesh.Transport.MeshCa.IssuerKeyFile, MindAttic.SideBar.Mesh.Transport.MeshCa.IssuerCertFile);
+            if (issuer is null || MindAttic.SideBar.Mesh.Transport.UpdateNotices.Here() is not { } notices)
+            {
+                AnsiConsole.MarkupLine("[yellow]This machine can't sign for the mesh, so their keepers aren't asked: run mesh deploy on the machine that issues join codes too.[/]");
+                return;
+            }
+            var now = DateTimeOffset.UtcNow;
+            foreach (var (app, commit) in builds)
+            {
+                var (exit, full) = Git(MeshBuildReport.Checkout(setup.Workspace, app), "rev-parse", "--verify", $"{commit}^{{commit}}");
+                if (exit != 0) { AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(app)} {Markup.Escape(commit)} has no full commit here, so the keepers aren't asked about it.[/]"); continue; }
+                var dir = setup.AppDir(MeshBuildReport.InstallFolder(app));
+                var version = MeshBuildReport.ReadSidecar(dir) is { } here && MeshDeployPlan.SameCommit(here.Commit, commit) ? MeshBuildReport.Label(app, dir, here) : null;
+                var notice = new MindAttic.SideBar.Mesh.Transport.UpdateNotice(notices.MeshId, app, version ?? MeshDeployPlan.Short(commit), full.Trim().ToLowerInvariant(), now);
+                // Said already, word for word: signing it again would only ask every node to take it again.
+                if (notices.For(app, now) is { } held && held.Notice.Commit == notice.Commit && held.Notice.Version == notice.Version) continue;
+                var refused = notices.Offer(MindAttic.SideBar.Mesh.Transport.SignedUpdateNotice.Sign(notice, issuer), now);
+                AnsiConsole.MarkupLine(refused is null ? $"Their keepers are asked about {Markup.Escape(app)} {Markup.Escape(notice.Version)}."
+                    : $"[yellow]Their keepers aren't asked about {Markup.Escape(app)}: {Markup.Escape(refused)}.[/]");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.Security.Cryptography.CryptographicException)
+        {
+            AnsiConsole.MarkupLine($"[yellow]Their keepers aren't asked: {Markup.Escape(ex.Message)}[/]");
+        }
     }
 
     private static (MindAttic.SideBar.Mesh.Transport.DeployResult? Result, string? Error) Ship(GatewayClient? gateway, string node, string app, string commit,

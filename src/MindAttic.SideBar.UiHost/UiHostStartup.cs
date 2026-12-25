@@ -77,6 +77,7 @@ public static class UiHostStartup
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Unattended.UnattendedModel.For(services.GetRequiredService<DashboardModel>()));
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Guard.GuardModel.For(services.GetRequiredService<DashboardModel>()));
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Joins.MeshJoinsModel.For(services.GetRequiredService<DashboardModel>()));
+        builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Updates.MemberUpdatesModel.For(services.GetRequiredService<DashboardModel>()));
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Sidebar.ForemanFeed.For(services.GetRequiredService<DashboardModel>()));
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Sidebar.ProviderUsageFeed.For(services.GetRequiredService<DashboardModel>()).Source);
         builder.Services.AddSingleton<IUiSliceSource>(services => MindAttic.SideBar.Ui.Dashboard.Sidebar.StoriesFeed.For(services.GetRequiredService<DashboardModel>()));

@@ -216,6 +216,12 @@ T3795): the node that dialled the link opens one as the link comes up, both side
 with the newer roster sends it. A node that keeps a newer roster opens an exchange on every link it holds. The rendezvous keeps a copy and hands it out on registration. A revocation therefore reaches every online
 node within seconds and an offline node on its first link.
 
+**Update notices (M.ORCH-T5007).** Each `hello` also carries the signed update notices its sender holds (`updates`, at most one per core
+app; a node from before them skips the field). `UpdateNotices` keeps one that the root or an issuer of the roster held signed and that is
+newer than its app's, in `updates.json` beside the roster. Every `MeshLinkKeepAliveSeconds` the Gateway looks whether that file changed,
+by a `mesh deploy` here or from a peer, and then opens an exchange on every link. A notice names a version and a commit; it carries no
+build and installs nothing (MESH_ARCHITECTURE.md section l part 5).
+
 **Revoke.** `orchestrator mesh revoke <node>` on any issuer: new roster with the node revoked. Every peer closes its link
 to that NodeId at once and refuses it from then on; the rendezvous drops its registration and relay allocations. An
 issuer can revoke another issuer but not itself. Revoking with the root (offline key) overrides any issuer, which is

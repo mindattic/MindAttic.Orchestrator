@@ -13,6 +13,7 @@ import { HotkeyBanner } from "./HotkeyBanner";
 import { StuckWatcher } from "./StuckWatcher";
 import { WaitingNotifier } from "./WaitingNotifier";
 import { WrongAccountBanner } from "./WrongAccountBanner";
+import { MemberUpdateBanner } from "./MemberUpdateBanner";
 import { LinkNotifier } from "./LinkNotifier";
 import { NextWaiting } from "./NextWaiting";
 import { UserSettingsHost } from "./LoginMenu";
@@ -87,6 +88,7 @@ export function CodeSidebar() {
       <PinButton />
       <div className="ma-scroll orch-code-sidebar__scroll">
         <WrongAccountBanner />
+        <MemberUpdateBanner />
         <HotkeyBanner />
         <ForemanStrip />
         <StoriesStrip />

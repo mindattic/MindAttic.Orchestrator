@@ -87,9 +87,11 @@ try
         var gossip = new MindAttic.SideBar.Mesh.Transport.RosterGossip(
             new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile),
             System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(MindAttic.SideBar.Mesh.Transport.MeshCa.RootCertFile),
-            log.Write);
+            log.Write, MindAttic.SideBar.Mesh.Transport.UpdateNotices.Here());
         gossip.Applied += roster => _ = meshLinks.ApplyRosterAsync();
         gossip.Attach(meshLinks.Manager);
+        // M.ORCH-T5007: a version the owner's deploy announced reaches the kept nodes' keepers with the roster's exchange.
+        _ = gossip.WatchUpdatesAsync(meshLinks.Manager, options.MeshLinks.KeepAlive);
     }
     // M.ORCH-T3802: the shared UI rows synced peer to peer over those links, from a replica on this machine's own kept copy (the
     // orchestrator.db state row the dashboard, daemon and CLI keep): rows they take in reach the peers, and the peers' rows reach them.

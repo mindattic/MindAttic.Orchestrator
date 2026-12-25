@@ -142,22 +142,30 @@ public sealed record RevocationList(string Body, string Signer, string Signature
         if (Read() is not { Members: not null, Revoked: not null } body) return "the roster isn't readable";
         if (body.MeshId != MeshCa.MeshId(root)) return "the roster is for another mesh";
         if (current is not null && body.Version <= current.Version) return $"version {body.Version} isn't newer than {current.Version}";
+        return SignerProblem("roster", Encoding.UTF8.GetBytes(Body), Signer, Signature, root, current, now);
+    }
+
+    /// <summary>Why <paramref name="signature64"/> over <paramref name="signed"/> isn't the word of <paramref name="root"/> or of an
+    /// issuer chaining to it that <paramref name="current"/> lists and doesn't refuse at <paramref name="now"/> (any issuer chaining to
+    /// it when that is null); null when it is. <paramref name="what"/> was signed, for the line.</summary>
+    internal static string? SignerProblem(string what, byte[] signed, string signer64, string signature64, X509Certificate2 root, RosterBody? current,
+        DateTimeOffset now)
+    {
         X509Certificate2 signer;
-        try { signer = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(Signer)); }
-        catch (Exception ex) when (ex is FormatException or CryptographicException) { return "the roster's signer isn't a certificate"; }
+        try { signer = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(signer64)); }
+        catch (Exception ex) when (ex is FormatException or CryptographicException) { return $"the {what}'s signer isn't a certificate"; }
         using (signer)
         {
             using (var key = signer.GetECDsaPublicKey())
             {
                 byte[] signature;
-                try { signature = Convert.FromBase64String(Signature); }
-                catch (FormatException) { return "the roster's signature isn't valid"; }
-                if (key is null || !key.VerifyData(Encoding.UTF8.GetBytes(Body), signature, HashAlgorithmName.SHA256))
-                    return "the roster's signature isn't valid";
+                try { signature = Convert.FromBase64String(signature64); }
+                catch (FormatException) { return $"the {what}'s signature isn't valid"; }
+                if (key is null || !key.VerifyData(signed, signature, HashAlgorithmName.SHA256)) return $"the {what}'s signature isn't valid";
             }
             if (signer.RawDataMemory.Span.SequenceEqual(root.RawDataMemory.Span)) return null;
             if (signer.Extensions["2.5.29.19"] is not X509BasicConstraintsExtension { CertificateAuthority: true })
-                return "the roster isn't signed by an issuer";
+                return $"the {what} isn't signed by an issuer";
             using var chain = new X509Chain();
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.CustomTrustStore.Add(root);
@@ -165,11 +173,11 @@ public sealed record RevocationList(string Body, string Signer, string Signature
             chain.ChainPolicy.DisableCertificateDownloads = true;
             chain.ChainPolicy.VerificationTime = now.UtcDateTime;
             if (!chain.Build(signer) || !chain.ChainElements[^1].Certificate.RawDataMemory.Span.SequenceEqual(root.RawDataMemory.Span))
-                return "the roster's signer doesn't chain to the mesh root";
+                return $"the {what}'s signer doesn't chain to the mesh root";
             if (current is null) return null;
             var signerId = NodeKeys.NodeId(signer);
-            if (current.Member(signerId) is not { } member || !member.Has(RosterMember.Issuer)) return "the roster's signer isn't an issuer of this mesh";
-            return current.Refuses(signerId, now) ? "the roster's signer is revoked" : null;
+            if (current.Member(signerId) is not { } member || !member.Has(RosterMember.Issuer)) return $"the {what}'s signer isn't an issuer of this mesh";
+            return current.Refuses(signerId, now) ? $"the {what}'s signer is revoked" : null;
         }
     }
 }
