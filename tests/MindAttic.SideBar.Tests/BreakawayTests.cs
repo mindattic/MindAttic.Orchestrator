@@ -40,6 +40,32 @@ public sealed class BreakawayTests
     }
 
     [Test]
+    public void A_job_that_forbids_breakaway_is_left_through_the_shell_when_that_works()
+    {
+        var attempts = 0;
+        var started = Breakaway.Start(BreakawayConsole.Detached, _ => { attempts++; return (0, Breakaway.ERROR_ACCESS_DENIED); }, () => (91, null));
+        Assert.That(started, Is.EqualTo(new BreakawayStart(91, BrokeAway: true)));
+        Assert.That(attempts, Is.EqualTo(1), "never started inside the job");
+    }
+
+    [Test]
+    public void A_start_left_inside_the_job_is_said_with_the_reason_and_without_the_arguments()
+    {
+        var was = Breakaway.FellBack;
+        var said = new List<string>();
+        Breakaway.FellBack = said.Add;
+        try
+        {
+            var started = Breakaway.Start(BreakawayConsole.Detached,
+                f => (f & Breakaway.CREATE_BREAKAWAY_FROM_JOB) != 0 ? (0, Breakaway.ERROR_ACCESS_DENIED) : (77, 0),
+                () => (0, "explorer is in a job itself"), "\"C:\\Mind Attic\\host.exe\" --prompt secret");
+            Assert.That(started, Is.EqualTo(new BreakawayStart(77, BrokeAway: false)));
+        }
+        finally { Breakaway.FellBack = was; }
+        Assert.That(said.Single(), Does.Contain("pid 77").And.Contain("explorer is in a job itself").And.Contain(@"C:\Mind Attic\host.exe").And.Not.Contain("secret"));
+    }
+
+    [Test]
     public void Any_other_failure_throws_without_a_second_attempt()
     {
         var attempts = 0;

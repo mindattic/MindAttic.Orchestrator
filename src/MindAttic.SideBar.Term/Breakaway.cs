@@ -20,7 +20,7 @@ public enum BreakawayConsole
 }
 
 /// <summary>What <see cref="Breakaway.Start(string, string?, BreakawayConsole, IEnumerable{KeyValuePair{string, string?}}?)"/> started:
-/// its pid, and whether it is outside the caller's jobs (false: a job forbade breakaway, so it was started inside, as before).</summary>
+/// its pid, and whether it is outside the caller's jobs (false: it was started inside one, said through <see cref="Breakaway.FellBack"/>).</summary>
 public readonly record struct BreakawayStart(int Pid, bool BrokeAway);
 
 /// <summary>
@@ -29,8 +29,10 @@ public readonly record struct BreakawayStart(int Pid, bool BrokeAway);
 /// kill-on-close <see cref="MindAttic.SideBar.Platform.Processes.Windows.JobObject"/> (M.ORCH-T1674), so whatever it starts the ordinary way (<c>Process.Start</c>, PowerShell's
 /// <c>Start-Process</c>) ends when that CLI's host does. These are started with <c>CREATE_BREAKAWAY_FROM_JOB</c> instead, which
 /// that job allows, so a deploy run from a CLI leaves a dashboard and a daemon that stay up.
-/// <para>When a job the caller is in forbids breakaway (Windows answers access denied), the process is started the ordinary
-/// way instead, inside the job: better up and owned than not started. Outside any job the flag does nothing.</para>
+/// <para>A job can forbid breakaway (Windows answers access denied). Task Scheduler's does, and it is the job the daemon runs in when
+/// Scheduler's task started it (M.ORCH-T5696). The process is then created as a child of the user's shell instead, which is outside
+/// that job (<see cref="ShellParent"/>). Only when that can't be done either is it started the ordinary way, inside the job, and
+/// <see cref="FellBack"/> says so: better up and owned than not started. Outside any job the flag does nothing.</para>
 /// Handles are not inherited, so the started process holds none of the caller's pipes (a script capturing the caller's output
 /// doesn't wait on it). Builds, tests and a CLI's own tool children never come through here: they stay contained.
 /// <para>On Linux and macOS (M.ORCH-T4659) there is no job: the process is started in a session of its own instead
@@ -42,6 +44,10 @@ public static class Breakaway
     internal const uint DETACHED_PROCESS = 0x00000008, CREATE_NEW_PROCESS_GROUP = 0x00000200, CREATE_UNICODE_ENVIRONMENT = 0x00000400,
         CREATE_BREAKAWAY_FROM_JOB = 0x01000000, CREATE_NO_WINDOW = 0x08000000;
     internal const int ERROR_ACCESS_DENIED = 5;
+
+    /// <summary>Told when a process could only be started inside the caller's job, so it ends with it, and why (M.ORCH-T5696). The
+    /// engine's log and CliHost's own take it over; until then it goes to standard error. Must not throw.</summary>
+    public static Action<string> FellBack { get; set; } = line => Console.Error.WriteLine(line);
 
     /// <summary>One <c>CreateProcess</c> attempt with these creation flags: the pid, or the Win32 error it failed with.</summary>
     internal delegate (int Pid, int Error) Creator(uint flags);
@@ -66,7 +72,7 @@ public static class Breakaway
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
             return (pi.dwProcessId, 0);
-        });
+        }, () => OperatingSystem.IsWindows() ? ShellParent.Start(commandLine, directory, CreationFlags(console, breakaway: false), block) : (0, null), commandLine);
     }
 
     /// <summary>Starts what <paramref name="psi"/> describes outside the caller's jobs: its file and arguments, working directory,
@@ -83,16 +89,27 @@ public static class Breakaway
         return Start(CommandLine(psi), psi.WorkingDirectory, psi.CreateNoWindow ? BreakawayConsole.NoWindow : BreakawayConsole.Inherit, psi.Environment);
     }
 
-    /// <summary>The breakaway attempt, then (only when a job refused it) the ordinary one; any other failure throws.</summary>
-    internal static BreakawayStart Start(BreakawayConsole console, Creator create)
+    /// <summary>The breakaway attempt; when a job refused it, <paramref name="outside"/> (its pid, or why it couldn't); when that fails
+    /// too, the ordinary one, said through <see cref="FellBack"/>. Any other failure throws.</summary>
+    internal static BreakawayStart Start(BreakawayConsole console, Creator create, Func<(int Pid, string? Why)>? outside = null, string what = "a process")
     {
         var (pid, error) = create(CreationFlags(console, breakaway: true));
         if (error == 0) return new(pid, BrokeAway: true);
         if (error != ERROR_ACCESS_DENIED) throw new Win32Exception(error);
+        var (outsidePid, why) = outside?.Invoke() ?? (0, null);
+        if (outsidePid != 0) return new(outsidePid, BrokeAway: true);
         (pid, error) = create(CreationFlags(console, breakaway: false));
-        if (error == 0) return new(pid, BrokeAway: false);
+        if (error == 0)
+        {
+            FellBack($"Started pid {pid} inside this process's job, so it ends when that job is ended: the job forbids breaking away{(why is null ? "" : ", and " + why)}. Command: {Program(what)}");
+            return new(pid, BrokeAway: false);
+        }
         throw new Win32Exception(error);
     }
+
+    /// <summary>The program of <paramref name="commandLine"/>, without its arguments, which can hold a prompt.</summary>
+    private static string Program(string commandLine) =>
+        commandLine.StartsWith('"') && commandLine.IndexOf('"', 1) is > 0 and var end ? commandLine[1..end] : commandLine.Split(' ', 2)[0];
 
     /// <summary>The <c>CreateProcess</c> creation flags for <paramref name="console"/>, with or without breakaway.</summary>
     internal static uint CreationFlags(BreakawayConsole console, bool breakaway) =>

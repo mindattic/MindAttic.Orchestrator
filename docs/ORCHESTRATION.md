@@ -296,8 +296,11 @@ depends on anyone walking parent pids in time.
   - the Windows Terminal window of a started CLI or of the Launcher's menu (`SessionControl.Start`, `OpenLauncher`);
   - Tickets Desktop (a ticket opened from a command or the dashboard).
 
-  If a job the caller is in forbids breakaway, Windows refuses with access denied and the process is started the
-  ordinary way, inside the job. The helper passes no handles on, so the started process never holds a script's output
+  A job can forbid breakaway, and then Windows refuses with access denied. Task Scheduler's does, and the daemon runs in
+  it when Scheduler's task started it (M.ORCH-T5696). The helper then creates the process as a child of the user's own
+  shell (Explorer, else `sihost`; `ShellParent.cs`), which is outside that job, with the caller's environment and folder.
+  It takes only a shell in the same session, of the same user, at the same elevation and in no job. With none, the
+  process is started inside the job and a warning in the log says so (category `Breakaway`). The helper passes no handles on, so the started process never holds a script's output
   pipe. A PowerShell script can't ask for the flag (`Start-Process` has no way to), so `run.ps1` starts the dashboard
   with `orchestrator spawn [--cwd <dir>] [--no-window] [--] <program> [arguments...]`, which starts the program through
   the same helper and exits (0: started, 1: couldn't, 2: bad command line). A CLI from before that verb (a first deploy)

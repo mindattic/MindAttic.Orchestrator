@@ -44,6 +44,8 @@ public static class OrchestratorLog
     /// Its entries go under the Orchestrator's name, the engine's for good (M.ORCH-T4969).</summary>
     public static void Start(string component)
     {
+        // A process that couldn't leave a job ends with it (M.ORCH-T5696): said in the log, never only on a console nobody reads.
+        Term.Breakaway.FellBack = line => For("Breakaway").Warning("{Line:l}", line);
         var dbPath = DbPath;
         var server = ServerConnection;
         var settings = new JsonStore().TryLoadSettings(out var s) ? s : new OrchestratorSettings();

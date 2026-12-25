@@ -12,6 +12,7 @@ if (options is null)
 }
 
 using var log = new HostLog(options.Id);
+MindAttic.SideBar.Term.Breakaway.FellBack = log.Write;
 AppDomain.CurrentDomain.UnhandledException += (_, e) => log.Write($"unhandled exception (terminating={e.IsTerminating}): {e.ExceptionObject}");
 TaskScheduler.UnobservedTaskException += (_, e) => { log.Error(e.Exception, "unobserved task exception; contained"); e.SetObserved(); };
 
