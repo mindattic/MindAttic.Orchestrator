@@ -18,7 +18,7 @@ namespace MindAttic.SideBar.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 18;
+    public const int Version = 19;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
     /// and <c>mesh_machine_stats</c>, version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
@@ -47,7 +47,9 @@ public static class MeshSchema
     /// M.ORCH-T5329) a nullable <c>plan_name</c> column on <c>mesh_logins</c>, which an older build neither writes nor reads and this
     /// build on an older database goes without (a peer's account kinds read as unknown), and version 18 (M.ORCH-T5366) the <c>seat</c> column
     /// on the shared <c>members</c> table, which an older build neither writes nor reads and this build on an older database goes without
-    /// (every member reads as a Team seat, and none can be set to not be one).</summary>
+    /// (every member reads as a Team seat, and none can be set to not be one), and version 19
+    /// (<see cref="MeshOwners.CallerContextVersion"/>, M.ORCH-T5166) the owner triggers' caller functions made again to take the node a
+    /// hub's Gateway runs a call for from the session context, which changes nothing for a connection that sets none.</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>

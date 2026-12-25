@@ -55,6 +55,14 @@ public sealed record MeshHubOptions(string Access, string? HubMachine, int MaxRe
     public TimeSpan CallTimeout => TimeSpan.FromSeconds(Math.Max(1, CallTimeoutSeconds));
 }
 
+/// <summary>What a node's heartbeat records of itself (<c>store.heartbeat</c>, M.ORCH-T5166): its build, mesh protocol, display name and
+/// runtime id.</summary>
+public sealed record MeshBeat(string? Version, int Protocol, string? DisplayName = null, string? RuntimeId = null)
+{
+    /// <summary>This node's.</summary>
+    public static MeshBeat Here(string? version) => new(version, MeshClaims.Protocol, MeshMembers.HereDisplayName(), Platform.Os.CurrentRuntimeId);
+}
+
 /// <summary>Today's SQL behind <see cref="IMeshStore"/>, unchanged.</summary>
 public sealed class SqlMeshStore(MeshConfig config, int connectTimeoutSeconds = 0) : IMeshStore
 {
@@ -66,9 +74,12 @@ public sealed class SqlMeshStore(MeshConfig config, int connectTimeoutSeconds = 
         return Task.FromResult<IReadOnlyList<MeshMembers.Member>>(machine is null ? members.List() : members.Find(machine) is { } m ? [m] : []);
     }
 
-    public Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default)
+    public Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default) => HeartbeatAsync(MeshBeat.Here(version));
+
+    /// <summary>The heartbeat of the node this store's config names, with that node's own facts: the hub's for a spoke.</summary>
+    public Task HeartbeatAsync(MeshBeat beat)
     {
-        new MeshClaims(config, 1, 0, connectTimeoutSeconds).Heartbeat(version);
+        new MeshClaims(config, 1, 0, connectTimeoutSeconds).Heartbeat(beat);
         return Task.CompletedTask;
     }
 }

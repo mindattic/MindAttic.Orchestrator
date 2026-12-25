@@ -26,18 +26,21 @@ answer, and a spoke refuses a hub whose major version differs from its own.
    own SQL Server, as `MeshDbShare.LocalConnection` does, and runs the same Core code a node runs today (`SqlMeshStore`,
    below). So the SQL, the transactions and the database clock are unchanged. Only the machine that issues them changes.
 3. **Ownership: a per-NodeId rule enforced by the hub, and still by the database.** The hub maps the link's NodeId to its
-   roster machine, and a revoked or unknown NodeId is refused. Every write takes `machine` from that mapping. A `machine`,
-   `holder` or `from_machine` in the params is ignored on writes. The owner triggers (M.ORCH-T2600, `MeshOwners.cs`) keep
+   roster machine, and a revoked or unknown NodeId is refused. Every write takes `machine` from that mapping. A `machine` in
+   a write's params that names another node is refused; a `holder` or `from_machine` is ignored. The owner triggers (M.ORCH-T2600, `MeshOwners.cs`) keep
    working: before it runs a spoke's call, the Gateway sets
    `sp_set_session_context @key=N'mesh.caller', @value=N'mesh_<machine>', @read_only=1` on the connection. Schema
-   version 19 changes `dbo.mesh_caller()` to `COALESCE(SESSION_CONTEXT(N'mesh.caller'), ORIGINAL_LOGIN())`, and makes
+   version 19 makes `dbo.mesh_caller()` answer `SESSION_CONTEXT(N'mesh.caller')` when the login is the administrator, and
+   `ORIGINAL_LOGIN()` otherwise (any login may set its own session context, so a node's own is never believed), and makes
    `dbo.mesh_caller_is_admin()` false whenever that key is set. The Gateway's Windows login is the database owner, so
    without this every trigger would wave the hub through. The tables the triggers don't guard today (`mesh_claims`,
    `mesh_pins`, `mesh_state`, `mesh_meta`, the org tables, and DELETE on `mesh_members`) get their rule in the handler,
    listed per operation below.
 4. **Request ids.** Every write operation takes a `requestId` (a GUID the caller makes once and reuses on retry). The hub
    keeps `mesh_hub_requests(request_id PK, node_id, op, answer, at)`. A repeated id from the same NodeId gets the stored
-   answer back and does no work. The same id from a different NodeId is refused with `conflict`. Rows older than
+   answer back and does no work. The same id from a different NodeId, or for another op, is refused with `conflict`.
+   Until an operation needs an answer to outlive a Gateway restart (tickets `new` and `close`, M.ORCH-T5173, which adds the
+   table), the Gateway keeps them in memory. Rows older than
    `MeshHubRequestKeepMinutes` are pruned. Claims also pass the id as today's `request_id`. Mail uses it as the message
    id, so a retried insert lands once. Tickets `new` and `close` use the table. Upserts that are already idempotent (the
    keepers' publishes, `ui.set` by `op_id`) still take an id, but the hub need not store their answers.
@@ -116,7 +119,7 @@ restore-epoch floor, and the grace rule. `holder` is always the caller.
 | `store.mayClose` | `{ ticket, generation }` | `{ ok }` | the holder | `MeshClaims.MayClose` |
 | `store.closeRefusal` | `{ ticket, session }` | `{ refusal? }` | any member | `MeshClaims.CloseRefusal` |
 | `store.claims.read` | `{ what: epoch \| heldHere \| holder \| newestProtocol, ticket?, freshSec? }` | the same answers as today | any member; `heldHere` is the caller's own rows | `Epoch`, `HeldHere`, `Holder`, `NewestProtocol` |
-| `store.heartbeat` | `{ requestId, version }` | `{}` | own row | `MeshClaims.Heartbeat`, the keeper's `Pass` |
+| `store.heartbeat` | `{ requestId, version, protocol, displayName?, runtimeId? }`, the caller's own facts | `{}` | own row | `MeshClaims.Heartbeat`, the keeper's `Pass` |
 | `store.recovered` | `{ requestId }` | `{}` | own node only | `MeshClaims.MarkRecovered` |
 
 `BumpEpoch` is not served: it belongs to the hub's restore runbook and runs on the hub's CLI. The Tickets
@@ -232,6 +235,7 @@ Core gets `IMeshStore`, with one method per operation above. It has two implemen
 shared; the caps are shared settings. The daemon passes all seven to the Gateway as `--mesh-store-access` and `--mesh-hub-*`.
 `MeshPeers.Read`'s members are the first read on the seam.
 
-The Gateway's `GatewayHubStore` (M.ORCH-T5166) registers the `store.*` handlers only when `MeshHubMachine` names this
-machine. Each handler resolves the caller, checks revocation, sets the session context, applies the caps and the
+The Gateway's `GatewayHubStore` (M.ORCH-T5166) registers the `store.*` handlers on every node with links; one that
+`MeshHubMachine` doesn't name, by its own roster entry, answers `refused`. It serves `store.members.read` and
+`store.heartbeat`; the other operations join it with their tickets. The call rate is M.ORCH-T5194's. Each handler resolves the caller, checks revocation, sets the session context, applies the caps and the
 request-id table, calls `SqlMeshStore`, and writes the audit line.

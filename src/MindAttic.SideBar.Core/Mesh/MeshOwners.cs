@@ -8,7 +8,7 @@ namespace MindAttic.SideBar.Mesh;
 /// caller is a sysadmin or the database's owner (the administrator, who could drop the trigger anyway). The one change anyone may
 /// make to another machine's <c>mesh_members</c> row is clearing its join nonce, which is how an admitting peer spends it
 /// (<see cref="MeshMembers.SpendNonce"/>). The caller comes from <c>dbo.mesh_caller()</c> and <c>dbo.mesh_caller_is_admin()</c>
-/// (<c>ORIGINAL_LOGIN()</c>, which <c>EXECUTE AS</c> can't change), made only when missing so a test database can swap them.
+/// (<c>ORIGINAL_LOGIN()</c>, which <c>EXECUTE AS</c> can't change, or the node the hub's Gateway runs a call for, M.ORCH-T5166), made only when missing so a test database can swap them.
 /// Node logins hold data rights only (M.ORCH-T2604), so none can drop a trigger; <see cref="MeshSchema"/> makes them.
 /// </summary>
 public static class MeshOwners
@@ -101,18 +101,47 @@ public static class MeshOwners
         BEGIN CATCH IF ERROR_NUMBER() <> 3701 THROW; END CATCH;
         """;
 
+    /// <summary>The error number a trigger refuses another machine's row with.</summary>
+    public const int NotYours = 51000;
+
+    /// <summary>The schema version whose caller functions read <see cref="MeshConfig.CallerKey"/> (M.ORCH-T5166).</summary>
+    public const int CallerContextVersion = 19;
+
+    private const string Administrator = "(IS_SRVROLEMEMBER(N'sysadmin') = 1 OR ORIGINAL_LOGIN() = (SELECT SUSER_SNAME(owner_sid) FROM sys.databases WHERE database_id = DB_ID()))";
+
+    /// <summary>The caller: the node the hub's Gateway named for this connection (<see cref="MeshConfig.StampCaller"/>), believed only
+    /// from the administrator, since any login may set its own session context; the original login otherwise.</summary>
+    private const string CallerFunction = $"""
+        FUNCTION dbo.mesh_caller() RETURNS NVARCHAR(128) AS BEGIN
+            RETURN CASE WHEN SESSION_CONTEXT(N'{MeshConfig.CallerKey}') IS NOT NULL AND {Administrator}
+                THEN CONVERT(NVARCHAR(128), SESSION_CONTEXT(N'{MeshConfig.CallerKey}')) ELSE ORIGINAL_LOGIN() END;
+        END
+        """;
+
+    /// <summary>Whether the caller is the administrator doing its own work, not a node's.</summary>
+    private const string AdminFunction = $"""
+        FUNCTION dbo.mesh_caller_is_admin() RETURNS BIT AS BEGIN
+            RETURN CASE WHEN SESSION_CONTEXT(N'{MeshConfig.CallerKey}') IS NULL AND {Administrator} THEN 1 ELSE 0 END;
+        END
+        """;
+
+    /// <summary>Alters a function made before <see cref="CallerContextVersion"/>, known by <paramref name="old"/> in its text; one a test
+    /// database swapped in is left alone.</summary>
+    private static string Renew(string name, string old, string function) => $"""
+        IF OBJECT_DEFINITION(OBJECT_ID(N'dbo.{name}')) LIKE N'%{old.Replace("'", "''")}%'
+                AND OBJECT_DEFINITION(OBJECT_ID(N'dbo.{name}')) NOT LIKE N'%{MeshConfig.CallerKey}%'
+            EXEC(N'{("ALTER " + function).Replace("'", "''")}');
+        """;
+
     /// <summary>The caller functions and every trigger whose table (and, for <c>mesh_members</c>, whose gateway columns) exists;
     /// idempotent and safe to run from every machine at once.</summary>
     public static readonly string Schema = string.Join("\n",
         RenewMembersGuard,
         RenewDatabasesGuard,
-        Create("mesh_caller", "CREATE FUNCTION dbo.mesh_caller() RETURNS NVARCHAR(128) AS BEGIN RETURN ORIGINAL_LOGIN(); END"),
-        Create("mesh_caller_is_admin", """
-            CREATE FUNCTION dbo.mesh_caller_is_admin() RETURNS BIT AS BEGIN
-                RETURN CASE WHEN IS_SRVROLEMEMBER(N'sysadmin') = 1
-                    OR ORIGINAL_LOGIN() = (SELECT SUSER_SNAME(owner_sid) FROM sys.databases WHERE database_id = DB_ID()) THEN 1 ELSE 0 END;
-            END
-            """),
+        Renew("mesh_caller", "RETURN ORIGINAL_LOGIN();", CallerFunction),
+        Renew("mesh_caller_is_admin", "OR ORIGINAL_LOGIN() = (SELECT SUSER_SNAME(owner_sid)", AdminFunction),
+        Create("mesh_caller", "CREATE " + CallerFunction),
+        Create("mesh_caller_is_admin", "CREATE " + AdminFunction),
         Create("mesh_members_owner", Guard("mesh_members"),
             "COL_LENGTH(N'dbo.mesh_members', N'join_nonce') IS NOT NULL AND COL_LENGTH(N'dbo.mesh_members', N'display_name') IS NOT NULL"
             + " AND COL_LENGTH(N'dbo.mesh_members', N'runtime_id') IS NOT NULL"),

@@ -13,6 +13,24 @@ namespace MindAttic.SideBar.Mesh;
 /// </summary>
 public sealed record MeshConfig(string ConnectionString, string Machine)
 {
+    /// <summary>The node whose call the hub is running, as its database login would be named (<c>mesh_omni</c>); null for this
+    /// machine's own work (M.ORCH-T5166, docs/contracts/HUB_STORE.md decision 3).</summary>
+    public string? Caller { get; init; }
+
+    /// <summary>The session context key <see cref="MeshOwners"/>' functions read the <see cref="Caller"/> from.</summary>
+    public const string CallerKey = "mesh.caller";
+
+    /// <summary>Names the <see cref="Caller"/> on <paramref name="connection"/> until it closes, so the owner triggers judge its writes
+    /// as that node's and not as the administrator's running them; nothing for this machine's own work.</summary>
+    internal void StampCaller(Microsoft.Data.SqlClient.SqlConnection connection)
+    {
+        if (Caller is null) return;
+        using var command = connection.CreateCommand();
+        command.CommandText = "EXEC sys.sp_set_session_context @key = N'" + CallerKey + "', @value = @caller, @read_only = 1;";
+        command.Parameters.AddWithValue("@caller", Caller);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Overrides the file's connection string.</summary>
     public const string EnvVar = "MINDATTIC_MESH_SQLSERVER";
 

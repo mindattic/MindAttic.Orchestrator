@@ -209,7 +209,9 @@ try
         var rpcRoster = new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile);
         GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin, services.Throttle,
             (from, why) => GatewayApp.AuditRefusal(services, "", from, why),
-            cli: (machine, method, args, cancel) => GatewayPeerCli.AnswerAsync(services, machine, method, args, cancel));
+            cli: (machine, method, args, cancel) => GatewayPeerCli.AnswerAsync(services, machine, method, args, cancel),
+            // M.ORCH-T5166: on the hub, the shared mesh data for the spokes; any other node refuses them.
+            store: new GatewayHubStore(() => rpcRoster.Roster, meshLinks.Manager.Self.NodeId, options.MeshHub, GatewayHubStore.Sql(options.MeshHub), log.Write).Methods);
     }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

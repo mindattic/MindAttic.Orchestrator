@@ -32,8 +32,12 @@ public sealed class HubMeshStore(Func<string, JsonNode?, CancellationToken, Task
         (await CallAsync(MembersRead, machine is null ? new JsonObject() : new JsonObject { ["machine"] = machine }, cancel).ConfigureAwait(false))
             .Deserialize<List<MeshMembers.Member>>(Json) ?? [];
 
-    public Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default) =>
-        CallAsync(Heartbeat, new JsonObject { ["requestId"] = requestId, ["version"] = version }, cancel);
+    public Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default)
+    {
+        var args = (JsonObject)JsonSerializer.SerializeToNode(MeshBeat.Here(version), Json)!;
+        args["requestId"] = requestId;
+        return CallAsync(Heartbeat, args, cancel);
+    }
 
     /// <summary>One call to the hub: refused here with <see cref="MeshStoreException.TooLarge"/> when its params pass
     /// <c>MeshHubMaxRequestKb</c>, and answered within <c>MeshHubCallTimeoutSeconds</c> or <see cref="MeshStoreException.Unavailable"/>.</summary>

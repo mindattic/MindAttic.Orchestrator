@@ -58,6 +58,7 @@ public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch

@@ -1156,7 +1156,7 @@ and migration come first. There is no authority machine and no failover to build
   When `mesh.transport` includes the MindAttic transport, live members with no gateway URL (under `mindattic`, every live
   member) are kept by their roster NodeId instead, with no `/mesh/join` call (M.ORCH-T5188, mesh-transport.md 12.1).
 - **Row ownership and single-use nonces (M.ORCH-T2600).** `Mesh/MeshOwners.cs` adds `dbo.mesh_caller()`
-  (`ORIGINAL_LOGIN()`), `dbo.mesh_caller_is_admin()` (sysadmin or database owner) and the triggers `mesh_members_owner`,
+  (`ORIGINAL_LOGIN()`, or since schema version 19 the node a hub's Gateway runs a call for, M.ORCH-T5166), `dbo.mesh_caller_is_admin()` (sysadmin or database owner) and the triggers `mesh_members_owner`,
   `mesh_burn_owner` and `mesh_logins_owner`, each made only when missing and run with every schema check. Another login
   may only set `join_nonce` and `join_nonce_at` to null on a row. `MeshMembers.SpendNonce` checks the nonce in constant time
   and clears it with a conditional update; `MeshJoin.Admit` spends it last, after every other check, and may then replace

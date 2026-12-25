@@ -87,6 +87,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -348,14 +349,18 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     /// <summary>Records this machine on <c>mesh_members</c> with its protocol and build, when it was last seen, and its display
     /// name in its own casing (M.ORCH-T2615) and runtime identifier (M.ORCH-T4751), each skipped while the shared schema is older
     /// than it.</summary>
-    public void Heartbeat(string? version)
+    public void Heartbeat(string? version) => Heartbeat(MeshBeat.Here(version));
+
+    /// <summary>The same with the node's own facts given (M.ORCH-T5166): the hub writes a spoke's, never its own name or runtime on
+    /// the spoke's row. A display name or runtime id not given leaves the row's as it is.</summary>
+    public void Heartbeat(MeshBeat beat)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         var named = MeshSchema.Has(config.ConnectionString, MeshMembers.DisplayNameVersion);
-        var (set, columns, values) = named ? (", display_name = @d", ", display_name", ", @d") : ("", "", "");
+        var (set, columns, values) = named ? (", display_name = COALESCE(@d, display_name)", ", display_name", ", @d") : ("", "", "");
         var rid = MeshSchema.Has(config.ConnectionString, MeshMembers.RuntimeIdVersion);
-        if (rid) (set, columns, values) = (set + ", runtime_id = @r", columns + ", runtime_id", values + ", @r");
+        if (rid) (set, columns, values) = (set + ", runtime_id = COALESCE(@r, runtime_id)", columns + ", runtime_id", values + ", @r");
         command.CommandText = $"""
             UPDATE dbo.mesh_members SET protocol = @p, version = @v, last_seen = SYSUTCDATETIME(){set} WHERE machine = @m;
             IF @@ROWCOUNT = 0
@@ -367,10 +372,10 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
             END CATCH;
             """;
         command.Parameters.AddWithValue("@m", config.Machine);
-        command.Parameters.AddWithValue("@p", Protocol);
-        command.Parameters.AddWithValue("@v", (object?)version ?? DBNull.Value);
-        if (named) command.Parameters.AddWithValue("@d", MeshMembers.HereDisplayName());
-        if (rid) command.Parameters.AddWithValue("@r", Platform.Os.CurrentRuntimeId);
+        command.Parameters.AddWithValue("@p", beat.Protocol);
+        command.Parameters.AddWithValue("@v", (object?)beat.Version ?? DBNull.Value);
+        if (named) command.Parameters.AddWithValue("@d", (object?)beat.DisplayName ?? DBNull.Value);
+        if (rid) command.Parameters.AddWithValue("@r", (object?)beat.RuntimeId ?? DBNull.Value);
         command.ExecuteNonQuery();
     }
 

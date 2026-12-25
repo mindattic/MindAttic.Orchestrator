@@ -33,11 +33,13 @@ internal static class GatewayPeerRpc
     /// <c>/mesh/ui-live</c> answer a peer's token (M.ORCH-T4242), and <see cref="PeerRpc.Flow"/>, this node's Flow summary from
     /// <paramref name="flow"/> (M.ORCH-T4704), a caller that says it watches marked there (M.ORCH-T4706). <paramref name="log"/> takes each capture, naming the peer as
     /// <paramref name="roster"/> does. <paramref name="throttle"/> and <paramref name="refused"/> are <see cref="JoinAsync"/>'s. <paramref name="cli"/>
-    /// answers a peer's peek, answer or reply to one of this node's CLIs: the peer's machine, the method and its params (M.ORCH-T5480).</summary>
+    /// answers a peer's peek, answer or reply to one of this node's CLIs: the peer's machine, the method and its params (M.ORCH-T5480).
+    /// <paramref name="store"/> is <see cref="GatewayHubStore.Methods"/>, the hub's <c>store.*</c> (M.ORCH-T5166).</summary>
     public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null,
         LoginThrottle? throttle = null, Action<string, string>? refused = null, FlowBook? flow = null,
-        Func<string, string, JsonNode?, CancellationToken, Task<JsonNode?>>? cli = null) =>
-        PeerRpc.Register(channels, new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>
+        Func<string, string, JsonNode?, CancellationToken, Task<JsonNode?>>? cli = null,
+        IReadOnlyDictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>? store = null) =>
+        PeerRpc.Register(channels, new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>(store ?? new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>())
         {
             [PeerRpc.Health] = (_, _, _) => Task.FromResult(JsonSerializer.SerializeToNode(GatewayApp.Health())),
             [PeerRpc.Capture] = async (nodeId, _, cancel) =>
