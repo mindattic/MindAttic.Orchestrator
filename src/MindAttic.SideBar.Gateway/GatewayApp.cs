@@ -106,6 +106,10 @@ internal sealed class GatewayServices
     /// <summary>The hub's store operations at <c>POST /mesh/hub/{op}</c> for a peer's token (M.ORCH-T5167). None by default: 404.</summary>
     internal GatewayHubHttp? HubHttp { get; init; }
 
+    /// <summary>Calls the hub's <c>store.*</c> methods for this machine's own processes at <c>POST /mesh/hub-call</c> (M.ORCH-T5603,
+    /// <see cref="GatewayHubCall"/>). None by default, and then it answers 404.</summary>
+    public Func<string, System.Text.Json.Nodes.JsonObject, CancellationToken, Task<System.Text.Json.Nodes.JsonNode?>>? HubCall { get; init; }
+
     /// <summary>Sends a file on this machine to a peer over its mesh link at <c>POST /mesh/send</c> (M.ORCH-T5189,
     /// <see cref="GatewayPeerFile"/>). None by default, and then it answers 404.</summary>
     public Func<MeshSendRequest, CancellationToken, Task<(bool Known, MindAttic.SideBar.Mesh.Transport.FileTransferResult? Result)>>? MeshSend { get; init; }
@@ -575,6 +579,24 @@ internal static partial class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a hub store call failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost(MindAttic.SideBar.Mesh.HubGatewayCall.Route, async (HttpContext http) =>
+        {
+            try
+            {
+                // This machine's daemon, UiHost and CLI call the hub's store (M.ORCH-T5603): only from loopback, and since it can
+                // write, only the owner's own interact token, never a peer's, as POST /mesh/send.
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                return await GatewayHubCall.ServeAsync(g, http.Request, http.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a hub call for this machine failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

@@ -39,16 +39,18 @@ public sealed record MeshConfig(string ConnectionString, string Machine)
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "Mesh", "database.json");
 
     /// <summary>How this process calls the hub's <c>store.*</c> methods over its mesh link (<see cref="HubMeshStore.Over"/>, M.ORCH-T5165):
-    /// the Gateway sets it once its links are up; null in a process with no link, where a spoke's store is unavailable.</summary>
+    /// the Gateway sets it once its links are up; null in a process with no link, where a spoke's
+    /// store asks this machine's gateway instead (<see cref="HubGatewayCall"/>, M.ORCH-T5603).</summary>
     public static Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? HubCall { get; set; }
 
     /// <summary>The shared mesh data as this machine reaches it (M.ORCH-T5165, docs/contracts/HUB_STORE.md): the hub over
-    /// <paramref name="hubCall"/> (<see cref="HubCall"/> by default) when <c>MeshStoreAccess</c> is <c>hub</c> and this isn't the hub,
+    /// <paramref name="hubCall"/> (<see cref="HubCall"/> by default, else this machine's gateway) when <c>MeshStoreAccess</c> is <c>hub</c> and this isn't the hub,
     /// its own SQL otherwise.</summary>
     public IMeshStore Store(OrchestratorSettings settings, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? hubCall = null)
     {
         var options = MeshHubOptions.From(settings);
-        return options.IsSpoke(Machine) ? new HubMeshStore(hubCall ?? HubCall, options) : new SqlMeshStore(this, settings.MeshConnectTimeoutSeconds);
+        return options.IsSpoke(Machine) ? new HubMeshStore(hubCall ?? HubCall ?? (options.HubMachine is null ? null : HubGatewayCall.CallAsync), options)
+            : new SqlMeshStore(this, settings.MeshConnectTimeoutSeconds);
     }
 
     /// <summary>This machine's mesh config, or null when it isn't in a mesh (or the file can't be read).</summary>

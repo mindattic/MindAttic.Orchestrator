@@ -201,6 +201,9 @@ try
             MindAttic.SideBar.Mesh.MeshConfig.HubCall, options.MeshHub),
         // M.ORCH-T5167: and the hub's store operations for a peer's token at POST /mesh/hub/{op}, while Tailscale is kept.
         HubHttp = hubStore is null ? null : new GatewayHubHttp(hubStore, () => flowRoster.Roster, options.MeshHub.MaxRequestKb),
+        // M.ORCH-T5603: this machine's processes without a link call the hub's store at POST /mesh/hub-call.
+        HubCall = meshLinks is null || hubStore is null ? null : GatewayHubCall.For(hubStore, meshLinks.Manager.Self.NodeId, () => flowRoster.Roster,
+            MindAttic.SideBar.Mesh.MeshConfig.HubCall, options.MeshHub),
         // M.ORCH-T3880: this machine's dashboard attaches to a peer's session over that peer's link.
         PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
         // M.ORCH-T4732: and opens a peer's chat over that peer's link.
