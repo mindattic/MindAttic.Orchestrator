@@ -30,6 +30,7 @@ epic [M.ORCH-T2912](#e22-mesh-wide-synchronized-ui--morch-t2912--planned-1100) b
 ## 2. Scope boundary
 ### 2.1 In the product
 - Pacing and the hard stop for every login (5-hour target, weekly reserve, subagent allowance, pace ledger).
+- OpenAI Codex as a peer of Claude: its own models, limits, tickets, review and questions both ways (E28).
 - Logins, people and organizations: per-CLI logins, orgs, members, move, rebalance, lock.
 - Ticket allocation: `/allocate`, the workspace queue, dispatch rules, suites on main, repo windows and guards.
 - Hosted terminals (CliHost), the team gateway and team wall, the remote host VM, the phone layout.
@@ -732,6 +733,49 @@ Open tickets filed after the last spec pass, listed under their parent until the
   - M.ORCH-T2390 (task) Fails on main: MindAttic.SideBar.Tests.LampSettingsTests.The_manifest_build
   - M.ORCH-T2391 (task) Fails on main: MindAttic.SideBar.Tests.SettingsModalTests.A_single_cog_open
 
+## E28. Claude and Codex as one team — M.ORCH-T5595 — built in part (2000)
+Owner goal 2026-12-24: OpenAI Codex is a peer of Claude in the Orchestrator. Each member's Codex sign-in runs beside their
+Claude one, either vendor takes a ticket, each checks the other's work, each can ask the other, and work moves to whichever
+has room. As built: SERVICES.md section 1c and electron/chathost.md
+"Codex chats".
+Acceptance for the epic: with both vendors signed in, a ticket runs on either one, the other vendor reviews the commit, and
+with every Claude login at its cutoff the next ticket goes to Codex.
+- **F28.1 Codex chats are whole** — M.ORCH-T5612 — built.
+  - S28.1.1 Codex's own models — M.ORCH-T5613 (M.ORCH-T5614, M.ORCH-T5615) — built. Given a new Codex chat, when its
+    model picker opens, then it lists the models Codex itself offers; with no model picked, no placeholder name is saved or
+    passed to Codex.
+  - S28.1.2 Right counts and its own key — M.ORCH-T5616 (M.ORCH-T5617, M.ORCH-T5618) — built. Given a turn with cached
+    input, then the input count excludes the cached tokens; given a Vault OpenAI key, then the chat's Codex process carries
+    it.
+  - S28.1.3 A Codex CLI stands out — M.ORCH-T5619 (M.ORCH-T5620) — built. Given a Codex chat or terminal, then its sidebar
+    row and chat header name its engine.
+- **F28.2 Codex on its own meter** — M.ORCH-T5621 — built.
+  - S28.2.1 Codex is paced by Codex — M.ORCH-T5622 (M.ORCH-T5623, M.ORCH-T5624) — built. Given Codex under its cap and
+    Claude over its cutoff, when a Codex CLI calls a tool, then it isn't held; given Codex at its cap, then it is held until
+    that window resets.
+  - S28.2.2 Codex's use shows beside Claude's — M.ORCH-T5625 (M.ORCH-T5626) — built. Given Codex has reported limits, then
+    SideBar's Pacing pane shows a Codex line with its 5-hour and weekly bars and resets.
+- **F28.3 Either vendor takes a ticket** — M.ORCH-T5627 — built.
+  - S28.3.1 Codex works a ticket — M.ORCH-T5628 — built. Given `orchestrator dispatch <ID> --provider Codex`, then a Codex
+    chat works the ticket with its brief and the claim is Codex's (M.ORCH-T5629, built), and a live Codex session or chat
+    counts as working it (M.ORCH-T5630, built).
+  - S28.3.2 Work spills to the vendor with room — M.ORCH-T5631 (M.ORCH-T5632) — built. Given the spillover setting on, when
+    every Claude login is at its cutoff and Codex has room, then the daemon starts the next ticket on Codex, and on Claude
+    again once a login has room; off by default.
+- **F28.4 Each vendor checks the other** — M.ORCH-T5633 — planned.
+  - S28.4.1 Cross-vendor review — M.ORCH-T5634 (M.ORCH-T5635, M.ORCH-T5636) — planned. Given `orchestrator review <ticket or
+    commit>`, then the other vendor reads the diff read-only and each finding is noted on the ticket and filed as a proposed
+    fix.
+- **F28.5 Each can ask the other** — M.ORCH-T5637 — built in part.
+  - S28.5.1 Ask from any CLI — M.ORCH-T5638 (M.ORCH-T5639) — open. Given `orchestrator ask codex|claude <question>`, then
+    the other vendor's read-only answer prints on stdout and nothing in the repo changes.
+  - S28.5.2 Ask from inside a chat — M.ORCH-T5640 — built in part. Given a Claude chat, when it calls its `ask_codex` tool, then
+    the question runs on Codex read-only and the answer is the tool's result (M.ORCH-T5641, built); a Codex chat is told how
+    to ask Claude (M.ORCH-T5642, open).
+- **F28.6 Docs and release** — M.ORCH-T5643 (M.ORCH-T5644): this section, the service map and the user docs.
+- **F28.7 Codex CLIs in the fleet** — M.ORCH-T5609 — proposed, not approved (MAT-T853): Codex reviews each landed commit and
+  a scoreboard per task type picks the model for a task.
+
 ## 5. Non-functional requirements
 - Windows 11, .NET 10; the Release exe is self-contained. Python hooks run on stdlib only.
 - Never past 98% of a 5-hour window or the weekly line of any login; the stop holds with the daemon dead.
@@ -783,6 +827,9 @@ app over the mesh's own transport.
 Also outside it: **E26, the WPF shell** (M.ORCH-T4333, priority 1600, planned): ends with the shell, the fourth frontend,
 showing the shared renderer and checked live as one with Electron, Tauri and MAUI.
 
+Also outside it: **E28, Claude and Codex as one team** (M.ORCH-T5595, priority 2000, built in part): ends with both vendors
+taking, checking and asking about each other's work, and spillover to Codex when Claude has no room.
+
 Outside that sequence and ahead of it in the queue: **E22, the mesh as one synchronized app** (M.ORCH-T2912, priority
 1100, planned), the owner's top priority since 2026-12-04.
 
@@ -801,3 +848,4 @@ Outside that sequence and ahead of it in the queue: **E22, the mesh as one synch
 | 2026-12-09 | Mesh without Tailscale epic E25 (M.ORCH-T4343) added with its eight features and acceptance; mesh-transport.md section 12 now ends with Tailscale forbidden, not kept as a fallback | M.ORCH-T4447 |
 | 2026-12-10 | WPF shell epic E26 (M.ORCH-T4333; E25 was taken by the mesh without Tailscale) added with its nine features and stories, done ones marked; the window is the shared renderer since M.ORCH-T4578 | M.ORCH-T4365 |
 | 2026-12-23 | F24.16 Portfolio progress in SideBar added to E24 at the owner's request | M.ORCH-T5591 |
+| 2026-12-25 | Claude and Codex as one team: epic E28 (M.ORCH-T5595) added with its features, stories and acceptance | M.ORCH-T5644 |

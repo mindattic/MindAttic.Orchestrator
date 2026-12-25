@@ -107,6 +107,21 @@ nothing is synced to or from a SQLite file (M.ORCH-T5034):
 
 With no SQL Server configured (another machine, a test's scratch store), everything stays in the two SQLite files as before.
 
+## 1c. Claude and Codex
+
+Epic M.ORCH-T5595 (SPEC.md E28). Codex is not a service of its own: it runs inside the services above, on the machine's Codex
+sign-in (`CODEX_HOME`, else `~/.codex`), which Codex owns.
+
+| Fact or job | Owner | Contract |
+|---|---|---|
+| Codex's models | Codex (`models_cache.json` in its home) | read by ChatHost's Codex engine (the chat's picker) and by Core's `CodexModels` (New CLI, Settings) |
+| Codex chats | ChatHost (`engines/codex.ts`), one `codex exec --json` turn per message | `chat.create` with `provider` `Codex` ([electron/chathost.md](electron/chathost.md)) |
+| Codex's OpenAI key | Vault; UiHost hands it to a Codex chat only | `chat.launchEnv` with the chat's provider |
+| Codex's use (its 5-hour and weekly meter) | daemon: `ProviderLogReader` reads Codex's session logs, and whichever process keeps the pace status publishes the limits and the cap | the machine-local `provider-limits` state row (`Budget/ProviderLimitsState.cs`), read by `pace-gate.py codex`, Codex's `PreToolUse` hook: it holds, then refuses, a tool call while either window is at `ProviderCapPercent` (90) and hasn't reset, and a missing or old row holds nothing. UiHost's `providerUsage` slice draws the same use in SideBar's Pacing pane |
+| Dispatch to Codex | Core's `Dispatcher` | `orchestrator dispatch <ID> --provider Codex`; the claim and assignment say Codex, and a live Codex session or open Codex chat counts as working the ticket |
+| Which vendor automatic dispatch starts on | daemon (`Scheduling/ProviderChoice.cs`) | the `ProviderSpillover` setting (`orchestrator settings --spillover off\|codex`, off by default): Claude while any login that may take the ticket has room, else Codex under its cap; a ticket assigned to a person is always Claude's |
+| Asking Codex from a Claude chat | ChatHost (`engines/askCodex.ts`) | the `mcp__orchestrator__ask_codex` tool |
+
 ## 2. One owner per fact
 
 | Fact | Owner | Where it is kept | Contract | Copies still kept elsewhere, and the ticket that removes each |

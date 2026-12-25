@@ -105,7 +105,16 @@ are `@path` mentions in the text. Codex asks nothing in exec mode, so the permis
 bypassPermissions runs unsandboxed, the rest write inside the workspace. A Claude login's credentials from `chat.launchEnv` are
 removed from its environment. `MINDATTIC_CODEX_EXE` names the exe, else `codex` on PATH.
 
-A ticket dispatched to Codex opens as a Codex chat (M.ORCH-T5629).
+The model picker lists Codex's own models, read from `models_cache.json` under `CODEX_HOME`, else `~/.codex`, so it offers
+what this sign-in can use; New CLI and Settings read the same file (M.ORCH-T5614, T5615). The header shows the picked model, else
+the one Codex's `config.toml` runs. With no model picked no `-m` is passed, and the placeholder `codex` is never saved as a
+model. A turn's input tokens leave out the cached ones, which OpenAI counts inside input (M.ORCH-T5617). The sidebar row and
+the chat header name the engine (M.ORCH-T5620).
+
+A ticket dispatched to Codex opens as a Codex chat (M.ORCH-T5629), unsandboxed, with its brief and already claimed as Codex's,
+since Codex's CLI has no claim hooks. It runs under a login here that isn't locked and is in the ticket's org, and a ticket
+assigned to a person, or sent to a sandboxed Codex chat, is refused. The chat answers to Codex's 5-hour and weekly limits
+alone ([SERVICES.md](../SERVICES.md) section 1c).
 
 ## Asking Codex from a Claude chat
 
