@@ -152,9 +152,17 @@ no `/var/opt/mssql` and no backup key's forced command. The host takes its own b
 | Timeouts | Each SQL command `-CommandTimeoutSeconds` (1800), each push `-PushTimeoutSeconds` (900); never unbounded (M.SCHD-T155) |
 | Retention | `MeshBackupKeepDays` on the host, and on each receiving node by its own pull |
 
-**The pull is Taildrop.** After each run the host sends every backup file a member doesn't have yet, plus the counts
-files, with `tailscale file cp` to every other mesh member (the tailnet address of its `mesh_members.gateway_url`), or to
-`-PushTo <node>` when given. A member that is offline gets the backlog on a later run; `pushed-<node>.txt` in the folder
+**The pull goes over the mesh link (M.ORCH-T5189).** With `mesh.transport` `mindattic` or `both`, after each run the host
+sends every backup file a member doesn't have yet, plus the counts files, with `orchestrator mesh send <machine> <file>` to
+every other mesh member, or to `-PushTo <machine>` when given; the receiving side collects them with `orchestrator mesh
+collect <folder>`. One send to a member runs at a time, a transfer cut off resumes on the next run, and a member the roster
+doesn't name gets nothing (the nightly run logs a `WARN`). What a member already got by Taildrop isn't sent again. Both ends
+have to be off `tailscale`, and collect any files still waiting in Taildrop before switching. Files under the same names
+arrive and are filed as below.
+
+**Taildrop, only while `mesh.transport` is `tailscale`.** After each run the host sends every backup file a member doesn't
+have yet, plus the counts files, with `tailscale file cp` to every other mesh member (the tailnet address of its
+`mesh_members.gateway_url`), or to `-PushTo <node>` when given. A member that is offline gets the backlog on a later run; `pushed-<node>.txt` in the folder
 records what each one has. Taildrop needs no share, no elevation and no new port, and it is already how a Windows host
 hands out its SQL certificate; both ends must be devices of the same tailnet user. On the receiving side
 `mesh-backup-pull.ps1` (`Orchestrator.Mesh.Backup` and `.LogPull`, unchanged jobs) sees from `database.json` that the

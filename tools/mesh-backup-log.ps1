@@ -20,8 +20,9 @@
     folder. Put it on another physical disk than the data files: a -Full run logs a warning when it is on the same one. SQL
     Server's service account is granted modify on it (this user made it, so owns it; no elevation).
 
-    Each new file is then sent through Taildrop (tailscale file cp) to every other mesh member (mesh_members.gateway_url's
-    tailnet address), or to -PushTo; a member that is offline gets it on a later run (pushed-<target>.txt remembers what each
+    Each new file is then sent to every other mesh member, or to -PushTo, over its mesh link (orchestrator mesh send,
+    M.ORCH-T5189), or, only while mesh.transport is tailscale, through Taildrop (tailscale file cp to mesh_members.gateway_url's
+    tailnet address); a member that is offline gets it on a later run (pushed-<target>.txt remembers what each
     has). The receiving node's mesh-backup-pull.ps1 collects them with tailscale file get.
 
     Every SQL command has a bounded timeout (-CommandTimeoutSeconds) and every push a bounded wait (-PushTimeoutSeconds).
@@ -141,26 +142,81 @@ $old | Remove-Item
 if ($old.Count) { Log "pruned $($old.Count) backups" }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Taildrop to the receiving nodes
+# Sending to the receiving nodes: over the mesh link, or by Taildrop while mesh.transport is tailscale
 # ---------------------------------------------------------------------------------------------------------------------
 if ($NoPush) { exit $failed }
+$overLink = (Get-MeshTransport $saved) -ne 'tailscale'
+$taildropNames = @{}
 if (-not $PushTo) {
     try {
         $sql = New-Object System.Data.SqlClient.SqlConnection 'Server=localhost;Database=MindAttic.Mesh;Integrated Security=True;Connect Timeout=15'
         $sql.Open()
-        $here = @(& $MeshTailscale ip -4 2>$null) | Select-Object -First 1
-        $PushTo = @((Invoke-Sql "SELECT gateway_url AS u FROM dbo.mesh_members WHERE gateway_url IS NOT NULL AND machine <> N'$($config.Machine)'" -Rows).Rows |
-            ForEach-Object { ([uri]$_.u).Host } | Where-Object { $_ -and $_ -ne $here } | Sort-Object -Unique)
+        if ($overLink) {
+            $members = @((Invoke-Sql "SELECT machine AS m, gateway_url AS u FROM dbo.mesh_members WHERE machine <> N'$($config.Machine)'" -Rows).Rows)
+            foreach ($m in $members) { if ("$($m.u)") { $taildropNames["$($m.m)"] = ([uri]"$($m.u)").Host } }
+            $PushTo = @($members | ForEach-Object { "$($_.m)" } | Where-Object { $_ } | Sort-Object -Unique)
+        }
+        else {
+            $here = @(& $MeshTailscale ip -4 2>$null) | Select-Object -First 1
+            $PushTo = @((Invoke-Sql "SELECT gateway_url AS u FROM dbo.mesh_members WHERE gateway_url IS NOT NULL AND machine <> N'$($config.Machine)'" -Rows).Rows |
+                ForEach-Object { ([uri]$_.u).Host } | Where-Object { $_ -and $_ -ne $here } | Sort-Object -Unique)
+        }
         $sql.Close()
     }
     catch { $failed++; Log "FAIL reading mesh_members for the push: $($_.Exception.Message)"; exit $failed }
 }
-if (-not $PushTo) { if ($Full) { Log 'no other mesh member to send backups to (no gateway_url in mesh_members); pass -PushTo' }; exit $failed }
+if (-not $PushTo) { if ($Full) { Log 'no other mesh member to send backups to (none in mesh_members, or none with a gateway_url while mesh.transport is tailscale); pass -PushTo' }; exit $failed }
 
 $files = @(Get-ChildItem $BackupDir, $logDir -File | Where-Object { $_.Name -match '^(tickets|mesh)-\d{8}-\d{6}\.(bak|trn)$' } | Sort-Object Name)
 $countFiles = @(Get-ChildItem $BackupDir -File -Filter '*-counts.txt')
+function Get-SentFile($Name) { Join-Path $BackupDir "pushed-$($Name -replace '[^A-Za-z0-9._-]', '_').txt" }
+
+# Sends $Target what it doesn't have yet, one file at a time over its mesh link, each recorded as it arrives; $PushTimeoutSeconds
+# bounds the whole run, and a transfer cut off resumes on the next. Returns how many failures to count.
+function Send-OverLink([string]$Target) {
+    $sentFile = Get-SentFile $Target
+    # The nightly full and a log run overlap: one sends to a target at a time, the other's files go on its next run.
+    try { $lock = [IO.File]::Open("$sentFile.lock", 'OpenOrCreate', 'ReadWrite', 'None') } catch [IO.IOException] { return 0 }
+    try {
+        # What the member got by Taildrop, recorded under its tailnet address, isn't sent again.
+        if (-not (Test-Path $sentFile) -and $taildropNames[$Target]) {
+            $before = Get-SentFile $taildropNames[$Target]
+            if (Test-Path $before) { Copy-Item $before $sentFile }
+        }
+        $sent = @{}
+        if (Test-Path $sentFile) { Get-Content $sentFile | ForEach-Object { $sent[$_] = $true } }
+        $due = @($files | Where-Object { -not $sent.ContainsKey($_.Name) })
+        if (-not $due) { return 0 }
+        $until = (Get-Date).AddSeconds($PushTimeoutSeconds)
+        $count = 0; $bad = 0
+        foreach ($f in @($due) + $countFiles) {
+            # A full backup still being written by the other run goes once it is whole.
+            try { [IO.File]::Open($f.FullName, 'Open', 'Read', 'Read').Dispose() } catch { continue }
+            $left = [int]($until - (Get-Date)).TotalSeconds
+            if ($left -lt 1) { Log "FAIL push to ${Target}: not finished in $PushTimeoutSeconds s; the rest goes next run"; $bad++; break }
+            $r = Invoke-MeshOrchestrator "mesh send `"$Target`" `"$($f.FullName)`"" $left
+            if ($r.Exit -eq 0) {
+                if (-not $sent.ContainsKey($f.Name) -and $f.Name -notlike '*-counts.txt') { $sent[$f.Name] = $true; $count++; [IO.File]::AppendAllText($sentFile, "$($f.Name)`r`n") }
+                continue
+            }
+            # 2: a member the roster doesn't name takes no files (it isn't enrolled, or was removed); said once a night.
+            if ($r.Exit -eq 2) { if ($Full) { Log "WARN $Target gets no backups: $($r.Output)" }; break }
+            Log "FAIL push of $($f.Name) to ${Target}: $($r.Output); sent again next run"
+            $bad++
+            # 4: only this file wasn't kept. Anything else stops every other one too.
+            if ($r.Exit -ne 4) { break }
+        }
+        $keep = @($files | ForEach-Object Name)
+        if ($sent.Count) { [IO.File]::WriteAllLines($sentFile, [string[]]@($sent.Keys | Where-Object { $keep -contains $_ })) }
+        if ($Full -and $count) { Log "sent $count backup file(s) to $Target" }
+        return $bad
+    }
+    finally { $lock.Dispose() }
+}
+
 foreach ($target in $PushTo) {
-    $sentFile = Join-Path $BackupDir "pushed-$($target -replace '[^A-Za-z0-9._-]', '_').txt"
+    if ($overLink) { $failed += Send-OverLink $target; continue }
+    $sentFile = Get-SentFile $target
     $sent = @{}
     if (Test-Path $sentFile) { Get-Content $sentFile | ForEach-Object { $sent[$_] = $true } }
     $due = @($files | Where-Object { -not $sent.ContainsKey($_.Name) })

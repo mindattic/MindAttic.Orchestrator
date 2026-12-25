@@ -99,6 +99,10 @@ internal sealed class GatewayServices
     /// None by default, and then it answers 404.</summary>
     public Func<MeshDeployRequest, CancellationToken, Task<MindAttic.SideBar.Mesh.Transport.DeployResult>>? MeshDeploy { get; init; }
 
+    /// <summary>Sends a file on this machine to a peer over its mesh link at <c>POST /mesh/send</c> (M.ORCH-T5189,
+    /// <see cref="GatewayPeerFile"/>). None by default, and then it answers 404.</summary>
+    public Func<MeshSendRequest, CancellationToken, Task<(bool Known, MindAttic.SideBar.Mesh.Transport.FileTransferResult? Result)>>? MeshSend { get; init; }
+
     /// <summary>Opens a peer's session over its mesh link for <c>GET /mesh/peers/{machine}/sessions/{id}/stream</c> (M.ORCH-T3880,
     /// <see cref="GatewayPeerStream.For(MindAttic.SideBar.Mesh.Transport.PeerConnectionManager)"/>): the machine, the session,
     /// whether only to watch; null when the roster names no such machine. None by default, and then it answers 404.</summary>
@@ -533,6 +537,24 @@ internal static partial class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a mesh deploy failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        app.MapPost(GatewayPeerFile.Route, async (MeshSendRequest? request, HttpContext http) =>
+        {
+            try
+            {
+                // orchestrator mesh send on this machine (M.ORCH-T5189): only from loopback, and only the owner's own interact
+                // token, never a peer's; it names a file here to send.
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (!CanProbe(g, who) || who.Peer is not null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                return await GatewayPeerFile.ServeAsync(g, request, http.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a mesh send failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

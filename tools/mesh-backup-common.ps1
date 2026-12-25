@@ -15,11 +15,52 @@ function Get-MeshSavedSettings {
     try { Get-Content $MeshSettingsFile -Raw -EA Stop | ConvertFrom-Json } catch { $null }
 }
 
-# Whether the shared databases are on this machine: its database.json names this computer, or the server's tailnet address is
-# this machine's (as setup-node.ps1 -ServerKind Windows decides, Test-ServerIsHere).
+# How this node reaches its peers, the setting mesh.transport (gateway.meshTransport): tailscale (also when unset), mindattic or
+# both. A node that forbids Tailscale (gateway.meshForbidTailscale) is on mindattic whatever it says.
+function Get-MeshTransport($Saved = (Get-MeshSavedSettings)) {
+    if ($Saved -and $Saved.gateway -and $Saved.gateway.meshForbidTailscale -eq $true) { return 'mindattic' }
+    $value = if ($Saved -and $Saved.gateway) { "$($Saved.gateway.meshTransport)".Trim() } else { '' }
+    if ($value -in 'mindattic', 'mindattic-transport', 'transport') { 'mindattic' } elseif ($value -eq 'both') { 'both' } else { 'tailscale' }
+}
+
+# The orchestrator CLI: the one on PATH, else the installed one.
+function Get-MeshOrchestrator {
+    $found = (Get-Command orchestrator -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if ($found) { return $found }
+    $paths = Get-MeshPathsScript
+    $release = if (Test-Path $paths) { . $paths; Get-MindAtticRelease } elseif ($env:MINDATTIC_RELEASE) { $env:MINDATTIC_RELEASE } else { 'R:\Apps' }
+    Join-Path $release 'MindAttic.Orchestrator\Cli\orchestrator.exe'
+}
+
+# Runs the orchestrator CLI hidden with $Arguments (one command line, quoted by the caller), killed with its children after
+# $TimeoutSeconds: its exit code (-1 when killed or not started) and its output on one line.
+function Invoke-MeshOrchestrator([string]$Arguments, [int]$TimeoutSeconds) {
+    $start = New-Object System.Diagnostics.ProcessStartInfo (Get-MeshOrchestrator), $Arguments
+    $start.UseShellExecute = $false; $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
+    $start.EnvironmentVariables['NO_COLOR'] = '1'
+    try { $p = [System.Diagnostics.Process]::Start($start) }
+    catch { return [pscustomobject]@{ Exit = -1; Output = "the orchestrator CLI didn't start: $($_.Exception.Message)" } }
+    $out = $p.StandardOutput.ReadToEndAsync(); $err = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
+        & "$env:SystemRoot\System32\taskkill.exe" /PID $p.Id /T /F 2>$null | Out-Null
+        return [pscustomobject]@{ Exit = -1; Output = "no answer in $TimeoutSeconds s" }
+    }
+    [pscustomobject]@{ Exit = $p.ExitCode; Output = (($out.Result + ' ' + $err.Result) -replace '\s+', ' ').Trim() }
+}
+
+# Whether the shared databases are on this machine: its database.json names this computer, or the server's address is this
+# machine's (as setup-node.ps1 -ServerKind Windows decides, Test-ServerIsHere). On mesh.transport mindattic Tailscale isn't asked:
+# the address is looked for on this machine's network adapters. Never a loopback address, which is a tunnel to the server.
 function Test-MeshHostIsHere($Config = (Get-MeshDatabaseJson)) {
     if (-not $Config -or -not $Config.Server) { return $false }
     if ($Config.Server -ieq $env:COMPUTERNAME) { return $true }
+    if ((Get-MeshTransport) -eq 'mindattic') {
+        $local = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses } | ForEach-Object { $_.Address } |
+            Where-Object { -not [System.Net.IPAddress]::IsLoopback($_) } | ForEach-Object { $_.ToString() }
+        return [bool]($Config.ServerAddress -and @($local) -contains $Config.ServerAddress)
+    }
     if (-not (Test-Path $MeshTailscale)) { return $false }
     $here = @(& $MeshTailscale ip -4 2>$null) | Select-Object -First 1
     $address = if ($Config.ServerAddress) { $Config.ServerAddress } else { @(& $MeshTailscale ip -4 $Config.Server 2>$null) | Select-Object -First 1 }

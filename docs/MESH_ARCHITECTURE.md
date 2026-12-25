@@ -1294,8 +1294,9 @@ and migration come first. There is no authority machine and no failover to build
   unless `database.json` points at this node; there it keeps FULL recovery, backs the logs up every
   `meshLogBackupMinutes` and takes a nightly `COPY_ONLY` full, with Windows authentication, bounded command timeouts and
   `MeshBackupKeepDays` retention, into the Vault setting `MeshHostBackupFolder` (warned when on the data files' disk),
-  writes per-table row counts after each log backup, and sends every new file to the other mesh members through Taildrop.
-  `mesh-backup-pull.ps1` collects them with `tailscale file get` when the source is a Windows node (`-SourceKind`), and
+  writes per-table row counts after each log backup, and sends every new file to the other mesh members with
+  `orchestrator mesh send` over the mesh link (M.ORCH-T5189; Taildrop only while `mesh.transport` is `tailscale`).
+  `mesh-backup-pull.ps1` collects them with `orchestrator mesh collect` (or `tailscale file get`) when the source is a Windows node (`-SourceKind`), and
   `mesh-restore-test.ps1` compares against the host's counts file instead of the forced command. Runbook:
   MESH_OPERATIONS.md "When the shared databases are on a Windows node".
 - **CLIs opened across nodes (M.ORCH-T3484).** `GET /sessions` lists each CLI's `askingText` while it asks (M.ORCH-T3496,

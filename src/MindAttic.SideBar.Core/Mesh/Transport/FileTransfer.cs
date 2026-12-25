@@ -46,6 +46,9 @@ public static class FileTransfer
     /// <summary>Where a node's partial files wait under its root, named by the whole file's SHA-256.</summary>
     public const string PartialFolder = ".partial";
 
+    /// <summary>The folder of the Gateway's data folder other nodes' files land in, each peer's in its own folder.</summary>
+    public const string InboxFolder = "mesh-inbox";
+
     /// <summary>Serves the file-transfer channel on <paramref name="channels"/>: every member may send, and each peer's files
     /// land in its own folder of <paramref name="inbox"/>.</summary>
     public static void Register(ChannelRegistry channels, string inbox, FileTransferOptions options, Action<string>? log = null) =>
@@ -56,6 +59,32 @@ public static class FileTransfer
                 ? $"file from {Short(channel.PeerNodeId)} kept as {result.SavedAs}{(result.ResumedFrom > 0 ? $" (resumed at chunk {result.ResumedFrom})" : "")}"
                 : $"file from {Short(channel.PeerNodeId)} not kept: {result.Reason}");
         });
+
+    /// <summary>Moves every finished file of every peer's folder in <paramref name="inbox"/> to the same path under
+    /// <paramref name="folder"/> (M.ORCH-T5189), oldest first, so the newest of one name stays; partial files are left to be resumed.
+    /// Returns what was moved, relative to the folder, and why any wasn't. A file another collect took first is neither.</summary>
+    public static (IReadOnlyList<string> Moved, IReadOnlyList<string> Failed) Collect(string inbox, string folder)
+    {
+        var moved = new List<string>();
+        var failed = new List<string>();
+        if (!Directory.Exists(inbox)) return (moved, failed);
+        var files = Directory.EnumerateDirectories(inbox)
+            .SelectMany(peer => Directory.EnumerateFiles(peer, "*", SearchOption.AllDirectories).Select(file => (file, path: Path.GetRelativePath(peer, file))))
+            .OrderBy(f => File.GetLastWriteTimeUtc(f.file)).ToList();
+        foreach (var (file, path) in files)
+        {
+            if (Inside(folder, path) is not { } target) continue;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Move(file, target, overwrite: true);
+                moved.Add(path);
+            }
+            catch (FileNotFoundException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failed.Add($"{path} not collected: {e.Message}"); }
+        }
+        return (moved, failed);
+    }
 
     /// <summary>Opens a file-transfer channel on <paramref name="link"/> and sends <paramref name="file"/> as
     /// <paramref name="relativePath"/>.</summary>

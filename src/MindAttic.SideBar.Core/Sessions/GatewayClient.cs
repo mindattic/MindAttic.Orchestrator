@@ -124,7 +124,7 @@ public sealed record GatewayListing(bool Online, IReadOnlyList<RemoteSessionInfo
 /// <see cref="ListAsync"/> never throws; <see cref="ConnectAsync"/> throws when the stream can't be opened, which a
 /// RelayConnection contains.
 /// </summary>
-public sealed class GatewayClient : IDisposable
+public sealed partial class GatewayClient : IDisposable
 {
     /// <summary>How long a look at <c>/sessions</c> may take before the gateway counts as offline.</summary>
     public static TimeSpan ListTimeout => SessionTimings.GatewayListTimeout;

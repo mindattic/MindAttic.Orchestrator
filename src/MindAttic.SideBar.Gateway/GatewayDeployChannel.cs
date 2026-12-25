@@ -17,7 +17,7 @@ internal static class GatewayDeployChannel
     public static void Register(ChannelRegistry channels, string dataDir, DeployOptions deploy, Action<string> log)
     {
         var roster = new RosterStore(RosterStore.DefaultFile);
-        FileTransfer.Register(channels, Path.Combine(dataDir, "mesh-inbox"), deploy.Files, log);
+        FileTransfer.Register(channels, Path.Combine(dataDir, FileTransfer.InboxFolder), deploy.Files, log);
         DeployChannel.Register(channels, DeployChannel.FromIssuers(() => roster.Roster), Path.Combine(dataDir, "mesh-deploy"), deploy,
             (manifest, folder, cancel) => InstallStagedAsync(manifest, folder, (args, c) => RunAsync(args, deploy.ApplyTimeout, log, c), log, cancel), log);
     }

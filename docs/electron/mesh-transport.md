@@ -388,7 +388,11 @@ The receiver checks every chunk before appending it to `.partial\<sha256>.part`,
 last verified chunk, checks the whole file's SHA-256 and only then renames it into place (`done`); a failed chunk stops the
 transfer with the verified ones kept, a failed whole file is deleted. Files over `MeshFileMaxMb` (4096) and paths rooted or
 out of the receiver's folder are refused; a transfer waits `MeshFileStallSeconds` (60) for its next message. The Gateway
-(`GatewayDeployChannel`) keeps members' files in `mesh-inbox\<peer>`. `DeployChannel` sends a build's manifest (core app,
+(`GatewayDeployChannel`) keeps members' files in `mesh-inbox\<peer>`. A file goes out through `POST /mesh/send`
+(`GatewayPeerFile`, M.ORCH-T5189), on loopback only and with the owner's own interact token, never a peer's: `{ machine, file }`
+is sent under the file's own name to the machine the roster names (404 with a reason when it names none, 502 with no link or
+one lost on the way, else `{ ok, reason, resumedFrom }`). `orchestrator mesh send <machine> <file>` calls it, and
+`orchestrator mesh collect <folder>` moves what arrived out of `mesh-inbox` on the other side. `DeployChannel` sends a build's manifest (core app,
 commit, vN, every file's path, size and SHA-256; at most `MeshDeployMaxMb`, 4096), then each file as a `FileTransfer` on the
 same channel checked against the manifest, into `mesh-deploy\<app>-<commit>`; once all are verified the Gateway writes the
 manifest beside that folder as `mesh-deploy\<app>-<commit>.manifest.json` (`app`, `commit`, `version`, and `files` each

@@ -20,7 +20,8 @@
     When the shared databases live on a Windows node instead (M.ORCH-T2720; -SourceKind Auto decides it from
     %APPDATA%\MindAttic\Mesh\database.json naming a server other than -Server), there is no forced command to call: the host's
     mesh-backup-log.ps1 backs up and sends every new full and log backup, and the row counts after each log backup, to every
-    other mesh member through Taildrop. This collects them with tailscale file get, files the .bak in -Dest and the .trn in
+    other mesh member over its mesh link (M.ORCH-T5189), or through Taildrop while mesh.transport is tailscale. This collects them
+    with orchestrator mesh collect (or tailscale file get), files the .bak in -Dest and the .trn in
     its log subfolder, verifies each .bak and prunes as above. On the host itself it does nothing.
 
 .EXAMPLE
@@ -35,6 +36,7 @@ param(
     [int]$KeepDays = 14,
     [int]$LogMinutes = 15,
     [int]$SshTimeoutSeconds = 1800,
+    [int]$CollectTimeoutSeconds = 600,
     [switch]$LogsOnly,
     [ValidateSet('Auto', 'Linux', 'Windows')]
     [string]$SourceKind = 'Auto'
@@ -98,19 +100,29 @@ function Remove-OldBackups {
 }
 $failed = 0
 
-# A Windows host (M.ORCH-T2720): its mesh-backup-log.ps1 takes the backups and sends them here through Taildrop; this collects
-# them (tailscale file get) and files them as the Linux pull does. Anything else in the Taildrop inbox (a host's SQL
-# certificate) goes to %APPDATA%\MindAttic\Mesh\taildrop, where setup-node.ps1 looks for it.
+# A Windows host (M.ORCH-T2720): its mesh-backup-log.ps1 takes the backups and sends them here over the mesh link; this
+# collects them from the mesh inbox (orchestrator mesh collect), or by Taildrop (tailscale file get) while mesh.transport is
+# tailscale, and files them as the Linux pull does. Anything else that arrived (a host's SQL certificate) goes to
+# %APPDATA%\MindAttic\Mesh\taildrop, where setup-node.ps1 looks for it.
 if ($SourceKind -eq 'Windows' -or ($SourceKind -eq 'Auto' -and (Test-MeshWindowsSource $Server))) {
     if (Test-MeshHostIsHere) {
         if (-not $LogsOnly) { Log "this machine holds the shared databases; its own backups are in $(Get-MeshHostBackupFolder) and go to the other nodes from there" }
         exit 0
     }
-    $inbox = Join-Path $Dest 'taildrop'
-    New-Item -ItemType Directory -Force $inbox | Out-Null
-    $p = Start-Process -FilePath $MeshTailscale -ArgumentList "file get --conflict=overwrite `"$inbox`"" -WindowStyle Hidden -PassThru
-    if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch { }; Log 'FAIL tailscale file get: no answer in 600 s'; exit 1 }
-    if ($p.ExitCode -ne 0) { Log "FAIL tailscale file get: exit $($p.ExitCode)"; exit 1 }
+    if ((Get-MeshTransport $saved) -ne 'tailscale') {
+        $inbox = Join-Path $Dest 'inbox'
+        New-Item -ItemType Directory -Force $inbox | Out-Null
+        $r = Invoke-MeshOrchestrator "mesh collect `"$inbox`"" $CollectTimeoutSeconds
+        # What was collected is still filed below.
+        if ($r.Exit -ne 0) { $failed++; Log "FAIL orchestrator mesh collect: exit $($r.Exit): $($r.Output)" }
+    }
+    else {
+        $inbox = Join-Path $Dest 'taildrop'
+        New-Item -ItemType Directory -Force $inbox | Out-Null
+        $p = Start-Process -FilePath $MeshTailscale -ArgumentList "file get --conflict=overwrite `"$inbox`"" -WindowStyle Hidden -PassThru
+        if (-not $p.WaitForExit($CollectTimeoutSeconds * 1000)) { try { $p.Kill() } catch { }; Log "FAIL tailscale file get: no answer in $CollectTimeoutSeconds s"; exit 1 }
+        if ($p.ExitCode -ne 0) { Log "FAIL tailscale file get: exit $($p.ExitCode)"; exit 1 }
+    }
     $certInbox = Join-Path $env:APPDATA 'MindAttic\Mesh\taildrop'
     $logs = 0
     foreach ($f in @(Get-ChildItem $inbox -File)) {
