@@ -72,7 +72,7 @@ public static class MeshPeers
             .Select(m => new Peer(m.Machine, m.Protocol, m.LastSeen, MeshCompat.IsStale(m.LastSeen, nowUtc, staleSeconds), m.Protocol < newest))
             .ToList();
         var orphans = claims
-            .Where(c => c.ExpiresUtc is { } e && e < nowUtc)
+            .Where(c => c.ExpiresUtc is { } e && e < nowUtc && !MeshLeases.IsNonTicketKey(c.Ticket))
             .Select(c => new Orphan(c.Ticket, c.Machine, c.Cli, c.ExpiresUtc!.Value,
                 (recoveredUtc is { } r && r > c.ExpiresUtc ? r : c.ExpiresUtc.Value).AddMinutes(Math.Max(0, graceMinutes))))
             .OrderBy(o => o.FreesUtc)
@@ -113,8 +113,7 @@ public static class MeshPeers
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT ticket, holder, cli, expires FROM dbo.mesh_claims WHERE holder IS NOT NULL AND expires IS NOT NULL
-                AND ticket NOT LIKE N'DUMP[_]COMMIT:%' AND ticket NOT LIKE N'SCHED[_]JOB:%';
+            SELECT ticket, holder, cli, expires FROM dbo.mesh_claims WHERE holder IS NOT NULL AND expires IS NOT NULL;
             SELECT SYSUTCDATETIME(), (SELECT value_utc FROM dbo.mesh_state WHERE name = N'recovered_at');
             """;
         var claims = new List<Claim>();
