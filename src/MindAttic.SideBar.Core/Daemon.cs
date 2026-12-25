@@ -18,24 +18,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     private readonly Serilog.ILogger log = OrchestratorLog.For("Daemon");
     private readonly Notifier notifier = new();
     private string? notifyUrl;
-    private DateTime intakeUtc;
-
-    /// <summary>Brings the settings row and the MindAttic Vault file into agreement (<see cref="JsonStore.SyncVaultSettings"/>);
-    /// a failure is said and tried again next tick, never thrown into the loop.</summary>
-    private bool SyncVaultSettings()
-    {
-        try
-        {
-            if (!store.SyncVaultSettings()) return false;
-            Say(LogEventLevel.Information, "settings: a MindAttic Vault change is now in the settings row and on every dashboard");
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
-        {
-            Say(LogEventLevel.Warning, $"settings: couldn't sync the MindAttic Vault settings (retrying next tick): {ex.Message}");
-            return false;
-        }
-    }
 
     /// <summary>Runs the daemon on the calling thread, ticking every <paramref name="interval"/> until <paramref name="cancel"/> is signalled.</summary>
     public void Run(TimeSpan interval, CancellationToken cancel)
@@ -114,14 +96,19 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             // A peer wrote the shared UI state (M.ORCH-T3021): this machine's replica catches up unless it holds that revision.
             MeshUiHinted = hint => MeshUi.Hinted(hint.Rev, hint.Epoch),
         };
+        // The database and git chores, on their own thread and lease (M.ORCH-T4997); declared before what calls into it, so it goes last.
+        using var dataSync = new DataSync(store, Say, interval)
+        {
+            Runner = Runner, SyncTimeoutOverride = syncTimeout, SettingsApplied = waiter.Poke, HostStackChanged = TellHostStackChanged,
+        };
         using var inbox = status is null ? null : new Status.StatusInbox { Relay = e => hub!.Take(e), Flow = busFlow }
             .On(Status.StatusInbox.Poke, _ => waiter.Poke())
             .On(Status.StatusInbox.UsageWritten, _ => status.UsageWritten())
             // A peer's repo push (M.ORCH-T3355), deduped by event id; this node's own pushes go to every peer.
-            .On(Term.MeshRepoPushWire.Kind, TakePeerRepoPush)
+            .On(Term.MeshRepoPushWire.Kind, dataSync.TakePeerRepoPush)
             // A push GitHub's webhook reported through this machine's gateway (M.ORCH-T3360): taken here and sent to every peer.
-            .On(Term.GitHubPushWebhook.Kind, TakeGitHubPush);
-        using var repoPushHook = HookRepoPushes();
+            .On(Term.GitHubPushWebhook.Kind, dataSync.TakeGitHubPush);
+        using var repoPushHook = dataSync.HookRepoPushes();
         inbox?.Start();
         if (hub is not null)
         {
@@ -150,9 +137,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             _ = Task.Run(() => badges.RunAsync(cancel));
         }
         // LAMP (M.ORCH-T1308): the app-level settings live in MindAttic Vault. A Save in Vault.Desktop is copied into the settings
-        // row the hooks read, and pushed to every dashboard, as it lands (and by every tick, should the watcher miss one).
-        SyncVaultSettings();
-        using var vaultWatch = store.WatchVault(() => { if (SyncVaultSettings()) waiter.Poke(); });
+        // row the hooks read, and pushed to every dashboard, as it lands (and by every data sync pass, should the watcher miss one).
+        dataSync.SyncVaultSettings();
+        using var vaultWatch = store.WatchVault(() => dataSync.SyncVaultSettings());
         // The life rafts (M.ORCH-T960, back by M.ORCH-T4893 after M.ORCH-T4850 retired them): CLIs run headless, and only when the
         // Orchestrator crashes (UiHost died without a clean exit, UiHostAlive) and no WPF dashboard is up does each hosted CLI get
         // its own TermViewer window, so its work goes on in sight. A frontend closed on purpose, a deploy or an idle exit opens none.
@@ -174,9 +161,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         var apiCost = new Billing.ApiCostWatch(store.Directory, (level, line) => Say(level, line));
         // Each repo's full suite on its main line after a landing, with no LLM (M.ORCH-T561); one daemon runs them.
         using var testsLease = new DispatchLease(store.Directory, MainlineTests.LeaseName, store.Db);
-        // The git-touching chores (audit, db syncs, mirror, GitHub intake) run in one daemon: two in the same checkout collide on
-        // index.lock and undo each other's reset and merge --abort (M.ORCH-T722).
-        using var gitChoresLease = new DispatchLease(store.Directory, GitChoresLeaseName, store.Db);
         // One suite at a time, and none while RAM is short (M.ORCH-T1496) or the disk is under its floor (M.ORCH-T1679): each
         // is a whole dotnet test of several GB, in its own worktree.
         var mainTests = new MainlineTests(store)
@@ -239,6 +223,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         }
         var beside = StartOffTickRefresh(refresher, () => { RefreshNow(); GatewayBeside(); }, cancel);
         var foreman = StartForeman(cycler, cancel);
+        dataSync.Start();
         // Subscribed only once setup can no longer throw (every tick below is caught), so a Run that fails and is restarted
         // (M.ORCH-T1615) never leaves a handler on a disposed status stream behind.
         ClaudeMeterProbe.ReadingLanded += OnReading;
@@ -262,11 +247,11 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 var snapshot = refresher.Run(RefreshNow);
                 refresher.Ticking = true;
                 tick.Lap("refresh");
-                SyncVaultSettings();
                 // Only from settings that could be read: defaults would run allocate, keep-going and the subagent cap on
                 // nothing anyone set and rewrite the hooks with them, every tick a bad row stays (M.ORCH-T720).
                 if (!store.TryLoadSettings(out var s)) throw new SettingsUnreadableException(store.Describe(JsonStore.SettingsName));
                 tunables = s; // the live intervals and caps the helpers below read (M.ORCH-T1595): one reference, no copy
+                dataSync.Offer(new(s, options.WorkspaceRoot, meshLeases.DownSinceUtc));
                 if (settingsUnreadable)
                 {
                     settingsUnreadable = false;
@@ -324,10 +309,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 tick.Lap("ended sessions' temp folders");
                 SweepLedgerIfDue(options.WorkspaceRoot);
                 tick.Lap("ledger sweep");
-                // The role catalog (M.ORCH-T2066): the roles table from the role files, the first tick and when they change.
-                try { SyncRolesIfChanged(options.WorkspaceRoot, DateTime.UtcNow); }
-                catch (Exception ex) { Say(LogEventLevel.Warning, $"roles: couldn't sync them from their files (retrying next tick): {ex.Message}"); }
-                tick.Lap("role catalog");
                 logPruner.RunIfDue(s, msg => Say(LogEventLevel.Information, msg));
                 tick.Lap("old logs");
                 // Old side-by-side CliHost versions, once the CLIs still running on them have ended (M.ORCH-T932).
@@ -581,36 +562,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 ReportUnderTarget(snapshot, plan, cycler.AllocateClis());
                 tick.Lap("keep-going, alerts and reminders");
 
-                var gitChores = gitChoresLease.TryAcquire();
-                if (gitChores) RunAuditIfDue(options, s);
+                if (dataSync.Owns()) RunAuditIfDue(options, s);
                 tick.Lap("audit");
-                if (gitChores)
-                {
-                    SyncTicketsDbInBackground(MindAttic.Tickets.Data.TicketsDb.DefaultPath(options.WorkspaceRoot), options.WorkspaceRoot);
-                    // The database everything writes (M.ORCH-T535), committed in the checkout that holds it.
-                    if (Settings.OrchestratorDb.LivePath is var live && Settings.OrchestratorDb.RepoOf(live) is { } dbRepo)
-                        SyncOrchestratorDbInBackground(dbRepo, live);
-                    MirrorIfDue(DateTime.UtcNow);
-                    RunSqlFreshnessIfDue(s);
-                }
-                tick.Lap("tickets db sync");
-                if (gitChores && s.GitHubIntake && DateTime.UtcNow - intakeUtc >= OrchestratorSettings.SecondsSpan(s.GitHubIntakeMinutes * 60))
-                {
-                    intakeUtc = DateTime.UtcNow;
-                    // One repo's malformed story file or a locked database ends the intake, not the tick: allocate's reap
-                    // and sweep below still run.
-                    try
-                    {
-                        // The engine's intake (M.TIX-T134); the daemon is its one scheduled runner (M.ORCH-T762).
-                        foreach (var (repo, ticket) in Tickets.GitHubIntake.Run(options.WorkspaceRoot, gh: args => Tickets.GitHubIntake.Gh(Runner, Tickets.GitHubIntake.GhTimeout, args)))
-                            Say(LogEventLevel.Information, $"filed {ticket.Id} in {repo} from GitHub: {ticket.Summary}");
-                    }
-                    catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.Data.Common.DbException)
-                    {
-                        Say(LogEventLevel.Warning, $"GitHub intake stopped: {ex.Message}", ex);
-                    }
-                }
-                tick.Lap("GitHub intake");
 
                 ReportAllocate(allocate.Tick(plan, snapshot, s, DateTime.UtcNow));
                 tick.Lap("allocate");
@@ -678,13 +631,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         foreman?.Join();
         DrainChores();
         // A change made since the last sync isn't left for the next start (M.ORCH-T2200).
-        try
-        {
-            orchestratorDbSyncPass?.Wait();
-            if (gitChoresLease.TryAcquire() && Settings.OrchestratorDb.LivePath is var lastLive && Settings.OrchestratorDb.RepoOf(lastLive) is { } lastRepo)
-                SyncOrchestratorDbIfDue(lastRepo, lastLive, DateTime.UtcNow, final: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say(LogEventLevel.Warning, $"orchestrator db sync at shutdown: {ex.Message}"); }
+        dataSync.Stop(final: true);
         ClaudeMeterProbe.ReadingLanded -= OnReading;
         Say(LogEventLevel.Information, "daemon stopped");
     }
@@ -971,7 +918,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
         ReportMeshStalls(meshLeases.Stalled);
         ReportMeshDown(settings, meshLeases.DownSinceUtc, DateTime.UtcNow);
-        KeepRepoPushes(settings, meshLeases.DownSinceUtc);
         meshLogins.Tick(settings, DateTime.UtcNow);
         foreach (var (warn, line) in meshStats.Tick(settings, DateTime.UtcNow))
             Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, line);
@@ -1385,10 +1331,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     internal Func<int, bool, int, IEnumerable<string?>> InstallHooks { get; init; } = (percent, keepGoing, transcriptKeepDays) =>
         [Setup.AgentGate.Ensure(contextPercent: percent, keepGoing: keepGoing, transcriptKeepDays: transcriptKeepDays), Setup.AgentGate.EnsureOtherProviders(), new Sessions.AccountDirs().RefreshSettings()];
 
-    /// <summary>Runs <c>tickets db sync</c> and <c>gh</c>; a test's stands in for the real one.</summary>
+    /// <summary>Runs <c>tickets</c>, <c>git</c>, <c>gh</c> and Psst; a test's stands in for the real one.</summary>
     internal IProcessRunner Runner { get; init; } = ProcessRunner.Default;
 
-    /// <summary>How long <c>tickets db sync</c> may run before it's killed, so a hung push can't stall the loop: the live
+    /// <summary>How long a sync or a chore may run (and the daemon waits for one as it stops): the live
     /// <see cref="OrchestratorSettings.SyncTimeoutSeconds"/> (M.ORCH-T1624), unless a test sets one.</summary>
     internal TimeSpan SyncTimeout
     {
@@ -1469,9 +1415,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     public sealed record AllocateHolds(bool Quiet, IReadOnlyList<Scheduling.WorkedTicket> Worked, IReadOnlyList<string> LivePilot, string? Disk = null);
     private IReadOnlyList<string>? publishedStale;
     private DateTime publishedStaleUtc;
-
-    /// <summary>The lease of the git chores: only the daemon holding it audits, syncs the databases, mirrors and files GitHub intake.</summary>
-    public const string GitChoresLeaseName = "git-chores.lock";
 
     private void RunAuditIfDue(OrchestratorOptions options, OrchestratorSettings s)
     {
@@ -1808,188 +1751,14 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// <summary>The CLI that syncs the ticket database.</summary>
     internal const string TicketsCli = "tickets";
 
-    private DateTime syncedDbWriteUtc;
-    private DateTime syncTriedUtc;
-
-    /// <summary>
-    /// Every 10 minutes, when the ticket database has changed since the last sync, commits it (and its readable dump)
-    /// in the MindAttic.Tickets repo and pushes, so tickets are backed up and reach other machines.
-    /// </summary>
-    private DateTime mirroredUtc;
-
-    /// <summary>With SQL Server the store of record (M.ORCH-T658), copies the settings, assignments and saved state into
-    /// data/orchestrator.db once a minute, where the hooks read them: every write copies what it changed, and this makes good
-    /// a copy that couldn't be made then (the file held past its timeout).</summary>
-    private void MirrorIfDue(DateTime nowUtc)
+    /// <summary>What <see cref="DataSync"/>'s daily SQL Server check changed, said to the owner: an alert, and a text to
+    /// <see cref="OrchestratorSettings.PsstAlertTo"/>, as a cutoff alert is.</summary>
+    private void TellHostStackChanged(string key, string message, string? to)
     {
-        if (nowUtc - mirroredUtc < OrchestratorSettings.SecondsSpan(tunables.MirrorSeconds)) return;
-        mirroredUtc = nowUtc;
-        try { new Settings.OrchestratorDb(Settings.OrchestratorDb.LivePath).SyncMirror(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException)
-        {
-            Say(LogEventLevel.Warning, $"mirroring SQL Server into orchestrator.db: {ex.Message}");
-        }
-    }
-
-    /// <summary>The sync for the database at <paramref name="path"/>. One that runs past <see cref="SyncTimeout"/> is killed and
-    /// logged, and the database isn't counted as synced, so the next try (10 minutes on) runs it again. The sync is told
-    /// <paramref name="root"/>, the workspace the database was checked in: the tickets CLI's own default is D:\Projects\MindAttic (M.ORCH-T402).</summary>
-    internal void SyncTicketsDbIfDue(string path, DateTime nowUtc, string? root = null)
-    {
-        if (!File.Exists(path) || nowUtc - syncTriedUtc < OrchestratorSettings.SecondsSpan(tunables.TicketsDbSyncMinutes * 60)) return;
-        var written = File.GetLastWriteTimeUtc(path);
-        if (written == syncedDbWriteUtc) return;
-        syncTriedUtc = nowUtc;
-        string[] args = root is { Length: > 0 } ? ["db", "sync", "--root", root] : ["db", "sync"];
-        try
-        {
-            var r = Runner.Run(TicketsCli, args, SyncTimeout);
-            if (r.TimedOut) { Say(LogEventLevel.Warning, $"tickets db sync took over {SyncTimeout.TotalSeconds:0}s; stopped it (retrying in {tunables.TicketsDbSyncMinutes:0.#} minutes)"); return; }
-            if (r.ExitCode == 0) syncedDbWriteUtc = written;
-            Say(r.ExitCode == 0 ? LogEventLevel.Information : LogEventLevel.Warning, $"tickets db sync: {(r.Output + r.Error).Trim()}");
-        }
-        catch (System.ComponentModel.Win32Exception ex) { Say(LogEventLevel.Warning, $"couldn't run 'tickets db sync': {ex.Message}"); }
-    }
-
-    private string? orchestratorDbSynced;
-    private bool orchestratorDbPushWarned;
-    private DateTime orchestratorDbTriedUtc;
-
-    private Task? orchestratorDbSyncPass;
-
-    /// <summary>Runs <see cref="SyncOrchestratorDbIfDue"/> on a background task, as the mesh lease keeper does, when none is running:
-    /// its <c>dump_commit</c> lease and the shared-table read ask the shared database (each connect waiting up to
-    /// <c>MeshConnectTimeoutSeconds</c>), and its git runs take seconds, none of which may stall the daemon's tick (M.ORCH-T2598).</summary>
-    private void SyncOrchestratorDbInBackground(string repo, string dbPath)
-    {
-        if (orchestratorDbSyncPass is { IsCompleted: false }) return;
-        orchestratorDbSyncPass = Task.Run(() =>
-        {
-            try { SyncOrchestratorDbIfDue(repo, dbPath, DateTime.UtcNow); }
-            catch (Exception ex) { Say(LogEventLevel.Warning, $"orchestrator db sync failed: {ex.GetType().Name}: {ex.Message}"); }
-        });
-    }
-
-    /// <summary>The commit subject of <see cref="SyncOrchestratorDbIfDue"/>: the ticket that put the database in the repo.</summary>
-    internal const string OrchestratorDbSyncSubject = "Sync data/orchestrator.db: the orchestrator's settings, state and history (M.ORCH-T524)";
-
-    /// <summary>
-    /// Every 10 minutes, when <c>data/orchestrator.sql</c> (rewritten with each change to the database) differs from the commit's,
-    /// commits <c>data/orchestrator.db</c> and the dump from the main checkout at <paramref name="repo"/> onto origin/main and pushes, as
-    /// <c>tickets db sync</c> does for Tickets.db (M.ORCH-T490). Only those two paths go in the commit, built by
-    /// <see cref="GitPlumbingCommit"/> without touching the checkout's HEAD, index or working tree (M.ORCH-T2856). A database <see cref="Settings.OrchestratorDb.EnvVar"/> (<paramref name="dbPath"/>)
-    /// moves elsewhere isn't committed. <paramref name="final"/> (the daemon stopping) doesn't wait out the interval.
-    /// </summary>
-    internal void SyncOrchestratorDbIfDue(string repo, string dbPath, DateTime nowUtc, bool final = false)
-    {
-        var db = Path.Combine(repo, Settings.OrchestratorDb.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-        var sql = Path.Combine(repo, Settings.OrchestratorDb.DumpRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        if (!final && nowUtc - orchestratorDbTriedUtc < OrchestratorSettings.SecondsSpan(tunables.OrchestratorDbSyncMinutes * 60) || !File.Exists(db) || !File.Exists(sql)) return;
-        if (!string.Equals(Path.GetFullPath(dbPath), Path.GetFullPath(db), StringComparison.OrdinalIgnoreCase)) return;
-        // M.ORCH-T2586: in a mesh only the shared tables are committed, the dump read afresh from the shared database; never the .db.
-        bool shared;
-        try { shared = new Settings.OrchestratorDb(dbPath).WriteSharedDump(); }
-        catch (Exception ex) when (ex is System.Data.Common.DbException or IOException or UnauthorizedAccessException)
-        {
-            orchestratorDbTriedUtc = nowUtc;
-            Say(LogEventLevel.Warning, $"orchestrator db sync: couldn't read the shared tables: {ex.Message}");
-            return;
-        }
-        if (shared) orchestratorDbTriedUtc = nowUtc;
-        string dump;
-        try { dump = File.ReadAllText(sql); }
-        catch (IOException) { return; }
-        if (dump == orchestratorDbSynced) return;
-        orchestratorDbTriedUtc = nowUtc;
-        string[] files = shared ? [Settings.OrchestratorDb.DumpRelativePath] : [Settings.OrchestratorDb.RelativePath, Settings.OrchestratorDb.DumpRelativePath];
-        // M.ORCH-T2569: in a mesh one machine at a time commits the file, holding the dump_commit lease; without it, nothing is staged.
-        var mesh = Mesh.MeshLeases.For(tunables);
-        var dumpKey = Mesh.MeshLeases.DumpCommitKey(Path.GetFileName(Path.TrimEndingDirectorySeparator(repo)));
-        long? lease = null;
-        string? refused = null;
-        if (mesh is not null && (lease = Mesh.MeshLeases.TakeDumpCommit(mesh, dumpKey, out refused)) is null)
-        {
-            Say(LogEventLevel.Information, $"orchestrator db sync skipped: {refused}");
-            return;
-        }
-        try
-        {
-            // M.ORCH-T2856: the commit is built on origin/main in a private index and pushed by hash, never merged, reset or
-            // checked out here: agents keep uncommitted edits in this checkout, and the old merge --abort (reset --merge)
-            // wiped them. The local main just falls behind until an agent's own merge takes the sync commit in.
-            // The blobs are written under the database's write lock, so they never take a write's half-applied pages (M.ORCH-T536).
-            (string Path, string Blob)[]? entries;
-            string error;
-            try { (entries, error) = new Settings.OrchestratorDb(dbPath).HoldingWrites(() => (GitPlumbingCommit.HashFiles(Runner, repo, files, SyncTimeout, out var e), e)); }
-            catch (System.Data.Common.DbException ex) { Say(LogEventLevel.Warning, $"orchestrator db sync: couldn't lock the database: {ex.Message}"); return; }
-            if (entries is null) { Say(LogEventLevel.Warning, $"orchestrator db sync: {error}"); return; }
-            // Only a push that lands counts the dump as synced (M.ORCH-T538): a failed one is tried again on the next try.
-            var outcome = GitPlumbingCommit.CommitBlobsTo(Runner, repo, "main", entries, OrchestratorDbSyncSubject, SyncTimeout, out var message);
-            if (outcome == GitPlumbingOutcome.Failed)
-            {
-                if (!orchestratorDbPushWarned)
-                    Say(LogEventLevel.Warning, $"orchestrator db sync: data/orchestrator.db isn't pushed (retrying every {tunables.OrchestratorDbSyncMinutes} minutes, not warning again): {message}");
-                orchestratorDbPushWarned = true;
-                return;
-            }
-            orchestratorDbPushWarned = false;
-            orchestratorDbSynced = dump;
-            // M.ORCH-T3109: the checkout's copy now equals origin/main's new sync commit; say so in its index, or an agent's
-            // 'git merge origin/main' aborts on the dirty file. Not mid-merge, and only files still byte-identical to the blobs.
-            if (!GitOperationInProgress(repo)) GitPlumbingCommit.MarkMatchingFilesStaged(Runner, repo, entries, SyncTimeout);
-            if (outcome == GitPlumbingOutcome.Pushed) Say(LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db");
-        }
-        catch (System.ComponentModel.Win32Exception ex) { Say(LogEventLevel.Warning, $"couldn't run git for the orchestrator db sync: {ex.Message}"); }
-        finally { if (mesh is not null && lease is { } held) Mesh.MeshLeases.ReleaseDumpCommit(mesh, dumpKey, held); }
-    }
-
-    private Task? sqlFreshnessRun;
-
-    /// <summary>
-    /// Once a day at <see cref="OrchestratorSettings.SqlFreshnessCheckAt"/>, while <see cref="OrchestratorSettings.SqlFreshnessCheck"/>
-    /// is on (M.ORCH-T1488): <see cref="Setup.SqlServerFreshness"/> on the main checkout's setup-host.ps1, on its own thread (winget
-    /// can take minutes). What changed is texted through Psst to <see cref="OrchestratorSettings.PsstAlertTo"/>, as a cutoff alert
-    /// is, and raised as an alert (the dashboard and the push URL).
-    /// </summary>
-    private void RunSqlFreshnessIfDue(OrchestratorSettings s)
-    {
-        if (!s.SqlFreshnessCheck || sqlFreshnessRun is { IsCompleted: false }) return;
-        if (Settings.OrchestratorDb.RepoOf(Settings.OrchestratorDb.LivePath) is not { } repo) return;
-        var check = new Setup.SqlServerFreshness(Runner, store);
-        if (!check.Due(s.SqlFreshnessCheckAt, DateTime.Now)) return;
-        var to = s.PsstAlertTo;
-        sqlFreshnessRun = Task.Run(() =>
-        {
-            try
-            {
-                foreach (var (warn, text) in check.Run(repo, DateTime.Now, (key, message) =>
-                {
-                    Alert("Host stack changed", message);
-                    if (to is { Length: > 0 } && !string.IsNullOrWhiteSpace(to))
-                    {
-                        psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-                        psstAlerts.Send(key, to, $"SideBar: {message}", "the host stack's dependencies changed");
-                    }
-                }))
-                    Say(warn ? LogEventLevel.Warning : LogEventLevel.Information, text);
-            }
-            catch (Exception ex) { Say(LogEventLevel.Warning, $"sql check: {ex.Message}", ex); }
-        });
-    }
-
-    /// <summary>True while the checkout is mid-merge, rebase, cherry-pick or revert, which a daemon merge or abort must not touch.</summary>
-    internal static bool GitOperationInProgress(string repo)
-    {
-        var gitDir = Path.Combine(repo, ".git");
-        if (File.Exists(gitDir)) // a linked worktree: ".git" is a "gitdir: <path>" file
-        {
-            var line = File.ReadLines(gitDir).FirstOrDefault(l => l.StartsWith("gitdir:", StringComparison.Ordinal));
-            if (line is null) return false;
-            gitDir = Path.GetFullPath(line["gitdir:".Length..].Trim(), repo);
-        }
-        if (!Directory.Exists(gitDir)) return false;
-        return new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD" }.Any(f => File.Exists(Path.Combine(gitDir, f)))
-            || new[] { "rebase-merge", "rebase-apply" }.Any(d => Directory.Exists(Path.Combine(gitDir, d)));
+        Alert("Host stack changed", message);
+        if (string.IsNullOrWhiteSpace(to)) return;
+        psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
+        psstAlerts.Send(key, to, $"SideBar: {message}", "the host stack's dependencies changed");
     }
 
     private void Alert(string title, string message, bool urgent = false)

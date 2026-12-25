@@ -116,7 +116,7 @@ public sealed partial class SqlServerFreshness(IProcessRunner runner, JsonStore 
         try
         {
             // Never over someone's work: a merge or rebase in progress, or uncommitted edits to the script, wait for tomorrow.
-            if (Daemon.GitOperationInProgress(repo)) { lines.Add((true, $"sql check: {repo} is mid-merge or rebase; setup-host.ps1 not updated (tried again tomorrow)")); return lines; }
+            if (DataSync.GitOperationInProgress(repo)) { lines.Add((true, $"sql check: {repo} is mid-merge or rebase; setup-host.ps1 not updated (tried again tomorrow)")); return lines; }
             var dirty = Git("status", "--porcelain", "--", ScriptName);
             if (dirty.ExitCode != 0 || dirty.TimedOut || dirty.Output.Trim().Length > 0)
             {

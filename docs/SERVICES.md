@@ -144,7 +144,7 @@ sign-in (`CODEX_HOME`, else `~/.codex`), which Codex owns.
 | Which hosted CLIs sit idle, why, and what each would get next | daemon (`Foreman/ForemanLoop.cs`, a thread and a lease of its own; nothing runs while the `ForemanMode` setting is `off`) | the `foreman` state row, this machine's own | `orchestrator foreman [--json]` (M.ORCH-T5553); with the mode `on` it also turns `/allocate` on in an idle CLI and queues it one prompt as `foreman` (`Foreman/ForemanHands.cs`, M.ORCH-T5554), and `AllocateWaker` stands down | none |
 | Each repo's last story review: when, what it closed, ordered and proposed | the same daemon thread (`Foreman/ForemanReview.cs`, M.ORCH-T5559), which runs `tickets ticket review` for repos with an open CLI; in a mesh one machine at a time, under the `FOREMAN_REVIEW:<repo>` lease in `mesh_claims` | `Reviews` in the `foreman` state row; the closes, priorities and proposals themselves are MindAttic.Tickets' | `orchestrator foreman [--json]` | none |
 | Which CLIs are parked, and what resumes each | the same daemon thread parks them and wakes them for new work (`Foreman/ForemanParking.cs`, M.ORCH-T5558; only with the mode `on` and `ForemanParkAfterMinutes` above 0, its default); UiHost resumes one on a click | `terms\<id>.parked` beside the session registry (`Sessions/ParkedClis.cs`), this machine's own; what woke one in the `foreman-parking` state row | the sidebar row, `orchestrator foreman` | none |
-| Tickets | the Tickets library | `Tickets.db`, SQL `MindAttic.Tickets` | the `tickets` CLI and library; the bus `ticket` kind | none (the daemon only commits its dumps, section 3) |
+| Tickets | the Tickets library | `Tickets.db`, SQL `MindAttic.Tickets` | the `tickets` CLI and library; the bus `ticket` kind | none (the daemon only commits its dumps, section 3a) |
 | The project roster: projects, tab colours, aliases, agent providers | engine (`Sessions/ProjectRoster.cs`) | `%LOCALAPPDATA%\MindAttic\MindAttic.Orchestrator\agent-settings.json` (seeded once from the Launcher's, M.ORCH-T3441) | read in-process by UiHost and the CLI | Launcher's own `settings.json` (M.LNCH-T262) |
 | Settings | Vault | the `Orchestrator` AppId's settings | Vault.Desktop, `orchestrator settings`; in SideBar, the sidebar's settings cog lists them through `cmd.settings.list` (every setting `cmd.settings.set` takes, with its section, kind, value, default, range, choices and help, M.ORCH-T5131) and saves through `cmd.settings.set` | none |
 | A window's selected CLI and open modal | that window (UiHost, per client) | in memory | none; never replicated (M.ORCH-T3756) | none |
@@ -182,11 +182,31 @@ boundary.
 |---|---|---|---|
 | Repo gates | mainline suite, branch builds and merges, feature gate, milestone checks, release gate, the audit | one gate runner with its own lease, status row and thread, off the pacing loop | M.ORCH-T4995 |
 | Machine care | RAM and pagefile watch, the SQL Server memory cap, disk watch and cleanup, temp and extraction pruning, the resource-ledger sweep, health probes and health rows | one machine-care service whose readings the daemon, UiHost and the mesh read | M.ORCH-T4996 |
-| Data and git sync | Tickets.db and orchestrator.db dumps and commits, the mirror, SQL freshness, the Vault settings overlay, GitHub push intake and peer repo pushes, roles sync | one data-sync service on the git-chores lease, one owner per store | M.ORCH-T4997 |
 | Messages to the owner | alerts, Needs-you, nags, reminders, Psst texts and mail, the owner inbox, each sent from its own place | one sender with one dedupe and quiet-hours rule | M.ORCH-T4998 |
 | Starting other processes | the gateway (`GatewaySupervisor`), fallback viewers (off since M.ORCH-T5116: under choice B a CLI's own Windows Terminal window, opened from the sidebar, replaces the life raft), hook repair (`EnsureHooks`), relaunches (`TermRelaunch`); meanwhile UiHost and the old dashboard exe also start the daemon | one starter and one restarter per process, written in section 1 | M.ORCH-T4999 |
 | Claims | `/allocate` claims in the `claims` row, the ticket's `working` field and `mesh_claims`, kept in step by the loop | one claim authority | M.ORCH-T2547 |
 | The app bus | the status pipe and its inbox live and die with the daemon process; logins and running CLIs are not on it yet | the bus carries logins and CLIs, so no other app scans for them | M.ORCH-T4978, M.ORCH-T4979 |
+
+## 3a. Data sync: one owner per store
+
+The database and git chores run in `DataSync` (`Core/DataSync*.cs`, M.ORCH-T4997), inside the daemon process on a thread of
+its own, so none of them is a step of the pacing tick. Only the holder of the `git-chores` lease runs them (the audit, still in the
+loop, asks for the same lease). A pass comes at the daemon's own refresh interval and runs the chores one after another, so no two
+overlap; each keeps its own interval, and one run is stopped past `SyncTimeoutSeconds`, all
+Vault settings. A chore that fails is said in the daemon's log and the next one still runs.
+
+| Store | The one writer | When |
+|---|---|---|
+| The settings row, from Vault's `Orchestrator` settings | `DataSync.SyncVaultSettings`, without the lease | when the Vault file changes, and every pass |
+| `data/orchestrator.db`, the mirror of SQL Server | `DataSync.MirrorIfDue`, making good what a write's own copy missed | `MirrorSeconds` |
+| `data/orchestrator.db` and `.sql` in git | `DataSync.SyncOrchestratorDbIfDue`; in a mesh, the machine with the `dump_commit` lease | `OrchestratorDbSyncMinutes`, and as the daemon stops |
+| `Tickets.db` and its dump in git | the `tickets db sync` command, started by `DataSync.SyncTicketsDbIfDue` | `TicketsDbSyncMinutes`, never while a `tickets db reconcile` (Scheduler's nightly job) runs here |
+| The `roles` table, from the role files | `DataSync.SyncRolesIfChanged` | when a role file changes |
+| `mesh_repo_pushes`, and this machine's checkouts after a peer's push | `DataSync.TakeGitHubPush`, `TakePeerRepoPush` and `KeepRepoPushes` | as a push arrives, and a catch-up every pass |
+| `setup-host.ps1`'s SQL Server versions | `DataSync.RunSqlFreshnessIfDue`, on its own task (winget takes minutes) | daily at `SqlFreshnessCheckAt` |
+| Tickets filed from GitHub issues | `DataSync.RunGitHubIntakeIfDue` | `GitHubIntakeMinutes` while `GitHubIntake` is on |
+
+A reconcile that starts while a sync already runs isn't held back from here: that takes a lock in the `tickets` CLI.
 
 ## 4. Duplicated between the Launcher and the engine
 

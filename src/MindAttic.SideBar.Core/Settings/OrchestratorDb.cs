@@ -893,7 +893,7 @@ public sealed class OrchestratorDb(string path)
     ];
 
     /// <summary>State rows rewritten every daemon tick or dashboard minute, left out of the dump so they don't produce a
-    /// commit every <see cref="Daemon.SyncOrchestratorDbIfDue"/>: what allocate holds back right now, the stale claims, when
+    /// commit every <see cref="DataSync.SyncOrchestratorDbIfDue"/>: what allocate holds back right now, the stale claims, when
     /// the dashboard was last looked at, the pace status the hooks read (rl-status) and the roster of open CLIs. They're
     /// still in the .db, which is committed whenever the dump changes.</summary>
     internal static readonly string[] Volatile =

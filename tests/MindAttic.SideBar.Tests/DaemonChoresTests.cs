@@ -1,12 +1,11 @@
-using System.Diagnostics;
 using MindAttic.SideBar.Settings;
 using NUnit.Framework;
 using Serilog.Events;
 
 namespace MindAttic.SideBar.Tests;
 
-/// <summary>The slow chores off the daemon's tick (M.ORCH-T2969): a running tickets db sync doesn't hold the tick (allocate runs
-/// beside it), never overlaps itself, and one that throws is logged without faulting the daemon.</summary>
+/// <summary>The slow chores off the daemon's tick (M.ORCH-T2969, M.ORCH-T4997): one that throws is logged without ending the others,
+/// and none overlaps itself.</summary>
 public sealed class DaemonChoresTests
 {
     private string dir = null!;
@@ -23,70 +22,38 @@ public sealed class DaemonChoresTests
     [TearDown]
     public void TearDown() { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
 
-    private sealed class BlockingRunner(ManualResetEventSlim release, Func<ProcessResult>? result = null) : IProcessRunner
+    private DataSync MakeSync() =>
+        new(new JsonStore(Path.Combine(dir, "store")), (level, line, _) => { lock (said) said.Add((level, line)); }, TimeSpan.FromSeconds(15));
+
+    [Test]
+    public void A_data_sync_chore_that_throws_is_logged_once_and_the_next_one_still_runs()
     {
-        public int Calls;
-        public readonly ManualResetEventSlim Entered = new();
+        using var sync = MakeSync();
+        void Fails() => throw new InvalidOperationException("the index is locked");
+        int Warnings() => said.Count(x => x.Level == LogEventLevel.Warning && x.Line.Contains("tickets db sync failed") && x.Line.Contains("the index is locked"));
 
-        public ProcessResult Run(string file, IReadOnlyList<string> args, TimeSpan timeout)
-        {
-            Interlocked.Increment(ref Calls);
-            Entered.Set();
-            release.Wait(TimeSpan.FromSeconds(30));
-            return result?.Invoke() ?? new ProcessResult(0, "synced", "", false);
-        }
-    }
+        Assert.That(sync.RunChore("tickets db sync", Fails), Is.False);
+        Assert.That(sync.RunChore("tickets db sync", Fails), Is.False);
+        Assert.That(Warnings(), Is.EqualTo(1), "the same failure isn't said every pass");
+        var ran = false;
+        Assert.That(sync.RunChore("SQL Server mirror", () => ran = true), Is.True);
+        Assert.That(ran, Is.True);
 
-    private Daemon Make(IProcessRunner runner) =>
-        new(new JsonStore(Path.Combine(dir, "store")), (level, line) => { lock (said) said.Add((level, line)); })
-        {
-            Runner = runner,
-            SyncTimeout = TimeSpan.FromMinutes(2),
-        };
-
-    private string TicketsDb()
-    {
-        var path = Path.Combine(dir, "Tickets.db");
-        File.WriteAllText(path, "x");
-        return path;
+        Assert.That(sync.RunChore("tickets db sync", () => { }), Is.True);
+        sync.RunChore("tickets db sync", Fails);
+        Assert.That(Warnings(), Is.EqualTo(2), "failing again after it worked is said again");
     }
 
     [Test]
-    public void A_running_tickets_db_sync_neither_holds_the_tick_nor_overlaps_itself()
+    public void The_data_sync_stops_before_its_first_tick_and_lets_its_lease_go()
     {
-        using var release = new ManualResetEventSlim();
-        var runner = new BlockingRunner(release);
-        var daemon = Make(runner);
-        var db = TicketsDb();
-
-        var clock = Stopwatch.StartNew();
-        Assert.That(daemon.SyncTicketsDbInBackground(db, dir), Is.True);
-        Assert.That(runner.Entered.Wait(TimeSpan.FromSeconds(10)), Is.True, "the sync started");
-        // Back on the tick, and on to allocate, while the sync is still inside `tickets db sync`.
-        Assert.That(clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "allocate didn't wait on the sync");
-        Assert.That(daemon.TicketsDbSyncPass!.IsCompleted, Is.False);
-
-        // The next tick, the sync still running: nothing new starts.
-        Assert.That(daemon.SyncTicketsDbInBackground(db, dir), Is.False);
-        release.Set();
-        Assert.That(daemon.TicketsDbSyncPass!.Wait(TimeSpan.FromSeconds(10)), Is.True);
-        Assert.That(runner.Calls, Is.EqualTo(1));
-        Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x => x.Line.Contains("tickets db sync: synced")));
-    }
-
-    [Test]
-    public void A_tickets_db_sync_that_throws_is_logged_and_the_next_pass_may_start()
-    {
-        using var release = new ManualResetEventSlim(initialState: true);
-        var daemon = Make(new BlockingRunner(release, () => throw new InvalidOperationException("the index is locked")));
-
-        Assert.That(daemon.SyncTicketsDbInBackground(TicketsDb(), dir), Is.True);
-        Assert.That(daemon.TicketsDbSyncPass!.Wait(TimeSpan.FromSeconds(10)), Is.True);
-        Assert.That(daemon.TicketsDbSyncPass.IsFaulted, Is.False);
-        Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x =>
-            x.Level == LogEventLevel.Warning && x.Line.Contains("tickets db sync failed") && x.Line.Contains("the index is locked")));
-        Assert.That(daemon.SyncTicketsDbInBackground(TicketsDb(), dir), Is.True, "a failed pass doesn't wedge the chore");
-        daemon.TicketsDbSyncPass!.Wait(TimeSpan.FromSeconds(10));
+        var sync = MakeSync();
+        sync.Start();
+        Assert.That(sync.Owns(), Is.True);
+        sync.Dispose();
+        Assert.That(sync.Owns(), Is.False);
+        using var next = MakeSync();
+        Assert.That(next.Owns(), Is.True);
     }
 
     [Test]

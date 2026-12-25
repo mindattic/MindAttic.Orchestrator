@@ -35,6 +35,15 @@ public sealed class DaemonSafetyTests
             AlertSink = (title, message, urgent) => alerts.Add((title, message, urgent)),
         };
 
+    /// <summary>The daemon's data sync (M.ORCH-T4997), its reconcile check never looking at this machine's processes.</summary>
+    private DataSync MakeSync(IProcessRunner runner, TimeSpan? syncTimeout = null, Func<bool>? reconcile = null) =>
+        new(new JsonStore(Path.Combine(dir, "store")), (level, line, _) => said.Add((level, line)), TimeSpan.FromSeconds(15))
+        {
+            Runner = runner,
+            SyncTimeoutOverride = syncTimeout ?? TimeSpan.FromMinutes(2),
+            ReconcileRunning = reconcile ?? (() => false),
+        };
+
     private sealed class FakeRunner(Func<(string File, IReadOnlyList<string> Args, TimeSpan Timeout), ProcessResult> run) : IProcessRunner
     {
         public List<(string File, IReadOnlyList<string> Args, TimeSpan Timeout, IReadOnlyDictionary<string, string?>? Env)> Calls { get; } = [];
@@ -160,11 +169,11 @@ public sealed class DaemonSafetyTests
     {
         var timedOut = true;
         var runner = new FakeRunner(_ => timedOut ? ProcessResult.Killed : new ProcessResult(0, "pushed", "", false));
-        var daemon = Make(runner: runner, syncTimeout: TimeSpan.FromSeconds(7));
+        using var sync = MakeSync(runner: runner, syncTimeout: TimeSpan.FromSeconds(7));
         var db = Db();
         var now = DateTime.UtcNow;
 
-        daemon.SyncTicketsDbIfDue(db, now, @"C:\src\Elsewhere");
+        sync.SyncTicketsDbIfDue(db, now, @"C:\src\Elsewhere");
         Assert.That(runner.Calls, Has.Count.EqualTo(1));
         Assert.That(runner.Calls[0].File, Is.EqualTo("tickets"));
         Assert.That(runner.Calls[0].Args, Is.EqualTo(new[] { "db", "sync", "--root", @"C:\src\Elsewhere" }), "the orchestrator's workspace, not the CLI's default (M.ORCH-T402)");
@@ -172,15 +181,15 @@ public sealed class DaemonSafetyTests
         Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x =>
             x.Level == LogEventLevel.Warning && x.Line.Contains("tickets db sync took over 7s; stopped it")));
 
-        daemon.SyncTicketsDbIfDue(db, now.AddMinutes(5));
+        sync.SyncTicketsDbIfDue(db, now.AddMinutes(5));
         Assert.That(runner.Calls, Has.Count.EqualTo(1), "tries stay 10 minutes apart");
 
         timedOut = false;
-        daemon.SyncTicketsDbIfDue(db, now.AddMinutes(11));
+        sync.SyncTicketsDbIfDue(db, now.AddMinutes(11));
         Assert.That(runner.Calls, Has.Count.EqualTo(2), "the killed sync didn't count the database as synced");
         Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "tickets db sync: pushed")));
 
-        daemon.SyncTicketsDbIfDue(db, now.AddMinutes(30));
+        sync.SyncTicketsDbIfDue(db, now.AddMinutes(30));
         Assert.That(runner.Calls, Has.Count.EqualTo(2), "an unchanged database isn't synced again");
     }
 
@@ -211,13 +220,13 @@ public sealed class DaemonSafetyTests
         // M.ORCH-T2856: the sync's merge --abort in the shared checkout wiped agents' uncommitted edits.
         var repo = OrchestratorRepo(out var dbPath, "-- dump\nINSERT 1;\n");
         var runner = new FakeRunner(Plumbing);
-        var daemon = Make(runner: runner);
+        using var sync = MakeSync(runner: runner);
         var now = DateTime.UtcNow;
 
-        daemon.SyncOrchestratorDbIfDue(repo, Path.Combine(dir, "elsewhere.db"), now);
+        sync.SyncOrchestratorDbIfDue(repo, Path.Combine(dir, "elsewhere.db"), now);
         Assert.That(runner.Calls, Is.Empty, "a database the environment moves elsewhere isn't committed");
 
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now);
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, now);
         Assert.That(runner.Calls.Select(c => string.Join(' ', c.Args.Skip(2))), Is.EqualTo(new[]
         {
             "hash-object -w -- data/orchestrator.db",
@@ -229,7 +238,7 @@ public sealed class DaemonSafetyTests
             "update-index --add --cacheinfo 100644,blob-data/orchestrator.sql,data/orchestrator.sql",
             "write-tree",
             "rev-parse parent^{tree}",
-            $"commit-tree newtree -p parent -m {Daemon.OrchestratorDbSyncSubject}",
+            $"commit-tree newtree -p parent -m {DataSync.OrchestratorDbSyncSubject}",
             "push -q origin commit:refs/heads/main",
             // M.ORCH-T3109: files still identical to what was pushed are marked so in the checkout's own index.
             "hash-object -- data/orchestrator.db",
@@ -242,7 +251,7 @@ public sealed class DaemonSafetyTests
             "the commit is built in a private index; only the after-push marking uses the checkout's");
         Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db")));
 
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(30));
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(30));
         Assert.That(runner.Calls, Has.Count.EqualTo(15), "an unchanged dump isn't committed again");
     }
 
@@ -253,20 +262,20 @@ public sealed class DaemonSafetyTests
         var repo = OrchestratorRepo(out var dbPath, "-- new\n");
         var down = true;
         var runner = new FakeRunner(c => down && c.Args[2] == "push" ? new ProcessResult(1, "", "network down", false) : Plumbing(c));
-        var daemon = Make(runner: runner);
+        using var sync = MakeSync(runner: runner);
         var now = DateTime.UtcNow;
 
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now);
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(11));
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, now);
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(11));
         Assert.That(runner.Calls.Count(c => c.Args[2] == "push"), Is.EqualTo(6), "each try rebuilds and pushes up to three times");
         Assert.That(said.Count(x => x.Line.Contains("isn't pushed")), Is.EqualTo(1), "warned once");
         Assert.That(said.Last().Line, Does.Contain("network down"));
 
         down = false;
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(22));
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(22));
         Assert.That(said.Last(), Is.EqualTo((LogEventLevel.Information, "orchestrator db sync: committed and pushed data/orchestrator.db")));
         var calls = runner.Calls.Count;
-        daemon.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(33));
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, now.AddMinutes(33));
         Assert.That(runner.Calls, Has.Count.EqualTo(calls), "once pushed, an unchanged dump isn't pushed again");
     }
 
@@ -275,12 +284,12 @@ public sealed class DaemonSafetyTests
     {
         var repo = Path.Combine(dir, "repo");
         Directory.CreateDirectory(Path.Combine(repo, ".git"));
-        Assert.That(Daemon.GitOperationInProgress(repo), Is.False);
+        Assert.That(DataSync.GitOperationInProgress(repo), Is.False);
         File.WriteAllText(Path.Combine(repo, ".git", "MERGE_HEAD"), "abc\n");
-        Assert.That(Daemon.GitOperationInProgress(repo), Is.True);
+        Assert.That(DataSync.GitOperationInProgress(repo), Is.True);
         File.Delete(Path.Combine(repo, ".git", "MERGE_HEAD"));
         Directory.CreateDirectory(Path.Combine(repo, ".git", "rebase-merge"));
-        Assert.That(Daemon.GitOperationInProgress(repo), Is.True);
+        Assert.That(DataSync.GitOperationInProgress(repo), Is.True);
     }
 
     [Test]
@@ -302,17 +311,38 @@ public sealed class DaemonSafetyTests
             }
             return Plumbing(c);
         });
-        Make(runner: runner).SyncOrchestratorDbIfDue(repo, dbPath, DateTime.UtcNow);
+        using var sync = MakeSync(runner: runner);
+        sync.SyncOrchestratorDbIfDue(repo, dbPath, DateTime.UtcNow);
         Assert.That(writeBlocked, Is.True, "no other write can run while git reads the database");
         Assert.DoesNotThrow(() => new OrchestratorDb(dbPath).SaveState("after", "{}"), "the lock is let go once it's hashed");
+    }
+
+    [Test]
+    public void A_db_sync_waits_for_a_running_reconcile_and_runs_at_the_first_pass_after_it()
+    {
+        // MAT-T682: tickets db sync and tickets db reconcile at once slowed ticket commands past a minute.
+        var reconciling = true;
+        var runner = new FakeRunner(_ => new ProcessResult(0, "pushed", "", false));
+        using var sync = MakeSync(runner, reconcile: () => reconciling);
+        var db = Db();
+        var now = DateTime.UtcNow;
+
+        sync.SyncTicketsDbIfDue(db, now);
+        sync.SyncTicketsDbIfDue(db, now.AddSeconds(15));
+        Assert.That(runner.Calls, Is.Empty);
+        Assert.That(said.Count(x => x.Line.Contains("waiting for the running 'tickets db reconcile'")), Is.EqualTo(1), "said once");
+
+        reconciling = false;
+        sync.SyncTicketsDbIfDue(db, now.AddSeconds(30));
+        Assert.That(runner.Calls, Has.Count.EqualTo(1), "a wait doesn't count as a try");
     }
 
     [Test]
     public void A_missing_tickets_cli_is_logged_not_thrown()
     {
         var runner = new FakeRunner(_ => throw new System.ComponentModel.Win32Exception("not found"));
-        var daemon = Make(runner: runner);
-        Assert.DoesNotThrow(() => daemon.SyncTicketsDbIfDue(Db(), DateTime.UtcNow));
+        using var sync = MakeSync(runner: runner);
+        Assert.DoesNotThrow(() => sync.SyncTicketsDbIfDue(Db(), DateTime.UtcNow));
         Assert.That(runner.Calls.Select(c => c.File), Is.EqualTo(new[] { "tickets" }));
         Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x => x.Line.StartsWith("couldn't run 'tickets db sync'")));
     }
@@ -326,10 +356,10 @@ public sealed class DaemonSafetyTests
     public void A_hung_db_sync_is_killed_with_its_children_without_blocking_the_loop()
     {
         var marker = Path.Combine(dir, "late.txt");
-        var daemon = Make(runner: Hung(marker), syncTimeout: TimeSpan.FromMilliseconds(300));
+        using var sync = MakeSync(runner: Hung(marker), syncTimeout: TimeSpan.FromMilliseconds(300));
 
         var sw = Stopwatch.StartNew();
-        daemon.SyncTicketsDbIfDue(Db(), DateTime.UtcNow);
+        sync.SyncTicketsDbIfDue(Db(), DateTime.UtcNow);
         Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1.5)), "the loop got control back at the timeout");
         Assert.That(said, Has.Some.Matches<(LogEventLevel Level, string Line)>(x => x.Line.Contains("stopped it")));
 
