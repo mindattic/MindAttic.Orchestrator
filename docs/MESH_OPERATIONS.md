@@ -706,6 +706,7 @@ when anything about the mesh looks wrong, and after a VPN or network change.
 | `members` | (shown only when not ok) | no other PC in `mesh_members` | `mesh_members` can't be read |
 | `ping <pc>` | `tailscale ping -c 1` answered directly (ms shown) | answered through a DERP relay: works but slower | no pong |
 | `health <pc>` | the PC's gateway `/health` answered over its pinned certificate | no gateway or no pin recorded | no answer, or the certificate is not the pinned one |
+| `rendezvous` (with `MeshRendezvous` set) | registered; shows the round trip, this PC's public address and the roster version | only the relay works: the echo gave no public address, or every open link is relayed | not registered, or the gateway reports no registration |
 | `db mesh`, `db tickets` | the connection opened within `MeshDoctorSlowConnectMilliseconds` | slower than that, or no Tickets `database.json` | it didn't open (`MeshConnectTimeoutSeconds` bounds the wait) |
 | `same instance` | Mesh and Tickets name the same SQL instance (compared as Tickets' fence compares them) | | they differ: fenced close is off |
 | `dns <pc>` | the OS resolver agrees with `tailscale ip -4 <pc>` | it disagrees or can't resolve the name: a VPN's DNS overrides MagicDNS | |

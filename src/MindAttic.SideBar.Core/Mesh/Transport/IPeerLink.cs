@@ -57,7 +57,22 @@ public sealed record PeerLinkSecurity(string NodeId, SslStreamCertificateContext
     /// <summary>The security of a node holding <paramref name="certificate"/> in the mesh of <paramref name="root"/>, refusing what
     /// <paramref name="roster"/> revokes on every handshake.</summary>
     public static PeerLinkSecurity For(X509Certificate2 root, SslStreamCertificateContext certificate, RosterStore roster) =>
-        new(NodeKeys.NodeId(certificate.TargetCertificate), certificate, new PeerValidator(root, roster.Refuses), roster.Refuses);
+        new(NodeKeys.NodeId(certificate.TargetCertificate), certificate, new PeerValidator(root, roster.Refuses), roster.Refuses)
+        {
+            IsRendezvous = nodeId => roster.Roster?.Member(nodeId)?.Has(RosterMember.Rendezvous) ?? false,
+        };
+
+    /// <summary>Whether the roster gives a NodeId the <see cref="RosterMember.Rendezvous"/> role; nobody has it unless this says so.</summary>
+    public Func<string, bool> IsRendezvous { get; init; } = _ => false;
+
+    /// <summary>Whether <paramref name="cert"/> is a rendezvous of this mesh (M.ORCH-T5182): it passes <see cref="Validator"/> (the mesh
+    /// root, not revoked) and the roster gives its NodeId the rendezvous role. Nothing else about the host is asked.</summary>
+    public PeerCheck CheckRendezvous(X509Certificate2 cert, IEnumerable<X509Certificate2>? intermediates = null)
+    {
+        var check = Validator.Validate(cert, intermediates);
+        return check is { Ok: true, NodeId: { } nodeId } && !IsRendezvous(nodeId)
+            ? new PeerCheck(false, nodeId, "the roster held here doesn't give it the rendezvous role") : check;
+    }
 }
 
 /// <summary>A link's numbers, each a bounded setting (docs/electron/mesh-transport.md section 13).</summary>

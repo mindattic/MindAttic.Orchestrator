@@ -107,6 +107,9 @@ public sealed class MeshLinkHost : IAsyncDisposable
 
     public PeerConnectionManager Manager => manager;
 
+    /// <summary>How this node's last registration with its rendezvous went (M.ORCH-T5182); null when it uses none.</summary>
+    public RendezvousStatus? Rendezvous => paths?.Status;
+
     /// <summary>Starts this node's links from its enrolment files; null, saying nothing, when the node isn't enrolled. Which paths a
     /// peer is dialled on is <paramref name="dial"/>'s; without one, NAT traversal's (<see cref="MeshTraversal"/>, M.ORCH-T3793)
     /// when <paramref name="traversal"/> names a rendezvous, which also runs LAN discovery when it is on; with no rendezvous and LAN

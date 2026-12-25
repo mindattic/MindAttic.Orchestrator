@@ -112,6 +112,9 @@ public static partial class MeshDoctor
         /// <summary>This machine's MindAttic transport links, from its gateway (<see cref="MeshPaths.Fetch"/>); null when it doesn't
         /// answer.</summary>
         public Func<OrchestratorSettings, IReadOnlyList<MeshPaths.Link>?> Links { get; init; } = s => MeshPaths.Fetch(s.Gateway.Port, TimeSpan.FromSeconds(5));
+        /// <summary>How this machine's last registration with its rendezvous went, from its gateway; null when it doesn't answer or uses
+        /// none.</summary>
+        public Func<OrchestratorSettings, Transport.RendezvousStatus?> Rendezvous { get; init; } = s => Transport.RendezvousStatus.Fetch(s.Gateway.Port, TimeSpan.FromSeconds(5));
         /// <summary>This machine's Flow mesh edges, from its gateway's <see cref="MindAttic.SideBar.Flow.MeshFlow.Route"/>; null when it doesn't answer.</summary>
         public Func<OrchestratorSettings, IReadOnlyList<MindAttic.SideBar.Flow.MeshFlow.Link>?> Flow { get; init; } = s => FetchFlow(s.Gateway.Port, TimeSpan.FromSeconds(5));
     }
@@ -162,6 +165,8 @@ public static partial class MeshDoctor
             try { links = p.Links(settings); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { checks.Add(new("links", Verdict.Fail, "Couldn't read the gateway's links: " + OneLine(ex), "Check the gateway runs here (orchestrator gateway).")); }
         }
+        if (MeshPaths.UsesTransport(transport) && !string.IsNullOrWhiteSpace(settings.MeshRendezvous))
+            checks.Add(Guard("rendezvous", () => Rendezvous(settings.MeshRendezvous, p.Rendezvous(settings), links)));
         foreach (var m in others) checks.Add(Guard($"path {m.Machine}", () => PathCheck(MeshPaths.For(transport, m.Machine, links, () => PongOf(m)), transport)));
         foreach (var m in others) checks.Add(Guard($"health {m.Machine}", () => GatewayHealth(m, HealthOver(transport, m, p.LinkHealth, p.Health))));
 
@@ -320,6 +325,32 @@ public static partial class MeshDoctor
             : path.Path is Transport.PeerPaths.Relay
                 ? new(name, Verdict.Warn, $"Over {path.Label}: works but slower.", "A firewall or NAT blocks a direct path; see the hole-punching notes in docs/electron/mesh-transport.md.", figures)
                 : new(name, Verdict.Ok, $"Over {path.Label}.", null, figures);
+    }
+
+    /// <summary>Whether this node is registered with the rendezvous <paramref name="setting"/> names (M.ORCH-T5182): fail when it isn't,
+    /// warn when only the relay works (its echo gave no public address to punch to, or every open link in <paramref name="links"/> is
+    /// relayed), else ok. The registration's figures ride along.</summary>
+    public static Check Rendezvous(string setting, Transport.RendezvousStatus? status, IReadOnlyList<MeshPaths.Link>? links)
+    {
+        const string name = "rendezvous";
+        if (status is null)
+            return new(name, Verdict.Fail, $"This machine's gateway reports no registration with {setting}.",
+                "Restart the gateway (orchestrator gateway) so it takes MeshRendezvous, and check this machine is enrolled in the mesh.");
+        var host = status.Host ?? setting;
+        if (!status.Registered)
+            return new(name, Verdict.Fail, $"Not registered with {host}: {status.Problem ?? "it didn't answer"}.",
+                "Check MeshRendezvous names the running host, its TCP port is open, and its certificate has the rendezvous role in the roster (orchestrator mesh rendezvous issue).", status);
+        var roster = status.RosterVersion is not { } there ? "it holds no roster"
+            : status.HeldRosterVersion is { } here && here != there ? $"roster v{there} there, v{here} here" : $"roster v{there}";
+        var answered = $"Registered with {host} in {status.RoundTripMs ?? 0:0} ms, {roster}";
+        if (status.Reflexive is null)
+            return new(name, Verdict.Warn, $"{answered}, but its echo gave no public address: only the relay works.",
+                "Open the rendezvous's UDP port on its host, and outbound UDP here.", status);
+        var open = links?.Where(l => l.Open).ToList() ?? [];
+        return open.Count > 0 && open.All(l => l.Path == Transport.PeerPaths.Relay)
+            ? new(name, Verdict.Warn, $"{answered}, seen as {status.Reflexive}, but every open link is relayed: only the relay works.",
+                "A firewall or NAT blocks a direct path; see the hole-punching notes in docs/electron/mesh-transport.md.", status)
+            : new(name, Verdict.Ok, $"{answered}, seen as {status.Reflexive}.", null, status);
     }
 
     public static Check GatewayHealth(MeshMembers.Member m, Health? health)

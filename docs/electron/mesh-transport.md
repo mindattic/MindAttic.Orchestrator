@@ -240,13 +240,26 @@ of preference (`rdv1.example.com,rdv2.example.com:7446`). The node uses one at a
 - While it is on a later host it tries the earlier ones every `MeshRendezvousReturnSeconds` (300) and goes back to the first
   that answers. Two nodes meet only when they are on the same host, so this is what brings them together again; until then
   two nodes that reach different hosts have only their LAN and overlay paths. List the hosts in the same order everywhere.
-- Every host must prove a mesh certificate, as a single one does. One that fails that check is passed over like one that is
+- Every host must prove a mesh certificate with the `rendezvous` role, as a single one does. One that fails that check is passed over like one that is
   down, never accepted.
 - An issuer asks every host listed for joiners' letters while a join code is live, and a joiner uses the first that answers.
 - The DB tunnel stays with the host `MeshDbTunnelHost` names, since the database is on that box.
 
 One host behaves as it did before lists, without the answer limit; empty uses no rendezvous. An entry that isn't a host or
 host:port refuses the whole value, as a mistyped single one is refused.
+
+**Name and trust (M.ORCH-T5182).** Each entry is a DNS name or address with an optional port. The name is resolved again on
+every request to the rendezvous and every relay dial (`RendezvousDial`: no connection is reused), so a host's new address
+is used at the next registration once DNS has it. The host is trusted only by its certificate: it chains to the mesh root,
+isn't revoked, and the roster this node holds gives its NodeId the `rendezvous` role. Its name and address are compared
+with nothing. So moving the relay to another host is issuing it a certificate (`orchestrator mesh rendezvous issue`) and
+changing `MeshRendezvous` on each node. Issue it while the old host still runs or the nodes are linked: a node refuses the new
+host until it holds the roster that lists it.
+
+The gateway answers `GET /mesh/rendezvous` on loopback only (404 elsewhere or with no rendezvous) with how the last
+registration went: host, registered or why not, round trip, the public address the echo saw, and the roster versions there
+and here. `orchestrator mesh doctor`'s `rendezvous` check reads it, when `MeshRendezvous` is set: fail when unregistered, warn
+when only the relay works (the echo gave no address, or every open link is relayed).
 
 **What the rendezvous knows.** Which nodes are online, their addresses, who connects to whom and when, and relayed byte
 counts. Not the content of any channel, any secret or any key. If it is down, nodes on one LAN and nodes with a link

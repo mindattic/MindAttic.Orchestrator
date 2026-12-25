@@ -31,20 +31,11 @@ public static class RelayClient
     /// <summary>True when <paramref name="selfNodeId"/> opens the end-to-end TLS toward <paramref name="peerNodeId"/>.</summary>
     public static bool IsTlsClient(string selfNodeId, string peerNodeId) => string.CompareOrdinal(selfNodeId, peerNodeId) < 0;
 
-    /// <summary>Opens the relay stream, presenting <paramref name="self"/> (this node's certificate, key and issuer chain) to the
-    /// rendezvous and accepting the rendezvous only when <paramref name="mesh"/> does.</summary>
-    public static async Task<Stream> ConnectAsync(Uri rendezvous, string sessionId, string peerNodeId, SslStreamCertificateContext self, PeerValidator mesh, CancellationToken cancel = default)
+    /// <summary>Opens the relay stream, presenting <paramref name="self"/>'s certificate to the rendezvous, whose name is resolved
+    /// again on every dial and which is accepted only when <see cref="PeerLinkSecurity.CheckRendezvous"/> passes it (M.ORCH-T5182).</summary>
+    public static async Task<Stream> ConnectAsync(Uri rendezvous, string sessionId, string peerNodeId, PeerLinkSecurity self, CancellationToken cancel = default)
     {
-        var handler = new SocketsHttpHandler
-        {
-            SslOptions =
-            {
-                ClientCertificateContext = self,
-                EnabledSslProtocols = SslProtocols.Tls13,
-                CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-                RemoteCertificateValidationCallback = (_, cert, chain, _) => Accepts(mesh, cert, chain, null),
-            },
-        };
+        var handler = RendezvousDial.Handler(self);
         var socket = new ClientWebSocket();
         try
         {

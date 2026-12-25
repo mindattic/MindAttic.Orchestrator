@@ -70,6 +70,9 @@ public interface IRendezvousClient : IDisposable
     /// <summary>The signed roster the last <c>/presence</c> answer carried; null when it carried none.</summary>
     RevocationList? Roster { get; }
 
+    /// <summary>The address of the host this node is with; null when the client doesn't say.</summary>
+    Uri? Address => null;
+
     Task<IPEndPoint?> RegisterAsync(IReadOnlyList<RendezvousCandidate> candidates, string? natHint, CancellationToken cancel = default);
 
     /// <summary>Offers <paramref name="roster"/> at <c>POST /roster</c>; null when kept, else why not.</summary>
@@ -109,6 +112,8 @@ public sealed class MeshTraversal(
     private readonly ConcurrentDictionary<string, LanPeerHint> hints = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> refusedTold = new(StringComparer.Ordinal);
     private string? lastProblem;
+    private bool echoMissed;
+    private volatile RendezvousStatus? status;
 
     public MeshTraversalOptions Options => options;
 
@@ -159,6 +164,10 @@ public sealed class MeshTraversal(
     /// <summary>Whether a rendezvous is set; without one only the LAN hint and the overlay address are dialled.</summary>
     public bool HasRendezvous => rendezvous is not null;
 
+    /// <summary>How the last registration went (M.ORCH-T5182); null without a rendezvous.</summary>
+    public RendezvousStatus? Status => rendezvous is null ? null
+        : status ?? new RendezvousStatus(rendezvous.Address?.Authority, false, DateTimeOffset.UtcNow, Problem: "the first registration hasn't been answered yet");
+
     /// <summary>A LAN announcement heard from a member: its addresses are tried first the next time it is dialled.</summary>
     public void Hint(LanPeerHint hint) => hints[hint.NodeId] = hint;
 
@@ -196,13 +205,27 @@ public sealed class MeshTraversal(
     }
 
     /// <summary>One registration: this node's candidates (with the echo's view of its punch port, registered again when that
-    /// changed), then the roster brought in step. Returns the reflexive address registered.</summary>
+    /// changed), then the roster brought in step; <see cref="Status"/> says how it went. Returns the reflexive address registered.</summary>
     public async Task<IPEndPoint?> RegisterOnceAsync(IPEndPoint? reflexive, CancellationToken cancel)
     {
         if (rendezvous is null) return reflexive;
-        await rendezvous.RegisterAsync(Candidates.Registration(lanAddresses(), quicPort, reflexive), null, cancel).ConfigureAwait(false);
+        var asked = Stopwatch.StartNew();
+        try { await rendezvous.RegisterAsync(Candidates.Registration(lanAddresses(), quicPort, reflexive), null, cancel).ConfigureAwait(false); }
+        catch (Exception e) when (!cancel.IsCancellationRequested)
+        {
+            status = new RendezvousStatus(rendezvous.Address?.Authority, false, DateTimeOffset.UtcNow, HeldRosterVersion: heldRoster()?.Read()?.Version, Problem: e.Message);
+            throw;
+        }
+        var registered = new RendezvousStatus(rendezvous.Address?.Authority, true, DateTimeOffset.UtcNow, asked.Elapsed.TotalMilliseconds,
+            status?.Reflexive, rendezvous.Roster?.Read()?.Version, heldRoster()?.Read()?.Version);
+        status = registered;
         await SyncRosterAsync(cancel).ConfigureAwait(false);
-        if (await observe(cancel).ConfigureAwait(false) is { } seen && !seen.Equals(reflexive))
+        var seen = await observe(cancel).ConfigureAwait(false);
+        // One lost datagram isn't a silent echo: the address goes only when two rounds in a row had no answer.
+        var known = seen?.ToString() ?? (echoMissed ? null : registered.Reflexive);
+        echoMissed = seen is null;
+        status = registered with { Reflexive = known, HeldRosterVersion = heldRoster()?.Read()?.Version };
+        if (seen is not null && !seen.Equals(reflexive))
         {
             reflexive = seen;
             await rendezvous.RegisterAsync(Candidates.Registration(lanAddresses(), quicPort, reflexive), null, cancel).ConfigureAwait(false);

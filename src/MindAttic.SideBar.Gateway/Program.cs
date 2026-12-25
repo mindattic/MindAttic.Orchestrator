@@ -177,6 +177,7 @@ try
         MirrorProbes = mirrorProbes,
         MeshPaths = meshLinks is null ? null : () => MindAttic.SideBar.Mesh.MeshPaths.Of(meshLinks.Manager.Links,
             MindAttic.SideBar.Term.MeshOverlayChoice.Of(MindAttic.SideBar.Term.MeshOverlayKind.MindAtticTransport)?.Peers()),
+        MeshRendezvous = meshLinks is null ? null : () => meshLinks.Rendezvous,
         // M.ORCH-T4117: what this node's links and their channels carried, from the process's one Flow registry.
         // Beside them the peers reached at their gateway address, the Tailscale path (M.ORCH-T4229), from the same registry.
         MeshFlow = meshLinks?.Manager.Flow is { } meshFlow

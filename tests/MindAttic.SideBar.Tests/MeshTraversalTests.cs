@@ -125,6 +125,11 @@ public sealed class MeshTraversalTests
 
         await traversal.RegisterOnceAsync(reflexive, CancellationToken.None);
         Assert.That(rendezvous.Registrations, Has.Count.EqualTo(3), "an unchanged echo isn't registered twice");
+        Assert.That(traversal.Status, Has.Property("Registered").True.And.Property("Reflexive").EqualTo("203.0.113.9:40000"));
+
+        rendezvous.Down = true;
+        Assert.That(async () => await traversal.RegisterOnceAsync(reflexive, CancellationToken.None), Throws.InstanceOf<HttpRequestException>());
+        Assert.That(traversal.Status, Has.Property("Registered").False.And.Property("Problem").EqualTo("down"));
     }
 
     [Test]

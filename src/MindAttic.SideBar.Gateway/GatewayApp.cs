@@ -85,6 +85,10 @@ internal sealed class GatewayServices
     /// <see cref="MindAttic.SideBar.Mesh.MeshPaths.Of"/>). None by default, and then it answers 404.</summary>
     public Func<IReadOnlyList<MindAttic.SideBar.Mesh.MeshPaths.Link>>? MeshPaths { get; init; }
 
+    /// <summary>How this machine's last registration with its rendezvous went, at <c>GET /mesh/rendezvous</c> on loopback
+    /// (M.ORCH-T5182). None, or null from it, answers 404.</summary>
+    public Func<MindAttic.SideBar.Mesh.Transport.RendezvousStatus?>? MeshRendezvous { get; init; }
+
     /// <summary>This machine's mesh links with their Flow counters and each channel kind's, at <c>GET /mesh/flow</c> on loopback
     /// for the owner's own token (M.ORCH-T4117, <see cref="MindAttic.SideBar.Flow.MeshFlow.Report"/>). None by default, and
     /// then it answers 404.</summary>
@@ -504,6 +508,11 @@ internal static partial class GatewayApp
             http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address) || g.MeshPaths is not { } paths
                 ? Results.NotFound()
                 : Results.Json(paths()));
+        // The doctor's rendezvous check (M.ORCH-T5182).
+        app.MapGet(MindAttic.SideBar.Mesh.Transport.RendezvousStatus.Route, (HttpContext http) =>
+            http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address) || g.MeshRendezvous?.Invoke() is not { } status
+                ? Results.NotFound()
+                : Results.Json(status));
 
         // The owner's mesh-flow route is mapped with the peer's one, below (M.ORCH-T4117, M.ORCH-T4706).
         app.MapPost(GatewayMeshDeploy.Route, async (MeshDeployRequest? request, HttpContext http) =>

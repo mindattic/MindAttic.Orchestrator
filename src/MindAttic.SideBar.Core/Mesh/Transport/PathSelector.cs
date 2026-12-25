@@ -89,7 +89,7 @@ public sealed class PathSelector(PathOptions options, Action<string>? log = null
 
     private static async Task<IPeerLink> RelayAsync(Uri rendezvous, string session, string peer, PeerLinkSecurity self, PeerLinkOptions link, CancellationToken cancel)
     {
-        var stream = await RelayClient.ConnectAsync(rendezvous, session, peer, self.Certificate, self.Validator, cancel);
+        var stream = await RelayClient.ConnectAsync(rendezvous, session, peer, self, cancel);
         return await WssPeerLink.OverAsync(stream, RelayClient.IsTlsClient(self.NodeId, peer), peer, PeerPaths.RelayWs, self, link, cancel);
     }
 

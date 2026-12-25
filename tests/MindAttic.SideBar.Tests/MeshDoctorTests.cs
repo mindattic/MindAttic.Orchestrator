@@ -1,4 +1,5 @@
 using MindAttic.SideBar.Mesh;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Settings;
 using NUnit.Framework;
 using static MindAttic.SideBar.Mesh.MeshDoctor;
@@ -183,6 +184,24 @@ public sealed class MeshDoctorTests
         }, new OrchestratorSettings());
         Assert.That(ExitCode(fail), Is.EqualTo(2));
         Assert.That(fail.Single(c => c.Verdict == Verdict.Fail).Name, Is.EqualTo("clock"));
+    }
+
+    private static MeshPaths.Link Link(string path) => new("PEER", "rig", path, 12, true);
+
+    [Test]
+    public void Rendezvous_RegisteredIsOk_OnlyRelayWarns_UnregisteredFails()
+    {
+        var up = new RendezvousStatus("rdv.example.com:7446", true, DateTimeOffset.UtcNow, 42, "203.0.113.9:40000", 5, 6);
+        var ok = Rendezvous("rdv.example.com", up, [Link(PeerPaths.Relay), Link(PeerPaths.Punched)]);
+        Assert.That(ok.Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(ok.Detail, Does.Contain("42 ms").And.Contain("203.0.113.9:40000").And.Contain("v5 there, v6 here"));
+        Assert.That(Rendezvous("rdv.example.com", up, null).Verdict, Is.EqualTo(Verdict.Ok));
+        Assert.That(Rendezvous("rdv.example.com", up, [Link(PeerPaths.Relay)]).Verdict, Is.EqualTo(Verdict.Warn));
+        Assert.That(Rendezvous("rdv.example.com", up with { Reflexive = null }, []).Verdict, Is.EqualTo(Verdict.Warn));
+        var off = Rendezvous("rdv.example.com", up with { Registered = false, Problem = "no route" }, []);
+        Assert.That(off.Verdict, Is.EqualTo(Verdict.Fail));
+        Assert.That(off.Detail, Does.Contain("no route"));
+        Assert.That(Rendezvous("rdv.example.com", null, []).Verdict, Is.EqualTo(Verdict.Fail));
     }
 
     [Test]

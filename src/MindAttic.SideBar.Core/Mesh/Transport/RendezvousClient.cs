@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 
@@ -9,7 +7,8 @@ namespace MindAttic.SideBar.Mesh.Transport;
 
 /// <summary>
 /// A node's side of the rendezvous (M.ORCH-T3701, docs/electron/mesh-transport.md section 6): mutual TLS 1.3 with this node's
-/// mesh certificate, the rendezvous accepted only when <see cref="PeerValidator"/> passes it. <see cref="RegisterAsync"/> posts
+/// mesh certificate, the rendezvous accepted only when <see cref="PeerLinkSecurity.CheckRendezvous"/> passes it, its name
+/// resolved again on every request (<see cref="RendezvousDial"/>, M.ORCH-T5182). <see cref="RegisterAsync"/> posts
 /// <c>/presence</c>, <see cref="PeersAsync"/> reads <c>/peers</c>, <see cref="PunchAsync"/> asks <c>/punch</c> for a peer and
 /// <see cref="SignalsAsync"/> long-polls <c>/signals</c> for punches the other side asked for. Nothing it sends or logs is key
 /// material: candidates, NodeIds and session ids only.
@@ -18,25 +17,17 @@ public sealed class RendezvousClient : IRendezvousClient
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient http;
+    private volatile string? refused;
 
-    /// <summary>A client for the rendezvous at <paramref name="baseAddress"/> (its https address) presenting <paramref name="self"/>.</summary>
-    public RendezvousClient(Uri baseAddress, PeerLinkSecurity self, TimeSpan timeout)
+    /// <summary>A client for the rendezvous at <paramref name="baseAddress"/> (its https address) presenting <paramref name="self"/>;
+    /// <paramref name="resolve"/> stands in for the OS resolver in tests.</summary>
+    public RendezvousClient(Uri baseAddress, PeerLinkSecurity self, TimeSpan timeout, Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
     {
-        var handler = new SocketsHttpHandler
+        var handler = RendezvousDial.Handler(self, (cert, check) =>
         {
-            SslOptions =
-            {
-                ClientCertificateContext = self.Certificate,
-                EnabledSslProtocols = SslProtocols.Tls13,
-                CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-                RemoteCertificateValidationCallback = (_, cert, chain, _) =>
-                {
-                    if (!MeshTls.Accepts(self.Validator, cert, chain, null)) return false;
-                    ServerCertificate = X509CertificateLoader.LoadCertificate(cert!.GetRawCertData());
-                    return true;
-                },
-            },
-        };
+            refused = check.Ok ? null : check.Reason;
+            if (check.Ok) ServerCertificate = X509CertificateLoader.LoadCertificate(cert.RawData);
+        }, resolve);
         http = new HttpClient(handler) { BaseAddress = baseAddress, Timeout = timeout };
     }
 
@@ -50,11 +41,19 @@ public sealed class RendezvousClient : IRendezvousClient
     /// request come from, when it says.</summary>
     public async Task<IPEndPoint?> RegisterAsync(IReadOnlyList<RendezvousCandidate> candidates, string? natHint, CancellationToken cancel = default)
     {
-        using var response = await http.PostAsJsonAsync("presence", new { candidates, natHint }, Json, cancel);
+        refused = null;
+        using var response = await PostPresenceAsync(candidates, natHint, cancel);
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<PresenceAnswer>(Json, cancel);
         Roster = body?.Roster;
         return Candidates.Parse(body?.Observed);
+    }
+
+    /// <summary>Posts <c>/presence</c>; a refused certificate is said as such, not as a TLS failure.</summary>
+    private async Task<HttpResponseMessage> PostPresenceAsync(IReadOnlyList<RendezvousCandidate> candidates, string? natHint, CancellationToken cancel)
+    {
+        try { return await http.PostAsJsonAsync("presence", new { candidates, natHint }, Json, cancel); }
+        catch (HttpRequestException e) when (refused is { } why) { throw new HttpRequestException($"its certificate was refused: {why}", e); }
     }
 
     /// <summary>Offers <paramref name="roster"/> at <c>POST /roster</c> (M.ORCH-T3792); null when the rendezvous kept it, else why not.</summary>
