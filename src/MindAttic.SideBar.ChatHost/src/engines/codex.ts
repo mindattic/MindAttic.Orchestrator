@@ -169,7 +169,8 @@ function result(sessionId: string, began: number, usage: CodexEvent["usage"], er
     total_cost_usd: 0,
     stop_reason: error === null ? "end_turn" : null,
     usage: {
-      input_tokens: usage?.input_tokens ?? 0,
+      // OpenAI counts the cached tokens inside input_tokens; the SDK's shape keeps them apart (M.ORCH-T5617).
+      input_tokens: Math.max(0, (usage?.input_tokens ?? 0) - (usage?.cached_input_tokens ?? 0)),
       output_tokens: usage?.output_tokens ?? 0,
       cache_read_input_tokens: usage?.cached_input_tokens ?? 0,
       cache_creation_input_tokens: 0,
