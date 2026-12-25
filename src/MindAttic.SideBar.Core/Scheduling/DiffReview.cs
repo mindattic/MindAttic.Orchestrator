@@ -72,13 +72,17 @@ public static class DiffReview
 
     private static string Capital(string model) => model.Length == 0 ? model : char.ToUpperInvariant(model[0]) + model[1..];
 
-    /// <summary>What the reviewer is told: the ticket, and the diff alone. It opens as every dispatch does, so the session is the
-    /// ticket's (<see cref="Activity.TicketAttribution"/>) and its cost is charged to it.</summary>
+    /// <summary>The words in <see cref="Prompt"/> that tell a review's transcript from a dispatch's: it is never the ticket's
+    /// worker (M.ORCH-T5587).</summary>
+    public const string PromptOpening = "review, once, the diff a Sonnet subagent made for it";
+
+    /// <summary>What the reviewer is told: the ticket, and the diff alone. It opens as every dispatch does, so the session's cost
+    /// is charged to the ticket (<see cref="Activity.TicketAttribution"/>).</summary>
     public static string Prompt(string ticketId, string type, string summary, string diff, OrchestratorSettings? settings = null)
     {
         var maxChars = (settings ?? new OrchestratorSettings()).ReviewDiffMaxChars;
         var cut = diff.Length > maxChars;
-        return $"Work on ticket {ticketId} ({type}): review, once, the diff a Sonnet subagent made for it, before it lands. " +
+        return $"Work on ticket {ticketId} ({type}): {PromptOpening}, before it lands. " +
             $"The ticket: {summary}\n\n" +
             "You have only this diff and no tools: don't ask for files or try to read the repo; judge what's here. Report only what must " +
             "change before it lands: bugs, wrong or missing behaviour the ticket asks for, broken edge cases, and anything risky in the " +

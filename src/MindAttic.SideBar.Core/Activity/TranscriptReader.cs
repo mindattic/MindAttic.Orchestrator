@@ -71,6 +71,8 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
         public string? Model;
         public string? TicketId;
         public string? TicketType;
+        /// <summary>Set when the opening prompt is <see cref="Scheduling.DiffReview.Prompt"/>'s (M.ORCH-T5587).</summary>
+        public bool Review;
         /// <summary>The other tickets a subagent's opening prompt handed it besides <see cref="TicketId"/> (M.ORCH-T2276).</summary>
         public readonly List<string> AlsoTickets = [];
         /// <summary>Set for a subagent's transcript (<c>&lt;session&gt;\subagents\agent-&lt;id&gt;.jsonl</c>): it shares its parent's
@@ -239,6 +241,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
                     Hits = [.. g.SelectMany(s => s.Hits).OrderBy(h => h.AtUtc)],
                     TicketId = ticket.Id ?? own.Select(s => TicketAttribution.FromWorktree(s.Cwd, worktreeRoot)).FirstOrDefault(id => id is not null),
                     TicketType = ticket.Type,
+                    IsReview = own.Any(s => s.Review),
                     TicketedSubagents = [.. g.Where(s => s.AgentId is not null && s.TicketId is not null)
                         .Select(s => new TicketedSubagent(s.AgentId!, s.TicketId!, s.TicketType, s.Cwd!, [.. s.Events.OrderBy(e => e.AtUtc)], s.Model,
                             s.AlsoTickets.Count > 0 ? [.. s.AlsoTickets] : null))],
@@ -266,7 +269,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
     // Events as [ticks, input, cache write, cache read, output]: a third the size of named fields.
     private sealed record CachedFile(string Path, long Offset, string? Cwd, string? SessionId, string? Model, string? TicketId, string? TicketType, DateTime LastWriteUtc,
         long[][] Events, LimitHit[] Hits, Dictionary<string, long[]> Counted, string[]? Pending = null, string[]? Filed = null, bool ForkPrologue = false, string? ForkToolUseId = null,
-        string? Goal = null, DateTime GoalAtUtc = default, string[]? Also = null);
+        string? Goal = null, DateTime GoalAtUtc = default, string[]? Also = null, bool Review = false);
 
     private sealed record Cache(int Version, DateTime SinceUtc, List<CachedFile> Files);
 
@@ -288,7 +291,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
             {
                 Offset = f.Offset, Cwd = f.Cwd, SessionId = f.SessionId, Model = f.Model, TicketId = f.TicketId, TicketType = f.TicketType,
                 LastWriteUtc = f.LastWriteUtc, Restored = true, AgentId = SubagentId(f.Path), ForkPrologue = f.ForkPrologue, ForkToolUseId = f.ForkToolUseId,
-                Goal = f.Goal, GoalAtUtc = f.GoalAtUtc,
+                Goal = f.Goal, GoalAtUtc = f.GoalAtUtc, Review = f.Review,
             };
             foreach (var e in f.Events)
                 if (e.Length == 5) state.Events.Add(new UsageEvent(new DateTime(e[0], DateTimeKind.Utc), new TokenUsage(e[1], e[2], e[3], e[4])));
@@ -315,7 +318,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
             [.. kv.Value.Events.Select(e => new[] { e.AtUtc.Ticks, e.Usage.Input, e.Usage.CacheCreation, e.Usage.CacheRead, e.Usage.Output })],
             [.. kv.Value.Hits], kv.Value.CountedMessages.ToDictionary(c => c.Key, c => new[] { c.Value.Input, c.Value.CacheCreation, c.Value.CacheRead, c.Value.Output }),
             [.. kv.Value.PendingFiles], [.. kv.Value.Filed], kv.Value.ForkPrologue, kv.Value.ForkToolUseId, kv.Value.Goal, kv.Value.GoalAtUtc,
-            kv.Value.AlsoTickets.Count > 0 ? [.. kv.Value.AlsoTickets] : null))]);
+            kv.Value.AlsoTickets.Count > 0 ? [.. kv.Value.AlsoTickets] : null, kv.Value.Review))]);
         // The daemon, the dashboard and CLI runs share the cache: each writes a private temp file and
         // swaps it in whole, so a reader never sees half of one.
         var temp = $"{cachePath}.{Environment.ProcessId}.tmp";
@@ -382,6 +385,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
         state.PendingFiles.Clear();
         state.Filed.Clear();
         (state.TicketId, state.TicketType) = (null, null);
+        state.Review = false;
         state.AlsoTickets.Clear();
         return true;
     }
@@ -511,6 +515,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
                 if (TicketAttribution.FromPrompt(text) is { } ticket)
                 {
                     (sink.TicketId, sink.TicketType) = ticket;
+                    sink.Review = text.Contains(Scheduling.DiffReview.PromptOpening, StringComparison.Ordinal);
                     return;
                 }
             }
@@ -590,7 +595,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
     {
         var sink = new TranscriptLineSink(state.CountedMessages, state.Events, state.Hits, state.Tools, state.PendingFiles, state.Filed)
         {
-            Cwd = state.Cwd, SessionId = state.SessionId, Model = state.Model, TicketId = state.TicketId, TicketType = state.TicketType,
+            Cwd = state.Cwd, SessionId = state.SessionId, Model = state.Model, TicketId = state.TicketId, TicketType = state.TicketType, Review = state.Review,
             ForkPrologue = state.ForkPrologue, ForkToolUseId = state.ForkToolUseId, Goal = state.Goal, GoalAtUtc = state.GoalAtUtc,
             AlsoTickets = state.AlsoTickets,
         };
@@ -602,6 +607,7 @@ public sealed partial class TranscriptReader(string projectsDir, string? cachePa
         state.Model = sink.Model;
         state.TicketId = sink.TicketId;
         state.TicketType = sink.TicketType;
+        state.Review = sink.Review;
         state.ForkPrologue = sink.ForkPrologue;
     }
 
@@ -727,6 +733,7 @@ internal sealed class TranscriptLineSink(Dictionary<string, TokenUsage> countedM
     public string? Model { get; set; }
     public string? TicketId { get; set; }
     public string? TicketType { get; set; }
+    public bool Review { get; set; }
     /// <summary>The other tickets a subagent's opening prompt handed it (M.ORCH-T2276); null where they aren't kept.</summary>
     public List<string>? AlsoTickets { get; set; }
     public bool ForkPrologue { get; set; }

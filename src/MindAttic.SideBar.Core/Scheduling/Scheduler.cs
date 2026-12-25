@@ -515,6 +515,7 @@ public static partial class Scheduler
     /// Open tickets live agents are working, assigned or not (M.ORCH-T255): one a session's transcript filed in the turn it's
     /// still in (an agent that hits a bug files it and fixes it), and one a session or its subagent was started on (its
     /// prompt or worktree names it). A transcript quiet for <see cref="WorkingWithin"/> no longer holds anything.
+    /// A diff review's run (<see cref="DiffReview"/>) names the ticket without working it (M.ORCH-T5587).
     /// A Codex session counts as a Claude one does, and an open Codex chat works the latest of <paramref name="claims"/> made for
     /// it (M.ORCH-T5630), a turn that writes nothing for longer included.
     /// </summary>
@@ -527,7 +528,7 @@ public static partial class Scheduler
         foreach (var s in snapshot.Repos.SelectMany(r => r.Sessions).Where(s => s.Provider is Providers.Claude or Providers.Codex))
         {
             // Its own ticket first: a session that was started on a ticket and filed it too is working it, not just its filer.
-            if (s.TicketId is { } own && Live(s.LastWriteUtc)) worked.Add(new(own, s.SessionId, null, "started on it"));
+            if (!s.IsReview && s.TicketId is { } own && Live(s.LastWriteUtc)) worked.Add(new(own, s.SessionId, null, "started on it"));
             foreach (var f in s.Filing.Where(f => Live(f.LastWriteUtc)))
                 worked.Add(new(f.TicketId, s.SessionId, f.AgentId, f.AgentId is null ? "filed it this turn" : $"its subagent {f.AgentId} filed it", Filed: true));
             // Every ticket it was handed (M.ORCH-T2276): a coordinator may give one subagent several.

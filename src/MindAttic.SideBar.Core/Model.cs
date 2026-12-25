@@ -93,6 +93,8 @@ public sealed record TranscriptSession(string SessionId, string Cwd, DateTime La
     public string? TicketId { get; init; }
     /// <summary>The type (fix, feature, chore...) of <see cref="TicketId"/>'s ticket, if any.</summary>
     public string? TicketType { get; init; }
+    /// <summary>A diff review's headless run: its cost is <see cref="TicketId"/>'s, but it doesn't work the ticket.</summary>
+    public bool IsReview { get; init; }
 
     /// <summary>Its subagents that were handed a ticket of their own (an /allocate handout, M.ORCH-T252): their responses
     /// are in <see cref="Events"/> (the CLI's limits count them) but their cost is their ticket's, not <see cref="TicketId"/>'s.</summary>
