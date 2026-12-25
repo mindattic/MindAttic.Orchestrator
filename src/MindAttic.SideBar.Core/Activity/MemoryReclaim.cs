@@ -18,8 +18,8 @@ namespace MindAttic.SideBar.Activity;
 /// still non-destructive, nothing closes;</item>
 /// <item>if even that wasn't enough, and only in the daemon (<see cref="MayClose"/>), one process is actually closed: first a suite run the daemon itself started
 /// (its <c>dotnet test</c> and its test hosts, M.ORCH-T4312), then an idle, headless Orchestrator CLI of ours with
-/// everything it started (its ticket, if any, simply stays open - nothing it held is lost; only from a fresh roster, and
-/// only if its pid is still that CLI), and only once none of those exist, one foreign desktop app from a small vetted
+/// everything it started (its ticket, if any, simply stays open; idle as <see cref="BusyClis"/> judges it, only from a fresh
+/// roster, and only if its pid is still that CLI), and only once none of those exist, one foreign desktop app from a small vetted
 /// list, least disruptive first.</item>
 /// </list>
 /// Nothing under a Claude CLI or an Orchestrator hosting process (<see cref="ProcessTree.IsProtected"/>) is ever closed by
@@ -142,7 +142,7 @@ public static partial class MemoryReclaim
             var db = new OrchestratorDb(OrchestratorDb.LivePath);
             var self = Environment.ProcessId;
             var parents = ProcessTree.ParentMap();
-            var target = PickIdleHeadless(CliRoster.Read(db), DateTime.UtcNow, Identify, pid => pid == self || ProcessTree.IsAncestor(pid, self, parents));
+            var target = PickIdleHeadless(CliRoster.Read(db), DateTime.UtcNow, BusyClis.Scan(scope: new BusyScope(Hosted: true)), Identify, pid => pid == self || ProcessTree.IsAncestor(pid, self, parents));
             return target is { } t && Kill(t.Pid, entireProcessTree: true) ? $"closed idle headless CLI {t.Pid} ({t.Repo})" : null;
         }
         catch (Exception e) when (e is System.Data.Common.DbException or IOException or UnauthorizedAccessException or InvalidOperationException or ExternalException) { return null; }
@@ -151,13 +151,16 @@ public static partial class MemoryReclaim
     /// <summary>The CLI <see cref="KillOwnIdleHeadless"/> closes (a seam for tests): none from a roster older than
     /// <see cref="CliRoster.FreshFor"/> (no running daemon wrote it, so its pids may be gone or reused), and none whose pid
     /// isn't now a claude/node process that started before the roster was written (<paramref name="identify"/>: a pid's
-    /// process name and UTC start, null once it's gone), nor this process or one above it (<paramref name="isSelfOrAncestor"/>).</summary>
-    internal static CliRow? PickIdleHeadless(CliRosterFile? roster, DateTime nowUtc, Func<int, (string Name, DateTime StartedUtc)?> identify,
+    /// process name and UTC start, null once it's gone), nor this process or one above it (<paramref name="isSelfOrAncestor"/>),
+    /// nor one <paramref name="busy"/> doesn't find idle: a turn that's ended can still have a background shell, a subagent or an
+    /// /allocate claim in flight, which the kill would lose.</summary>
+    internal static CliRow? PickIdleHeadless(CliRosterFile? roster, DateTime nowUtc, BusyReport busy, Func<int, (string Name, DateTime StartedUtc)?> identify,
         Func<int, bool>? isSelfOrAncestor = null)
     {
         if (roster is null || nowUtc - roster.WrittenUtc > CliRoster.FreshFor) return null;
+        var idle = busy.Clis.Where(c => c.Activity == CliActivity.Idle).Select(c => c.Pid).ToHashSet();
         return roster.Clis
-            .Where(c => !c.InLauncher && c.Idle && isSelfOrAncestor?.Invoke(c.Pid) != true)
+            .Where(c => !c.InLauncher && c.Idle && idle.Contains(c.Pid) && isSelfOrAncestor?.Invoke(c.Pid) != true)
             .OrderBy(c => c.LastTurnUtc ?? DateTime.MinValue)
             .FirstOrDefault(c => identify(c.Pid) is { } p && p.StartedUtc <= roster.WrittenUtc
                 && (Providers.IsClaudeProcess(p.Name) || p.Name.Equals("node", StringComparison.OrdinalIgnoreCase)));
