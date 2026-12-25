@@ -1471,7 +1471,7 @@ function Invoke-PreBuild([string]$Config, [string]$Out) {
 # holds, so a handshake names the release's version (M.ORCH-T3035).
 function Set-SidecarIdentity([string]$Path, [string]$Tree) {
     $sidecar = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
-    $sidecar.repo = 'MindAttic.SideBar'
+    $sidecar.repo = 'MindAttic.Orchestrator'
     $version = try { "$(& (Join-Path $Tree 'version.ps1'))".Trim() } catch { '' }
     $sidecar | Add-Member -NotePropertyName version -NotePropertyValue $(if ($version -match '^v\d+$') { $version } else { $null }) -Force
     $sidecar | ConvertTo-Json | Set-Content -LiteralPath $Path -Encoding UTF8

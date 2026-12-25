@@ -240,7 +240,7 @@ public sealed class DeployScriptTests
         var read = MindAttic.SideBar.Mesh.MeshBuildReport.ReadSidecar(dir);
         Assert.That(read?.Commit, Is.EqualTo("224b0ba34e1f19da0b6d09c5b47845431a46fc06"));
         Assert.That(read?.Version, Is.EqualTo("v538"));
-        Assert.That(File.ReadAllText(sidecar), Does.Contain("\"MindAttic.SideBar\"").And.Not.Contain("\"deploy\""));
+        Assert.That(File.ReadAllText(sidecar), Does.Contain("\"MindAttic.Orchestrator\"").And.Not.Contain("\"deploy\""));
 
         File.WriteAllText(Path.Combine(tree, "version.ps1"), "throw 'git rev-list failed.'");
         RunFunction("Set-SidecarIdentity", $"Set-SidecarIdentity {Q(sidecar)} {Q(tree)}");
