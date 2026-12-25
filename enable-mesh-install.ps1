@@ -155,7 +155,24 @@ function Disable-MeshInstall {
     Say 'Remote install is off: sshd stopped and disabled, its firewall rule and re-check task removed.' 'Green'
 }
 
+# A member's own machine in the mesh (docs/MESH_ARCHITECTURE.md section l, M.ORCH-T5007) takes no installs from another machine, so its
+# install key is never authorized. Whose it is, is in the signed node certificate of whichever Windows user joined it; elevated,
+# this may run as another one. One that can't be read counts as a member's.
+function Get-NodeKeeper {
+    $profiles = Split-Path $env:PUBLIC -Parent
+    foreach ($file in @(Get-ChildItem -Path (Join-Path $profiles '*\AppData\Local\MindAttic\Orchestrator\mesh\node.cer') -Force -ErrorAction SilentlyContinue)) {
+        try {
+            $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 (,[IO.File]::ReadAllBytes($file.FullName))
+            $san = $cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' }
+            if ($san -and [Text.Encoding]::ASCII.GetString($san.RawData) -match 'mindattic-mesh://[^/]+/keeper/([!->@-~]+)') { return [Uri]::UnescapeDataString($Matches[1]) }
+        } catch { return "someone ($($file.FullName) can't be read)" }
+    }
+    $null
+}
+
 function Enable-MeshInstall {
+    $keeper = Get-NodeKeeper
+    if ($keeper) { Fail "This is $keeper's own machine in the mesh: only they install or update anything on it, so remote install stays off." }
     $ip = Get-TailscaleIp
     if (-not $ip) { Fail 'Tailscale must be installed and signed in first (https://tailscale.com/download/windows), then run this again.' }
     $key = Get-MeshPublicKey

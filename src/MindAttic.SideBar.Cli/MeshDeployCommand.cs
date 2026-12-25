@@ -74,9 +74,12 @@ internal sealed class MeshDeployCommand : Command<MeshDeployCommand.Settings>
             builds.Add((app, commit, folder));
         }
 
+        var (enrolled, unreadable) = KeptNodes.Read();
+        if (unreadable is not null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(unreadable)}[/]"); return 1; }
         var members = MeshMembers.For(options, config)!;
         var roster = members.List();
-        var plan = MeshDeployPlan.Build(config.Machine, roster, DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds, linkOnly);
+        var plan = MeshDeployPlan.Build(config.Machine, roster, DateTime.SpecifyKind(members.DbNow(), DateTimeKind.Utc), options.MeshPeerStaleSeconds, linkOnly,
+            machine => enrolled?.KeeperOf(machine));
         var rids = MeshDeployPlan.Rids(roster);
         var ownRid = MindAttic.SideBar.Platform.Os.CurrentRuntimeId;
         foreach (var skip in plan.Skipped) AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(skip.Node)}: {Markup.Escape(skip.Reason)}[/]");
@@ -265,7 +268,10 @@ internal static class MeshDeployPlan
     /// <summary>Every member but <paramref name="self"/> whose heartbeat is within <paramref name="staleSeconds"/> of
     /// <paramref name="nowUtc"/> (the database's clock), by its tailnet name; the offline ones, and any whose name can't be an SSH
     /// target, are skipped with the reason. With <paramref name="linkOnly"/> no node is reached over SSH, so its name isn't checked.</summary>
-    internal static Plan Build(string self, IEnumerable<MeshMembers.Member> members, DateTime nowUtc, int staleSeconds, bool linkOnly = false)
+    /// <param name="keeperOf">The member who keeps the machine of that name (<see cref="KeptNodes.KeeperOf"/>), null for the owner's own. A kept node is never a
+    /// target, online or not: it takes no deploy from another machine, and its keeper updates it (M.ORCH-T5007).</param>
+    internal static Plan Build(string self, IEnumerable<MeshMembers.Member> members, DateTime nowUtc, int staleSeconds, bool linkOnly = false,
+        Func<string, string?>? keeperOf = null)
     {
         var targets = new List<string>();
         var skipped = new List<Skip>();
@@ -273,7 +279,8 @@ internal static class MeshDeployPlan
         {
             if (string.Equals(m.Machine, self, StringComparison.OrdinalIgnoreCase)) continue;
             var name = string.IsNullOrWhiteSpace(m.DisplayName) ? m.Machine : m.DisplayName.Trim();
-            if (MeshCompat.IsStale(DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc), nowUtc, staleSeconds)) skipped.Add(new(name, "offline, catches up when it returns"));
+            if ((keeperOf?.Invoke(m.Machine) ?? keeperOf?.Invoke(name)) is { } keeper) skipped.Add(new(name, $"skipped, waiting for its keeper ({keeper}) to update it"));
+            else if (MeshCompat.IsStale(DateTime.SpecifyKind(m.LastSeen, DateTimeKind.Utc), nowUtc, staleSeconds)) skipped.Add(new(name, "offline, catches up when it returns"));
             else if (!linkOnly && NodeInstall.ValidateName(name) is not null) skipped.Add(new(name, "its name isn't a tailnet machine name, so it can't be reached over SSH"));
             else targets.Add(name);
         }

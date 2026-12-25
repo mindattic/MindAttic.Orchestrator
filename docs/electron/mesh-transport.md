@@ -402,7 +402,10 @@ with `path`, `size` and `sha256`), drops the empty `.partial` folder, and instal
 it (`orchestrator node update --app --commit --staged <folder>` here: update-node-app.ps1 -Staged and run.ps1 -Staged,
 which checks every file against the manifest again and keeps the busy gate and CliHost survival, T3799, T3815) and
 answers with its exit code within `MeshDeployTimeoutMinutes`. Only members the roster names as issuers may open `deploy`
-(`DeployChannel.FromIssuers`). `ShipOrFallbackAsync` takes today's path when there is no link or the peer refuses the
+(`DeployChannel.FromIssuers`). A member's own machine takes no build and no file from anyone (M.ORCH-T5007): both receivers ask
+`NodeOwnership.Here()`, whose machine this one's own signed certificate and roster say it is, before anything is written and
+again before the build is applied or the file kept. One that can't say refuses too; one with no certificate, or one from
+before keepers, is the owner's. A refused build isn't tried again over SSH. `ShipOrFallbackAsync` takes today's path when there is no link or the peer refuses the
 channel. The daemon passes these five settings to the Gateway as `--mesh-file-chunk-kb`, `--mesh-file-max-mb`,
 `--mesh-file-stall-seconds`, `--mesh-deploy-max-mb` and `--mesh-deploy-timeout-minutes` (T3814); `orchestrator mesh
 deploy` choosing the channel needs a route from the CLI to the Gateway's link manager (follow-up).

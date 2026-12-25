@@ -22,7 +22,7 @@ The log is <Temp and Cache folder>\MindAttic\Setup\update-<app>.log unless -Log 
 
 Exit codes: 0 done; 1 bad arguments or no workspace; 2 no checkout of the app; 3 uncommitted changes; 4 not on main;
 5 git fetch failed; 6 the commit isn't on origin/main; 7 not a fast-forward; 8 no run.ps1; 9 run.ps1 -Redeploy failed;
-10 SideBar redeployed but its 'MindAttic.SideBar v<N>' desktop shortcut isn't there.
+10 SideBar redeployed but its 'MindAttic.SideBar v<N>' desktop shortcut isn't there; 11 run over SSH on a member's own machine.
 
 .EXAMPLE
 .\update-node-app.ps1 -App MindAttic.Tickets -Commit 1a2b3c4d
@@ -62,6 +62,18 @@ function Get-Git([string[]]$arguments) {
 
 Say ''
 Say "== Update $App to $Commit on $env:COMPUTERNAME" 'Cyan'
+# A member's own machine takes no update over SSH (docs/MESH_ARCHITECTURE.md section l, M.ORCH-T5007): its keeper updates it there. Whose it
+# is, is in the signed node certificate of whichever Windows user joined it; one that can't be read counts as a member's.
+if ($env:SSH_CONNECTION -or $env:SSH_CLIENT) {
+    $profiles = Split-Path $env:PUBLIC -Parent
+    foreach ($file in @(Get-ChildItem -Path (Join-Path $profiles '*\AppData\Local\MindAttic\Orchestrator\mesh\node.cer') -Force -ErrorAction SilentlyContinue)) {
+        $san = try {
+            $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 (,[IO.File]::ReadAllBytes($file.FullName))
+            @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.17' } | ForEach-Object { [Text.Encoding]::ASCII.GetString($_.RawData) }) -join ''
+        } catch { '/keeper/unreadable' }
+        if ($san -match '/keeper/') { Stop-Update 11 "$env:COMPUTERNAME is a member's own machine in the mesh: only its keeper updates it, there; nothing was touched." }
+    }
+}
 if ($CoreRepos -notcontains $App) { Stop-Update 1 "'$App' isn't a core app ($($CoreRepos -join ', '))." }
 if ($Commit -notmatch '^[0-9A-Fa-f]{7,40}$') { Stop-Update 1 "'$Commit' isn't a commit hash (7 to 40 hex digits)." }
 $workspace = if ($env:MINDATTIC_WORKSPACE) { $env:MINDATTIC_WORKSPACE } else { $setup.Workspace }

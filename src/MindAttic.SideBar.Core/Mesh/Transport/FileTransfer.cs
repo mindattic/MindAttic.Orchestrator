@@ -50,11 +50,13 @@ public static class FileTransfer
     public const string InboxFolder = "mesh-inbox";
 
     /// <summary>Serves the file-transfer channel on <paramref name="channels"/>: every member may send, and each peer's files
-    /// land in its own folder of <paramref name="inbox"/>.</summary>
-    public static void Register(ChannelRegistry channels, string inbox, FileTransferOptions options, Action<string>? log = null) =>
+    /// land in its own folder of <paramref name="inbox"/>. A kept node, or one that can't say whose it is (<paramref name="here"/>,
+    /// <see cref="NodeOwnership.Here"/> when null), takes none from anyone, a transfer resumed from before included (M.ORCH-T5007).</summary>
+    public static void Register(ChannelRegistry channels, string inbox, FileTransferOptions options, Action<string>? log = null, Func<NodeOwnership>? here = null) =>
         channels.Register(ChannelKinds.FileTransfer, async (channel, cancel) =>
         {
-            var result = await ReceiveAsync(channel, Path.Combine(inbox, Short(channel.PeerNodeId)), options, null, cancel);
+            var result = await ReceiveAsync(channel, Path.Combine(inbox, Short(channel.PeerNodeId)), options,
+                _ => (here ?? NodeOwnership.Here)().Refusal("files from another machine"), cancel);
             log?.Invoke(result.Ok
                 ? $"file from {Short(channel.PeerNodeId)} kept as {result.SavedAs}{(result.ResumedFrom > 0 ? $" (resumed at chunk {result.ResumedFrom})" : "")}"
                 : $"file from {Short(channel.PeerNodeId)} not kept: {result.Reason}");
@@ -127,7 +129,8 @@ public static class FileTransfer
     }
 
     /// <summary>Receives one file on <paramref name="channel"/> under <paramref name="root"/>. <paramref name="expect"/>, when given,
-    /// is asked about the offer first and returns why it is refused (a deploy checks it against its manifest).</summary>
+    /// is asked about the offer first, and again before the finished file is kept, and returns why it is refused (a deploy checks it
+    /// against its manifest).</summary>
     public static async Task<FileTransferResult> ReceiveAsync(PeerChannel channel, string root, FileTransferOptions options,
         Func<FileTransferMessage, string?>? expect = null, CancellationToken cancel = default)
     {
@@ -183,6 +186,12 @@ public static class FileTransfer
             File.Delete(partial);
             await WriteAsync(channel, new FileTransferMessage("done", Reason: mismatch), cancel);
             return new(false, mismatch, from);
+        }
+        if (expect?.Invoke(offer) is { } late)
+        {
+            File.Delete(partial);
+            await WriteAsync(channel, new FileTransferMessage("done", Reason: late), cancel);
+            return new(false, late, from);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Move(partial, target, overwrite: true);

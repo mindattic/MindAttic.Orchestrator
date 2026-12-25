@@ -223,6 +223,59 @@ public sealed class MeshFileTransferTests
     }
 
     [Test]
+    public async Task AKeptNode_RefusesAnIssuersBuildAndAMembersFile()
+    {
+        foreach (var here in new NodeOwnership[] { new(true, "erin@example.com"), new(false, null) })
+        {
+            var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
+            await using var a = dialled;
+            await using var b = accepted;
+            string staging = Path.Combine(dir, "staging"), inbox = Path.Combine(dir, "inbox");
+            var applied = false;
+            var server = new ChannelRegistry(ChannelOptions.Default);
+            var roster = Roster(accepted.PeerNodeId, RosterMember.Node, RosterMember.Issuer);
+            DeployChannel.Register(server, DeployChannel.FromIssuers(() => roster), staging, Deploy, (_, _, _) => { applied = true; return Task.FromResult(0); }, here: () => here);
+            FileTransfer.Register(server, inbox, Files, here: () => here);
+            _ = server.ServeAsync(accepted);
+            var client = new ChannelRegistry(ChannelOptions.Default);
+            var (source, manifest) = Build();
+
+            var shipped = await DeployChannel.ShipOrFallbackAsync(client, dialled, source, manifest, Deploy,
+                _ => throw new AssertionException("a kept node's refusal isn't tried again over SSH")).WaitAsync(Wait);
+            Assert.That(shipped.Ok, Is.False);
+            Assert.That(shipped.Reason, Does.Contain("takes no deploys"));
+            var sent = await FileTransfer.SendAsync(client, dialled, Source("notes.txt", 100), "notes.txt", Files).WaitAsync(Wait);
+            Assert.That(sent.Ok, Is.False);
+            Assert.That(sent.Reason, Does.Contain("takes no files"));
+
+            Assert.That(applied, Is.False);
+            Assert.That(Directory.Exists(staging) || Directory.Exists(inbox), Is.False, "nothing was written");
+        }
+    }
+
+    [Test]
+    public async Task Deploy_ANodeThatBecameKeptWhileTheBuildArrived_DoesntApplyIt()
+    {
+        var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);
+        await using var a = dialled;
+        await using var b = accepted;
+        var asked = 0;
+        var applied = false;
+        var server = new ChannelRegistry(ChannelOptions.Default);
+        var roster = Roster(accepted.PeerNodeId, RosterMember.Node, RosterMember.Issuer);
+        DeployChannel.Register(server, DeployChannel.FromIssuers(() => roster), Path.Combine(dir, "staging"), Deploy, (_, _, _) => { applied = true; return Task.FromResult(0); },
+            here: () => new(true, asked++ == 0 ? null : "erin@example.com"));
+        _ = server.ServeAsync(accepted);
+        var (source, manifest) = Build();
+
+        var result = await DeployChannel.ShipOrFallbackAsync(new ChannelRegistry(ChannelOptions.Default), dialled, source, manifest, Deploy,
+            _ => throw new AssertionException("not tried again")).WaitAsync(Wait);
+
+        Assert.That(result.Ok, Is.False);
+        Assert.That(applied, Is.False);
+    }
+
+    [Test]
     public async Task Deploy_FromAnIssuer_StagesTheVerifiedBuildAndHandsItToTheUpdatePath()
     {
         var (dialled, accepted) = await MeshChannelTests.WssPair(PeerLinkOptions.Default);

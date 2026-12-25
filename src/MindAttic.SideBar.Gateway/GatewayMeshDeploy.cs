@@ -51,6 +51,8 @@ internal static class GatewayMeshDeploy
     {
         var none = new DeployResult(false, 0, NoLink, OverLink: false);
         var member = roster()?.Members.FirstOrDefault(m => string.Equals(m.Machine, request.Node, StringComparison.OrdinalIgnoreCase));
+        // A member's own machine takes no deploy (M.ORCH-T5007), and overLink keeps the caller from trying SSH instead.
+        if (member?.Keeper is { } keeper) return new DeployResult(false, 0, $"it is {keeper}'s own machine, waiting for its keeper to update it");
         if (member is null || link(member.NodeId) is not { } peer) return none;
         var manifest = await Task.Run(() => DeployChannel.Manifest(request.Folder!, request.App!, request.Commit!, request.Version, request.Rid), cancel).ConfigureAwait(false);
         return await DeployChannel.ShipOrFallbackAsync(channels, peer, request.Folder!, manifest, options, _ => Task.FromResult(none), cancel).ConfigureAwait(false);

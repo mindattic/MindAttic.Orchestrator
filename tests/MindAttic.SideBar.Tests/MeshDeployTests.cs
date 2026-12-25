@@ -1,4 +1,5 @@
 using MindAttic.SideBar.Mesh;
+using MindAttic.SideBar.Mesh.Transport;
 using NUnit.Framework;
 
 namespace MindAttic.SideBar.Tests;
@@ -24,6 +25,21 @@ public sealed class MeshDeployTests
         Assert.That(plan.Skipped, Has.Count.EqualTo(1));
         Assert.That(plan.Skipped[0].Node, Is.EqualTo("ATTIC"));
         Assert.That(plan.Skipped[0].Reason, Does.Contain("offline, catches up when it returns"));
+    }
+
+    [Test]
+    public void AMembersOwnMachineIsSkippedAsWaitingForItsKeeper()
+    {
+        var kept = new RosterMember("k", "ERIN-PC", [RosterMember.Node], "", DateTimeOffset.UnixEpoch, "test", Keeper: "erin@example.com");
+        var nodes = new KeptNodes(new RosterBody("mesh", 1, [kept, kept with { NodeId = "o", Machine = "OMNI", Keeper = null }], []));
+
+        var plan = MeshDeployPlan.Build("SNOWCRASH", [Member("OMNI", 10), Member("ERIN-PC", 10), Member("erin-pc", 900)], Now, 120, keeperOf: nodes.KeeperOf);
+
+        Assert.That(plan.Targets, Is.EqualTo(new[] { "OMNI" }));
+        Assert.That(plan.Skipped, Has.Count.EqualTo(2), "online or not");
+        Assert.That(plan.Skipped.Select(s => s.Reason), Is.All.Contains("waiting for its keeper (erin@example.com)"));
+        Assert.That(nodes.KeeperOf("erin-pc.tail1234.ts.net"), Is.EqualTo("erin@example.com"));
+        Assert.That(new KeptNodes(null).KeeperOf("ERIN-PC"), Is.Null, "no roster: no kept nodes");
     }
 
     [Test]

@@ -44,6 +44,7 @@ internal sealed class NodeUpdateCommand : Command<NodeUpdateCommand.Settings>
             return Report(NodeInstall.Run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-App", settings.App, "-Commit", settings.Commit, .. staged]), Environment.MachineName, settings.App);
         }
 
+        if (KeptNodes.Refused(settings.Name)) return 1;
         var keyFile = MeshInstallKey.UnsealToTempFile();
         if (keyFile is null) { AnsiConsole.MarkupLine("[red]This machine has no mesh install key it can open; make it with orchestrator node install-key.[/]"); return 1; }
         try
@@ -114,6 +115,7 @@ internal static class NodeUpdate
         8 => "no run.ps1",
         9 => "run.ps1 -Redeploy failed",
         10 => "no MindAttic.Orchestrator vN desktop shortcut after the redeploy",
+        11 => "it's a member's own machine, which only its keeper updates",
         255 => "ssh couldn't get in",
         _ => "unexpected",
     };

@@ -48,6 +48,8 @@ public static class DeployChannel
 {
     private static readonly Regex Sha = new("^[0-9A-Fa-f]{7,40}$");
 
+    private const string FromElsewhere = "deploys from another machine";
+
     /// <summary>The runtime identifier of a build whose manifest names none: senders before M.ORCH-T3937 only ever built for Windows.</summary>
     public const string LegacyRid = "win-x64";
 
@@ -60,12 +62,14 @@ public static class DeployChannel
     public static bool IsRid(string? rid) => rid is { Length: <= 32 } && RidShape.IsMatch(rid);
 
     /// <summary>Serves the deploy channel on <paramref name="channels"/> for peers <paramref name="allowed"/> lets in: builds are
-    /// staged under <paramref name="staging"/> and handed to <paramref name="apply"/>, which returns the update path's exit code.</summary>
+    /// staged under <paramref name="staging"/> and handed to <paramref name="apply"/>, which returns the update path's exit code. Whose
+    /// machine this is (<paramref name="here"/>, <see cref="NodeOwnership.Here"/> when null) is asked by <see cref="ReceiveAsync"/>,
+    /// whoever was let in.</summary>
     public static void Register(ChannelRegistry channels, Func<string, bool> allowed, string staging, DeployOptions options,
-        Func<DeployManifest, string, CancellationToken, Task<int>> apply, Action<string>? log = null) =>
+        Func<DeployManifest, string, CancellationToken, Task<int>> apply, Action<string>? log = null, Func<NodeOwnership>? here = null) =>
         channels.Register(ChannelKinds.Deploy, async (channel, cancel) =>
         {
-            var result = await ReceiveAsync(channel, staging, options, apply, cancel);
+            var result = await ReceiveAsync(channel, staging, options, apply, cancel, here);
             log?.Invoke(result.Ok
                 ? $"deploy from {FileTransfer.Short(channel.PeerNodeId)} applied"
                 : $"deploy from {FileTransfer.Short(channel.PeerNodeId)} not applied: {result.Reason}");
@@ -142,15 +146,17 @@ public static class DeployChannel
     }
 
     /// <summary>Receives a build on <paramref name="channel"/> into <paramref name="staging"/> and hands it to
-    /// <paramref name="apply"/> once every file is verified.</summary>
+    /// <paramref name="apply"/> once every file is verified. A kept node, or one that can't say whose it is, takes no build from
+    /// anyone (M.ORCH-T5007): <paramref name="ownership"/> is asked before anything is staged and again before the build is applied.</summary>
     public static async Task<DeployResult> ReceiveAsync(PeerChannel channel, string staging, DeployOptions options,
-        Func<DeployManifest, string, CancellationToken, Task<int>> apply, CancellationToken cancel = default)
+        Func<DeployManifest, string, CancellationToken, Task<int>> apply, CancellationToken cancel = default, Func<NodeOwnership>? ownership = null)
     {
+        ownership ??= NodeOwnership.Here;
         var message = await ReadAsync(channel, options.Files.Stall, cancel);
         if (message is not { Type: "manifest", Manifest: { } manifest }) return new(false, 0, "no manifest");
         var folder = Path.Combine(staging, $"{manifest.App}-{manifest.Commit}");
         var here = Platform.Os.CurrentRuntimeId;
-        if (Refusal(manifest, folder, options, here) is { } refused)
+        if ((ownership().Refusal(FromElsewhere) ?? Refusal(manifest, folder, options, here)) is { } refused)
         {
             await WriteAsync(channel, new DeployMessage("refused", Reason: refused, Rid: here), cancel);
             return new(false, 0, refused);
@@ -161,6 +167,11 @@ public static class DeployChannel
             var got = await FileTransfer.ReceiveAsync(channel, folder, options.Files, offer =>
                 offer.Path == file.Path && offer.Size == file.Size && offer.Sha256 == file.Sha256 ? null : $"the offer isn't {file.Path} as the manifest names it", cancel);
             if (!got.Ok) return new(false, 0, $"{file.Path}: {got.Reason}");
+        }
+        if (ownership().Refusal(FromElsewhere) is { } kept)
+        {
+            await WriteAsync(channel, new DeployMessage("applied", Reason: kept), cancel);
+            return new(false, 0, kept);
         }
         int exit;
         try { exit = await apply(manifest, folder, cancel); }

@@ -29,6 +29,7 @@ internal sealed class NodeExecCommand : Command<NodeExecCommand.Settings>
         var command = NodeExec.Command([.. context.Remaining.Raw], NodeExec.ProcessCommandLine());
         if (command is null) { AnsiConsole.MarkupLine("[red]Give the PowerShell command to run after --.[/]"); return 1; }
 
+        if (KeptNodes.Refused(settings.Name)) return 1;
         var keyFile = MeshInstallKey.UnsealToTempFile();
         if (keyFile is null) { AnsiConsole.MarkupLine("[red]This machine has no mesh install key it can open; make it with orchestrator node install-key.[/]"); return 1; }
         try

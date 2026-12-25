@@ -167,6 +167,7 @@ internal sealed class NodeInstallCommand : Command<NodeInstallCommand.Settings>
                 AnsiConsole.MarkupLine(exit == 0 ? "[green]Remote install is off there.[/]" : $"[yellow]ssh ended with {exit}; sshd stopping drops the session, so check with --check.[/]");
                 return 0;
             }
+            if (KeptNodes.Refused(name)) return 1;
             if (Check(keyFile, target) != 0) return 2;
 
             IEnumerable<string> scripts;
