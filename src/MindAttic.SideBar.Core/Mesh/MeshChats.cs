@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MindAttic.SideBar.Ui;
 using MindAttic.SideBar.Ui.Contract;
 
@@ -6,14 +7,16 @@ namespace MindAttic.SideBar.Mesh;
 
 /// <summary>
 /// The chats each machine has open (M.ORCH-T4729, part of M.ORCH-T4728): each node writes its own <c>chats/{machine}</c> row through
-/// its <see cref="MeshUiReplica"/>, so the other dashboards can list them, as a list of <c>{chatId, login, cwd, title, status}</c>.
+/// its <see cref="MeshUiReplica"/>, so the other dashboards can list them, as a list of <c>{chatId, login, cwd, title, status, provider?}</c>.
 /// It carries only what a sidebar row shows, never a chat's content. A node rewrites the row only when that list changes and
 /// clears it once it has no chats.
 /// </summary>
 public static class MeshChats
 {
-    /// <summary>One chat of <see cref="Entry.Machine"/>'s.</summary>
-    public sealed record Chat(string ChatId, string Login, string Cwd, string Title, ChatStatus Status);
+    /// <summary>One chat of <see cref="Entry.Machine"/>'s; <see cref="Provider"/> is the engine it runs, left out for Claude and by
+    /// an older node (M.ORCH-T5620).</summary>
+    public sealed record Chat(string ChatId, string Login, string Cwd, string Title, ChatStatus Status,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
 
     /// <summary>One node's published chats.</summary>
     public sealed record Entry(string Machine, IReadOnlyList<Chat> Chats);
@@ -22,7 +25,7 @@ public static class MeshChats
 
     /// <summary>The chats of <paramref name="rows"/> as the row holds them, in chat id order.</summary>
     public static IReadOnlyList<Chat> Of(IEnumerable<ChatRow> rows) =>
-        [.. rows.Select(r => new Chat(r.ChatId, r.Login, r.Cwd, r.Title, r.Status)).DistinctBy(c => c.ChatId, StringComparer.Ordinal)
+        [.. rows.Select(r => new Chat(r.ChatId, r.Login, r.Cwd, r.Title, r.Status, r.Provider)).DistinctBy(c => c.ChatId, StringComparer.Ordinal)
             .OrderBy(c => c.ChatId, StringComparer.Ordinal)];
 
     /// <summary>The row's JSON value for <paramref name="chats"/>.</summary>

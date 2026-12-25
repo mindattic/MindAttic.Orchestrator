@@ -1375,6 +1375,7 @@ export default defineContract({
                     askingText: t.optional(t.nullable(t.string().describe('What the CLI asks while its status is asking: one line, untrusted, plain text only (M.ORCH-T5008).'))),
                     heldText: t.optional(t.nullable(t.string().describe('While its CLI is held by the pace gate: "Held by pace until 3:40 PM" (Core WallSession.PacedWord, M.ORCH-T5009); its status stays busy.'))),
                     askingId: t.optional(t.nullable(t.string().describe('Which question askingText is, sent back with an answer to it (M.ORCH-T5571).'))),
+                    provider: t.optional(t.nullable(t.string().describe('The engine it runs (Codex, Gemini or Kimi, or Shell for a raw command line); null or absent for Claude (M.ORCH-T5620).'))),
                   }).named('SidebarCli'),
                 ),
                 statusWord: t.string(),

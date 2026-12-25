@@ -13,6 +13,8 @@ import { PlanApproval } from "./tools/PlanTool";
 import { ToolCard } from "./tools/ToolCard";
 import { chartHeightFor } from "../terminal/usageChart";
 import { UsageStrip } from "../terminal/UsageStrip";
+import { engineOf } from "../sidebar/engine";
+import { useChatInfo } from "./useChatInfo";
 import { useTranscript, type SentMessage } from "./useTranscript";
 import "./chat.css";
 
@@ -31,6 +33,7 @@ export interface ChatPageProps {
 /** A ChatHost chat (M.ORCH-T4691): its transcript from seq 1, live, in a centred column. */
 export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
   const { transcript, error, noteSent, hasOlder, loadOlder } = useTranscript(chatId, sent);
+  const info = useChatInfo(chatId);
   const page = useRef<HTMLDivElement>(null);
   const [chartHeight, setChartHeight] = useState(0);
 
@@ -50,6 +53,11 @@ export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
     <div className="orch-chat" data-testid="chat-page" ref={page}>
       <div className="orch-chat__header">
         <span className="orch-chat__title">{transcript.title ?? title}</span>
+        {info?.provider !== undefined && (
+          <span className="orch-chat__engine" title="The engine this chat runs">
+            {engineOf(info.provider)}
+          </span>
+        )}
         {transcript.model && <span className="orch-chat__meta">{transcript.model}</span>}
         {transcript.streaming && <span className="orch-chat__meta">Working...</span>}
       </div>
@@ -64,7 +72,7 @@ export function ChatPage({ chatId, title, sent, login }: ChatPageProps) {
         />
       )}
       <TodoPanel todos={transcript.todos} />
-      <Composer key={chatId} chatId={chatId} transcript={transcript} onSent={noteSent} />
+      <Composer key={chatId} chatId={chatId} transcript={transcript} info={info} onSent={noteSent} />
       {login && <UsageStrip login={login} height={chartHeight} />}
     </div>
   );

@@ -146,6 +146,8 @@ export interface ChatInfo {
   readonly sdkSessionId: string | null;
   readonly model: string | null;
   readonly permissionMode: ChatPermissionMode | null;
+  /** The engine it runs (Codex, Gemini or Kimi); null for Claude, absent from an older ChatHost (M.ORCH-T5620). */
+  readonly provider?: string | null;
 }
 
 /** What the methods that change something answer. */

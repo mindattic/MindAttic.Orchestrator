@@ -1391,7 +1391,8 @@ public sealed record SidebarCli(
     [property: JsonPropertyName("kind")] TabKind2 Kind,
     [property: JsonPropertyName("askingText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingText = null,
     [property: JsonPropertyName("heldText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HeldText = null,
-    [property: JsonPropertyName("askingId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingId = null);
+    [property: JsonPropertyName("askingId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AskingId = null,
+    [property: JsonPropertyName("provider"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
 
 public sealed record SidebarLogin(
     [property: JsonPropertyName("email")] string Email,

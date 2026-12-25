@@ -6551,6 +6551,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "provider": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "The engine it runs (Codex, Gemini or Kimi, or Shell for a raw command line); null or absent for Claude (M.ORCH-T5620)."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [

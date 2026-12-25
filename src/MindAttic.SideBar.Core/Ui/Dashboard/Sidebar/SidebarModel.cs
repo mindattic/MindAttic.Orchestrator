@@ -122,17 +122,22 @@ public sealed class SidebarModel : IUiSliceSource
                 return new SidebarLogin(l.Login, name, l.SignedInThere, SidebarRules.ShowsBars(l.Login, l.SignedInThere), canAdd,
                     SidebarRules.AddOpacity(canAdd) < 1, SidebarRules.IsLocked(l.Status), SidebarRules.IsOff(l.Status),
                     expansion?.IsExpanded(machine.Machine, l.Login) ?? true,
-                    [.. l.Sessions.Select(s => new SidebarCli(s.Key, SidebarRules.DropMachinePrefix(s.TabLabel, machine.Name)!,
-                        SidebarRules.CliStatus(s.ShownActivity), TabKind.Terminal, s.AskingText, s.PacedWord, s.AskingId)),
+                    [.. l.Sessions.Select(s => new SidebarCli(s.Key, WithoutTag(SidebarRules.DropMachinePrefix(s.TabLabel, machine.Name)!, s.Provider),
+                        SidebarRules.CliStatus(s.ShownActivity), TabKind.Terminal, s.AskingText, s.PacedWord, s.AskingId, SidebarRules.Engine(s.Provider))),
                      .. machine.Online && chats is not null
                         ? MeshChats.On(chats, l.Login).Where(c => !l.Sessions.Any(s => s.Key == c.ChatId))
-                            .Select(c => new SidebarCli(c.ChatId, c.Title, ChatState(c.Status), TabKind.Chat))
+                            .Select(c => new SidebarCli(c.ChatId, c.Title, ChatState(c.Status), TabKind.Chat, Provider: SidebarRules.Engine(c.Provider)))
                         : []],
                     SidebarRules.StatusWord(l.Login, l.Status, name),
                     said is not null && said.TryGetValue(SidebarRules.SaidKey(machine.Machine, l.Login), out var line) ? line : null,
                     l.Published?.Plan);
             })],
             machine.Problem, machine.Note, machine.Colour, expansion?.IsNodeExpanded(machine.Machine) ?? true, mirror);
+
+    /// <summary><paramref name="label"/> without the " [Codex]" its machine's tab ends in: the row names its engine on its own.</summary>
+    private static string WithoutTag(string label, string? provider) =>
+        SidebarRules.Engine(provider) is { } engine && SessionControl.ProviderTag(engine) is var tag && label.Length > tag.Length
+            && label.EndsWith(tag, StringComparison.OrdinalIgnoreCase) ? label[..^tag.Length] : label;
 
     /// <summary>A chat's status as a sidebar row's: unavailable (ChatHost down there) shows as disabled.</summary>
     private static TabState ChatState(global::MindAttic.SideBar.Ui.Contract.ChatStatus status) => status switch
@@ -164,7 +169,7 @@ public sealed class SidebarModel : IUiSliceSource
                     locked, off, expansion?.IsExpanded(machine, email) ?? true,
                     // Only this machine's own CLIs (M.ORCH-T4916): a tab opened here for another machine's CLI (its Node set) lists
                     // under that machine's section, never under this machine's login, as a CLI runs where its UI started it.
-                    [.. own.Where(t => t.Node is null).Select(t => new SidebarCli(t.Id, t.Title, t.Status, t.Kind, t.AskingText, t.HeldText, t.AskingId))], SidebarRules.StatusWord(email, status, display),
+                    [.. own.Where(t => t.Node is null).Select(t => new SidebarCli(t.Id, t.Title, t.Status, t.Kind, t.AskingText, t.HeldText, t.AskingId, SidebarRules.Engine(t.Provider)))], SidebarRules.StatusWord(email, status, display),
                     Plan: card?.Billing);
             });
         return new(name, machine, true, true, [.. logins], Colour: colour, Expanded: expansion?.IsNodeExpanded(machine) ?? true);

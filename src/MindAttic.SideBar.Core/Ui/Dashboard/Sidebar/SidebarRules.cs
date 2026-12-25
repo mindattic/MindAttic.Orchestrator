@@ -12,6 +12,11 @@ namespace MindAttic.SideBar.Ui.Dashboard.Sidebar;
 /// </summary>
 public static class SidebarRules
 {
+    /// <summary>The engine a row names for <paramref name="provider"/> (M.ORCH-T5620): null for Claude, which rows leave unsaid, and
+    /// for none.</summary>
+    public static string? Engine(string? provider) =>
+        string.IsNullOrWhiteSpace(provider) || provider.Equals(Providers.Claude, StringComparison.OrdinalIgnoreCase) ? null : provider;
+
     /// <summary>Whether a peer CLI's tab keeps attaching again after its stream drops (M.ORCH-T2873): while the last sidebar read
     /// knows the CLI's machine (<paramref name="sourceKnown"/>), and either its gateway still lists the CLI (<paramref name="listed"/>)
     /// or the gateway didn't answer (<paramref name="online"/> false), so an unreachable gateway keeps the tab reattaching with

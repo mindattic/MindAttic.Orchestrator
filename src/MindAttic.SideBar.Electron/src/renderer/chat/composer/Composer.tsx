@@ -8,7 +8,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react";
-import type { ChatCommand, ChatFileMatch } from "../../../shared/chat-contract";
+import type { ChatCommand, ChatFileMatch, ChatInfo } from "../../../shared/chat-contract";
 import { orchestratorNative } from "../../native";
 import type { Transcript } from "../model/transcript";
 import { chatClient, type SentMessage } from "../useTranscript";
@@ -49,6 +49,8 @@ import { isReadOnly, noteForbidden, subscribeReadOnly } from "../peerChat";
 export interface ComposerProps {
   readonly chatId: string;
   readonly transcript: Transcript;
+  /** The chat as ChatHost lists it, for the footer bar; null until it has answered. */
+  readonly info: ChatInfo | null;
   /** Called with each message ChatHost took, so its card shows the text. */
   readonly onSent: (message: SentMessage) => void;
 }
@@ -61,7 +63,7 @@ export interface ComposerProps {
  * chat's folder and / at the start lists the session's commands, in a popup over the box (M.ORCH-T3675). Images pasted,
  * dropped or picked, and files dropped or picked, wait as chips above the box and go with the next message (M.ORCH-T3674).
  */
-export function Composer({ chatId, transcript, onSent }: ComposerProps) {
+export function Composer({ chatId, transcript, info, onSent }: ComposerProps) {
   const client = chatClient(chatId);
   const status = useSyncExternalStore(client.connection.status.subscribe, client.connection.status.getSnapshot);
   const peerReadOnly = useSyncExternalStore(subscribeReadOnly, () => isReadOnly(chatId));
@@ -449,7 +451,7 @@ export function Composer({ chatId, transcript, onSent }: ComposerProps) {
         )}
       </div>
       {(error ?? disabledReason) && <div className="orch-composer__status orch-chat__meta">{error ?? disabledReason}</div>}
-      <FooterBar chatId={chatId} transcript={transcript} disabled={disabledReason !== null} onError={setError} />
+      <FooterBar chatId={chatId} transcript={transcript} info={info} disabled={disabledReason !== null} onError={setError} />
     </div>
   );
 }

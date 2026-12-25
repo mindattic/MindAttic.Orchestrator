@@ -28,6 +28,7 @@ import {
 import { withAsking, withHeld } from "../../tabs/tabStrip";
 import { PresenceMarks } from "./PresenceMarks";
 import { CliStateMarks } from "./CliStateMarks";
+import { EngineMark } from "./EngineMark";
 import { ForemanNote } from "./ForemanNote";
 import { useFocusMode } from "../focusMode";
 import { hoveredCli, setHoveredCli } from "../hoverPreview";
@@ -688,6 +689,7 @@ function TerminalCliRow({
       trailing={
         <span className="orch-sidebar-leaf__trail">
           {row.cli.status === "asking" && <AnswerButtons cli={row.cli} />}
+          <EngineMark provider={row.cli.provider} />
           <TicketChip tabId={row.cli.tabId} />
           <WaitMark tabId={row.cli.tabId} />
           <CliStateMarks tabId={row.cli.tabId} email={row.login.email} heldText={row.cli.heldText} />
@@ -731,6 +733,7 @@ function PeerTerminalRow({
       trailing={
         <span className="orch-sidebar-leaf__trail">
           {cli.status === "asking" && <AnswerButtons cli={cli} />}
+          <EngineMark provider={cli.provider} />
           <CliMarks tabId={row.cli.tabId} />
           <WindowMark shown={shown} title={cli.title} />
           <PeerStop machine={row.machine} cli={row.cli} />
@@ -766,6 +769,7 @@ function ChatCliRow({ row, icon }: { readonly row: Extract<SidebarRow, { kind: "
       }
       trailing={
         <>
+          <EngineMark provider={row.cli.provider} />
           <CliMarks tabId={row.cli.tabId} />
           <ChatStop cli={row.cli} />
         </>
@@ -808,6 +812,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
       if (!row.machine.isThis && !peerChat) return <PeerTerminalRow row={row} icon={icon} />;
       const trailing = (
         <>
+          <EngineMark provider={row.cli.provider} />
           <CliMarks tabId={row.cli.tabId} />
           {row.machine.isThis && <ChatStop cli={row.cli} />}
         </>
@@ -863,6 +868,7 @@ export function LeafRow({ row }: { readonly row: Exclude<SidebarRow, { kind: "ma
           trailing={
             <>
               {status && chatMark}
+              <EngineMark provider={row.chat.provider} />
               <CliMarks tabId={row.chat.chatId} />
             </>
           }

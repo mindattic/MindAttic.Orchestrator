@@ -19,6 +19,11 @@
   font-weight: var(--ma-font-weight-semibold);
 }
 
+.orch-chat__engine {
+  font-size: var(--ma-text-sm);
+  font-weight: 600;
+}
+
 .orch-chat__meta {
   color: var(--ma-muted);
   font-size: var(--ma-text-sm);
