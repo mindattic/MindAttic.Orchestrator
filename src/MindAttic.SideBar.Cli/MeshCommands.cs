@@ -288,7 +288,8 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
         try
         {
             refusal = MeshJoin.Admit(new MeshMembers(config, s.MeshConnectTimeoutSeconds), settings.Machine, settings.Nonce, peerKey, s.MeshJoinNonceMinutes,
-                null, DateTime.UtcNow, out key, out remote, s.MeshPeerKeyGraceMinutes);
+                null, DateTime.UtcNow, out key, out remote, s.MeshPeerKeyGraceMinutes,
+                MeshPaths.UsesTransport(s.Gateway.MeshTransport) ? new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile).Roster : null);
         }
         catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
         catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }
@@ -356,7 +357,9 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             return 1;
         }
         // Under mesh.transport mindattic the signed roster names the peers (M.ORCH-T4560): no nonce, key or URL is traded.
-        var roster = linkOnly ? new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile).Roster : null;
+        // Under both it names the members with no gateway URL (M.ORCH-T5188).
+        var held = MeshPaths.UsesTransport(s.Gateway.MeshTransport) ? new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile).Roster : null;
+        var roster = linkOnly ? held : null;
         if (linkOnly && roster is null)
         {
             AnsiConsole.MarkupLine("[red]This machine holds no mesh roster: enrol it with a join code first (orchestrator mesh join <CODE>).[/]");
@@ -374,6 +377,8 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
                 results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again,
                     MeshJoin.Over(s.Gateway.MeshTransport, MeshJoin.Link(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds))), Keep,
                     null, CancellationToken.None).GetAwaiter().GetResult();
+                if (held is not null)
+                    results = [.. results, .. MeshJoin.KeepMembers(held, config.Machine, members.List(), s.Gateway.Remotes, linkOnly: false, settings.Again, Keep, DateTimeOffset.UtcNow)];
             }
         }
         catch (SqlException ex)

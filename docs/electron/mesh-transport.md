@@ -702,8 +702,21 @@ the roster member the params name, not refused, which stands for the Tailscale w
 still checks and spends the nonce. This machine's gateway serves `POST /mesh/peers/{machine}/join` on loopback for the
 owner's own interact token, `GatewayClient.PeerJoinAsync` asks it, and `MeshJoin.Over` chooses between `MeshJoin.Link` and
 `MeshJoin.Http` in the same order. Over the link the two peer keys cross only the link and this machine's loopback, and
-neither end logs them. The command still needs this machine's gateway serving on its overlay address, and a member
-still needs a gateway URL on its `mesh_members` row, since the peer remote each side keeps records one.
+neither end logs them.
+
+A peer needs no gateway URL (M.ORCH-T5188): `gateway_url` and `gateway_pin` on a `mesh_members` row are optional. Such a
+peer is kept by its roster NodeId: the remote's `Link` is `mindattic-mesh://<meshId>/node/<NodeId>` (`GatewayRemote.NodeId`
+reads it), with no URL, pin or peer key, and the signed roster stands for the pairing, so no nonce or key is traded.
+Under `mindattic`, `mesh join` keeps every roster node this way and needs only this machine's gateway running on loopback,
+and the daemon's pairer keeps every live member (a `mesh_members` row on this protocol, seen within
+`MeshPeerStaleSeconds`) that the roster names, calling no `/mesh/join`. The pairer leaves a peer already held with a URL
+and a peer key as it is, since its calls take the link under `mindattic` anyway and the rollback in section 12 needs
+both; `mesh join` replaces it. Under `both`, members with a URL pair as above, which still needs this machine's gateway on
+its overlay address, and those without one are kept by NodeId. `mesh admit` keeps a joiner with no URL the same way.
+Of two accepted keys with one machine name the one added last is kept. Calls and session streams over the link
+(`GatewayClient`, so the Team Wall too, and `PeerStreams`) address the machine the roster names for the remote's NodeId
+now (`GatewayRemotes.RosterMachine`, which follows a rotated key), so a renamed node is still reached, and keeping it
+again replaces the remote under its old name.
 
 ## 13. Settings
 
