@@ -14,7 +14,6 @@ import { LoginCard, PacingHeader } from "./LoginCard";
 import { showOnly, useCliPrefs, withPins } from "./cliPrefs";
 import { LeafRow } from "./rows/LeafRow";
 import { MachineRow } from "./rows/MachineRow";
-import { QuicksaveRow, useQuicksaves } from "./QuicksavesPanel";
 import {
   chatsOfLogin,
   expandedKeysOf,
@@ -117,8 +116,6 @@ function rowContent(row: SidebarRow) {
       );
     case "pane":
       return <span className="orch-sidebar-row orch-sidebar-pane">{row.title}</span>;
-    case "quicksave":
-      return <QuicksaveRow handoff={row.handoff} />;
     case "pacingUser":
       return <PacingHeader login={row.login} />;
     case "repoGroup":
@@ -168,7 +165,6 @@ export function SidebarTree() {
   const agents = host.useHostState("agents");
   const chats = host.useHostState("chats");
   const stats = host.useHostState("hostStats");
-  const quicksaves = useQuicksaves();
   const setExpanded = host.useHostCall("cmd.sidebar.setExpanded");
   const focusWindow = host.useHostCall("cmd.cli.focus");
   const [localOpen, setLocalOpen] = useState<ReadonlySet<string>>(new Set());
@@ -185,10 +181,9 @@ export function SidebarTree() {
         waitingFirst: prefs.waitingFirst,
         byRepo: prefs.byRepo,
         onlyLogin: prefs.onlyLogin,
-        quicksaves,
         planOf: (email) => cardOf(logins, email)?.billing,
       }),
-    [slice, agents, chats, logins, stats, prefs.pinned, prefs.waitingFirst, prefs.byRepo, prefs.onlyLogin, quicksaves],
+    [slice, agents, chats, logins, stats, prefs.pinned, prefs.waitingFirst, prefs.byRepo, prefs.onlyLogin],
   );
   // Repo groups (M.ORCH-T5129) start open; the ones closed here stay closed.
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());
