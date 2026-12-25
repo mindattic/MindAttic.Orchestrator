@@ -95,6 +95,26 @@ public sealed class GatewayHubTicketsTests
     }
 
     [Test]
+    public async Task A_first_sync_pages_every_ticket_once_with_its_notes()
+    {
+        AddOtherOrg();
+        await Run(GatewayHubTickets.Note, new() { ["id"] = "A-T3", ["markdown"] = "read me" });
+        var (seen, notes) = (new List<string>(), new List<string>());
+        JsonObject? page = null;
+        do
+        {
+            page = await Run(GatewayHubTickets.Changes, page is null ? new() { ["since"] = 0, ["limit"] = 1 }
+                : new() { ["since"] = 0, ["limit"] = 1, ["mark"] = page["version"]!.GetValue<long>(), ["after"] = page["next"]!.GetValue<string>() });
+            seen.AddRange(Ids(page));
+            notes.AddRange(page["tickets"]!.AsArray().SelectMany(t => t!["notes"]!.AsArray()).Select(n => n!["markdown"]!.GetValue<string>()));
+        } while (page["next"] is not null && seen.Count < 10);
+
+        Assert.That(seen, Is.EqualTo(new[] { "A-T1", "A-T2", "A-T3", "B-T1" }));
+        Assert.That(notes, Is.EqualTo(new[] { "read me" }));
+        Assert.That(Ids(await RunKept(GatewayHubTickets.Changes, new() { ["since"] = 0 })), Is.EqualTo(new[] { "A-T1", "A-T2", "A-T3" }));
+    }
+
+    [Test]
     public void No_operation_takes_a_root_or_another_param()
     {
         foreach (var (name, op) in GatewayHubTickets.Ops(Open, MeshHubOptions.Default, _ => null))

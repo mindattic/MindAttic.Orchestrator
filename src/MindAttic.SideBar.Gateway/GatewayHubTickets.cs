@@ -13,7 +13,7 @@ namespace MindAttic.SideBar.Gateway;
 /// lists come in pages, and a long history loses its oldest events and says so. A kept node is answered as though only its own
 /// organization's repos existed (<see cref="GatewayHubTicketScope"/>, M.ORCH-T5661).
 /// </summary>
-internal static class GatewayHubTickets
+internal static partial class GatewayHubTickets
 {
     public const string List = "store.tickets.list", Show = "store.tickets.show", Queue = "store.tickets.queue", New = "store.tickets.new",
         Note = "store.tickets.note", Link = "store.tickets.link", Level = "store.tickets.level", Priority = "store.tickets.priority",
@@ -105,7 +105,7 @@ internal static class GatewayHubTickets
             {
                 var id = Existing(db, scope, args, "id");
                 var row = Row(db, scope, id);
-                row["notes"] = Node(db.Notes(id).Select(n => new { seq = n.Seq, author = n.Author, at = n.At, markdown = n.Markdown }));
+                row["notes"] = Node(Notes(db, id));
                 row["history"] = Node(History(scope.History(db.History(id))));
                 return (Fit(row, maxBytes), 1);
             }),
@@ -157,26 +157,7 @@ internal static class GatewayHubTickets
                 if (clear == (args["text"] is not null)) throw GatewayHubStore.Refused("give text or clear, one of them");
                 db.SetDescription(id, clear ? null : Needed(args, "text"));
             }),
-            [Changes] = Op(false, ["since", "mark", "after", "limit"], (db, scope, args) =>
-            {
-                var since = Number(args, "since", 0) ?? throw GatewayHubStore.Refused("no since given");
-                var after = Text(args, "after", IdMax);
-                var changed = db.ChangedTicketsSince(since);
-                // Later pages keep the first one's mark, so a ticket that changes between two pages comes again after it.
-                var mark = Number(args, "mark", 0) ?? changed.After;
-                var left = changed.Tickets.OrderBy(t => t.Ticket.Id, StringComparer.OrdinalIgnoreCase)
-                    .Where(t => scope.Repo(t.Repo)).Where(t => after is null || StringComparer.OrdinalIgnoreCase.Compare(t.Ticket.Id, after) > 0).ToList();
-                var rows = Take(left.Select(t => Fit(Node(new
-                {
-                    repo = t.Repo, id = t.Ticket.Id, name = t.Name, date = t.Ticket.Date, type = t.Ticket.Type, status = t.Ticket.Status,
-                    summary = t.Ticket.Summary, @ref = t.Ticket.Ref, approval = t.Approval, priority = t.Priority, estimate = t.Estimate,
-                    labels = t.Labels, working = t.Working, history = History(scope.History(t.History)),
-                }), maxBytes)), Limit(args, options.MaxBatchRows), maxBytes);
-                return (new JsonObject
-                {
-                    ["version"] = mark, ["next"] = rows.Count < left.Count ? left[rows.Count - 1].Ticket.Id : null, ["tickets"] = rows,
-                }, rows.Count);
-            }),
+            [Changes] = Op(false, ["since", "mark", "after", "limit"], (db, scope, args) => ChangesPage(db, args, options, maxBytes, scope)),
         };
     }
 
@@ -195,6 +176,8 @@ internal static class GatewayHubTickets
             working = work.IsWorking ? new { login = work.Login, session = work.Session, since = work.Since } : null,
         }).AsObject();
     }
+
+    private static IEnumerable<object> Notes(TicketsDb db, string id) => db.Notes(id).Select(n => new { seq = n.Seq, author = n.Author, at = n.At, markdown = n.Markdown });
 
     private static IEnumerable<object> History(IEnumerable<TicketEvent> events) => events.Select(e => new { at = e.At, field = e.Field, old = e.Old, @new = e.New });
 

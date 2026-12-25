@@ -242,9 +242,12 @@ keeper no org names, are the default org's.
 
 No roster entry has a `Keeper` until a member's machine can join (M.ORCH-T5002), so every node is the owner's own today.
 
-A `changes` version is the newest `ticket_events` number, not SQL Server's change-tracking version. While `next` isn't
-null, the spoke asks again with the same `since`, `mark` set to the first answer's `version` and `after` to `next`; it keeps
-`version` once the last page is in. A note alone records no event, so the feed doesn't show it.
+A `changes` version is SQL Server's change-tracking version, so a note alone is a change too (M.ORCH-T5662). Each ticket comes
+with its notes and history. A `since` of 0, or one that change tracking no longer goes back to, gets every ticket. While `next`
+isn't null, the spoke asks again with the same `since`, `mark` set to the first answer's `version` and `after` to `next`; it keeps
+`version` once the last page is in. `next` is the feed's own cursor, only ever sent back as it came. A page ends early once it has
+taken half of `MeshHubCallTimeoutSeconds`, so it can be short or empty while `next` still isn't null. On a store kept in SQLite
+alone the version is the newest `ticket_events` number, and a note, which records no event, isn't shown.
 
 A spoke never runs Tickets DDL, test-database drops or `CREATE DATABASE`.
 
