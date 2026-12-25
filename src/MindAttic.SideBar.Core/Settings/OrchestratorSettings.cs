@@ -2109,6 +2109,20 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double DiskCleanupEveryMinutes { get; init; } = 5;
 
+    /// <summary>Seconds between two looks of the daemon's machine care (M.ORCH-T4996, <see cref="MachineCare"/>): each starts the
+    /// housekeeping jobs that are due.</summary>
+    [MeshShared]
+    public double MachineCareSeconds { get; init; } = 15;
+
+    /// <summary>Seconds a published reading of machine care counts for (<see cref="MachineCareReadings"/>); a reader of an older one
+    /// measures for itself.</summary>
+    [MeshShared]
+    public double MachineCareStaleSeconds { get; init; } = 60;
+
+    /// <summary>Minutes a machine care job may run before it is said to be stuck; the others run on meanwhile.</summary>
+    [MeshShared]
+    public double MachineCareStuckMinutes { get; init; } = 10;
+
     /// <summary>Seconds between the daemon's machine-health samples (handles, commit charge, free RAM).</summary>
     [MeshShared]
     public double HealthSampleSeconds { get; init; } = 30;

@@ -910,6 +910,7 @@ public sealed class OrchestratorDb(string path)
          "pace-plan", // the retired weekly-aware pace plan's row (M.ORCH-T669, retired by M.ORCH-T4546), kept out of the dump
          Sessions.ProcessReaper.SeenStore.StateName, // this machine's processes seen under an agent, rewritten as they come and go (M.ORCH-T1678)
          Health.DaemonTick.StateName, // the daemon's tick timing, written at each tick's start and end for the links probe (M.ORCH-T2032)
+         MachineCareReadings.StateName, // this machine's RAM, drives, guards and health as machine care last read them (M.ORCH-T4996)
          GateRunnerStatus.StateName, // what this machine's repo gates did last, written every pass (M.ORCH-T4995)
          Mesh.MeshJoin.RefusedStateName, // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
          Foreman.ForemanLoop.StateName, // what the Foreman decided about each CLI this machine hosts (M.ORCH-T5553)

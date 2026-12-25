@@ -180,7 +180,7 @@ orchestrator probe links     [--once] [--json] [--interval <s>]
   Psst's `--when` or Task Scheduler with no daemon at all.
 - Each run has a timeout (default its interval, as ASP.NET's publisher does); a check that times out is reported `warn`
   with `output: "timed out after N s"`, the others in the run still report.
-- The daemon's schedule (M.ORCH-T2037, Core/Daemon.Health.cs): the daemon holding the `health-probes.lock` lease starts
+- The daemon's schedule (M.ORCH-T2037, Core/MachineCare.Probes.cs): the daemon holding the `machine-care` lease starts
   `probe machine`, `probe links` and `probe azure` with `--once --interval <its interval>` as hidden processes, each on
   its own interval (`--health-probe-machine-seconds` 30, `--health-probe-links-seconds` 30,
   `--health-probe-azure-seconds` 300; 0 turns one off), never two runs of one probe at once, and kills a run still going

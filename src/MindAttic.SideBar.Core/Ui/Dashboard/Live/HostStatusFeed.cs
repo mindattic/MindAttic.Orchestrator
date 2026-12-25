@@ -49,10 +49,21 @@ public sealed class HostStatusFeed(DashboardModel model, Func<LoginCardsRead, Da
         model.LoginsFeed.Passed -= Pass;
     }
 
-    /// <summary>This machine's readings now, as WPF's refresh reads them: the daemon's memory level and disk hold as the snapshot's
-    /// pace carries them, else this process's own, and whether the daemon holds its mutex (<see cref="Setup.Installer.DaemonRunning"/>).</summary>
-    public static Func<LoginCardsRead, DateTime, HostStatusRead?> Reader() =>
-        (cards, _) => new(HostStatsModel.ReadDrives(), HostStatsModel.ReadRam(), cards.Snapshot.Pace?.Memory ?? MemoryGuard.Shared.Last,
-            !cards.Settings.Allocate, cards.Snapshot.Pace?.Disk ?? DiskGuard.Shared.Last, HostStatsModel.ReadConnectedMembers(cards.Settings),
-            Setup.Installer.DaemonRunning());
+    /// <summary>This machine's readings: its drives and RAM as the daemon's machine care last published them in <paramref name="db"/>
+    /// (<see cref="MachineCareReadings"/>, M.ORCH-T4996), each measured here when that one is stale or missing; the daemon's memory level
+    /// and disk hold as the snapshot's pace carries them, else as published, else this process's own; and whether the daemon holds its
+    /// mutex (<see cref="Setup.Installer.DaemonRunning"/>).</summary>
+    public static Func<LoginCardsRead, DateTime, HostStatusRead?> Reader(Settings.OrchestratorDb db) =>
+        (cards, _) =>
+        {
+            var now = DateTime.UtcNow;
+            var kept = MachineCareReadings.Load(db);
+            var volumes = kept?.Fresh(kept.Volumes, now)?.Value;
+            var ram = kept?.Fresh(kept.Ram, now)?.Value;
+            return new(volumes is null ? HostStatsModel.ReadDrives() : [.. volumes.Select(HostStatsModel.DriveOf)],
+                ram is null ? HostStatsModel.ReadRam() : (ram.UsedPercent, ram.FreeGb),
+                cards.Snapshot.Pace?.Memory ?? kept?.Fresh(kept.Memory, now)?.Value ?? MemoryGuard.Shared.Last,
+                !cards.Settings.Allocate, cards.Snapshot.Pace?.Disk ?? kept?.Fresh(kept.DiskHold, now)?.Value ?? DiskGuard.Shared.Last,
+                HostStatsModel.ReadConnectedMembers(cards.Settings), Setup.Installer.DaemonRunning());
+        };
 }

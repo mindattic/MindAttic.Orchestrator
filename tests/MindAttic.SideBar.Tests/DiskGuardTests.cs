@@ -158,25 +158,22 @@ public sealed class DiskGuardTests
             var free = 50.0;
             var said = new List<(LogEventLevel Level, string Line)>();
             var alerts = new List<(string Title, string Message, bool Urgent)>();
-            var daemon = new Daemon(new JsonStore(Path.Combine(dir, "store")), (l, line) => said.Add((l, line)))
-            {
-                AlertSink = (t, m, u) => alerts.Add((t, m, u)),
-            };
+            using var care = new MachineCare(new JsonStore(Path.Combine(dir, "store")), (l, line) => said.Add((l, line)), (t, m, u) => alerts.Add((t, m, u)));
             var g = new DiskGuard { Read = _ => C(free), Reclaim = (_, _) => "Freed 0 MB" };
 
-            daemon.WatchDiskHold(S, g);
+            care.WatchDiskHold(S, g);
             Assert.That(alerts, Is.Empty);
 
             free = 3;
-            daemon.WatchDiskHold(S, g);
-            daemon.WatchDiskHold(S, g);
+            care.WatchDiskHold(S, g);
+            care.WatchDiskHold(S, g);
             Assert.That(alerts, Has.Count.EqualTo(1));
             Assert.That(alerts[0].Title, Is.EqualTo("Disk full: holding new work"));
             Assert.That(alerts[0].Message, Does.Contain("free 4 GB more"));
             Assert.That(said.Select(x => x.Line), Has.Some.Contains("the self-cleanup ran first: Freed 0 MB"));
 
             free = 9;
-            daemon.WatchDiskHold(S, g);
+            care.WatchDiskHold(S, g);
             Assert.That(alerts, Has.Count.EqualTo(1));
             Assert.That(said.Select(x => x.Line), Has.Some.Contains("space is back"));
         }

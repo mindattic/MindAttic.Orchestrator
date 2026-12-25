@@ -46,9 +46,6 @@ public sealed class DaemonHost : IDisposable
         }
         var host = new DaemonHost(mutex);
         host.loop.Start();
-        ThreadPool.QueueUserWorkItem(_ => PruneExtractions());
-        // A compact health row every HealthSampleSeconds, for health --week's peaks and lows (M.ORCH-T2826).
-        Activity.HealthRecord.StartKeeping();
         return host;
     }
 
@@ -60,7 +57,7 @@ public sealed class DaemonHost : IDisposable
         {
             try
             {
-                new Daemon(new JsonStore()).Run(TimeSpan.FromSeconds(15), CancellationToken.None);
+                new Daemon(new JsonStore()) { Hosted = true }.Run(TimeSpan.FromSeconds(15), CancellationToken.None);
                 return;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -73,30 +70,6 @@ public sealed class DaemonHost : IDisposable
                 Thread.Sleep(pause);
             }
         }
-    }
-
-    /// <summary>Deletes old builds' unpacked single-file folders of this exe, the dashboard exe and its old-named copy (M.ORCH-T999),
-    /// which unpacks under its own name each time it forwards a launch. Never throws.</summary>
-    private static void PruneExtractions()
-    {
-        try
-        {
-            var (folders, bytes) = (0, 0L);
-            var apps = new[] { Environment.ProcessPath, Installer.ExeName, Installer.LegacyExeName }
-                .Where(n => !string.IsNullOrEmpty(n))
-                .Select(n => Path.GetFileNameWithoutExtension(n!))
-                .Distinct(StringComparer.OrdinalIgnoreCase);
-            foreach (var app in apps)
-            {
-                var (f, b) = ExtractionPruner.Prune(ExtractionPruner.BaseDir(), app);
-                folders += f;
-                bytes += b;
-            }
-            if (folders > 0)
-                OrchestratorLog.For("Daemon").Information("Deleted {Folders} old builds' unpacked files ({MB:N0} MB) from {Dir:l}",
-                    folders, bytes / 1048576.0, ExtractionPruner.BaseDir());
-        }
-        catch (Exception ex) { OrchestratorLog.For("Daemon").Error(ex, "Pruning old builds' files failed"); }
     }
 
     /// <summary>Releases the daemon mutex (from another thread it is released when this process exits).</summary>

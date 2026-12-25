@@ -40,7 +40,7 @@ public sealed partial class Daemon
         }
     }
 
-    private BackgroundChore? workingChore, remindersChore, sessionTempChore;
+    private BackgroundChore? workingChore, remindersChore;
 
     /// <summary>Who works each ticket (<see cref="SyncWorking"/>) on its own task, for the plan of the tick that started it.</summary>
     private void SyncWorkingInBackground(string workspaceRoot, SchedulePlan plan) =>
@@ -60,16 +60,11 @@ public sealed partial class Daemon
             ReportInbox(snapshot, plan, s, DateTime.UtcNow);
         });
 
-    /// <summary>The ended sessions' temp folders (<see cref="PruneSessionTempIfDue"/>) on their own task: a liveness scan and
-    /// a walk of %TEMP%\claude, median 7 s, p90 32 s.</summary>
-    private void PruneSessionTempInBackground(string workspaceRoot) =>
-        (sessionTempChore ??= new("ended sessions' temp folders", (level, line) => Say(level, line))).Start(() => PruneSessionTempIfDue(workspaceRoot));
-
     /// <summary>Waits out the chores still running as the daemon stops, so none is cut off mid-write (the syncs are <see cref="DataSync.Stop"/>'s,
-    /// the gates <see cref="GateRunner.Stop"/>'s).</summary>
+    /// the gates <see cref="GateRunner.Stop"/>'s, the machine's housekeeping <see cref="MachineCare.Stop"/>'s).</summary>
     private void DrainChores()
     {
-        foreach (var chore in new[] { workingChore, remindersChore, sessionTempChore })
+        foreach (var chore in new[] { workingChore, remindersChore })
             chore?.Drain(SyncTimeout);
     }
 }

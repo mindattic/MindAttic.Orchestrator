@@ -29,6 +29,10 @@ public sealed class HostStatsModel : IUiSliceSource
     public static IReadOnlyList<DriveStat> ReadDrives() =>
         [.. DiskWatch.LocalRoots().Select(root => new DriveStat(root, DiskWatch.Read([root]) is [{ } drive, ..] ? drive.FreeGb : 0, DiskWatch.UsedPercent(root)))];
 
+    /// <summary><paramref name="volume"/> as <see cref="ReadDrives"/> gives it.</summary>
+    internal static DriveStat DriveOf(DiskVolumes.Volume volume) =>
+        new(volume.Letter + "\\", volume.Free / (1024.0 * 1024 * 1024), volume.Size > 0 ? 100.0 * (1 - (double)volume.Free / volume.Size) : null);
+
     /// <summary>This machine's RAM in use and free right now; null when Windows can't say.</summary>
     public static (double UsedPercent, double FreeGb)? ReadRam() => MachineHealth.Ram();
 

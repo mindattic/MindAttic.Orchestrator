@@ -154,8 +154,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         using var ledgerLease = new DispatchLease(store.Directory, PaceLedgerWatch.LeaseName, store.Db);
         using var remindLease = new DispatchLease(store.Directory, Reminders.ReminderSender.LeaseName, store.Db);
         using var costLease = new DispatchLease(store.Directory, Billing.ApiCostWatch.LeaseName, store.Db);
-        // The health probe CLIs on their intervals (M.ORCH-T2037); one daemon runs them.
-        using var probeLease = new DispatchLease(store.Directory, HealthProbeLeaseName, store.Db);
         var apiCost = new Billing.ApiCostWatch(store.Directory, (level, line) => Say(level, line));
         // The repo gates (main-line suites, milestone checks, feature and release gates, branch builds and merges, the audit), on their
         // own thread and lease (M.ORCH-T4995).
@@ -208,10 +206,18 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         var foreman = StartForeman(cycler, cancel);
         dataSync.Start();
         gates.Start();
+        // The machine's housekeeping on its own timer and lease (M.ORCH-T4996): no step of the tick below.
+        using var machineCare = new MachineCare(store, (level, line) => Say(level, line), (title, message, urgent) => Alert(title, message, urgent))
+        {
+            Hub = hub, Subagents = cycler.Subagents, Hosted = Hosted, WorkspaceRoot = options.WorkspaceRoot,
+        };
         // Subscribed only once setup can no longer throw (every tick below is caught), so a Run that fails and is restarted
         // (M.ORCH-T1615) never leaves a handler on a disposed status stream behind.
         ClaudeMeterProbe.ReadingLanded += OnReading;
         Activity.MemoryReclaim.MayClose = true;
+        machineCare.Start();
+        // So the first tick plans and starts work on a judged machine.
+        if (!machineCare.WaitUntilJudged()) Say(LogEventLevel.Warning, "machine care: RAM and disk space haven't been judged yet; the repo gates wait for it");
         while (!cancel.IsCancellationRequested)
         {
             tick.Start();
@@ -226,6 +232,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                     options = latest;
                     refresher.Run(() => { Build(); return true; });
                     ledger.WorkspaceRoot = options.WorkspaceRoot;
+                    machineCare.WorkspaceRoot = options.WorkspaceRoot;
                     Say(LogEventLevel.Information, $"workspace is now {options.WorkspaceRoot}");
                 }
                 var snapshot = refresher.Run(RefreshNow);
@@ -250,30 +257,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 // A /login that landed another account in a login's folder (M.ORCH-T5535), said as it happens.
                 try { ReportBorrowedLogins(); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"logins: couldn't check whose each folder is (retrying next tick): {ex.Message}"); }
-                // Each in its own try (M.ORCH-T1009's lesson, missed when these were added M.ORCH-T1591..T1679): a machine
-                // reading that throws (a drive remapped, RAM or a pagefile resized, SQL Server capped or down) must not abort
-                // the rest of the tick, or the wake/rebalance/cool-off logic below (M.ORCH-T1749: it never ran for a whole
-                // 5-hour window, so an idle /allocate CLI stayed idle and a login the last-resort cool-off should have bent
-                // back under its pace target instead ran unchecked to 100%).
-                try { WatchHealth(allocate); } catch (Exception ex) { Say(LogEventLevel.Warning, $"machine health: couldn't read it (retrying next tick): {ex.Message}"); }
-                if (hub is not null)
-                    try { LearnHealthLines(hub, s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"health lines: couldn't learn them (retrying next tick): {ex.Message}"); }
-                if (hub is not null)
-                    try { ProbeLinks(hub, s, () => options.WorkspaceRoot, cancel); } catch (Exception ex) { Say(LogEventLevel.Warning, $"links probe: couldn't run it (retrying next tick): {ex.Message}"); }
-                try { if (probeLease.TryAcquire()) RunHealthProbes(s, DateTime.UtcNow); }
-                catch (Exception ex) { Say(LogEventLevel.Warning, $"health probes: couldn't run them (retrying next tick): {ex.Message}"); }
-                try { WatchMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"memory guard: couldn't read it (retrying next tick): {ex.Message}"); }
-                try { LearnAgentCost(s, cycler); } catch (Exception ex) { Say(LogEventLevel.Warning, $"agent cost: couldn't learn it (retrying next tick): {ex.Message}"); }
-                try { if (sqlServerKeeper.Observe() is { } kept) Say(kept.StartsWith("couldn't", StringComparison.Ordinal) ? LogEventLevel.Error : LogEventLevel.Warning, kept); }
-                catch (Exception ex) { Say(LogEventLevel.Warning, $"SQL Server keeper: couldn't check it (retrying next tick): {ex.Message}"); }
-                try { CapSqlServerMemory(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"SQL Server memory cap: couldn't apply it (retrying next tick): {ex.Message}"); }
-                try { WatchPagefile(); } catch (Exception ex) { Say(LogEventLevel.Warning, $"pagefile check: couldn't read it (retrying next tick): {ex.Message}"); }
-                try { WatchDisk(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk space watch: couldn't read it (retrying next tick): {ex.Message}"); }
-                try { CleanDiskIfLow(s, DateTime.UtcNow, options.WorkspaceRoot); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk self-cleanup: couldn't check it (retrying next tick): {ex.Message}"); }
-                try { WatchDiskHold(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk floor: couldn't read it (retrying next tick): {ex.Message}"); }
-                // Only now: the gates hold on this tick's disk judgment.
-                gates.Offer(new(snapshot, options));
-                tick.Lap("hooks, machine health and disk space");
+                tick.Lap("hooks");
+                allocate.HealthHold = machineCare.HealthHold;
+                // Only once RAM and disk space have been judged: the gates hold on that judgment.
+                if (machineCare.Judged) gates.Offer(new(snapshot, options));
                 try { if (ledgerLease.TryAcquire()) ledger.Tick(DateTime.UtcNow); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say(LogEventLevel.Warning, $"pace ledger: couldn't update it (retrying next minute): {ex.Message}"); }
                 tick.Lap("pace ledger");
@@ -292,10 +279,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 foreach (var e in ReapTestHostsIfDue(s))
                     Say(LogEventLevel.Warning, $"ended leaked test CliHost pid {e.Host.Pid} in {e.Cwd}: {e.Reason}");
                 tick.Lap("leaked test CliHosts");
-                PruneSessionTempInBackground(options.WorkspaceRoot);
-                tick.Lap("ended sessions' temp folders");
-                SweepLedgerIfDue(options.WorkspaceRoot);
-                tick.Lap("ledger sweep");
                 logPruner.RunIfDue(s, msg => Say(LogEventLevel.Information, msg));
                 tick.Lap("old logs");
                 // Old side-by-side CliHost versions, once the CLIs still running on them have ended (M.ORCH-T932).
@@ -601,6 +584,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         beside?.Join();
         foreman?.Join();
         DrainChores();
+        machineCare.Stop(SyncTimeout);
         gates.Stop();
         // A change made since the last sync isn't left for the next start (M.ORCH-T2200).
         dataSync.Stop(final: true);
@@ -610,6 +594,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     /// <summary>Whether <see cref="Run"/> serves the status stream (M.ORCH-T854); a test's daemon doesn't.</summary>
     internal bool ServeStatus { get; init; } = true;
+
+    /// <summary>Whether this is the machine's own daemon process (<see cref="Setup.DaemonHost"/>), not one run inside a CLI: see
+    /// <see cref="MachineCare.Hosted"/>.</summary>
+    internal bool Hosted { get; init; }
 
     /// <summary>Opens a standalone TermViewer for each hosted CLI while the Orchestrator is crashed (M.ORCH-T960, M.ORCH-T4893).
     /// Off since the owner's choice B (M.ORCH-T5116): every CLI already runs standalone and opens in its own Windows Terminal
@@ -1340,87 +1328,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         return Sessions.TestCliHostReaper.ReapOnce(testHostsReapedUtc, TimeSpan.FromMinutes(Math.Max(1, s.TestTermHostMaxMinutes)));
     }
 
-    private DateTime? sessionTempPrunedUtc;
-
-    /// <summary>On start and every <see cref="OrchestratorSettings.SessionTempPruneMinutes"/> after, deletes the %TEMP%\claude folders of sessions
-    /// that have ended (M.ORCH-T473): Claude Code leaves each one's scratchpad and background-command logs there for good. Judged
-    /// by liveness (M.ORCH-T1467, see <see cref="SessionLiveness"/>), plus the age rule of <see cref="OrchestratorSettings.TempRetentionHours"/>
-    /// for sessions not running (M.ORCH-T1466); each deletion goes in the disk-cleanup log.</summary>
-    private void PruneSessionTempIfDue(string workspaceRoot)
-    {
-        if (sessionTempPrunedUtc is { } at && DateTime.UtcNow - at < OrchestratorSettings.SecondsSpan(tunables.SessionTempPruneMinutes * 60)) return;
-        sessionTempPrunedUtc = DateTime.UtcNow;
-        var dir = Path.Combine(TempDir, "claude");
-        // With the age rule (TempRetentionHours, M.ORCH-T1466): sessions not running and past it go too, whatever the free space.
-        var r = SessionTempPruner.Prune(dir, SessionLiveness.Shared(workspaceRoot, tunables.LivenessScanCacheSeconds), dryRun: false, Activity.DiskCleanup.LogPath, tunables.TempRetentionHours);
-        if (r.Deleted > 0 || r.Scratch.Count > 0)
-            Say(LogEventLevel.Information, $"deleted {r.Deleted} ended or aged sessions' folders and {r.Scratch.Count} aged scratch entries under {dir} ({r.Bytes / 1048576.0:0.#} MB)");
-        // An ended session's folder kept because something still uses it: said when that set changes, not every look.
-        var held = string.Join("; ", r.Folders.Where(f => !f.Delete && f.Why.StartsWith("kept: ended", StringComparison.Ordinal))
-            .Select(f => $"{f.Path} ({Activity.DiskWatch.Size(f.Bytes)}): {f.Why}"));
-        if (held != sessionTempHeld && held.Length > 0) Say(LogEventLevel.Information, $"ended sessions' temp folders kept, still in use: {held}");
-        sessionTempHeld = held;
-    }
-
-    private string sessionTempHeld = "";
-
     private readonly LogPruner logPruner = new();
-
-    private Activity.HealthLevel healthLevel;
-    private DateTime healthSampledUtc;
-
-    /// <summary>
-    /// Every 30 seconds, samples handles, commit charge and free RAM. A change of level is logged and alerted with the
-    /// worst offenders. Nothing is held for it (see <see cref="Activity.MachineHealth"/>); it only names the hold in
-    /// <see cref="Allocate.Paused"/>, for the daemon's own starting that nothing in production uses.
-    /// </summary>
-    private void WatchHealth(Allocate allocate)
-    {
-        if (DateTime.UtcNow - healthSampledUtc < OrchestratorSettings.SecondsSpan(tunables.HealthSampleSeconds)) return;
-        healthSampledUtc = DateTime.UtcNow;
-        var sample = Activity.MachineHealth.Sample();
-        // Judged against the last level, so it only comes down once clearly clear of the line, a step at a time.
-        var (level, why) = Activity.MachineHealth.Judge(sample, healthLevel);
-        allocate.HealthHold = level == Activity.HealthLevel.Ok ? null : why;
-        if (level == healthLevel) return;
-        var offenders = sample.Offenders(why);
-        if (level == Activity.HealthLevel.Ok)
-            Say(LogEventLevel.Information, "machine health is back to normal");
-        else
-        {
-            Say(level == Activity.HealthLevel.Danger ? LogEventLevel.Error : LogEventLevel.Warning,
-                // Said, not held: /allocate CLIs hand out tickets through orchestrator next, which a busy machine doesn't
-                // stop (heavy load is the point), so the alert mustn't claim allocate is holding (M.ORCH-T357).
-                $"machine health {level.ToString().ToLowerInvariant()}: {why} ({offenders})");
-            // One alert per episode and per escalation: warn, then danger; not again for every step back down and up.
-            if (level > alertedHealth)
-                Alert(level == Activity.HealthLevel.Danger ? "Machine in danger" : "Machine running low",
-                    $"{why}. {char.ToUpperInvariant(offenders[0])}{offenders[1..]}.", urgent: level == Activity.HealthLevel.Danger);
-        }
-        alertedHealth = level == Activity.HealthLevel.Ok ? level : (Activity.HealthLevel)Math.Max((int)alertedHealth, (int)level);
-        healthLevel = level;
-    }
-
-    private Activity.HealthLevel alertedHealth;
-
-    private DateTime healthLearnedUtc;
-
-    /// <summary>
-    /// Every health sample period, relearns the health lines from the probes' history the hub keeps (M.ORCH-T2057,
-    /// <see cref="Health.HealthLearning"/>): each line held between its configured value and its bound, kept in the store for
-    /// the probes to grade on, and each move logged with its reason.
-    /// </summary>
-    private void LearnHealthLines(Status.AppBusHub hub, OrchestratorSettings s)
-    {
-        if (DateTime.UtcNow - healthLearnedUtc < OrchestratorSettings.SecondsSpan(s.HealthSampleSeconds)) return;
-        healthLearnedUtc = DateTime.UtcNow;
-        if (!store.TryLoad<Health.LearnedHealthLines>(Health.HealthLearning.StoreName, out var book)) return;
-        var moves = Health.HealthLearning.Pass(book, s, c => hub.HealthReadings(Health.HealthResult.Describe(c).CheckId), DateTimeOffset.UtcNow);
-        if (moves.Count == 0) return;
-        store.Save(Health.HealthLearning.StoreName, book);
-        foreach (var m in moves)
-            Say(LogEventLevel.Information, $"health line {m.Check}: {m.FromDegraded:0.##}/{m.FromUnhealthy:0.##} -> {m.ToDegraded:0.##}/{m.ToUnhealthy:0.##} ({m.Reason})");
-    }
 
     private Task gatewayAcl = Task.CompletedTask;
 
@@ -1443,178 +1351,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             }
             catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway ACL and audit: {ex.Message}"); }
         }, CancellationToken.None);
-    }
-
-    private DateTime linksProbedUtc;
-    private Task linksProbe = Task.CompletedTask;
-
-    /// <summary>
-    /// Every health sample period, runs the daemon's own links probe (<see cref="Health.LinkProbe.ForHub"/>) for Flow
-    /// (M.ORCH-T4308): its round trip to its status stream lands on its bus edge and one timed read of the ticket database of
-    /// <paramref name="workspaceRoot"/> on its <c>sql</c> edge, in <see cref="Flow.FlowRegistry.Process"/>. Off the tick's
-    /// thread, one run at a time; its report isn't published, as <c>orchestrator probe links</c> reports the links.
-    /// </summary>
-    private void ProbeLinks(Status.AppBusHub hub, OrchestratorSettings s, Func<string?> workspaceRoot, CancellationToken cancel)
-    {
-        if (!linksProbe.IsCompleted || DateTime.UtcNow - linksProbedUtc < OrchestratorSettings.SecondsSpan(s.HealthSampleSeconds)) return;
-        linksProbedUtc = DateTime.UtcNow;
-        var probe = Health.LinkProbe.ForHub(hub, flow: Flow.FlowRegistry.Process, workspaceRoot: workspaceRoot);
-        linksProbe = Task.Run(async () =>
-        {
-            try { await probe.RunAsync(cancel).ConfigureAwait(false); }
-            catch (OperationCanceledException) { }
-        }, CancellationToken.None);
-    }
-
-    private DateTime agentCostLearnedUtc;
-
-    /// <summary>
-    /// Every health sample period, learns what one running agent costs this machine (M.ORCH-T3159,
-    /// <see cref="Activity.AgentCostLearning"/>): the Claude processes' working set, private bytes and handles divided by the
-    /// agents running (each CLI plus the subagents <paramref name="cycler"/> counts), smoothed, kept in the store under this
-    /// machine's name and handed to <see cref="Activity.NodeAdmission"/>, which holds it to the min/max settings. The first pass
-    /// loads what an earlier run learned, so a restart doesn't start over from the configured costs.
-    /// </summary>
-    private void LearnAgentCost(OrchestratorSettings s, ContextCycler cycler)
-    {
-        var now = DateTime.UtcNow;
-        var first = agentCostLearnedUtc == default;
-        if (!first && now - agentCostLearnedUtc < OrchestratorSettings.SecondsSpan(s.HealthSampleSeconds)) return;
-        agentCostLearnedUtc = now;
-        if (!store.TryLoad<Activity.LearnedAgentCosts>(Activity.AgentCostLearning.StoreName, out var book)) return;
-        var machine = Environment.MachineName;
-        var had = book.Of(machine);
-        if (first) Activity.AgentCostLearning.Current = had;
-        if (!s.AgentCostLearn) return;
-        if (Activity.AgentCostLearning.ReadMachine(cycler.Subagents(), now) is not { } sample) return;
-        var learned = Activity.AgentCostLearning.Learn(had, sample, s.AgentCostLearnWeight);
-        book.Machines[machine] = learned;
-        store.Save(Activity.AgentCostLearning.StoreName, book);
-        Activity.AgentCostLearning.Current = learned;
-        // Said only when what admission counts with moves by a tenth or more, so a steady machine stays quiet.
-        var before = Activity.AgentCostLearning.Effective(s, had);
-        var after = Activity.AgentCostLearning.Effective(s, learned);
-        static bool Moved(double a, double b) => Math.Abs(a - b) >= Math.Max(Math.Abs(a), Math.Abs(b)) * 0.1;
-        if (had is null || Moved(before.RamGb, after.RamGb) || Moved(before.CommitGb, after.CommitGb) || Moved(before.Handles, after.Handles))
-            Say(LogEventLevel.Information, $"agent cost: {Activity.AgentCostLearning.Describe(s, learned)} ({sample.Agents} agents running)");
-    }
-
-    private Activity.MemoryLevel memoryLevel;
-
-    private DateTime reclaimLogged;
-
-    /// <summary>Every tick, the memory guard's level (M.ORCH-T1494; it reads the machine at most every 5 seconds): a change is
-    /// logged, and a fall to a new level alerted. The holding itself is done where work starts (the pace's allowance, the
-    /// gates' live check, allocate, new CLIs, main-line tests).</summary>
-    private void WatchMemory(OrchestratorSettings s)
-    {
-        var observed = Activity.NodeAdmission.Observe(s, DateTime.UtcNow);
-        if (Activity.MemoryGuard.Shared.LastReclaim is { Note: { } note } r && r.StartedUtc != reclaimLogged)
-        {
-            reclaimLogged = r.StartedUtc;
-            Say(LogEventLevel.Information, $"memory guard reclaim at {s.MemoryGuardStartPercent:0.#}% RAM used: {note}");
-        }
-        if (observed is not { } m || m.Level == memoryLevel) return;
-        var worse = m.Level > memoryLevel;
-        memoryLevel = m.Level;
-        var what = m.Level switch
-        {
-            Activity.MemoryLevel.Tight => "no new subagents, CLIs or test runs start; running work finishes",
-            Activity.MemoryLevel.Critical => "nothing new starts, and the newest /allocate subagent is stopped each minute",
-            Activity.MemoryLevel.Emergency => "every agent's tool calls are refused until memory recovers",
-            _ => "new work may start again",
-        };
-        var text = $"memory guard {m.Key}: {m.Why}; {what}";
-        Say(m.Level >= Activity.MemoryLevel.Critical ? LogEventLevel.Error : m.Level == Activity.MemoryLevel.Tight ? LogEventLevel.Warning : LogEventLevel.Information, text);
-        if (worse) Alert(m.Level == Activity.MemoryLevel.Tight ? "RAM low: holding new work" : "RAM critical", text, urgent: m.Level >= Activity.MemoryLevel.Critical);
-    }
-
-    private readonly Activity.SqlServerMemory sqlServerMemory = new();
-    private readonly Activity.SqlServerKeeper sqlServerKeeper = new();
-
-    /// <summary>When <see cref="OrchestratorSettings.SqlServerMaxMemoryMb"/> changes (and once at start), keeps localhost's SQL
-    /// Server at it (M.ORCH-T1621), never under the 4096 MB floor; 0 leaves it alone. A failure is logged, never thrown.</summary>
-    private void CapSqlServerMemory(OrchestratorSettings s)
-    {
-        if (sqlServerMemory.Observe(s) is { } said)
-            Say(said.StartsWith("couldn't", StringComparison.Ordinal) ? LogEventLevel.Warning : LogEventLevel.Information, said);
-    }
-
-    private DateTime pagefileCheckedUtc;
-
-    /// <summary>Once a day, alerts while the pagefile is system-managed: out of RAM it grows until the disk is full and only a
-    /// hard restart recovers (M.ORCH-T1493). set-pagefile.ps1 at the repo root fixes its size.</summary>
-    private void WatchPagefile()
-    {
-        if (DateTime.UtcNow - pagefileCheckedUtc < OrchestratorSettings.SecondsSpan(tunables.PagefileCheckHours * 3600)) return;
-        pagefileCheckedUtc = DateTime.UtcNow;
-        if (!Activity.MachineHealth.PagefileUnbounded()) return;
-        const string text = "The pagefile is system-managed, so when RAM runs out it grows until the disk is full. "
-            + "Run set-pagefile.ps1 from MindAttic.Orchestrator (fixes it at 16 GB) and restart Windows.";
-        Say(LogEventLevel.Warning, text);
-        Alert("Pagefile can fill the disk", text, urgent: false);
-    }
-
-    private readonly Activity.DiskWatch disk = new();
-
-    /// <summary>Reads free space on the drives to watch; a test's stands in for the real drives.</summary>
-    internal Func<OrchestratorSettings, IReadOnlyList<Activity.DriveFree>> ReadDrives { get; init; } =
-        s => Activity.DiskWatch.Read(Activity.DiskWatch.Roots(s.WorktreeRoot));
-
-    /// <summary>The %TEMP% whose biggest folders, and whose claude folder's biggest files, a disk alert names.</summary>
-    internal string TempDir { get; init; } = Path.GetTempPath();
-
-    /// <summary>
-    /// Every tick, reads free space on every drive the work writes to (<see cref="Activity.DiskWatch.Roots"/>; a drive read is cheap). Below
-    /// <see cref="OrchestratorSettings.DiskWarnGb"/> it alerts, naming what fills %TEMP%, so a runaway writer is caught while
-    /// it's still writing (M.ORCH-T471); %TEMP% is only walked when there's an alert to send.
-    /// </summary>
-    internal void WatchDisk(OrchestratorSettings s)
-    {
-        if (s.DiskWarnGb <= 0) return;
-        if (disk.Observe(ReadDrives(s), s.DiskWarnGb, Math.Min(s.DiskCriticalGb, s.DiskWarnGb)) is not { } e) return;
-        if (e.Alert)
-        {
-            var text = Activity.DiskWatch.Describe(e, s.DiskWarnGb, s.DiskCriticalGb,
-                Activity.DiskWatch.LargestFolders(TempDir), Activity.DiskWatch.LargestFiles(Path.Combine(TempDir, "claude")));
-            Say(e.Level == Activity.HealthLevel.Danger ? LogEventLevel.Error : LogEventLevel.Warning, $"disk space low: {text}");
-            Alert(e.Level == Activity.HealthLevel.Danger ? "Disk almost full" : "Disk space low", text, urgent: e.Level == Activity.HealthLevel.Danger);
-        }
-        else if (e.Changed)
-            Say(LogEventLevel.Information, e.Level == Activity.HealthLevel.Ok
-                ? $"disk space is back to normal ({e.Drive.Root} has {e.Drive.FreeGb:0.0} GB free)"
-                : $"disk space is still low but recovering ({e.Drive.Root} has {e.Drive.FreeGb:0.0} GB free)");
-    }
-
-    private DateTime cleanedUtc;
-    private int cleaning;
-
-    /// <summary>
-    /// Disk self-cleanup (M.ORCH-T1449): under <see cref="OrchestratorSettings.DiskCleanupGb"/> free on %TEMP%'s drive, deletes
-    /// agent-made temp oldest first (<see cref="Activity.DiskCleanup"/>), at most every 5 minutes and off the tick's thread, and
-    /// alerts with what it freed and what big things it left alone. A drive at or over the line costs one free-space read.
-    /// </summary>
-    internal void CleanDiskIfLow(OrchestratorSettings s, DateTime nowUtc, string? workspaceRoot = null)
-    {
-        if (s.DiskCleanupGb <= 0 || nowUtc - cleanedUtc < OrchestratorSettings.SecondsSpan(s.DiskCleanupEveryMinutes * 60)) return;
-        if (Activity.DiskCleanup.FreeGb(TempDir) >= s.DiskCleanupGb) return;
-        if (Interlocked.Exchange(ref cleaning, 1) == 1) return;
-        cleanedUtc = nowUtc;
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                var r = Activity.DiskCleanup.Run(SessionLiveness.Shared(workspaceRoot, s.LivenessScanCacheSeconds), dryRun: false, Activity.DiskCleanup.LogPath, TempDir, out _, s.TempRetentionHours);
-                var text = Activity.DiskCleanup.Describe(r);
-                Say(r.FreedBytes > 0 ? LogEventLevel.Warning : LogEventLevel.Information, $"disk self-cleanup: {text}");
-                if (r.FreedBytes > 0 || r.NotOurs.Count > 0) Alert("Disk self-cleanup", text, urgent: false);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-            {
-                Say(LogEventLevel.Warning, $"disk self-cleanup failed: {ex.Message}");
-            }
-            finally { Interlocked.Exchange(ref cleaning, 0); }
-        });
     }
 
     /// <summary>The CLI that syncs the ticket database.</summary>

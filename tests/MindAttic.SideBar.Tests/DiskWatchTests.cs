@@ -139,20 +139,19 @@ public sealed class DiskWatchTests
         var free = 50.0;
         var said = new List<(LogEventLevel Level, string Line)>();
         var alerts = new List<(string Title, string Message, bool Urgent)>();
-        var daemon = new Daemon(new JsonStore(Path.Combine(dir, "store")), (l, line) => said.Add((l, line)))
+        using var care = new MachineCare(new JsonStore(Path.Combine(dir, "store")), (l, line) => said.Add((l, line)), (t, m, u) => alerts.Add((t, m, u)))
         {
-            AlertSink = (t, m, u) => alerts.Add((t, m, u)),
             ReadDrives = _ => C(free),
             TempDir = dir,
         };
         var s = new OrchestratorSettings();
 
-        daemon.WatchDisk(s);
+        care.WatchDisk(s);
         Assert.That(alerts, Is.Empty);
 
         free = 3;
-        daemon.WatchDisk(s);
-        daemon.WatchDisk(s);
+        care.WatchDisk(s);
+        care.WatchDisk(s);
         Assert.That(alerts, Has.Count.EqualTo(1));
         Assert.That(alerts[0].Title, Is.EqualTo("Disk almost full"));
         Assert.That(alerts[0].Urgent, Is.True);
@@ -160,11 +159,11 @@ public sealed class DiskWatchTests
             .And.Contain(@"D--Projects-X\sess1\tasks\runaway.output"));
 
         free = 100;
-        daemon.WatchDisk(s);
+        care.WatchDisk(s);
         Assert.That(said.Last().Line, Does.Contain("back to normal"));
 
         free = 1;
-        daemon.WatchDisk(s with { DiskWarnGb = 0 });
+        care.WatchDisk(s with { DiskWarnGb = 0 });
         Assert.That(alerts, Has.Count.EqualTo(1), "0 turns the watch off");
     }
 }

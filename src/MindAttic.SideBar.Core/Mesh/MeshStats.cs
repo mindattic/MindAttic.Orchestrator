@@ -56,18 +56,10 @@ public sealed class MeshStats(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>This machine's reading: every ready local drive (fixed or removable, M.ORCH-T2687) and its RAM, as the local Resources panel reads them.</summary>
     public static (IReadOnlyList<Drive> Drives, long RamUsed, long RamTotal) Here()
     {
-        var drives = new List<Drive>();
-        foreach (var root in DiskWatch.LocalRoots())
-        {
-            try
-            {
-                var d = new DriveInfo(root);
-                drives.Add(new(root.TrimEnd('\\', '/'), d.AvailableFreeSpace, d.TotalSize, string.IsNullOrWhiteSpace(d.VolumeLabel) ? null : d.VolumeLabel));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
-        }
-        var total = (long)((MachineHealth.TotalPhysGb() ?? 0) * Gb);
-        var used = (long)(total * (MachineHealth.RamUtilizationPercent() ?? 0) / 100.0);
+        IReadOnlyList<Drive> drives = [.. MachineCareReadings.VolumesNow().Select(v => new Drive(v.Letter, v.Free, v.Size, v.Label))];
+        var ram = MachineCareReadings.RamNow();
+        var total = (long)((ram?.TotalGb ?? 0) * Gb);
+        var used = (long)(total * (ram?.UsedPercent ?? 0) / 100.0);
         return (drives, used, total);
     }
 

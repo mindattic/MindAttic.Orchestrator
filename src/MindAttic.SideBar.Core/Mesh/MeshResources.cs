@@ -103,12 +103,11 @@ public sealed partial class MeshResources(MeshConfig config, int connectTimeoutS
     public static CpuTimes? CpuNow() =>
         MindAttic.SideBar.Platform.Machine.MachineReadings.Current.Cpu() is { } c ? new(c.Idle, c.Kernel, c.User) : null; // M.ORCH-T3955
 
-    /// <summary>This machine's RAM and volumes now, with <paramref name="cpu"/> as its CPU load.</summary>
+    /// <summary>This machine's RAM and volumes as machine care last read them (measured now when it hasn't lately), with <paramref name="cpu"/> as its CPU load.</summary>
     public static Reading Here(double? cpu)
     {
-        var total = (long)((MachineHealth.TotalPhysGb() ?? 0) * Gb);
-        var free = (long)((MachineHealth.Ram()?.FreeGb ?? 0) * Gb);
-        return new(total, free, cpu, DiskVolumes.Here());
+        var ram = MachineCareReadings.RamNow();
+        return new((long)((ram?.TotalGb ?? 0) * Gb), (long)((ram?.FreeGb ?? 0) * Gb), cpu, MachineCareReadings.VolumesNow());
     }
 
     private const double Gb = 1024.0 * 1024 * 1024;

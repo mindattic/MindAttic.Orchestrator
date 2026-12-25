@@ -99,7 +99,7 @@ public sealed class DashboardModel : IUiSliceSource
     /// <summary>Works out <see cref="HostStats"/> and <see cref="Billing"/> in Core after each pass of <see cref="LoginsFeed"/> once
     /// started (M.ORCH-T4046), so a host with no WPF publishes the hostStats and billing slices live; UiHost starts it.</summary>
     public Live.HostStatusFeed HostStatusFeed => LazyInitializer.EnsureInitialized(ref hostStatusFeed,
-        () => new(this, ReadHostStatus ?? Live.HostStatusFeed.Reader()));
+        () => new(this, ReadHostStatus ?? Live.HostStatusFeed.Reader(Store.Db)));
 
     /// <summary>The login cards and their usage charts (M.ORCH-T3681), changed on the scheduler.</summary>
     public Logins.LoginCardsModel Logins { get; }

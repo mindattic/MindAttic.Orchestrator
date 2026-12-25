@@ -2214,6 +2214,24 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 1048576)]
     public double SqlServerMaxMemoryMb { get; set; } = OrchestratorSettings.DefaultSqlServerMaxMemoryMb;
 
+    /// <summary>Seconds between two looks of the daemon's machine care, each starting the housekeeping that is due.</summary>
+    [Setting("Machine care every (s)", Group = "Alerts", Order = 63,
+        Help = "Seconds between two looks of the daemon's machine care: the RAM guard, the disk floor, cleanup and health checks, each on its own interval or at every look.")]
+    [SettingRange(1, 86400)]
+    public double MachineCareSeconds { get; set; } = 15;
+
+    /// <summary>Seconds a published machine reading counts for before its readers measure for themselves.</summary>
+    [Setting("Machine readings go stale after (s)", Group = "Alerts", Order = 63,
+        Help = "Seconds a published RAM or drive reading counts for. A dashboard that finds an older one measures for itself.")]
+    [SettingRange(1, 86400)]
+    public double MachineCareStaleSeconds { get; set; } = 60;
+
+    /// <summary>Minutes a machine care job may run before it is said to be stuck.</summary>
+    [Setting("Machine care stuck after (min)", Group = "Alerts", Order = 63,
+        Help = "Minutes one housekeeping job may run before the log says it is stuck. The other jobs run on meanwhile.")]
+    [SettingRange(0.1, 1440)]
+    public double MachineCareStuckMinutes { get; set; } = 10;
+
     /// <summary>Seconds between the daemon's samples of handles, commit charge and free RAM for the machine-health alert.</summary>
     [Setting("Sample machine health every (s)", Group = "Alerts", Order = 63,
         Help = "Seconds between the daemon's samples of handles, commit charge and free RAM for the machine-health alert.")]
@@ -3625,6 +3643,9 @@ public sealed class OrchestratorVaultSettings
         OrchestratorDbSyncMinutes = s.OrchestratorDbSyncMinutes,
         MemorySampleSeconds = s.MemorySampleSeconds,
         MemorySettleSeconds = s.MemorySettleSeconds,
+        MachineCareSeconds = s.MachineCareSeconds,
+        MachineCareStaleSeconds = s.MachineCareStaleSeconds,
+        MachineCareStuckMinutes = s.MachineCareStuckMinutes,
         HealthSampleSeconds = s.HealthSampleSeconds,
         FlowSampleMs = s.FlowSampleMs,
         FlowHistoryMinutes = s.FlowHistoryMinutes,
@@ -4203,6 +4224,9 @@ public sealed class OrchestratorVaultSettings
         OrchestratorDbSyncMinutes = OrchestratorDbSyncMinutes,
         MemorySampleSeconds = MemorySampleSeconds,
         MemorySettleSeconds = MemorySettleSeconds,
+        MachineCareSeconds = MachineCareSeconds,
+        MachineCareStaleSeconds = MachineCareStaleSeconds,
+        MachineCareStuckMinutes = MachineCareStuckMinutes,
         HealthSampleSeconds = HealthSampleSeconds,
         FlowSampleMs = Math.Clamp(FlowSampleMs, 100, 60000),
         FlowHistoryMinutes = Math.Clamp(FlowHistoryMinutes, 1, 1440),

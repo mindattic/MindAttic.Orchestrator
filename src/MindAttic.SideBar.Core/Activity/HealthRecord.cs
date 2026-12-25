@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace MindAttic.SideBar.Activity;
 
 /// <summary>
-/// What the daemon keeps of the machine's health for <c>orchestrator health --week</c> (M.ORCH-T2826): every
+/// What machine care (<see cref="MachineCare"/>) keeps in the daemon of the machine's health for <c>orchestrator health --week</c> (M.ORCH-T2826): every
 /// <c>HealthSampleSeconds</c> one compact MindAttic.Log row (commit %, free RAM, the daemon's and the dashboard's working set,
 /// all whole numbers so the stored properties read back the same in any culture, plus per-process-group private MB, handle and thread
 /// figures and the paged pool as extra properties, M.ORCH-T3187), and a clean-stop marker the headless daemon
@@ -22,19 +22,6 @@ public static class HealthRecord
     public const string CleanStopTemplate = "Headless daemon stopped cleanly (pid {Pid})";
 
     private const double Mb = 1024.0 * 1024;
-
-    /// <summary>Starts keeping a sample every <c>HealthSampleSeconds</c> (read again each time) on a background thread, for this
-    /// process's life. Called once by <see cref="Setup.DaemonHost.Start"/>.</summary>
-    public static void StartKeeping() =>
-        new Thread(() =>
-        {
-            for (;;)
-            {
-                Keep();
-                var s = new Settings.JsonStore().TryLoadSettings(out var loaded) ? loaded : new Settings.OrchestratorSettings();
-                Thread.Sleep(Settings.OrchestratorSettings.SecondsSpan(Math.Clamp(s.HealthSampleSeconds, 5, 86_400)));
-            }
-        }) { IsBackground = true, Name = "HealthRecord", Priority = ThreadPriority.BelowNormal }.Start();
 
     /// <summary>Logs one sample row: the machine's commit and free RAM, this process's working set and the largest running
     /// dashboard's (0 when none runs). Never throws.</summary>
