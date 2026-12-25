@@ -115,13 +115,14 @@ Desktop, where it is approved or edited; every row carries the command that answ
 | Waiting on you | An open ticket labelled `waiting-on-owner` | `tickets ticket label remove <ID> waiting-on-owner` |
 | Stale | A stale claim nobody picked up for another stale period after it went stale | `orchestrator release <ID>` |
 | Approve | An open ticket that isn't a fix and isn't approved | `tickets ticket approve <ID>` |
+| Out of work | A repo whose idle CLIs have no approved work, as the Foreman (`watch` or `on`) last saw them: how many wait and the proposed tickets that would start them, one a CLI, top of the queue first, or that it has no open tickets (M.ORCH-T5557). It goes once work there is approved or no CLI is idle | `tickets ticket approve <ID>...` |
 | Sign in | A login whose meter can't be read until its person signs in again | `orchestrator login --account <email>` |
 | Consent | On a member's PC, someone asking to type into one of their CLIs on the host | `orchestrator machine consent <id> allow\|deny` |
 | Proposal | An open ticket the ticket review labelled `proposed-obsolete` or `proposed-rank`, with its reason (M.ORCH-T5560); it stays workable meanwhile | `tickets ticket review accept\|decline <ID>` |
 
 A ticket two kinds name is listed once, by the first in that order; a proposal is a question of its own, so it is listed
 beside the ticket's other row. The list is built from what a tick already has (the
-snapshot, the plan, the `orphaned-tickets` and `meter-probe` state rows); it runs no query of its own. Each kind is one
+snapshot, the plan, the `orphaned-tickets`, `meter-probe` and `foreman` state rows); it runs no query of its own. Each kind is one
 provider in `OwnerInbox.Providers` (`Core/Status/OwnerInbox.cs`): a later kind (an escalation, a quarantined unit, a
 milestone acceptance) is one more provider there.
 

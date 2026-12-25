@@ -1,5 +1,6 @@
 using System.Globalization;
 using MindAttic.SideBar.Budget;
+using MindAttic.SideBar.Foreman;
 using MindAttic.SideBar.Scheduling;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
@@ -72,6 +73,10 @@ public sealed record OwnerInboxInputs(Snapshot Snapshot, SchedulePlan Plan, Date
 
     /// <summary>Stale mesh peer keys the gateway refused lately and the process that presented each (M.ORCH-T2850).</summary>
     public IReadOnlyList<TermStaleKey> StaleKeys { get; init; } = [];
+
+    /// <summary>This machine's hosted CLIs as the Foreman last saw them (<see cref="ForemanLoop.StateName"/>); empty when it is off
+    /// or its last look is too old to be of the CLIs open now.</summary>
+    public IReadOnlyList<ForemanCli> ForemanClis { get; init; } = [];
 }
 
 /// <summary>
@@ -92,6 +97,9 @@ public static class OwnerInbox
 
     /// <summary>An open ticket that isn't a fix and isn't approved.</summary>
     public const string Approval = "approval";
+
+    /// <summary>A repo whose idle CLIs have no approved work (M.ORCH-T5557).</summary>
+    public const string DryRepo = "dry-repo";
 
     /// <summary>A login that must sign in again.</summary>
     public const string SignIn = "sign-in";
@@ -118,7 +126,7 @@ public static class OwnerInbox
     public delegate IEnumerable<OwnerInboxItem> Provider(OwnerInboxInputs inputs);
 
     /// <summary>Every source, most pressing first: a ticket two of them name is listed once, by the first.</summary>
-    public static IReadOnlyList<Provider> Providers { get; } = [WrongAccounts, Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths, Proposals];
+    public static IReadOnlyList<Provider> Providers { get; } = [WrongAccounts, Orphans, OwnerWaiting, StaleClaims, DryRepos, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths, Proposals];
 
     /// <summary>The items waiting on the owner, in <paramref name="providers"/>' order (<see cref="Providers"/> when null), each
     /// provider's own order kept; a ticket is listed once (beside its proposal, a question of its own) and so is a key. A provider that throws adds nothing.</summary>
@@ -144,8 +152,8 @@ public static class OwnerInbox
         return items;
     }
 
-    /// <summary>The inputs for <paramref name="snapshot"/> and <paramref name="plan"/>, with the two state rows the inbox reads
-    /// (the orphaned tickets and the meter probe's) loaded from <paramref name="store"/>. Never throws: a row that can't be read
+    /// <summary>The inputs for <paramref name="snapshot"/> and <paramref name="plan"/>, with the state rows the inbox reads
+    /// (the orphaned tickets, the meter probe's and the Foreman's) loaded from <paramref name="store"/>. Never throws: a row that can't be read
     /// reads as empty. <paramref name="staleKeysDirectory"/> is the gateway folder holding stale-keys.json (null: the machine's own;
     /// tests pass their own so the machine's live file never leaks in, M.ORCH-T2889).</summary>
     public static OwnerInboxInputs Read(JsonStore store, Snapshot snapshot, SchedulePlan plan, OrchestratorSettings settings, DateTime nowUtc,
@@ -158,7 +166,22 @@ public static class OwnerInbox
         {
             Settings = settings, Orphans = orphans, SignInAgain = UsageReport.NeedingSignIn(store.Db), Consents = consents ?? [],
             StaleKeys = TermStaleKeys.Read(staleKeysDirectory, nowUtc), WrongAccounts = BorrowedLoginAlerts.Standing(store),
+            ForemanClis = ForemanClis(store, settings, nowUtc),
         };
+    }
+
+    /// <summary>The CLIs of the Foreman's last look, while that look is recent enough to be of the ones open now (as the dashboard's
+    /// Foreman line judges it).</summary>
+    private static IReadOnlyList<ForemanCli> ForemanClis(JsonStore store, OrchestratorSettings settings, DateTime nowUtc)
+    {
+        try
+        {
+            if ((ForemanModes.Normalize(settings.ForemanMode) ?? ForemanModes.Default) == ForemanModes.Off
+                || !store.Has(ForemanLoop.StateName) || !store.TryLoad<ForemanStatus>(ForemanLoop.StateName, out var row)) return [];
+            var fresh = RateLimitStatusWriter.GateStale + OrchestratorSettings.SecondsSpan(settings.ForemanTickSeconds, 1);
+            return row.Mode != ForemanModes.Off && nowUtc - row.AtUtc <= fresh ? row.Clis : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return []; }
     }
 
     /// <summary>How long a stale or dark ticket may wait to be picked up again before it is the owner's: the stale period itself
@@ -204,6 +227,62 @@ public static class OwnerInbox
             yield return new OwnerInboxItem(Stale, q.Id, $"{TitleOf(q)}: its session went quiet and nobody has picked it up again", q.Repo, quietSince,
                 $"orchestrator release {q.Id}") { TicketId = q.Id };
         }
+    }
+
+    /// <summary>Repos where the Foreman has idle CLIs and no approved work for them (M.ORCH-T5557), one row each: how many wait, and the
+    /// proposed tickets that would start them, one a CLI, in the order the queue would hand them out. Gone once some work there may be
+    /// worked or no CLI is idle. A repo set to be skipped has none: approving a ticket there would start nothing.</summary>
+    internal static IEnumerable<OwnerInboxItem> DryRepos(OwnerInboxInputs i)
+    {
+        var idle = i.ForemanClis.Where(c => c is { State: "idle", Reason: nameof(NextHold.NoApprovedWork), Repo.Length: > 0 });
+        foreach (var clis in idle.GroupBy(c => c.Repo!, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Min(c => c.IdleSinceUtc)))
+        {
+            if (i.Snapshot.UnknownRepos.Contains(clis.Key) || i.Settings.AllocateSkip.Contains(clis.Key, StringComparer.OrdinalIgnoreCase)) continue;
+            // Approved since the Foreman looked.
+            if (i.Plan.Queue.Any(q => q.MayWork && q.Repo.Equals(clis.Key, StringComparison.OrdinalIgnoreCase))) continue;
+            if (i.Snapshot.Repos.FirstOrDefault(r => r.Name.Equals(clis.Key, StringComparison.OrdinalIgnoreCase)) is not { } repo) continue;
+
+            var (count, open) = (clis.Count(), repo.OpenTickets.Count);
+            var wait = count == 1 ? "1 idle CLI waits" : $"{count} idle CLIs wait";
+            string title, action;
+            if (open == 0)
+                (title, action) = ($"{wait} for work in {repo.Name}, which has no open tickets", $"tickets ticket new --repo {repo.Name}");
+            else if (Starters(i, repo).Take(count).ToList() is { Count: > 0 } starters)
+            {
+                var epics = starters.SelectMany(s => s.Epics).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var with = epics.Count == 0 ? "" : $" (with {(epics.Count == 1 ? "epic" : "epics")} {string.Join(", ", epics)})";
+                var whom = starters.Count < count ? $"{starters.Count} of them" : count == 1 ? "it" : "them";
+                title = $"{wait} for approved work in {repo.Name}: approving {string.Join(", ", starters.Select(s => s.Id))}{with} would start {whom}";
+                action = $"tickets ticket approve {string.Join(' ', epics.Concat(starters.Select(s => s.Id)))}";
+            }
+            else
+                (title, action) = ($"{wait} for approved work in {repo.Name}, but approving alone would start none of its {open} open ticket{(open == 1 ? "" : "s")}: " +
+                    "each is blocked, waiting on you or not split into tasks", $"tickets ticket queue --repo {repo.Name}");
+            yield return new OwnerInboxItem(DryRepo, repo.Name, title, repo.Name, clis.Min(c => c.IdleSinceUtc), action);
+        }
+    }
+
+    /// <summary>The proposed tickets of <paramref name="repo"/> a CLI could start once approved, first in the queue first, each with
+    /// the unapproved epics it is directly part of, which hold it back until they are approved too. The order is the scheduler's own,
+    /// planned as if they were all approved.</summary>
+    private static IEnumerable<(string Id, IReadOnlyList<string> Epics)> Starters(OwnerInboxInputs i, RepoStatus repo)
+    {
+        var s = i.Snapshot;
+        IReadOnlyList<string> Held(IEnumerable<string>? ids) => [.. (ids ?? []).Where(id => s.Epics.Contains(id) && !s.Approved.Contains(id))];
+        var worked = i.Plan.Worked.Select(w => w.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var proposed = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in repo.OpenTickets)
+        {
+            if (s.MayWork(t) || s.IsContainer(t.Id) || worked.Contains(t.Id)) continue;
+            var epics = Held(s.PartOf.GetValueOrDefault(t.Id));
+            // One that requires another ticket's epic isn't freed by the approvals named for it.
+            var requires = s.PartOfAncestors(t.Id).Prepend(t.Id).SelectMany(id => Held(s.Requires.GetValueOrDefault(id)));
+            if (requires.All(e => epics.Contains(e, StringComparer.OrdinalIgnoreCase))) proposed[t.Id] = epics;
+        }
+        if (proposed.Count == 0) return [];
+        var approved = new HashSet<string>(s.Approved.Concat(proposed.Keys).Concat(proposed.Values.SelectMany(e => e)), StringComparer.OrdinalIgnoreCase);
+        return Scheduler.Plan(s with { Approved = approved }, i.Settings, []).Queue
+            .Where(q => proposed.ContainsKey(q.Id) && q.BlockedBy.Count == 0).Select(q => (q.Id, proposed[q.Id]));
     }
 
     /// <summary>Open tickets that aren't fixes and aren't approved (what <c>tickets ticket approve</c> with no ids lists), newest
@@ -301,6 +380,7 @@ public static class OwnerInbox
         WaitingOnOwner => "Waiting on you",
         Stale => "Stale",
         Orphaned => "Orphaned",
+        DryRepo => "Out of work",
         SignIn => "Sign in",
         WrongAccount => "Wrong account",
         Consent => "Consent",
