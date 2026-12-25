@@ -202,10 +202,17 @@ A spoke never runs Tickets DDL, test-database drops or `CREATE DATABASE`.
 |---|---|---|---|
 | `store.activity.append` | `{ requestId, rows[] }`, each `{ rowId, receivedAtUtc, project, cwd, sessionId, content }` | `{ accepted }` | any member; rows are stamped with the caller's machine |
 
-The hub inserts into `ClaudeActivity.dbo.UserInputLog` through its own Vault Databases entry `ClaudeActivity`. It skips a
-`rowId` it already holds, which makes the spool's at-least-once drain exactly-once. `log-user-input.ps1` posts to the
-loopback route `POST /hub/activity` when `MeshStoreAccess=hub`, and spools as today when the post fails. Content never
+The hub inserts into `ClaudeActivity.dbo.UserInputLog` through its own Vault Databases entry `ClaudeActivity`. The first
+append adds the table's nullable `Machine` and `RowId` columns and their index. It skips a `rowId` it already holds from that
+machine, which makes the spool's at-least-once drain exactly-once. `log-user-input.ps1` posts to the
+loopback route `POST /mesh/hub/activity` when `MeshStoreAccess=hub`, and spools as today when the post fails. Content never
 appears in the audit line.
+
+The route takes `{ requestId?, rows[] }` as `application/json`, from loopback only and with no token. It answers
+`{ accepted }`, which counts rows already held too, or `{ code, error, retryAfterMs }`: 403 `refused`, 413 `too-large`,
+429 `busy`, 503 `unavailable`, 409 for the rest; 404 on a node with no mesh links. A row that can't be stored (no GUID
+`rowId`, no time, empty `content`, `project` over 200, `cwd` over 500 or `sessionId` over 100 characters, another `machine`)
+refuses the whole batch with an error starting `row <n>:`, counted from 0, so the spool can set that row aside.
 
 ### Not served to a spoke: admin and per-machine operations
 
@@ -236,6 +243,6 @@ shared; the caps are shared settings. The daemon passes all seven to the Gateway
 `MeshPeers.Read`'s members are the first read on the seam.
 
 The Gateway's `GatewayHubStore` (M.ORCH-T5166) registers the `store.*` handlers on every node with links; one that
-`MeshHubMachine` doesn't name, by its own roster entry, answers `refused`. It serves `store.members.read` and
-`store.heartbeat`; the other operations join it with their tickets. The call rate is M.ORCH-T5194's. Each handler resolves the caller, checks revocation, sets the session context, applies the caps and the
+`MeshHubMachine` doesn't name, by its own roster entry, answers `refused`. It serves `store.members.read`,
+`store.heartbeat` and `store.activity.append` (`GatewayHubActivity`); the other operations join it with their tickets. The call rate is M.ORCH-T5194's. Each handler resolves the caller, checks revocation, sets the session context, applies the caps and the
 request-id table, calls `SqlMeshStore`, and writes the audit line.

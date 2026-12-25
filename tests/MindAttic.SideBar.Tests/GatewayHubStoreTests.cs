@@ -139,6 +139,6 @@ public sealed class GatewayHubStoreTests
         Assert.That(Refusal(Store(), "node-omni", new JsonObject { ["requestId"] = "x\nforged line" }), Is.EqualTo(MeshStoreException.Refused));
 
     [Test]
-    public void The_sql_store_serves_the_members_read_and_the_heartbeat() =>
-        Assert.That(GatewayHubStore.Sql(Hub).Keys, Is.EquivalentTo(new[] { HubMeshStore.MembersRead, HubMeshStore.Heartbeat }));
+    public void The_sql_store_serves_the_members_read_the_heartbeat_and_the_activity() =>
+        Assert.That(GatewayHubStore.Sql(Hub).Keys, Is.EquivalentTo(new[] { HubMeshStore.MembersRead, HubMeshStore.Heartbeat, GatewayHubActivity.Append }));
 }

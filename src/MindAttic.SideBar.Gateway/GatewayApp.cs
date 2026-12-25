@@ -99,6 +99,10 @@ internal sealed class GatewayServices
     /// None by default, and then it answers 404.</summary>
     public Func<MeshDeployRequest, CancellationToken, Task<MindAttic.SideBar.Mesh.Transport.DeployResult>>? MeshDeploy { get; init; }
 
+    /// <summary>Sends this machine's prompt-log rows to the hub at <c>POST /mesh/hub/activity</c> (M.ORCH-T5174,
+    /// <see cref="GatewayHubActivity"/>). None by default, and then it answers 404.</summary>
+    public Func<System.Text.Json.Nodes.JsonObject, CancellationToken, Task<System.Text.Json.Nodes.JsonNode?>>? HubActivity { get; init; }
+
     /// <summary>Sends a file on this machine to a peer over its mesh link at <c>POST /mesh/send</c> (M.ORCH-T5189,
     /// <see cref="GatewayPeerFile"/>). None by default, and then it answers 404.</summary>
     public Func<MeshSendRequest, CancellationToken, Task<(bool Known, MindAttic.SideBar.Mesh.Transport.FileTransferResult? Result)>>? MeshSend { get; init; }
@@ -537,6 +541,21 @@ internal static partial class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a mesh deploy failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        // M.ORCH-T5174: this machine's prompt hook appends its rows to the hub's log; loopback only, as /mesh/paths.
+        app.MapPost(GatewayHubActivity.Route, async (HttpContext http) =>
+        {
+            try
+            {
+                if (http.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) return Results.NotFound();
+                return await GatewayHubActivity.ServeAsync(g, http.Request, http.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a prompt-log append failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

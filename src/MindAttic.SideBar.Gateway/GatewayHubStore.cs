@@ -59,6 +59,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
                 await For(machine).HeartbeatAsync(beat).ConfigureAwait(false);
                 return (new JsonObject(), 1);
             }),
+            [GatewayHubActivity.Append] = GatewayHubActivity.Op((machine, rows) => GatewayHubActivity.WriteAsync(machine, rows, options.CallTimeoutSeconds)),
         };
     }
 

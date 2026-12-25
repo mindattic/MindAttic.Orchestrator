@@ -122,6 +122,9 @@ try
     flowTailscale.Start();
     // M.ORCH-T5165: a spoke's mesh store calls go to the hub over its link (docs/contracts/HUB_STORE.md).
     if (meshLinks is not null) MindAttic.SideBar.Mesh.MeshConfig.HubCall = MindAttic.SideBar.Mesh.HubMeshStore.Over(meshLinks.Manager, () => flowRoster.Roster, options.MeshHub);
+    // M.ORCH-T5166: on the hub, the shared mesh data for the spokes; any other node refuses them.
+    var hubStore = meshLinks is null ? null
+        : new GatewayHubStore(() => flowRoster.Roster, meshLinks.Manager.Self.NodeId, options.MeshHub, GatewayHubStore.Sql(options.MeshHub), log.Write);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
     // M.ORCH-T4512: SQL over the mesh: the host named serves db-tunnel to roster members; other nodes listen on loopback for it.
@@ -190,6 +193,9 @@ try
         MeshDeploy = meshLinks is null ? null : GatewayMeshDeploy.For(meshLinks.Manager, options.MeshDeploy),
         // M.ORCH-T5189: and orchestrator mesh send sends a file over it at POST /mesh/send.
         MeshSend = meshLinks is null ? null : GatewayPeerFile.For(meshLinks.Manager, options.MeshDeploy.Files),
+        // M.ORCH-T5174: this machine's prompt-log rows go to the hub at POST /mesh/hub/activity.
+        HubActivity = meshLinks is null || hubStore is null ? null : GatewayHubActivity.For(hubStore, meshLinks.Manager.Self.NodeId, () => flowRoster.Roster,
+            MindAttic.SideBar.Mesh.MeshConfig.HubCall, options.MeshHub),
         // M.ORCH-T3880: this machine's dashboard attaches to a peer's session over that peer's link.
         PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
         // M.ORCH-T4732: and opens a peer's chat over that peer's link.
@@ -210,8 +216,7 @@ try
         GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin, services.Throttle,
             (from, why) => GatewayApp.AuditRefusal(services, "", from, why),
             cli: (machine, method, args, cancel) => GatewayPeerCli.AnswerAsync(services, machine, method, args, cancel),
-            // M.ORCH-T5166: on the hub, the shared mesh data for the spokes; any other node refuses them.
-            store: new GatewayHubStore(() => rpcRoster.Roster, meshLinks.Manager.Self.NodeId, options.MeshHub, GatewayHubStore.Sql(options.MeshHub), log.Write).Methods);
+            store: hubStore?.Methods);
     }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

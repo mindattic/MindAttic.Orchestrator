@@ -39,7 +39,7 @@ mindattic-01 only `/etc/gadfly/env` carries one (`ConnectionStrings__Gadfly`).
 | MindAttic.Mesh | /mnt/orchestrator | 80 | FULL | MindAttic.Orchestrator, MindAttic.Tickets | none | env `MINDATTIC_MESH_SQLSERVER`, else `%APPDATA%\MindAttic\Mesh\database.json` (`SqlServer`, `Machine`); login sealed in `sql-login.json` | covered by the mesh move (M.ORCH-T3203) |
 | MindAttic.Mesh.Test.17ab4ac3, MindAttic.Mesh.Test.9bd4d4a6 | /var/opt/mssql | 16 each | FULL | MindAttic.Tickets tests | none | test fixtures that were not dropped | see Unreferenced |
 | MindAttic.Scheduler | /mnt/misc | 16 | SIMPLE | MindAttic.Scheduler | none | `SchedulerDb` default `(localdb)\MSSQLLocalDB` | M.SCHD-T222 |
-| ClaudeActivity | /mnt/misc | 272 | SIMPLE | MindAttic.Scheduler (backup job, export-only) | none | named in `jobs.json` and `DbSyncSettings`; no app connects | M.SCHD-T223 |
+| ClaudeActivity | /mnt/misc | 272 | SIMPLE | MindAttic.Scheduler (backup job, export-only) | none | named in `jobs.json` and `DbSyncSettings`; the hub's Gateway writes spokes' prompt-log rows through the `ClaudeActivity` entry (M.ORCH-T5174) | M.SCHD-T223 |
 | IdeaCms, IdeaCmsDev | /mnt/misc | 16 each | SIMPLE | IdeaCms | `IdeaCms` | env `ConnectionStrings__IdeaCms`; `CmsDbContextFactory` default `(localdb)` with `IdeaCmsDev`; `appsettings.Development.json` and tools `install-library.ps1`, `import-frontpage.ps1`, both `(localdb)` | IDEA-T223 |
 | MindAtticIdeas | /mnt/misc | 80 | SIMPLE | IdeaCms (company site) | `IdeaCms` | `infra/provision.ps1`, `infra/migrate.ps1` | IDEA-T223 |
 | MindAtticIdeasDemo, MindAtticIdeasDemoTemplate | /mnt/misc | 16 each | SIMPLE | IdeaCms (demo site, copied hourly) | `IdeaCms` | `infra/provision.ps1` | IDEA-T223 |
