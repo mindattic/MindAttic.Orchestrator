@@ -75,6 +75,8 @@ The daemon starts at logon and refreshes every 15 seconds, sooner when a turn en
      another waits, so the next place that frees goes to the CLI under its share; one that wants no more lends its
      unused share. `orchestrator next --claim` likewise keeps a share for every other `/allocate` CLI with workable
      tickets of its own (`rl-status.json` → `subagents_by_cli`).
+     A CLI whose one repo has nothing for it is handed another repo's approved tickets rather than left idle, one repo at a
+     time and its own always first (M.ORCH-T5611; `--allocate-switch-repos false` stops it).
    - *Hand-started tickets (M.ORCH-T1696):* a ticket a CLI starts by hand at the user's request is claimed with
      `orchestrator claim <ID>`: the same assignment `next --claim` records (this CLI, its session and login, the repo's
      checkout), so `/allocate` and the daemon's who-works-it sync leave it alone. It's refused while another live CLI (or a
