@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MindAttic.SideBar.Platform.Files;
 
 namespace MindAttic.SideBar.Term;
 
@@ -73,10 +74,11 @@ public static class TermGatewayTokens
     /// <summary>The HMAC-SHA256 of a token's <paramref name="body"/> (prefix and payload) under <paramref name="signingKey"/>.</summary>
     public static byte[] Sign(byte[] signingKey, string body) => HMACSHA256.HashData(signingKey, Encoding.ASCII.GetBytes(body));
 
-    /// <summary>The key in <paramref name="file"/> under <paramref name="directory"/>: 32 random bytes, made on first use.</summary>
+    /// <summary>The key in <paramref name="file"/> under <paramref name="directory"/>: 32 random bytes, made on first use. The file is
+    /// readable by this account only (<see cref="UserOnlyFile"/>).</summary>
     public static byte[] LoadOrCreateKey(string directory, string file)
     {
-        Directory.CreateDirectory(directory);
+        UserOnlyFile.CreateDirectory(directory);
         var path = Path.Combine(directory, file);
         bool replace;
         for (var attempt = 0; ; attempt++)
@@ -86,14 +88,21 @@ public static class TermGatewayTokens
             try
             {
                 replace = File.Exists(path);
-                if (replace && FromBase64Url(File.ReadAllText(path).Trim()) is { Length: >= 32 } existing) return existing;
+                if (replace && FromBase64Url(File.ReadAllText(path).Trim()) is { Length: >= 32 } existing)
+                {
+                    // A key written before this had the default mode: 0644 on Linux, readable by any local account.
+                    if (!OperatingSystem.IsWindows())
+                        try { UserOnlyFile.Restrict(path); }
+                        catch (Exception) { }
+                    return existing;
+                }
                 break;
             }
             catch (Exception ex) when (attempt < 5 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(20 * (attempt + 1)); }
         }
         var key = RandomNumberGenerator.GetBytes(32);
         var temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
-        File.WriteAllText(temp, Base64Url(key));
+        using (var stream = UserOnlyFile.Create(temp)) stream.Write(Encoding.ASCII.GetBytes(Base64Url(key)));
         try
         {
             File.Move(temp, path, overwrite: replace);
