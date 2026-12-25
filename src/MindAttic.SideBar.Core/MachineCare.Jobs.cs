@@ -57,9 +57,44 @@ public sealed partial class MachineCare
             // A compact health row, for health --week's peaks and lows (M.ORCH-T2826).
             all.Add(new("health rows", _ => HealthRecord.Keep(), s => Math.Clamp(s.HealthSampleSeconds, 5, 86_400)));
             all.Add(new("old builds' unpacked files", _ => PruneExtractions(), _ => double.MaxValue) { WithoutSettings = true });
+            all.Add(new("mesh backup watch", WatchMeshBackups, s => s.MeshBackupCheckMinutes * 60) { Leased = true });
         }
         all.Add(new("machine readings", Publish));
         return all;
+    }
+
+    /// <summary>Texts the owner: the settings, a key for the repeat rule and the text. Null when nothing was sent; false once
+    /// sent means it failed.</summary>
+    internal Func<OrchestratorSettings, string, string, Task<bool>?>? TextOwner { get; init; }
+
+    // When each backup problem was last said; forgotten once it is gone, so its return is said at once.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> backupSaid = new(StringComparer.OrdinalIgnoreCase);
+
+    private void WatchMeshBackups(OrchestratorSettings s)
+    {
+        if (!Mesh.MeshBackupWatch.HostedHere()) return;
+        var now = DateTime.UtcNow;
+        ReportMeshBackups(s, Mesh.MeshBackupWatch.Problems(Mesh.MeshBackupWatch.Folder(s), s, now), now);
+    }
+
+    /// <summary>Tells the owner, by push and text, of the backup problems not said in the last
+    /// <see cref="OrchestratorSettings.MeshBackupAlertRepeatHours"/> (M.ORCH-T5019).</summary>
+    internal void ReportMeshBackups(OrchestratorSettings s, IReadOnlyList<Mesh.MeshBackupProblem> found, DateTime nowUtc)
+    {
+        foreach (var gone in backupSaid.Keys.Where(k => found.All(p => p.Key != k)).ToList()) backupSaid.TryRemove(gone, out _);
+        var due = found.Where(p => !backupSaid.TryGetValue(p.Key, out var said)
+            || nowUtc - said >= TimeSpan.FromHours(s.MeshBackupAlertRepeatHours)).ToList();
+        if (due.Count == 0) return;
+        foreach (var p in due) backupSaid[p.Key] = nowUtc;
+        var text = string.Join(" ", due.Select(p => p.Text));
+        say(LogEventLevel.Warning, $"mesh backups: {text}");
+        alert("Mesh backup problem", text, false);
+        // A text that failed was never said, so the next look sends it again.
+        TextOwner?.Invoke(s, string.Join(",", due.Select(p => p.Key)), text)?.ContinueWith(sent =>
+        {
+            if (sent is { IsCompletedSuccessfully: true, Result: false })
+                foreach (var p in due) backupSaid.TryRemove(p.Key, out _);
+        }, TaskScheduler.Default);
     }
 
     private bool memoryJudged, diskJudged;

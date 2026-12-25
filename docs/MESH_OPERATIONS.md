@@ -149,8 +149,10 @@ no `/var/opt/mssql` and no backup key's forced command. The host takes its own b
 | Log interval | `meshLogBackupMinutes` in that node's Orchestrator `settings.json` (default 15); the job checks every 5 minutes, so a backup is taken 15 to 20 minutes after the last |
 | Folder | `-BackupDir`, else the Vault setting `MeshHostBackupFolder`, else `%MINDATTIC_TEMP%Backup\MindAttic\mesh-host`. Put it on another physical disk than SQL Server's data files; the nightly run logs `WARN ... same physical disk` while it isn't. SQL Server's service account is granted modify on the folder when the script makes it. |
 | Files | `<db>-<yyyyMMdd-HHmmss>.bak` (COPY_ONLY full, local time, `RESTORE VERIFYONLY` checked); `log\<db>-<stamp>.trn` (UTC); `<db>-counts.txt` (every table's row count, rewritten after each log backup); `mesh-backup.log` |
-| Timeouts | Each SQL command `-CommandTimeoutSeconds` (1800), each push `-PushTimeoutSeconds` (900); never unbounded (M.SCHD-T155) |
-| Retention | `MeshBackupKeepDays` on the host, and on each receiving node by its own pull |
+| Timeouts | Vault settings, never unbounded (M.SCHD-T155): `MeshBackupConnectTimeoutSeconds` (60) per attempt to connect, `MeshBackupConnectAttempts` (4) of them `MeshBackupConnectRetrySeconds` (30) apart; `MeshBackupCommandTimeoutSeconds` (1800) per SQL command; `MeshBackupPushTimeoutSeconds` (900) per run's sends to one member |
+| Order | With `-Full` both full backups come first. Each database's full and log backup is its own step: one that fails is logged and the others still run |
+| Retention | `MeshBackupKeepDays` on the host, and on each receiving node by its own pull. On the host a database's newest full and the log backups since it are kept however old |
+| Alerts | On the host the daemon looks every `MeshBackupCheckMinutes` (15) and tells the owner, by push and Psst text, of a full backup missing or older than `MeshBackupFullAlertHours` (30), a log backup missing or older than `MeshBackupLogAlertMinutes` (60), and copies to a member failing for `MeshBackupCopyAlertHours` (6) (`copy-failed-<member>.txt` in the folder). A problem still there is said again after `MeshBackupAlertRepeatHours` (24) |
 
 **The pull goes over the mesh link (M.ORCH-T5189).** With `mesh.transport` `mindattic` or `both`, after each run the host
 sends every backup file a member doesn't have yet, plus the counts files, with `orchestrator mesh send <machine> <file>` to

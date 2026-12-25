@@ -540,6 +540,46 @@ public sealed record OrchestratorSettings
     [MachineLocal]
     public string MeshHostBackupFolder { get; init; } = "";
 
+    /// <summary>Seconds one attempt of <c>tools\mesh-backup-log.ps1</c> to connect to the local SQL Server may take (M.ORCH-T5019).</summary>
+    [MeshShared]
+    public int MeshBackupConnectTimeoutSeconds { get; init; } = 60;
+
+    /// <summary>Times <c>tools\mesh-backup-log.ps1</c> tries to connect before it gives up.</summary>
+    [MeshShared]
+    public int MeshBackupConnectAttempts { get; init; } = 4;
+
+    /// <summary>Seconds <c>tools\mesh-backup-log.ps1</c> waits between two attempts to connect.</summary>
+    [MeshShared]
+    public int MeshBackupConnectRetrySeconds { get; init; } = 30;
+
+    /// <summary>Seconds one SQL command of <c>tools\mesh-backup-log.ps1</c>, a backup or its check, may take.</summary>
+    [MeshShared]
+    public int MeshBackupCommandTimeoutSeconds { get; init; } = 1800;
+
+    /// <summary>Seconds one run of <c>tools\mesh-backup-log.ps1</c> may spend sending to one mesh member.</summary>
+    [MeshShared]
+    public int MeshBackupPushTimeoutSeconds { get; init; } = 900;
+
+    /// <summary>Minutes between the daemon's looks at the shared databases' backups on their host (<see cref="Mesh.MeshBackupWatch"/>).</summary>
+    [MeshShared]
+    public int MeshBackupCheckMinutes { get; init; } = 15;
+
+    /// <summary>Hours after which the newest full backup of a shared database counts as old, and the owner is told.</summary>
+    [MeshShared]
+    public int MeshBackupFullAlertHours { get; init; } = 30;
+
+    /// <summary>Minutes after which the newest log backup of a shared database counts as old.</summary>
+    [MeshShared]
+    public int MeshBackupLogAlertMinutes { get; init; } = 60;
+
+    /// <summary>Hours copies to a mesh member may keep failing before the owner is told.</summary>
+    [MeshShared]
+    public int MeshBackupCopyAlertHours { get; init; } = 6;
+
+    /// <summary>Hours before a backup problem that is still there is said again.</summary>
+    [MeshShared]
+    public int MeshBackupAlertRepeatHours { get; init; } = 24;
+
     /// <summary>The folder on mindattic-01 that <c>orchestrator db host-store</c> puts a node store's data and log files in
     /// (M.ORCH-T3220).</summary>
     [MeshShared]

@@ -543,6 +543,56 @@ public sealed class OrchestratorVaultSettings
         Help = "When the shared Tickets and Mesh databases live on this Windows machine, the folder tools\\mesh-backup-log.ps1 writes their log backups and nightly full backups to. Put it on another physical disk than SQL Server's data files. Empty uses Backup\\MindAttic\\mesh-host under the Temp folder.")]
     public string MeshHostBackupFolder { get; set; } = "";
 
+    [Setting("Mesh backup connect timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds one attempt of the shared databases' backup (tools\\mesh-backup-log.ps1) to connect to the local SQL Server may take.")]
+    [SettingRange(5, 600)]
+    public int MeshBackupConnectTimeoutSeconds { get; set; } = 60;
+
+    [Setting("Mesh backup connect attempts", Group = "Scheduler", Order = 11,
+        Help = "Times the shared databases' backup tries to connect before it gives up, so a busy machine doesn't cost the night's full backup.")]
+    [SettingRange(1, 20)]
+    public int MeshBackupConnectAttempts { get; set; } = 4;
+
+    [Setting("Mesh backup connect retry (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds the shared databases' backup waits between two attempts to connect.")]
+    [SettingRange(1, 600)]
+    public int MeshBackupConnectRetrySeconds { get; set; } = 30;
+
+    [Setting("Mesh backup command timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds one SQL command of the shared databases' backup, a backup or its check, may take before it is stopped.")]
+    [SettingRange(60, 86400)]
+    public int MeshBackupCommandTimeoutSeconds { get; set; } = 1800;
+
+    [Setting("Mesh backup copy timeout (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds one backup run may spend sending files to one mesh member; the rest goes on the next run.")]
+    [SettingRange(30, 86400)]
+    public int MeshBackupPushTimeoutSeconds { get; set; } = 900;
+
+    [Setting("Mesh backup check (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes between the daemon's looks at the shared databases' backups, on the machine that holds them.")]
+    [SettingRange(1, 1440)]
+    public int MeshBackupCheckMinutes { get; set; } = 15;
+
+    [Setting("Mesh full backup alert (hours)", Group = "Scheduler", Order = 11,
+        Help = "You are told when the newest full backup of a shared database is older than this or missing.")]
+    [SettingRange(1, 720)]
+    public int MeshBackupFullAlertHours { get; set; } = 30;
+
+    [Setting("Mesh log backup alert (minutes)", Group = "Scheduler", Order = 11,
+        Help = "You are told when the newest log backup of a shared database is older than this or missing. Keep it above the log backup interval.")]
+    [SettingRange(5, 10080)]
+    public int MeshBackupLogAlertMinutes { get; set; } = 60;
+
+    [Setting("Mesh backup copy alert (hours)", Group = "Scheduler", Order = 11,
+        Help = "You are told when backup copies to a mesh member have kept failing this long.")]
+    [SettingRange(1, 720)]
+    public int MeshBackupCopyAlertHours { get; set; } = 6;
+
+    [Setting("Mesh backup alert repeat (hours)", Group = "Scheduler", Order = 11,
+        Help = "Hours before a backup problem that is still there is said again.")]
+    [SettingRange(1, 720)]
+    public int MeshBackupAlertRepeatHours { get; set; } = 24;
+
     /// <summary>The folder on mindattic-01 that <c>orchestrator db host-store</c> puts a node store's files in (M.ORCH-T3220).</summary>
     [Setting("Orchestrator remote data path", Group = "Scheduler", Order = 11,
         Help = "The folder on mindattic-01 where orchestrator db host-store puts a node's MindAttic.Orchestrator.<machine> data and log files. An absolute Linux path of letters, digits, / . _ and -.")]
@@ -3415,6 +3465,16 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = s.MeshBackupKeepDays,
         MeshBackupSshTimeoutSeconds = s.MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = s.MeshHostBackupFolder,
+        MeshBackupConnectTimeoutSeconds = s.MeshBackupConnectTimeoutSeconds,
+        MeshBackupConnectAttempts = s.MeshBackupConnectAttempts,
+        MeshBackupConnectRetrySeconds = s.MeshBackupConnectRetrySeconds,
+        MeshBackupCommandTimeoutSeconds = s.MeshBackupCommandTimeoutSeconds,
+        MeshBackupPushTimeoutSeconds = s.MeshBackupPushTimeoutSeconds,
+        MeshBackupCheckMinutes = s.MeshBackupCheckMinutes,
+        MeshBackupFullAlertHours = s.MeshBackupFullAlertHours,
+        MeshBackupLogAlertMinutes = s.MeshBackupLogAlertMinutes,
+        MeshBackupCopyAlertHours = s.MeshBackupCopyAlertHours,
+        MeshBackupAlertRepeatHours = s.MeshBackupAlertRepeatHours,
         OrchestratorRemoteDataPath = s.OrchestratorRemoteDataPath,
         OrchestratorSqlConnectTimeoutSeconds = s.OrchestratorSqlConnectTimeoutSeconds,
         OrchestratorSqlRetries = s.OrchestratorSqlRetries,
@@ -3995,6 +4055,16 @@ public sealed class OrchestratorVaultSettings
         MeshBackupKeepDays = MeshBackupKeepDays,
         MeshBackupSshTimeoutSeconds = MeshBackupSshTimeoutSeconds,
         MeshHostBackupFolder = MeshHostBackupFolder ?? "",
+        MeshBackupConnectTimeoutSeconds = MeshBackupConnectTimeoutSeconds,
+        MeshBackupConnectAttempts = MeshBackupConnectAttempts,
+        MeshBackupConnectRetrySeconds = MeshBackupConnectRetrySeconds,
+        MeshBackupCommandTimeoutSeconds = MeshBackupCommandTimeoutSeconds,
+        MeshBackupPushTimeoutSeconds = MeshBackupPushTimeoutSeconds,
+        MeshBackupCheckMinutes = MeshBackupCheckMinutes,
+        MeshBackupFullAlertHours = MeshBackupFullAlertHours,
+        MeshBackupLogAlertMinutes = MeshBackupLogAlertMinutes,
+        MeshBackupCopyAlertHours = MeshBackupCopyAlertHours,
+        MeshBackupAlertRepeatHours = MeshBackupAlertRepeatHours,
         OrchestratorRemoteDataPath = string.IsNullOrWhiteSpace(OrchestratorRemoteDataPath) ? OrchestratorSettings.DefaultOrchestratorRemoteDataPath : OrchestratorRemoteDataPath,
         OrchestratorSqlConnectTimeoutSeconds = OrchestratorSqlConnectTimeoutSeconds,
         OrchestratorSqlRetries = OrchestratorSqlRetries,

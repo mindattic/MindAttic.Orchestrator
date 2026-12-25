@@ -210,6 +210,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         using var machineCare = new MachineCare(store, (level, line) => Say(level, line), (title, message, urgent) => Alert(title, message, urgent))
         {
             Hub = hub, Subagents = cycler.Subagents, Hosted = Hosted, WorkspaceRoot = options.WorkspaceRoot,
+            TextOwner = (s, key, text) => Owner.Text(s, $"mesh-backup|{key}", $"SideBar: {text}", "a mesh backup needs attention") as Task<bool>,
         };
         // Subscribed only once setup can no longer throw (every tick below is caught), so a Run that fails and is restarted
         // (M.ORCH-T1615) never leaves a handler on a disposed status stream behind.
