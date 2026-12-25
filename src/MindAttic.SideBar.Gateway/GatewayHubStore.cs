@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
 using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Mesh.Transport;
+using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Gateway;
 
@@ -40,11 +41,16 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
         ops.Keys.ToDictionary(m => m, m => (Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>)((nodeId, args, cancel) => CallAsync(m, nodeId, args, cancel)));
 
     /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).</summary>
-    public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options)
+    public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null)
     {
         SqlMeshStore For(string machine) => new(HubConfig(options) with { Machine = machine, Caller = "mesh_" + machine });
+        // The lease and the grace are the hub's own settings, so nothing is granted while they can't be read.
+        IMeshClaimStore Claims(string machine) => new SqlMeshStore(For(machine).Config)
+        {
+            ClaimSettings = settings?.Invoke() ?? throw new MeshStoreException(MeshStoreException.Unavailable, "the hub's settings can't be read"),
+        };
 
-        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubDatabases.Ops(For)))
+        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubClaims.Ops(Claims)))
         {
             [HubMeshStore.MembersRead] = new(false, async (machine, args) =>
             {
@@ -178,7 +184,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
         }
     });
 
-    private static string? Text(JsonObject args, string name, int max)
+    internal static string? Text(JsonObject args, string name, int max)
     {
         if (args[name] is not { } value) return null;
         if (value is not JsonValue v || !v.TryGetValue<string>(out var text)) throw Refused($"{name} isn't text");
@@ -187,5 +193,5 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
 
     private static MeshStoreException UsedElsewhere() => new(MeshStoreException.Conflict, "that request id was used for another call");
 
-    private static MeshStoreException Refused(string why) => new(MeshStoreException.Refused, why);
+    internal static MeshStoreException Refused(string why) => new(MeshStoreException.Refused, why);
 }

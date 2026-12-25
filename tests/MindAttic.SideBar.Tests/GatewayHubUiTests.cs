@@ -16,6 +16,8 @@ public sealed class GatewayHubUiTests
     /// <summary>The hub's rows in memory, in place of its SQL Server.</summary>
     private sealed class FakeStore(string machine, List<MeshUiState.Row> rows, int schema) : IMeshStore
     {
+        public IMeshClaimStore Claims => throw new NotSupportedException();
+
         public Task<int> SchemaVersionAsync(CancellationToken cancel = default) => Task.FromResult(schema);
 
         public Task<IReadOnlyList<MeshUiState.Result>> UiFlushAsync(string requestId, IReadOnlyList<MeshUiState.Edit> edits, CancellationToken cancel = default)

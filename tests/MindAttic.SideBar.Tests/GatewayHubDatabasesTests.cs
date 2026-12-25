@@ -14,6 +14,8 @@ public sealed class GatewayHubDatabasesTests
 
     private sealed class FakeStore(string machine, List<MeshDatabases.Row> rows, bool behind) : IMeshStore
     {
+        public IMeshClaimStore Claims => throw new NotSupportedException();
+
         public Task<IReadOnlyList<MeshDatabases.Row>> DatabasesAsync(bool requireSchema = false, CancellationToken cancel = default) =>
             behind && requireSchema ? throw new MeshSchemaException("the owner step") : Task.FromResult<IReadOnlyList<MeshDatabases.Row>>(behind ? [] : [.. rows]);
 

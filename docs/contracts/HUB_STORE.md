@@ -113,14 +113,20 @@ restore-epoch floor, and the grace rule. `holder` is always the caller.
 
 | op | params | answer | who | replaces |
 |---|---|---|---|---|
-| `store.claim` | `{ requestId, ticket, repo, cli, session, login }` | `Grant` | any member; a kept node only for its org's repos | `MeshClaims.Claim`, `MeshLeases.Claim`, `MeshLeases.TakeDumpCommit` |
+| `store.claim` | `{ requestId, ticket, repo, cli, session, login, protocol }` | `Grant` | any member; a kept node only for its org's repos | `MeshClaims.Claim`, `MeshLeases.Claim`, `MeshLeases.TakeDumpCommit` |
 | `store.renew` | `{ requestId, ticket, generation }` | `{ ok }` | the holder | `MeshClaims.Renew` |
 | `store.release` | `{ requestId, ticket, generation }` | `{ ok }` | the holder | `MeshClaims.Release`, `MeshLeases.ReleaseDumpCommit` |
 | `store.mayClose` | `{ ticket, generation }` | `{ ok }` | the holder | `MeshClaims.MayClose` |
-| `store.closeRefusal` | `{ ticket, session }` | `{ refusal? }` | any member | `MeshClaims.CloseRefusal` |
+| `store.closeRefusal` | `{ ticket, session }` | `{ refusal, unlessCliGone?, granted? }` | any member | `MeshClaims.CloseRefusal` |
 | `store.claims.read` | `{ what: epoch \| heldHere \| holder \| newestProtocol, ticket?, freshSec? }` | the same answers as today | any member; `heldHere` is the caller's own rows | `Epoch`, `HeldHere`, `Holder`, `NewestProtocol` |
 | `store.heartbeat` | `{ requestId, version, protocol, displayName?, runtimeId? }`, the caller's own facts | `{}` | own row | `MeshClaims.Heartbeat`, the keeper's `Pass` |
 | `store.recovered` | `{ requestId }` | `{}` | own node only | `MeshClaims.MarkRecovered` |
+
+`protocol` is the caller's own mesh protocol: the skew guard judges the spoke, not the hub. The lease and the grace are the hub's
+settings. The hub can't see a spoke's processes, so a `refusal` with `unlessCliGone` (a pid on the caller's machine) counts only
+while that CLI still runs there, which the spoke judges against `granted`. `claims.read` answers `{ epoch, changed }`, `{ held[] }`,
+`{ holder }` (null when never claimed) or `{ protocol }`. An answer missing its field is `unavailable` to the spoke, never a grant.
+`IMeshStore.Claims` holds these operations (M.ORCH-T5660, `GatewayHubClaims`); the keeper and the CLI commands move onto it with M.ORCH-T5649.
 
 `BumpEpoch` is not served: it belongs to the hub's restore runbook and runs on the hub's CLI. The Tickets
 `MeshDumpLease` grants at generation 0, while `MeshClaims` uses the epoch floor. In hub mode it goes through `store.claim`

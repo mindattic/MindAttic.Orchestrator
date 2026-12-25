@@ -49,8 +49,8 @@ public sealed record MeshConfig(string ConnectionString, string Machine)
     public IMeshStore Store(OrchestratorSettings settings, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? hubCall = null)
     {
         var options = MeshHubOptions.From(settings);
-        return options.IsSpoke(Machine) ? new HubMeshStore(hubCall ?? HubCall ?? (options.HubMachine is null ? null : HubGatewayCall.CallAsync), options)
-            : new SqlMeshStore(this, settings.MeshConnectTimeoutSeconds);
+        return options.IsSpoke(Machine) ? new HubMeshStore(hubCall ?? HubCall ?? (options.HubMachine is null ? null : HubGatewayCall.CallAsync), options) { ClaimRetries = settings.MeshClaimRetries }
+            : new SqlMeshStore(this, settings.MeshConnectTimeoutSeconds) { ClaimSettings = settings };
     }
 
     /// <summary>This machine's mesh config, or null when it isn't in a mesh (or the file can't be read).</summary>

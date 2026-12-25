@@ -27,7 +27,9 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
 
     /// <summary>Whether the process now running as <c>pid</c> started after the claim was granted (UTC), so it's another Claude that
     /// reused a dead CLI's pid and the claim's CLI is gone (M.ORCH-T3162). A process whose start can't be read isn't judged reused.</summary>
-    internal Func<int, DateTime, bool> PidReusedSince { get; init; } = (pid, grantedUtc) =>
+    internal Func<int, DateTime, bool> PidReusedSince { get; init; } = StartedAfter;
+
+    private static bool StartedAfter(int pid, DateTime grantedUtc)
     {
         try
         {
@@ -35,7 +37,15 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
             return p.StartTime.ToUniversalTime() > grantedUtc + TimeSpan.FromMinutes(1);
         }
         catch (Exception) { return false; }
-    };
+    }
+
+    /// <summary>Whether the CLI <paramref name="pid"/> a claim was granted to is gone from this machine: not running, or its pid reused
+    /// since <paramref name="grantedUtc"/>.</summary>
+    public static bool CliGoneHere(int pid, DateTime? grantedUtc) =>
+        !Sessions.ContextCycler.IsClaude(pid) || (grantedUtc is { } at && StartedAfter(pid, at));
+
+    /// <summary>The mesh protocol the claiming node speaks: this build's, or a spoke's own when the hub runs its claim (M.ORCH-T5168).</summary>
+    public int Speaks { get; init; } = Protocol;
 
     /// <summary>The mesh protocol this build speaks, recorded on <c>mesh_members</c> (M.ORCH-T2568 refuses claims across a skew).</summary>
     public const int Protocol = Term.TermGateway.MeshProtocol;
@@ -158,7 +168,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     private Grant ClaimOnce(string ticket, string? repo, int? cli, string? session, string? login, string requestId, ref bool sent)
     {
         using var connection = Open();
-        if (MeshCompat.ClaimRefusal(config.Machine, Protocol, NewestProtocol(connection)) is { } refused)
+        if (MeshCompat.ClaimRefusal(config.Machine, Speaks, NewestProtocol(connection)) is { } refused)
             return new(false, 0, null, null, null, refused);
         // M.ORCH-T2624: a ticket pinned (itself or by its repo) to another machine or login is never granted here.
         if (MeshPins.RefusalOn(connection, config.ConnectionString, ticket, repo, config.Machine, login) is { } pinned)
@@ -274,7 +284,20 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
     /// <summary>Why the Claude session <paramref name="session"/> on this machine may not close <paramref name="ticket"/>, or null
     /// when it may (M.ORCH-T2585, the commit gate's close check): refused while another machine holds the claim, or another CLI
     /// here does (its session differs). Never claimed, released, or no session to compare: null.</summary>
-    public string? CloseRefusal(string ticket, string? session)
+    public string? CloseRefusal(string ticket, string? session) => CheckClose(ticket, session)?.RefusalHere(
+        (pid, granted) => !IsCliAlive(pid) || (granted is { } at && PidReusedSince(pid, at)));
+
+    /// <summary>What stands against a close: <see cref="Refusal"/>, which counts only while the CLI <see cref="UnlessCliGone"/> (when
+    /// set, a pid on the asking machine, granted its claim at <see cref="Granted"/>, UTC) still runs there.</summary>
+    public sealed record CloseCheck(string? Refusal, int? UnlessCliGone = null, DateTime? Granted = null)
+    {
+        /// <summary>The refusal as it stands on the asking machine, <paramref name="cliGone"/> saying whether that CLI is gone.</summary>
+        public string? RefusalHere(Func<int, DateTime?, bool> cliGone) => UnlessCliGone is { } pid && cliGone(pid, Granted) ? null : Refusal;
+    }
+
+    /// <summary><see cref="CloseRefusal"/> as the database alone can answer it, without looking at any process: the hub asks it for a
+    /// spoke, whose CLIs it can't see (M.ORCH-T5168).</summary>
+    public CloseCheck? CheckClose(string ticket, string? session)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
@@ -288,15 +311,14 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         var grantedAt = reader.IsDBNull(4) ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(4), DateTimeKind.Utc);
         var who = cli is { } c ? $" (CLI {c})" : "";
         if (!string.Equals(holder, config.Machine, StringComparison.OrdinalIgnoreCase))
-            return $"{ticket.ToUpperInvariant()} is claimed on {holder}{who}; only the machine holding the claim closes it";
+            return new($"{ticket.ToUpperInvariant()} is claimed on {holder}{who}; only the machine holding the claim closes it");
         if (reader.GetInt32(3) == 1)
-            return $"{ticket.ToUpperInvariant()}'s claim predates the database's last restore (restore epoch); the daemon's next pass " +
-                "claims it again for the CLI still working it, then it closes";
+            return new($"{ticket.ToUpperInvariant()}'s claim predates the database's last restore (restore epoch); the daemon's next pass " +
+                "claims it again for the CLI still working it, then it closes");
         // A claim here whose CLI is gone (a crash, a kill) is orphaned: the CLI resumed after it gets a new session id, so refusing
         // on the session alone would leave its landed tickets unclosable (M.ORCH-T2904).
-        if (session is { Length: > 0 } && held is { Length: > 0 } && !string.Equals(session, held, StringComparison.OrdinalIgnoreCase)
-            && (cli is not { } holderPid || (IsCliAlive(holderPid) && !(grantedAt is { } at && PidReusedSince(holderPid, at)))))
-            return $"{ticket.ToUpperInvariant()} is claimed by another CLI on this machine{who}, session {held}; only that CLI closes it";
+        if (session is { Length: > 0 } && held is { Length: > 0 } && !string.Equals(session, held, StringComparison.OrdinalIgnoreCase))
+            return new($"{ticket.ToUpperInvariant()} is claimed by another CLI on this machine{who}, session {held}; only that CLI closes it", cli, grantedAt);
         return null;
     }
 
@@ -343,7 +365,7 @@ public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMin
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT MAX(protocol) FROM dbo.mesh_members WHERE last_seen >= DATEADD(SECOND, -@s, SYSUTCDATETIME());";
         command.Parameters.AddWithValue("@s", Math.Max(1, peerStaleSeconds));
-        return command.ExecuteScalar() is int newest && newest > Protocol ? newest : Protocol;
+        return command.ExecuteScalar() is int newest && newest > Speaks ? newest : Speaks;
     }
 
     /// <summary>Records this machine on <c>mesh_members</c> with its protocol and build, when it was last seen, and its display
