@@ -98,12 +98,13 @@ public static class MeshPeers
                 .Select(p => new Route(o.Kind, p)))
             .OrderBy(r => r.Peer.Online ? 0 : 1)];
 
-    /// <summary>Reads the mesh for a dashboard; null when this machine isn't in a mesh. Throws <see cref="SqlException"/> when the
-    /// shared database can't be reached.</summary>
+    /// <summary>Reads the mesh for a dashboard; null when this machine isn't in a mesh. The members come
+    /// from <see cref="MeshConfig.Store"/> (M.ORCH-T5165), the claims still from SQL. Throws <see cref="SqlException"/> when the shared
+    /// database can't be reached, <see cref="MeshStoreException"/> when a spoke's hub can't.</summary>
     public static Snapshot? Read(OrchestratorSettings settings, MeshConfig? config = null)
     {
         if ((config ?? MeshConfig.Load()) is not { } c) return null;
-        var members = new MeshMembers(c, settings.MeshConnectTimeoutSeconds).List();
+        var members = c.Store(settings).MembersAsync().GetAwaiter().GetResult();
         using var connection = new SqlConnection(settings.MeshConnectTimeoutSeconds > 0
             ? new SqlConnectionStringBuilder(c.ConnectionString) { ConnectTimeout = settings.MeshConnectTimeoutSeconds }.ConnectionString
             : c.ConnectionString);

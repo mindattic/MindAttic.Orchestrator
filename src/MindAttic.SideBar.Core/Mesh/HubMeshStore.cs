@@ -39,7 +39,8 @@ public sealed class HubMeshStore(Func<string, JsonNode?, CancellationToken, Task
     /// <c>MeshHubMaxRequestKb</c>, and answered within <c>MeshHubCallTimeoutSeconds</c> or <see cref="MeshStoreException.Unavailable"/>.</summary>
     public async Task<JsonNode?> CallAsync(string method, JsonObject args, CancellationToken cancel)
     {
-        if (call is null) throw new MeshStoreException(MeshStoreException.Unavailable, "no hub named (the MeshHubMachine setting)");
+        if (call is null) throw new MeshStoreException(MeshStoreException.Unavailable,
+            options.HubMachine is { } hub ? $"this process has no mesh link to the hub {hub}" : "no hub named (the MeshHubMachine setting)");
         if (JsonSerializer.SerializeToUtf8Bytes(args).Length > options.MaxRequestKb * 1024)
             throw new MeshStoreException(MeshStoreException.TooLarge, $"{method}'s params pass MeshHubMaxRequestKb ({options.MaxRequestKb} KB)");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);

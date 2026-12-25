@@ -120,6 +120,8 @@ try
     using var flowTailscale = new MindAttic.SideBar.Mesh.Transport.FlowTailscalePull(MindAttic.SideBar.Mesh.Transport.FlowBook.Default, flow,
         () => flowSettings.TryLoadSettings(out var s) ? s : null, () => flowRoster.Roster, nodeId => meshLinks?.Manager.Link(nodeId) is not null, log: log.Write);
     flowTailscale.Start();
+    // M.ORCH-T5165: a spoke's mesh store calls go to the hub over its link (docs/contracts/HUB_STORE.md).
+    if (meshLinks is not null) MindAttic.SideBar.Mesh.MeshConfig.HubCall = MindAttic.SideBar.Mesh.HubMeshStore.Over(meshLinks.Manager, () => flowRoster.Roster, options.MeshHub);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
     // M.ORCH-T4512: SQL over the mesh: the host named serves db-tunnel to roster members; other nodes listen on loopback for it.

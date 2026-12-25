@@ -40,6 +40,13 @@ internal sealed record GatewayOptions
           --mesh-channel-message-kb <n>   largest message a mesh channel carries, in KB, 64 to 65536 (default 2048)
           --mesh-channel-open-seconds <n> a mesh channel's open and its answer may take, 1 to 120 (default 10)
           --mesh-channels-per-link <n>    channels a peer may hold open on one link, 4 to 4096 (default 256)
+          --mesh-store-access sql|hub     the shared mesh data over this node's own SQL, or through the hub's gateway (default sql)
+          --mesh-hub-machine <machine>    the hub's roster machine; the node it names keeps sql (default none)
+          --mesh-hub-max-request-kb <n>   one hub store call's params, in KB, 16 to 65536 (default 256)
+          --mesh-hub-max-batch-rows <n>   rows in one hub store batch, 1 to 5000 (default 500)
+          --mesh-hub-calls-per-minute <n> hub store calls taken from each node a minute, 10 to 10000 (default 600)
+          --mesh-hub-call-timeout-seconds <n>  one hub store answer may take, 2 to 120 (default 15)
+          --mesh-hub-request-keep-minutes <n>  a hub store write's answer is kept, 5 to 1440 (default 60)
           --mesh-ui-peer-batch-rows <n>   most shared-UI rows one ui-sync message carries to a peer, 1 to 5000 (default 500)
           --mesh-ui-peer-sync-ms <n>      how often the peer UI sync reads this machine's kept rows, 100 to 60000 (default 1000)
           --mesh-ui-sync <mode>           how shared-UI rows travel: sql (no peer sync), peer or both (default both)
@@ -121,6 +128,10 @@ internal sealed record GatewayOptions
     /// <summary>The channel options these make.</summary>
     public MindAttic.SideBar.Mesh.Transport.ChannelOptions MeshChannels => new(MeshChannelWindowKb * 1024, MeshChannelMessageKb * 1024,
         TimeSpan.FromSeconds(MeshChannelOpenSeconds), MeshChannelsPerLink);
+
+    /// <summary>The hub store's settings (M.ORCH-T5165, docs/contracts/HUB_STORE.md), the daemon's <c>MeshStoreAccess</c> and
+    /// <c>MeshHub*</c>.</summary>
+    public MindAttic.SideBar.Mesh.MeshHubOptions MeshHub { get; init; } = MindAttic.SideBar.Mesh.MeshHubOptions.Default;
 
     /// <summary>The peer UI sync's numbers (M.ORCH-T3802), the daemon's <c>MeshUiPeerBatchRows</c> and <c>MeshUiPeerSyncMs</c>.</summary>
     public int MeshUiPeerBatchRows { get; init; } = 500;
@@ -293,6 +304,13 @@ internal sealed record GatewayOptions
                 case "--mesh-channel-message-kb" when int.TryParse(value, out var cm) && cm is >= 64 and <= 65536: o = o with { MeshChannelMessageKb = cm }; break;
                 case "--mesh-channel-open-seconds" when int.TryParse(value, out var co) && co is >= 1 and <= 120: o = o with { MeshChannelOpenSeconds = co }; break;
                 case "--mesh-channels-per-link" when int.TryParse(value, out var cp) && cp is >= 4 and <= 4096: o = o with { MeshChannelsPerLink = cp }; break;
+                case "--mesh-store-access" when MindAttic.SideBar.Mesh.MeshHubOptions.NormalizeAccess(value) is { } sa: o = o with { MeshHub = o.MeshHub with { Access = sa } }; break;
+                case "--mesh-hub-machine" when value.Trim().Length > 0: o = o with { MeshHub = o.MeshHub with { HubMachine = value.Trim() } }; break;
+                case "--mesh-hub-max-request-kb" when int.TryParse(value, out var hk) && hk is >= 16 and <= 65536: o = o with { MeshHub = o.MeshHub with { MaxRequestKb = hk } }; break;
+                case "--mesh-hub-max-batch-rows" when int.TryParse(value, out var hr) && hr is >= 1 and <= 5000: o = o with { MeshHub = o.MeshHub with { MaxBatchRows = hr } }; break;
+                case "--mesh-hub-calls-per-minute" when int.TryParse(value, out var hc) && hc is >= 10 and <= 10000: o = o with { MeshHub = o.MeshHub with { CallsPerMinute = hc } }; break;
+                case "--mesh-hub-call-timeout-seconds" when int.TryParse(value, out var ht) && ht is >= 2 and <= 120: o = o with { MeshHub = o.MeshHub with { CallTimeoutSeconds = ht } }; break;
+                case "--mesh-hub-request-keep-minutes" when int.TryParse(value, out var hm) && hm is >= 5 and <= 1440: o = o with { MeshHub = o.MeshHub with { RequestKeepMinutes = hm } }; break;
                 case "--mesh-ui-peer-batch-rows" when int.TryParse(value, out var ub) && ub is >= 1 and <= 5000: o = o with { MeshUiPeerBatchRows = ub }; break;
                 case "--mesh-file-chunk-kb" when int.TryParse(value, out var fc) && fc is >= 16 and <= 1536: o = o with { MeshFileChunkKb = fc }; break;
                 case "--mesh-file-max-mb" when int.TryParse(value, out var fm) && fm is >= 1 and <= 65536: o = o with { MeshFileMaxMb = fm }; break;

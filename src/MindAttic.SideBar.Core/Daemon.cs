@@ -234,7 +234,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // next one, so `mesh serve` timed out with nothing listening. Only settings that read; its own trouble contained.
         void GatewayBeside()
         {
-            try { if (store.TryLoadSettings(out var side)) gateway.Tick(side.Gateway with { MeshLinks = Mesh.Transport.PeerLinkOptions.From(side), MeshTraversal = Mesh.Transport.MeshTraversalOptions.From(side), MeshChannels = Mesh.Transport.ChannelOptions.From(side), MeshUiSync = Mesh.Transport.UiSyncOptions.From(side), MeshDeploy = Mesh.Transport.DeployOptions.From(side) }, DateTime.UtcNow); }
+            try { if (store.TryLoadSettings(out var side)) gateway.Tick(side.Gateway with { MeshLinks = Mesh.Transport.PeerLinkOptions.From(side), MeshTraversal = Mesh.Transport.MeshTraversalOptions.From(side), MeshChannels = Mesh.Transport.ChannelOptions.From(side), MeshUiSync = Mesh.Transport.UiSyncOptions.From(side), MeshDeploy = Mesh.Transport.DeployOptions.From(side), MeshHub = Mesh.MeshHubOptions.From(side) }, DateTime.UtcNow); }
             catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway: {ex.Message}"); }
         }
         var beside = StartOffTickRefresh(refresher, () => { RefreshNow(); GatewayBeside(); }, cancel);
@@ -361,7 +361,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 }
                 // The team gateway (M.ORCH-T933), off unless turned on: started, restarted or stopped to match the settings. Its
                 // trouble is contained here: it only ever costs remote viewers, never a tick or a CliHost.
-                try { gateway.Tick(s.Gateway with { MeshLinks = Mesh.Transport.PeerLinkOptions.From(s), MeshTraversal = Mesh.Transport.MeshTraversalOptions.From(s), MeshChannels = Mesh.Transport.ChannelOptions.From(s), MeshUiSync = Mesh.Transport.UiSyncOptions.From(s), MeshDeploy = Mesh.Transport.DeployOptions.From(s) }, DateTime.UtcNow); }
+                try { gateway.Tick(s.Gateway with { MeshLinks = Mesh.Transport.PeerLinkOptions.From(s), MeshTraversal = Mesh.Transport.MeshTraversalOptions.From(s), MeshChannels = Mesh.Transport.ChannelOptions.From(s), MeshUiSync = Mesh.Transport.UiSyncOptions.From(s), MeshDeploy = Mesh.Transport.DeployOptions.From(s), MeshHub = Mesh.MeshHubOptions.From(s) }, DateTime.UtcNow); }
                 catch (Exception ex) { Say(LogEventLevel.Warning, $"team gateway: {ex.Message}"); }
                 PublishGatewayAcl(s);
                 tick.Lap("team gateway");

@@ -223,8 +223,14 @@ Core gets `IMeshStore`, with one method per operation above. It has two implemen
 
 - `SqlMeshStore` wraps today's classes unchanged. The hub uses it, and so does every node under `MeshStoreAccess=sql`.
 - `HubMeshStore` calls `store.*` over `PeerConnectionManager.Link(hubNodeId)`, with a `MeshHubCallTimeoutSeconds` timeout.
-  Under `mesh.transport=both` it falls back to the HTTPS route. It turns the error codes into the hub-down behaviour of
+  `MeshConfig.HubCall` holds that call: the Gateway sets it once its links are up, and a process without a link gets
+  `unavailable`. Under `mesh.transport=both` it falls back to the HTTPS route. It turns the error codes into the hub-down behaviour of
   decision 7.
+
+`MeshConfig.Store(settings)` picks between them. `MeshStoreAccess=hub` with no `MeshHubMachine` is `unavailable`, not SQL.
+`MeshStoreAccess` and `MeshHubMachine` are local to each machine, since a spoke needs them before it can read anything
+shared; the caps are shared settings. The daemon passes all seven to the Gateway as `--mesh-store-access` and `--mesh-hub-*`.
+`MeshPeers.Read`'s members are the first read on the seam.
 
 The Gateway's `GatewayHubStore` (M.ORCH-T5166) registers the `store.*` handlers only when `MeshHubMachine` names this
 machine. Each handler resolves the caller, checks revocation, sets the session context, applies the caps and the

@@ -96,7 +96,7 @@ internal sealed class NodeRunCommand : Command<NodeRunCommand.Settings>
     private static IReadOnlyList<string> GatewayArguments()
     {
         var s = Ctx.Store().LoadSettings();
-        return (s.Gateway with { MeshLinks = MindAttic.SideBar.Mesh.Transport.PeerLinkOptions.From(s), MeshTraversal = MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.From(s), MeshChannels = MindAttic.SideBar.Mesh.Transport.ChannelOptions.From(s), MeshUiSync = MindAttic.SideBar.Mesh.Transport.UiSyncOptions.From(s), MeshDeploy = MindAttic.SideBar.Mesh.Transport.DeployOptions.From(s) }).Arguments();
+        return (s.Gateway with { MeshLinks = MindAttic.SideBar.Mesh.Transport.PeerLinkOptions.From(s), MeshTraversal = MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.From(s), MeshChannels = MindAttic.SideBar.Mesh.Transport.ChannelOptions.From(s), MeshUiSync = MindAttic.SideBar.Mesh.Transport.UiSyncOptions.From(s), MeshDeploy = MindAttic.SideBar.Mesh.Transport.DeployOptions.From(s), MeshHub = MindAttic.SideBar.Mesh.MeshHubOptions.From(s) }).Arguments();
     }
 
     private static readonly object Out = new();

@@ -38,7 +38,7 @@ public sealed record MeshHubOptions(string Access, string? HubMachine, int MaxRe
     public const string Sql = "sql", Hub = "hub";
 
     public static MeshHubOptions From(OrchestratorSettings s) => new(NormalizeAccess(s.MeshStoreAccess) ?? Sql,
-        string.IsNullOrWhiteSpace(s.MeshHubMachine) ? null : s.MeshHubMachine.Trim(), s.MeshHubMaxRequestKb, s.MeshHubMaxBatchRows,
+        string.IsNullOrWhiteSpace(s.MeshHubMachine) ? null : s.MeshHubMachine.Trim(), Math.Min(s.MeshHubMaxRequestKb, s.MeshChannelMessageKb), s.MeshHubMaxBatchRows,
         s.MeshHubCallsPerMinute, s.MeshHubCallTimeoutSeconds, s.MeshHubRequestKeepMinutes);
 
     public static MeshHubOptions Default { get; } = From(new OrchestratorSettings());
@@ -48,8 +48,9 @@ public sealed record MeshHubOptions(string Access, string? HubMachine, int MaxRe
     /// <summary>Whether <paramref name="machine"/> is the hub this names.</summary>
     public bool IsHub(string machine) => HubMachine is { } h && string.Equals(h, machine, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether <paramref name="machine"/> reads and writes through the hub: <c>hub</c> access, a hub named, and not the hub itself.</summary>
-    public bool IsSpoke(string machine) => Access == Hub && HubMachine is not null && !IsHub(machine);
+    /// <summary>Whether <paramref name="machine"/> reads and writes through the hub: <c>hub</c> access, and not the hub itself.
+    /// With no hub named every call says so, rather than going to SQL unasked.</summary>
+    public bool IsSpoke(string machine) => Access == Hub && !IsHub(machine);
 
     public TimeSpan CallTimeout => TimeSpan.FromSeconds(Math.Max(1, CallTimeoutSeconds));
 }

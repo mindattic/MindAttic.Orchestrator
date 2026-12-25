@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Mesh;
 
@@ -17,6 +19,19 @@ public sealed record MeshConfig(string ConnectionString, string Machine)
     /// <summary>Where the per-machine mesh connection lives (sealed to this Windows user's profile, never committed).</summary>
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MindAttic", "Mesh", "database.json");
+
+    /// <summary>How this process calls the hub's <c>store.*</c> methods over its mesh link (<see cref="HubMeshStore.Over"/>, M.ORCH-T5165):
+    /// the Gateway sets it once its links are up; null in a process with no link, where a spoke's store is unavailable.</summary>
+    public static Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? HubCall { get; set; }
+
+    /// <summary>The shared mesh data as this machine reaches it (M.ORCH-T5165, docs/contracts/HUB_STORE.md): the hub over
+    /// <paramref name="hubCall"/> (<see cref="HubCall"/> by default) when <c>MeshStoreAccess</c> is <c>hub</c> and this isn't the hub,
+    /// its own SQL otherwise.</summary>
+    public IMeshStore Store(OrchestratorSettings settings, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? hubCall = null)
+    {
+        var options = MeshHubOptions.From(settings);
+        return options.IsSpoke(Machine) ? new HubMeshStore(hubCall ?? HubCall, options) : new SqlMeshStore(this, settings.MeshConnectTimeoutSeconds);
+    }
 
     /// <summary>This machine's mesh config, or null when it isn't in a mesh (or the file can't be read).</summary>
     public static MeshConfig? Load(string? path = null)

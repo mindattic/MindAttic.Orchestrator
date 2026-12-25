@@ -118,6 +118,11 @@ public sealed record GatewaySettings
     [System.Text.Json.Serialization.JsonIgnore]
     public Mesh.Transport.DeployOptions? MeshDeploy { get; init; }
 
+    /// <summary>The hub store's settings (M.ORCH-T5165): the daemon sets them from <see cref="Mesh.MeshHubOptions.From"/> on each tick;
+    /// null, or the defaults, adds no arguments.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Mesh.MeshHubOptions? MeshHub { get; init; }
+
     /// <summary>The gateway's arguments for these settings (never a secret): what it runs with, and how the daemon tells a change.</summary>
     public IReadOnlyList<string> Arguments()
     {
@@ -178,6 +183,15 @@ public sealed record GatewaySettings
             args.AddRange(["--mesh-file-chunk-kb", N(d.Files.ChunkBytes / 1024), "--mesh-file-max-mb", N(d.Files.MaxFileBytes / (1024 * 1024)),
                 "--mesh-file-stall-seconds", N(d.Files.Stall.TotalSeconds), "--mesh-deploy-max-mb", N(d.MaxBuildBytes / (1024 * 1024)),
                 "--mesh-deploy-timeout-minutes", N(d.ApplyTimeout.TotalMinutes)]);
+        }
+        if (MeshHub is { } h && h != Mesh.MeshHubOptions.Default)
+        {
+            static string N(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            args.AddRange(["--mesh-store-access", h.Access]);
+            if (h.HubMachine is { } hub) args.AddRange(["--mesh-hub-machine", hub]);
+            args.AddRange(["--mesh-hub-max-request-kb", N(h.MaxRequestKb), "--mesh-hub-max-batch-rows", N(h.MaxBatchRows),
+                "--mesh-hub-calls-per-minute", N(h.CallsPerMinute), "--mesh-hub-call-timeout-seconds", N(h.CallTimeoutSeconds),
+                "--mesh-hub-request-keep-minutes", N(h.RequestKeepMinutes)]);
         }
         return args;
     }

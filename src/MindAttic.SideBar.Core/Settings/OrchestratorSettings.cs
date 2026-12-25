@@ -666,24 +666,32 @@ public sealed record OrchestratorSettings
 
     /// <summary>This node's mesh data path (M.ORCH-T5165, docs/contracts/HUB_STORE.md decision 5): <c>sql</c> (today's SQL) or
     /// <c>hub</c>, which makes it a spoke that asks <see cref="MeshHubMachine"/>'s gateway over the mesh link.</summary>
+    [MachineLocal]
     public string MeshStoreAccess { get; init; } = "sql";
 
-    /// <summary>The hub's roster machine name (M.ORCH-T5165); empty names no hub. The node it names keeps <c>sql</c>.</summary>
+    /// <summary>The hub's roster machine name (M.ORCH-T5165); empty names no hub. The node it names keeps <c>sql</c>. Local to each
+    /// machine: a spoke needs it before it can read anything shared.</summary>
+    [MachineLocal]
     public string MeshHubMachine { get; init; } = "";
 
     /// <summary>KB one hub store call's params may take before it is refused with <c>too-large</c> (M.ORCH-T5165).</summary>
+    [MeshShared]
     public int MeshHubMaxRequestKb { get; init; } = 256;
 
     /// <summary>Rows in one hub store batch (M.ORCH-T5165).</summary>
+    [MeshShared]
     public int MeshHubMaxBatchRows { get; init; } = 500;
 
     /// <summary>Hub store calls per caller node per minute before <c>busy</c> (M.ORCH-T5165).</summary>
+    [MeshShared]
     public int MeshHubCallsPerMinute { get; init; } = 600;
 
     /// <summary>Seconds a spoke waits for one hub store answer, and the hub's SQL command timeout for it (M.ORCH-T5165).</summary>
+    [MeshShared]
     public int MeshHubCallTimeoutSeconds { get; init; } = 15;
 
     /// <summary>Minutes a hub store request id's answer is kept (M.ORCH-T5165).</summary>
+    [MeshShared]
     public int MeshHubRequestKeepMinutes { get; init; } = 60;
 
     /// <summary>Seconds the direct and punched paths to a mesh peer get before the link falls back to the relay (M.ORCH-T3701).</summary>

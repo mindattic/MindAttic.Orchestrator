@@ -625,6 +625,47 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(4, 4096)]
     public int MeshChannelsPerLink { get; set; } = 256;
 
+    /// <summary>This machine's mesh data path, <c>sql</c> or <c>hub</c> (M.ORCH-T5165, docs/contracts/HUB_STORE.md).</summary>
+    [Setting("Mesh store access", Group = "Scheduler", Order = 11,
+        Help = "How this machine reads and writes the shared mesh data: sql (the default) on the shared database itself; hub through the Gateway of the machine the mesh hub setting names, over the mesh link, with no database login here. The hub itself always uses sql. Takes effect when the Gateway restarts.")]
+    [SettingChoices(Mesh.MeshHubOptions.Sql, Mesh.MeshHubOptions.Hub)]
+    public string MeshStoreAccess { get; set; } = Mesh.MeshHubOptions.Sql;
+
+    /// <summary>The hub's roster machine name (M.ORCH-T5165); empty names no hub.</summary>
+    [Setting("Mesh hub machine", Group = "Scheduler", Order = 11,
+        Help = "The mesh machine, by its roster name, whose Gateway serves the shared data to machines with mesh store access set to hub. Empty names none. Set it on the hub and on every machine that goes through it.")]
+    public string MeshHubMachine { get; set; } = "";
+
+    /// <summary>KB one hub store call's params may take (M.ORCH-T5165).</summary>
+    [Setting("Mesh hub largest request (KB)", Group = "Scheduler", Order = 11,
+        Help = "The most one call to the mesh hub may carry, in KB; a bigger one is refused before any database work. Never more than the mesh channel's largest message, whatever is set here.")]
+    [SettingRange(16, 65536)]
+    public int MeshHubMaxRequestKb { get; set; } = 256;
+
+    /// <summary>Rows in one hub store batch (M.ORCH-T5165).</summary>
+    [Setting("Mesh hub batch (rows)", Group = "Scheduler", Order = 11,
+        Help = "The most rows one batch sent to the mesh hub may hold.")]
+    [SettingRange(1, 5000)]
+    public int MeshHubMaxBatchRows { get; set; } = 500;
+
+    /// <summary>Hub store calls per caller node per minute (M.ORCH-T5165).</summary>
+    [Setting("Mesh hub calls per minute", Group = "Scheduler", Order = 11,
+        Help = "How many calls a minute the mesh hub takes from each other machine; over it a call is told to wait and try again.")]
+    [SettingRange(10, 10000)]
+    public int MeshHubCallsPerMinute { get; set; } = 600;
+
+    /// <summary>Seconds one hub store answer may take (M.ORCH-T5165).</summary>
+    [Setting("Mesh hub answer (seconds)", Group = "Scheduler", Order = 11,
+        Help = "Seconds a machine waits for the mesh hub to answer one call before it takes the hub as down, and the time the hub's database gets for it.")]
+    [SettingRange(2, 120)]
+    public int MeshHubCallTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>Minutes a hub store request id's answer is kept (M.ORCH-T5165).</summary>
+    [Setting("Mesh hub request memory (minutes)", Group = "Scheduler", Order = 11,
+        Help = "Minutes the mesh hub remembers a write it answered, so the same write sent again gets the same answer and is not done twice.")]
+    [SettingRange(5, 1440)]
+    public int MeshHubRequestKeepMinutes { get; set; } = 60;
+
     /// <summary>KB of each chunk a mesh file transfer sends, each SHA-256 checked (M.ORCH-T3703).</summary>
     [Setting("Mesh file chunk (KB)", Group = "Scheduler", Order = 11,
         Help = "The size of each piece a file or build is sent to another mesh machine in; each piece is checked on arrival, and a transfer cut off resumes from the last good one. Kept below the channel's largest message.")]
@@ -3256,6 +3297,13 @@ public sealed class OrchestratorVaultSettings
         MeshChannelMessageKb = s.MeshChannelMessageKb,
         MeshChannelOpenSeconds = s.MeshChannelOpenSeconds,
         MeshChannelsPerLink = s.MeshChannelsPerLink,
+        MeshStoreAccess = s.MeshStoreAccess,
+        MeshHubMachine = s.MeshHubMachine,
+        MeshHubMaxRequestKb = s.MeshHubMaxRequestKb,
+        MeshHubMaxBatchRows = s.MeshHubMaxBatchRows,
+        MeshHubCallsPerMinute = s.MeshHubCallsPerMinute,
+        MeshHubCallTimeoutSeconds = s.MeshHubCallTimeoutSeconds,
+        MeshHubRequestKeepMinutes = s.MeshHubRequestKeepMinutes,
         MeshFileChunkKb = s.MeshFileChunkKb,
         MeshFileMaxMb = s.MeshFileMaxMb,
         MeshFileStallSeconds = s.MeshFileStallSeconds,
@@ -3806,6 +3854,13 @@ public sealed class OrchestratorVaultSettings
         MeshChannelMessageKb = MeshChannelMessageKb,
         MeshChannelOpenSeconds = MeshChannelOpenSeconds,
         MeshChannelsPerLink = MeshChannelsPerLink,
+        MeshStoreAccess = Mesh.MeshHubOptions.NormalizeAccess(MeshStoreAccess) ?? Mesh.MeshHubOptions.Sql,
+        MeshHubMachine = MeshHubMachine?.Trim() ?? "",
+        MeshHubMaxRequestKb = MeshHubMaxRequestKb,
+        MeshHubMaxBatchRows = MeshHubMaxBatchRows,
+        MeshHubCallsPerMinute = MeshHubCallsPerMinute,
+        MeshHubCallTimeoutSeconds = MeshHubCallTimeoutSeconds,
+        MeshHubRequestKeepMinutes = MeshHubRequestKeepMinutes,
         MeshFileChunkKb = MeshFileChunkKb,
         MeshFileMaxMb = MeshFileMaxMb,
         MeshFileStallSeconds = MeshFileStallSeconds,
