@@ -11,6 +11,7 @@ import { loginOfTab } from "../tabs/tabStrip";
 import { carriesTab, draggedTab, useRunDrop } from "../tabs/useDrops";
 import { bandTone, cardOf } from "./loginCards";
 import { LoginCard, PacingHeader } from "./LoginCard";
+import { ProviderPacing } from "./ProviderPacing";
 import { showOnly, useCliPrefs, withPins } from "./cliPrefs";
 import { LeafRow } from "./rows/LeafRow";
 import { MachineRow } from "./rows/MachineRow";
@@ -118,6 +119,8 @@ function rowContent(row: SidebarRow) {
       return <span className="orch-sidebar-row orch-sidebar-pane">{row.title}</span>;
     case "pacingUser":
       return <PacingHeader login={row.login} />;
+    case "pacingProvider":
+      return <ProviderPacing usage={row.usage} capPercent={row.capPercent} />;
     case "repoGroup":
       return (
         <span className="orch-repo-group">
@@ -165,6 +168,7 @@ export function SidebarTree() {
   const agents = host.useHostState("agents");
   const chats = host.useHostState("chats");
   const stats = host.useHostState("hostStats");
+  const providerUsage = host.useHostState("providerUsage");
   const setExpanded = host.useHostCall("cmd.sidebar.setExpanded");
   const focusWindow = host.useHostCall("cmd.cli.focus");
   const [localOpen, setLocalOpen] = useState<ReadonlySet<string>>(new Set());
@@ -182,8 +186,9 @@ export function SidebarTree() {
         byRepo: prefs.byRepo,
         onlyLogin: prefs.onlyLogin,
         planOf: (email) => cardOf(logins, email)?.billing,
+        providerUsage,
       }),
-    [slice, agents, chats, logins, stats, prefs.pinned, prefs.waitingFirst, prefs.byRepo, prefs.onlyLogin],
+    [slice, agents, chats, logins, stats, providerUsage, prefs.pinned, prefs.waitingFirst, prefs.byRepo, prefs.onlyLogin],
   );
   // Repo groups (M.ORCH-T5129) start open; the ones closed here stay closed.
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());

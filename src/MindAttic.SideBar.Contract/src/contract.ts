@@ -49,6 +49,13 @@ function command<P extends ObjectSchema<Shape>, R extends Schema>(params: P, res
 const chartTone = t.enum(['accent', 'good', 'warn', 'bad']).named('ChartTone');
 // Declared once so every use is the one MemoryLevel enum, not a generated MemoryLevel2 (M.ORCH-T3986).
 const memoryLevel = t.enum(['ok', 'tight', 'critical', 'emergency']).named('MemoryLevel');
+// Declared once, as memoryLevel is, so the generator emits one UsageWindow and one UsageBand (M.ORCH-T5626).
+const usageWindow = t.object({
+  used: t.nullable(t.number().describe('Percent; null before any reading.')),
+  resetAt: t.nullable(t.string().describe('ISO 8601 UTC time.')),
+  bar: t.number().describe("The bar's fill: the used percent, never below 0."),
+  band: t.enum(['low', 'mid', 'high']).named('UsageBand'),
+}).named('UsageWindow');
 // Declared once, as memoryLevel is, so the generator emits one PaceLimit and one WeeklyPaceLine (M.ORCH-T4796).
 const paceLimit = t.enum(['fiveHour', 'weekly', 'both', 'none']).named('PaceLimit');
 const weeklyPaceLine = t.object({
@@ -1077,6 +1084,19 @@ export default defineContract({
       })
       .describe("The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel).")
       .named('MeshJoinsSlice'),
+    providerUsage: t
+      .object({
+        capPercent: t.nullable(t.number().describe("The ProviderCapPercent setting: the used percent these providers' CLIs hold at; null when nothing holds them.")),
+        providers: t.array(
+          t.object({
+            provider: t.string().describe('As Core names it: Codex.'),
+            fiveHour: usageWindow,
+            weekly: usageWindow,
+          }).named('ProviderUsageEntry'),
+        ),
+      })
+      .describe("Each provider's own limits but Claude's, as its CLI on this machine last reported them (Core's ProviderUsageFeed, M.ORCH-T5626).")
+      .named('ProviderUsageSlice'),
     foreman: t
       .object({
         mode: t.string().describe('off, watch or on: the ForemanMode setting as this machine holds it, which every mesh machine shares.'),
@@ -1287,18 +1307,8 @@ export default defineContract({
             signedIn: t.boolean(),
             locked: t.boolean(),
             off: t.boolean(),
-            fiveHour: t.object({
-              used: t.nullable(t.number().describe('Percent; null before any reading.')),
-              resetAt: t.nullable(t.string().describe('ISO 8601 UTC time.')),
-              bar: t.number().describe("The bar's fill: the used percent, never below 0."),
-              band: t.enum(['low', 'mid', 'high']).named('UsageBand'),
-            }).named('UsageWindow'),
-            weekly: t.object({
-              used: t.nullable(t.number().describe('Percent; null before any reading.')),
-              resetAt: t.nullable(t.string().describe('ISO 8601 UTC time.')),
-              bar: t.number().describe("The bar's fill: the used percent, never below 0."),
-              band: t.enum(['low', 'mid', 'high']).named('UsageBand'),
-            }).named('UsageWindow'),
+            fiveHour: usageWindow,
+            weekly: usageWindow,
             billing: t.nullable(t.string()),
             org: t.nullable(t.string()),
             weeklyPace: weeklyPaceLine,

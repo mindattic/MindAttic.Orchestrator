@@ -4760,6 +4760,138 @@
       "additionalProperties": false,
       "description": "The machines waiting to join the mesh on this node's codes, soonest to lapse first (Core's MeshJoinsModel)."
     },
+    "providerUsage": {
+      "type": "object",
+      "properties": {
+        "capPercent": {
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "The ProviderCapPercent setting: the used percent these providers' CLIs hold at; null when nothing holds them."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "description": "As Core names it: Codex."
+              },
+              "fiveHour": {
+                "type": "object",
+                "properties": {
+                  "used": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Percent; null before any reading."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resetAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "number",
+                    "description": "The bar's fill: the used percent, never below 0."
+                  },
+                  "band": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "mid",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "used",
+                  "resetAt",
+                  "bar",
+                  "band"
+                ],
+                "additionalProperties": false
+              },
+              "weekly": {
+                "type": "object",
+                "properties": {
+                  "used": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Percent; null before any reading."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resetAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "ISO 8601 UTC time."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "number",
+                    "description": "The bar's fill: the used percent, never below 0."
+                  },
+                  "band": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "mid",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "used",
+                  "resetAt",
+                  "bar",
+                  "band"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "provider",
+              "fiveHour",
+              "weekly"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "capPercent",
+        "providers"
+      ],
+      "additionalProperties": false,
+      "description": "Each provider's own limits but Claude's, as its CLI on this machine last reported them (Core's ProviderUsageFeed, M.ORCH-T5626)."
+    },
     "foreman": {
       "type": "object",
       "properties": {

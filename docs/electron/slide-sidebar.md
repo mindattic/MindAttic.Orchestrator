@@ -92,7 +92,8 @@ panes, and each one folds by its own chevron (M.ORCH-T5414):
   running CLI, then **+ Add**. With **Group by repo** on, this pane lists the repos instead.
 - **Resources**: this PC's drives and RAM.
 - **Pacing**: everyone's cutoff chart, each on its own under a header with that person's name (M.ORCH-T5415). The API key has
-  no usage window, so it has no chart.
+  no usage window, so it has no chart. After the people, this PC's section has a line for each other provider that reports
+  its own limits (Codex): its name and its weekly and 5-hour bars, the cap its CLIs hold at in each tip (M.ORCH-T5626).
 
 Every pane starts open. A pane you fold stays folded after a restart; the folded panes are kept in the renderer's
 localStorage as `orch.closedPanes`.

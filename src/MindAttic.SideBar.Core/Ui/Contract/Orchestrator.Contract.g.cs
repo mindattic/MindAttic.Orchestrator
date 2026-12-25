@@ -1022,6 +1022,32 @@ public sealed record PendingJoinRow(
 public sealed record MeshJoinsSlice(
     [property: JsonPropertyName("joins")] IReadOnlyList<PendingJoinRow> Joins);
 
+[JsonConverter(typeof(JsonStringEnumConverter<UsageBand>))]
+public enum UsageBand
+{
+    [JsonStringEnumMemberName("low")] Low,
+    [JsonStringEnumMemberName("mid")] Mid,
+    [JsonStringEnumMemberName("high")] High,
+}
+
+/// <param name="Bar">The bar's fill: the used percent, never below 0.</param>
+public sealed record UsageWindow(
+    [property: JsonPropertyName("used")] double? Used,
+    [property: JsonPropertyName("resetAt")] string? ResetAt,
+    [property: JsonPropertyName("bar")] double Bar,
+    [property: JsonPropertyName("band")] UsageBand Band);
+
+/// <param name="Provider">As Core names it: Codex.</param>
+public sealed record ProviderUsageEntry(
+    [property: JsonPropertyName("provider")] string Provider,
+    [property: JsonPropertyName("fiveHour")] UsageWindow FiveHour,
+    [property: JsonPropertyName("weekly")] UsageWindow Weekly);
+
+/// <summary>Each provider's own limits but Claude's, as its CLI on this machine last reported them (Core's ProviderUsageFeed, M.ORCH-T5626).</summary>
+public sealed record ProviderUsageSlice(
+    [property: JsonPropertyName("capPercent")] double? CapPercent,
+    [property: JsonPropertyName("providers")] IReadOnlyList<ProviderUsageEntry> Providers);
+
 /// <param name="Session">Its CliHost session's id, which is its tab's.</param>
 /// <param name="State">working, idle or left alone.</param>
 public sealed record ForemanCliRow(
@@ -1218,36 +1244,6 @@ public sealed record BillingSlice(
     [property: JsonPropertyName("detail")] string Detail,
     [property: JsonPropertyName("clis")] IReadOnlyList<string> Clis);
 
-[JsonConverter(typeof(JsonStringEnumConverter<UsageBand>))]
-public enum UsageBand
-{
-    [JsonStringEnumMemberName("low")] Low,
-    [JsonStringEnumMemberName("mid")] Mid,
-    [JsonStringEnumMemberName("high")] High,
-}
-
-/// <param name="Bar">The bar's fill: the used percent, never below 0.</param>
-public sealed record UsageWindow(
-    [property: JsonPropertyName("used")] double? Used,
-    [property: JsonPropertyName("resetAt")] string? ResetAt,
-    [property: JsonPropertyName("bar")] double Bar,
-    [property: JsonPropertyName("band")] UsageBand Band);
-
-[JsonConverter(typeof(JsonStringEnumConverter<UsageBand2>))]
-public enum UsageBand2
-{
-    [JsonStringEnumMemberName("low")] Low,
-    [JsonStringEnumMemberName("mid")] Mid,
-    [JsonStringEnumMemberName("high")] High,
-}
-
-/// <param name="Bar">The bar's fill: the used percent, never below 0.</param>
-public sealed record UsageWindow2(
-    [property: JsonPropertyName("used")] double? Used,
-    [property: JsonPropertyName("resetAt")] string? ResetAt,
-    [property: JsonPropertyName("bar")] double Bar,
-    [property: JsonPropertyName("band")] UsageBand2 Band);
-
 /// <summary>The window that governs the pace: none when nothing is paced.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PaceLimit>))]
 public enum PaceLimit
@@ -1287,7 +1283,7 @@ public sealed record LoginCard(
     [property: JsonPropertyName("locked")] bool Locked,
     [property: JsonPropertyName("off")] bool Off,
     [property: JsonPropertyName("fiveHour")] UsageWindow FiveHour,
-    [property: JsonPropertyName("weekly")] UsageWindow2 Weekly,
+    [property: JsonPropertyName("weekly")] UsageWindow Weekly,
     [property: JsonPropertyName("billing")] string? Billing,
     [property: JsonPropertyName("org")] string? Org,
     [property: JsonPropertyName("weeklyPace")] WeeklyPaceLine WeeklyPace,
@@ -2068,6 +2064,7 @@ public static class OrchestratorStatePaths
     public const string Sessions = "sessions";
     public const string Plans = "plans";
     public const string MeshJoins = "meshJoins";
+    public const string ProviderUsage = "providerUsage";
     public const string Foreman = "foreman";
     public const string Stories = "stories";
     public const string Notices = "notices";

@@ -118,7 +118,7 @@ public sealed class SliceAdapterTests
                 OrchestratorStatePaths.Presence, OrchestratorStatePaths.Sidebar, OrchestratorStatePaths.Assigned,
                 OrchestratorStatePaths.Agents, OrchestratorStatePaths.Repos, OrchestratorStatePaths.Users, OrchestratorStatePaths.Orgs, OrchestratorStatePaths.TicketTree, OrchestratorStatePaths.Unattended, OrchestratorStatePaths.Guard, OrchestratorStatePaths.Broadcast,
                 OrchestratorStatePaths.Projects, OrchestratorStatePaths.Layout, OrchestratorStatePaths.Audit,
-                OrchestratorStatePaths.Chats, OrchestratorStatePaths.MeshJoins, OrchestratorStatePaths.Foreman, OrchestratorStatePaths.Preferences,
+                OrchestratorStatePaths.Chats, OrchestratorStatePaths.MeshJoins, OrchestratorStatePaths.Foreman, OrchestratorStatePaths.Stories, OrchestratorStatePaths.ProviderUsage, OrchestratorStatePaths.Preferences,
                 OrchestratorStatePaths.Wall, OrchestratorStatePaths.Welcome,
                 OrchestratorStatePaths.FlowHealth, OrchestratorStatePaths.FlowMetrics, OrchestratorStatePaths.FlowTopology,
             }));

@@ -4,6 +4,7 @@ import type contract from "@mindattic/orchestrator-contract";
 import { chatsOn, isApiKey, type ChatRow } from "../dialogs/newCli";
 import type { TabsSlice } from "../tabs/tabStrip";
 import { orderClis } from "./cliPrefs";
+import type { ProviderUsageRow, ProviderUsageState } from "./providerUsage";
 
 /** UiHost's `sidebar` state: machines > logins > CLIs, this node first (Core's SidebarModel). */
 export type SidebarSlice = StateOf<typeof contract, "sidebar">;
@@ -151,6 +152,8 @@ export type SidebarRow =
   | { readonly kind: "pane"; readonly machine: SidebarMachine; readonly pane: SidebarPane; readonly title: string }
   // M.ORCH-T5414: a person's header in the Pacing pane: their name and usage bars, their cutoff chart under it.
   | { readonly kind: "pacingUser"; readonly machine: SidebarMachine; readonly login: SidebarLogin }
+  // M.ORCH-T5626: another provider's own limits (Codex) in the Pacing pane: its name and its weekly and 5-hour bars.
+  | { readonly kind: "pacingProvider"; readonly machine: SidebarMachine; readonly usage: ProviderUsageRow; readonly capPercent: number | null }
   // M.ORCH-T5129: grouped by repo, this machine's CLIs list under a heading per repo.
   | { readonly kind: "repoGroup"; readonly machine: SidebarMachine; readonly repo: string; readonly count: number }
   | { readonly kind: "resource"; readonly machine: SidebarMachine; readonly bars: readonly ResourceBar[] }
@@ -182,6 +185,7 @@ export const sidebarKeys = {
   agent: (machine: SidebarMachine, agent: AgentEntry) => `x|${machine.nodeId}|${agent.id}`,
   pane: (machine: SidebarMachine, pane: SidebarPane) => `pn|${machine.nodeId}|${pane}`,
   pacingUser: (machine: SidebarMachine, login: SidebarLogin) => `pu|${machine.nodeId}|${login.email}`,
+  pacingProvider: (machine: SidebarMachine, provider: string) => `pp|${machine.nodeId}|${provider.toLowerCase()}`,
   repoGroup: (machine: SidebarMachine, repo: string) => `rg|${machine.nodeId}|${repo.toLowerCase()}`,
   resource: (machine: SidebarMachine, bars: readonly ResourceBar[]) => `rb|${machine.nodeId}|${bars.map((bar) => bar.label).join("+")}`,
 };
@@ -251,6 +255,18 @@ function pacingNodes(
       children: [],
       lead: chartNodes(machine, login),
     }));
+}
+
+/** The Pacing pane's lines after the people (M.ORCH-T5626): each other provider's own limits, as its CLI on this machine last
+ * reported them, so another machine's section has none. */
+function providerNodes(machine: SidebarMachine, usage: ProviderUsageState | undefined): SidebarNode[] {
+  if (!machine.isThis) return [];
+  return (usage?.providers ?? []).map((row) => ({
+    key: sidebarKeys.pacingProvider(machine, row.provider),
+    label: `${row.provider} pacing`,
+    disabled: true,
+    data: { kind: "pacingProvider" as const, machine, usage: row, capPercent: usage?.capPercent ?? null },
+  }));
 }
 
 /** A pane's node (M.ORCH-T5414), or none when it has nothing to show. */
@@ -358,6 +374,8 @@ export interface SidebarOptions {
   readonly onlyLogin?: string | null;
   /** A login's plan as its sign-in names it (the logins slice's billing), for the Resources' account kinds (M.ORCH-T4992). */
   readonly planOf?: (email: string) => string | null | undefined;
+  /** The other providers' own limits (Codex), a line each in this machine's Pacing pane (M.ORCH-T5626). */
+  readonly providerUsage?: ProviderUsageState | undefined;
 }
 
 /**
@@ -443,7 +461,10 @@ export function sidebarNodes(
           ),
         ]),
         ...paneNode(machine, "resources", resourceNodes(machine, stats)),
-        ...paneNode(machine, "pacing", pacingNodes(machine, loginsShown(machine, options.onlyLogin), colourOf)),
+        ...paneNode(machine, "pacing", [
+          ...pacingNodes(machine, loginsShown(machine, options.onlyLogin), colourOf),
+          ...providerNodes(machine, options.providerUsage),
+        ]),
       ],
     }));
 }
