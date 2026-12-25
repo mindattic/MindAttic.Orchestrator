@@ -433,6 +433,7 @@ internal static class CliApp
                 m.AddCommand<MailWhoCommand>("who").WithDescription("who: every running CLI that can take mail, on any login: process id, agent id, login, folder, state.");
             });
             config.AddCommand<MailSendCommand>("tell").WithDescription("tell <to> \"<body>\": leaves another CLI a message, on any login and of any product (mail send's shortcut, M.ORCH-T2704); <to> is a process id, login, repo folder, session id or agent id; orchestrator mail who lists them. One not running here, or written machine:name, goes through the mesh to that machine (M.ORCH-T2717); --wait <seconds> says when it was delivered and read.");
+            config.AddCommand<AskCommand>("ask").WithDescription("ask <codex|claude> \"<question>\": puts a question to the other vendor's CLI and prints only its answer (M.ORCH-T5639); it runs headless in this folder (--repo <name|path> for another), can read it and change nothing; --model <id> picks its model, --timeout <seconds> (default 600) stops a run that takes longer.");
             // Let crashes reach the catch below so they're logged, not just printed.
             config.PropagateExceptions();
         });
