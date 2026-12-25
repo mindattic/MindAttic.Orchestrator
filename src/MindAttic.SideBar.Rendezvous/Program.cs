@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Platform.Secrets;
@@ -56,17 +57,35 @@ var registry = new RendezvousRegistry(TimeSpan.FromSeconds(options.PresenceSecon
 if (options.Snapshot is not null) registry.Load(options.Snapshot);
 var relay = new RelayHub(new RelayLimits(options.RelayMbps, options.RelayGbPerDay, options.RelaySessions, TimeSpan.FromSeconds(options.RelayPairSeconds)));
 
+var limits = new RendezvousLimits(options);
+
 var builder = WebApplication.CreateBuilder();
+// The audit line is the one line a request gets (M.ORCH-T5193); ASP.NET's own would add its whole path and query.
+builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+builder.Services.AddRequestTimeouts(timeouts => timeouts.DefaultPolicy = new RequestTimeoutPolicy { Timeout = limits.Request });
 // Each does nothing outside its own service manager. Under systemd (M.ORCH-T5180) it says when it is ready (Type=notify), stops
 // on SIGTERM and logs in the journal's format.
 builder.Host.UseWindowsService(s => s.ServiceName = "MindAttic.Orchestrator.Rendezvous");
 builder.Host.UseSystemd();
 builder.Services.AddSingleton(registry);
-builder.Services.AddHostedService(sp => new ReflexiveEchoService(options.Bind, options.EchoPort, echoKey, sp.GetRequiredService<ILogger<ReflexiveEchoService>>()));
+builder.Services.AddHostedService(sp => new ReflexiveEchoService(options.Bind, options.EchoPort, echoKey,
+    new SourceRate(options.EchoPerMinute, TimeSpan.FromMinutes(1), options.TrackedSources), sp.GetRequiredService<ILogger<ReflexiveEchoService>>()));
 if (options.Snapshot is not null) builder.Services.AddHostedService(_ => new RendezvousSnapshotService(registry, options.Snapshot));
 builder.Services.AddHostedService(sp => new RelayMetricsService(relay, TimeSpan.FromSeconds(options.RelayMetricsSeconds), sp.GetRequiredService<ILogger<RelayMetricsService>>()));
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(options.Bind), options.Port, listen => listen.UseHttps(https =>
+builder.WebHost.ConfigureKestrel(kestrel =>
 {
+    limits.Apply(kestrel.Limits);
+    kestrel.Listen(IPAddress.Parse(options.Bind), options.Port, listen =>
+    {
+        listen.Use(limits.BeforeTls);
+        listen.UseHttps(Tls);
+        listen.Use(limits.AfterTls);
+    });
+});
+
+void Tls(HttpsConnectionAdapterOptions https)
+{
+    https.HandshakeTimeout = limits.Headers;
     https.ServerCertificate = serverCert;
     https.ServerCertificateChain = [.. certs.Skip(1)];
     // Allowed, not required, so a joiner with no certificate yet can reach the join mailbox (M.ORCH-T4493); a certificate that
@@ -75,11 +94,11 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(optio
     https.SslProtocols = System.Security.Authentication.SslProtocols.Tls13;
     https.ClientCertificateValidation = (cert, chain, errors) =>
         gate.Check(cert, chain is null ? null : chain.ChainPolicy.ExtraStore.Concat(chain.ChainElements.Select(e => e.Certificate)), out _).Ok;
-})));
+}
 
 var app = builder.Build();
-app.UseWebSockets();
 var log = app.Logger;
+limits.Log = log;
 var punchLead = TimeSpan.FromMilliseconds(options.PunchLeadMs);
 
 // Every request is from a node that passed the handshake's check; this re-reads who it is and which mesh it belongs to, and
@@ -87,6 +106,9 @@ var punchLead = TimeSpan.FromMilliseconds(options.PunchLeadMs);
 (string MeshId, string NodeId)? Caller(HttpContext http) =>
     http.Connection.ClientCertificate is { } cert && NodeCertificate.ReadSan(cert) is { } san && NodeKeys.NodeId(cert) is var nodeId
         && !rosters.Refuses(san.MeshId, nodeId) ? (san.MeshId, nodeId) : null;
+
+app.UseRequestAudit(Caller);
+app.UseWebSockets();
 
 // The joiner's two mailbox routes are the only ones a caller without a mesh certificate reaches; the rest stop here with 401
 // before any body is read.
@@ -100,9 +122,17 @@ app.Use(async (http, next) =>
     // The db tunnel's link (M.ORCH-T4647) proves the member inside the WebSocket, as a Gateway's /mesh/link does.
     var link = options.DbTunnelTarget > 0 && HttpMethods.IsGet(http.Request.Method)
         && http.Request.Path.Equals(DbTunnelEndpoint.Route, StringComparison.OrdinalIgnoreCase);
-    if (!joiner && !link && Caller(http) is null) { http.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+    var admitted = Caller(http) is not null;
+    if (admitted) limits.Admitted(http);
+    else if (!joiner && !link)
+    {
+        limits.Refused(http);
+        http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
     await next(http);
 });
+app.UseRequestTimeouts();
 
 app.MapPost("/presence", (HttpContext http, PresenceRequest body) =>
 {
@@ -153,7 +183,7 @@ app.MapGet("/signals", async (HttpContext http, int? waitSeconds) =>
 
 app.MapRelay(relay, Caller);
 app.MapJoinMailbox(new JoinMailbox(TimeSpan.FromMinutes(options.JoinMinutes), options.JoinAttempts), TimeSpan.FromSeconds(options.SignalWaitSeconds), Caller);
-await using var dbTunnel = options.DbTunnelTarget > 0 ? app.MapDbTunnel(serverCert, certs, roots, rosters, options.DbTunnelTarget) : null;
+await using var dbTunnel = options.DbTunnelTarget > 0 ? app.MapDbTunnel(serverCert, certs, roots, rosters, options.DbTunnelTarget, limits) : null;
 
 log.LogInformation("rendezvous serving {Meshes} mesh(es) on {Bind}:{Port}, echo on UDP {EchoPort}", gate.MeshIds.Count, options.Bind, options.Port, options.EchoPort);
 await app.RunAsync();

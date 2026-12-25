@@ -21,7 +21,7 @@ internal static class DbTunnelEndpoint
     /// <summary>Maps <see cref="Route"/> and serves the tunnel to <paramref name="sqlPort"/> for members of the mesh of
     /// <paramref name="certs"/>' first certificate (the rendezvous's, with its issuer's after it).</summary>
     public static PeerConnectionManager MapDbTunnel(this WebApplication app, X509Certificate2 serverCert, X509Certificate2Collection certs,
-        IReadOnlyList<X509Certificate2> roots, RendezvousRosters rosters, int sqlPort)
+        IReadOnlyList<X509Certificate2> roots, RendezvousRosters rosters, int sqlPort, RendezvousLimits limits)
     {
         var log = app.Logger;
         var meshId = NodeCertificate.ReadSan(serverCert)?.MeshId
@@ -39,9 +39,11 @@ internal static class DbTunnelEndpoint
             if (!http.WebSockets.IsWebSocketRequest) return Results.BadRequest();
             using var socket = await http.WebSockets.AcceptWebSocketAsync();
             var stream = WebSocketStream.Create(socket, WebSocketMessageType.Binary);
-            await manager.AcceptWssAsync(stream, http.RequestAborted);
+            var member = false;
+            await manager.AcceptWssAsync(stream, http.RequestAborted, () => { member = true; limits.Admitted(http); });
+            if (!member) limits.Refused(http);
             return Results.Empty;
-        });
+        }).DisableRequestTimeout();
         log.LogInformation("db-tunnel: serving mesh {MeshId} members to SQL on 127.0.0.1:{Port}", meshId, sqlPort);
         return manager;
     }

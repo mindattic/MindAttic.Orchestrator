@@ -27,7 +27,7 @@ internal static class JoinMailboxEndpoint
         async Task<IResult> Post(HttpContext http, string handle, JoinStep step)
         {
             var source = http.Connection.RemoteIpAddress is { } ip ? JoinMailbox.Source(ip) : "?";
-            if (await ReadCapped(http, mailbox.MaxBody) is not { } body)
+            if (await CappedBody.ReadAsync(http.Request.Body, http.Request.ContentLength, mailbox.MaxBody, http.RequestAborted) is not { } body)
             {
                 log.LogInformation("join {Handle} {Step} from {Source}: too large", Safe(handle), step, source);
                 return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
@@ -83,19 +83,5 @@ internal static class JoinMailboxEndpoint
         if (base64 is null || base64.Length > max * 4 / 3 + 4) return null;
         try { return Convert.FromBase64String(base64); }
         catch (FormatException) { return null; }
-    }
-
-    private static async Task<byte[]?> ReadCapped(HttpContext http, int max)
-    {
-        if (http.Request.ContentLength > max) return null;
-        using var buffer = new MemoryStream();
-        var chunk = new byte[4096];
-        int read;
-        while ((read = await http.Request.Body.ReadAsync(chunk, http.RequestAborted)) > 0)
-        {
-            if (buffer.Length + read > max) return null;
-            buffer.Write(chunk, 0, read);
-        }
-        return buffer.ToArray();
     }
 }

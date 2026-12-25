@@ -43,6 +43,18 @@ internal sealed record RendezvousOptions
           --relay-metrics-seconds <n> how often relay metrics go to the log, 10 to 3600 (default 60)
           --join-minutes <n>          how long the join mailbox holds a handle's letters, 1 to 60 (default 10)
           --join-attempts <n>         join attempts a source address may make an hour, 1 to 1000 (default 10)
+          --max-connections <n>       open connections in all, 10 to 100000, and as many WebSockets (default 1000)
+          --connections-per-source <n> open connections from one source, 1 to 10000 (default 64); a source is an IPv4
+                                      address or an IPv6 /64
+          --max-header-kb <n>         largest request headers in KB, 4 to 1024 (default 16)
+          --max-body-kb <n>           largest request body in KB, 64 to 30000 (default 1024); the join mailbox takes 16
+          --header-timeout-seconds <n> longest a TLS handshake, then a request's headers, may take, 1 to 120 (default 10)
+          --request-timeout-seconds <n> longest a request may run beyond the signal wait, 5 to 600 (default 30)
+          --backoff-failures <n>      TLS or gate failures that make a source back off, 1 to 1000 (default 10)
+          --backoff-window-seconds <n> the time those failures must fall within, 1 to 3600 (default 60)
+          --backoff-seconds <n>       how long that source is refused, 1 to 86400 (default 300)
+          --echo-per-minute <n>       UDP echo answers one source gets a minute, 1 to 100000 (default 300)
+          --tracked-sources <n>       sources the back-off and the echo each keep count of, 100 to 1000000 (default 10000)
           --db-tunnel-target <n>      serve the db tunnel to this mesh's members at /mesh/link, connected to SQL on
                                       127.0.0.1:<n> (default off)
         """;
@@ -67,6 +79,17 @@ internal sealed record RendezvousOptions
     public int RelayMetricsSeconds { get; init; } = 60;
     public int JoinMinutes { get; init; } = 10;
     public int JoinAttempts { get; init; } = 10;
+    public int MaxConnections { get; init; } = 1000;
+    public int ConnectionsPerSource { get; init; } = 64;
+    public int MaxHeaderKb { get; init; } = 16;
+    public int MaxBodyKb { get; init; } = 1024;
+    public int HeaderTimeoutSeconds { get; init; } = 10;
+    public int RequestTimeoutSeconds { get; init; } = 30;
+    public int BackoffFailures { get; init; } = 10;
+    public int BackoffWindowSeconds { get; init; } = 60;
+    public int BackoffSeconds { get; init; } = 300;
+    public int EchoPerMinute { get; init; } = 300;
+    public int TrackedSources { get; init; } = 10000;
     public int DbTunnelTarget { get; init; }
 
     /// <summary>Parses <paramref name="args"/>; null with <paramref name="error"/> set when they are wrong, or for --help.</summary>
@@ -108,6 +131,17 @@ internal sealed record RendezvousOptions
                     case "--relay-metrics-seconds": o = o with { RelayMetricsSeconds = Number(10, 3600) }; break;
                     case "--join-minutes": o = o with { JoinMinutes = Number(1, 60) }; break;
                     case "--join-attempts": o = o with { JoinAttempts = Number(1, 1000) }; break;
+                    case "--max-connections": o = o with { MaxConnections = Number(10, 100000) }; break;
+                    case "--connections-per-source": o = o with { ConnectionsPerSource = Number(1, 10000) }; break;
+                    case "--max-header-kb": o = o with { MaxHeaderKb = Number(4, 1024) }; break;
+                    case "--max-body-kb": o = o with { MaxBodyKb = Number(64, 30000) }; break;
+                    case "--header-timeout-seconds": o = o with { HeaderTimeoutSeconds = Number(1, 120) }; break;
+                    case "--request-timeout-seconds": o = o with { RequestTimeoutSeconds = Number(5, 600) }; break;
+                    case "--backoff-failures": o = o with { BackoffFailures = Number(1, 1000) }; break;
+                    case "--backoff-window-seconds": o = o with { BackoffWindowSeconds = Number(1, 3600) }; break;
+                    case "--backoff-seconds": o = o with { BackoffSeconds = Number(1, 86400) }; break;
+                    case "--echo-per-minute": o = o with { EchoPerMinute = Number(1, 100000) }; break;
+                    case "--tracked-sources": o = o with { TrackedSources = Number(100, 1000000) }; break;
                     case "--db-tunnel-target": o = o with { DbTunnelTarget = Number(1, 65535) }; break;
                     default: error = $"unknown option {name}"; return null;
                 }

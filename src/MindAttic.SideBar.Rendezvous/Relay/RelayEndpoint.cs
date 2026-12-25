@@ -31,6 +31,6 @@ internal static class RelayEndpoint
                 catch (WebSocketException) { }
             }
             return Results.Empty;
-        });
+        }).DisableRequestTimeout();
     }
 }
