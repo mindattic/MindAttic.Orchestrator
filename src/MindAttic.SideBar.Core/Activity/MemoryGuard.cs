@@ -20,14 +20,21 @@ public enum MemoryLevel
 /// <paramref name="CommitCounted"/> while the pagefile has a fixed size (a system-managed one moves the limit as it grows).
 /// <paramref name="UsedPercent"/> is physical RAM in use (Windows' memory load); unknown reads as 100, so the guard stays awake.
 /// <paramref name="CommitGb"/> and <paramref name="CommitLimitGb"/> are the commit charge and limit and <paramref name="Handles"/>
-/// the machine's kernel handles (M.ORCH-T3155), each 0 when unknown.</summary>
+/// the machine's kernel handles (M.ORCH-T3155), each 0 when unknown. <paramref name="TotalGb"/> is the RAM installed, what
+/// <see cref="OrchestratorSettings.MemoryReservePercent"/> is a percent of (M.ORCH-T5722); 0 when unknown, and then it holds nothing.</summary>
 public sealed record MemoryReading(double FreeGb, double CommitPercent, bool CommitCounted, bool Simulated = false, double UsedPercent = 100,
-    double CommitGb = 0, double CommitLimitGb = 0, long Handles = 0)
+    double CommitGb = 0, double CommitLimitGb = 0, long Handles = 0, [property: System.Text.Json.Serialization.JsonIgnore] double TotalGb = 0)
 {
     /// <summary>Under <see cref="OrchestratorSettings.MemoryGuardStartPercent"/> of RAM in use the guard is dormant (M.ORCH-T1591):
     /// no level, no subagent cap. Windows 11 fills RAM on purpose, so at the line the guard first reclaims memory
     /// (<see cref="MemoryReclaim"/>); it only scales work back if the free-RAM lines are still crossed.</summary>
     public bool Dormant(OrchestratorSettings s) => UsedPercent < s.MemoryGuardStartPercent;
+
+    /// <summary>The free RAM (GB) kept back for running work and the machine itself (M.ORCH-T5722):
+    /// <see cref="OrchestratorSettings.MemoryReservePercent"/> of <see cref="TotalGb"/>; 0 (none) when the total is unknown or the
+    /// percent is 0. With <paramref name="margin"/>, what must be free before new work starts again.</summary>
+    public double ReserveGb(OrchestratorSettings s, bool margin = false) =>
+        TotalGb <= 0 || s.MemoryReservePercent <= 0 ? 0 : TotalGb * (s.MemoryReservePercent + (margin ? s.MemoryReserveResumePercent : 0)) / 100;
 
     /// <summary>The reading in one line: GB of RAM free, the commit percent when it counts or its limit is known, the machine's
     /// handles when known, and "(simulated)" when it is.</summary>
@@ -54,10 +61,14 @@ public sealed record MemoryLines(double TightGb, double CriticalGb, double Emerg
     double TightCommitPercent, double CriticalCommitPercent, double EmergencyCommitPercent,
     double ResumeMarginGb, double ResumeMarginCommit, double StartPercent)
 {
+    /// <summary>The percent of all RAM that must be free for new work to start (M.ORCH-T5722), for the hooks' own live check.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double ReservePercent { get; init; }
+
     /// <summary>The lines <paramref name="s"/> sets.</summary>
     public static MemoryLines Of(OrchestratorSettings s) => new(s.MemoryTightGb, s.MemoryCriticalGb, s.MemoryEmergencyGb, s.MemoryPerSubagentGb,
         s.MemoryTightCommitPercent, s.MemoryCriticalCommitPercent, s.MemoryEmergencyCommitPercent,
-        s.MemoryResumeMarginGb, s.MemoryResumeMarginCommit, s.MemoryGuardStartPercent);
+        s.MemoryResumeMarginGb, s.MemoryResumeMarginCommit, s.MemoryGuardStartPercent) { ReservePercent = s.MemoryReservePercent };
 }
 
 /// <summary>
@@ -70,6 +81,8 @@ public sealed record MemoryLines(double TightGb, double CriticalGb, double Emerg
 /// once clear of the line by <see cref="OrchestratorSettings.MemoryResumeMarginGb"/> (and
 /// <see cref="OrchestratorSettings.MemoryResumeMarginCommit"/> points) for
 /// <see cref="SettleFor"/>: at the defaults new work resumes at 6 GB free, not 4.</para>
+/// <para>Since M.ORCH-T5722 new work also stops, dormant or not, while less than
+/// <see cref="OrchestratorSettings.MemoryReservePercent"/> of all RAM is free.</para>
 /// </summary>
 public sealed class MemoryGuard
 {

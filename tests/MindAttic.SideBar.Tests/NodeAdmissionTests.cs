@@ -33,6 +33,24 @@ public sealed class NodeAdmissionTests
     }
 
     [Test]
+    public void Under_the_percent_kept_free_nothing_new_starts_however_little_RAM_the_guard_starts_at()
+    {
+        // M.ORCH-T5722: 15% of 32 GB is 4.8 GB.
+        static MemoryReading Of32(double free) => new(free, 50, false, UsedPercent: 100 - free / 0.32, TotalGb: 32);
+        Assert.That(Of32(4.7).Dormant(S), Is.True, "85% used: the GB lines sleep");
+        var held = NodeAdmission.Judge(Of32(4.7), S);
+        Assert.That(held.Level, Is.EqualTo(MemoryLevel.Tight), "running work carries on");
+        Assert.That(held.Admits, Is.False);
+        Assert.That(held.Why, Does.Contain("free RAM under 15% (4.8 GB)"));
+        Assert.That(NodeAdmission.Judge(Of32(4.9), S).Level, Is.EqualTo(MemoryLevel.Ok));
+        Assert.That(NodeAdmission.Judge(Of32(5.4), S, margin: true).Level, Is.EqualTo(MemoryLevel.Tight), "it resumes at 17%");
+        Assert.That(NodeAdmission.Judge(Of32(5.5), S, margin: true).Level, Is.EqualTo(MemoryLevel.Ok));
+        Assert.That(NodeAdmission.RamFits(Of32(7), S), Is.EqualTo(2), "only as many as fit above it");
+        Assert.That(NodeAdmission.Judge(Of32(4.7), S with { MemoryReservePercent = 0 }).Level, Is.EqualTo(MemoryLevel.Ok), "0 turns it off");
+        Assert.That(NodeAdmission.Judge(Of32(4.7) with { TotalGb = 0 }, S).Level, Is.EqualTo(MemoryLevel.Ok), "an unknown total holds nothing");
+    }
+
+    [Test]
     public void Handles_past_their_line_hold()
     {
         Assert.That(NodeAdmission.Judge(Node(handles: 1_999_999), S).Level, Is.EqualTo(MemoryLevel.Ok));

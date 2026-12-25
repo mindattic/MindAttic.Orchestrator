@@ -649,7 +649,7 @@ public sealed class RateLimitStatusWriter(string? path = null)
             {
                 ["tight_gb"] = memory.Lines.TightGb, ["critical_gb"] = memory.Lines.CriticalGb,
                 ["emergency_gb"] = memory.Lines.EmergencyGb, ["per_subagent_gb"] = memory.Lines.PerSubagentGb,
-                ["start_percent"] = memory.Lines.StartPercent,
+                ["start_percent"] = memory.Lines.StartPercent, ["reserve_percent"] = memory.Lines.ReservePercent,
                 // The fixed-pagefile commit lines count only while the commit does (a fixed pagefile) and RAM is past the start
                 // line; the gate reads both live itself (M.ORCH-T3157).
                 ["fixed_commit_tight_percent"] = memory.Lines.TightCommitPercent, ["fixed_commit_critical_percent"] = memory.Lines.CriticalCommitPercent,

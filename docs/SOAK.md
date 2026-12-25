@@ -15,13 +15,14 @@ resource is judged against three lines, tight, critical and emergency, and the n
 | Resource | When it is judged | Lines (tight / critical / emergency) |
 |---|---|---|
 | Free RAM | only once RAM in use reaches `MemoryGuardStartPercent` (the guard is "dormant" below it) | `MemoryTightGb` / `MemoryCriticalGb` / `MemoryEmergencyGb` |
+| Free RAM, percent kept free | always, dormant or not (M.ORCH-T5722) | `MemoryReservePercent` of all RAM / none / none |
 | Commit, fixed pagefile | only while awake, and only when the pagefile has a fixed size | `MemoryTightCommitPercent` / `MemoryCriticalCommitPercent` / `MemoryEmergencyCommitPercent` |
 | Commit, always | always, dormant or not, any pagefile (commit ran out on 2026-12-04 while the guard slept) | `AdmissionCommitTightPercent` / `AdmissionCommitCriticalPercent` / `AdmissionCommitEmergencyPercent` |
 | Kernel handles | always | `AdmissionHandleTightCount` / `AdmissionHandleCriticalCount` / `AdmissionHandleEmergencyCount` |
 
 A start is admitted only at level **Ok** and only when at least one more fits. How many fit is the least of three counts:
 
-- **RAM:** free GB above `MemoryTightGb`, divided by the per-subagent RAM cost (unbounded while dormant).
+- **RAM:** free GB above the higher of the percent kept free and, once awake, `MemoryTightGb`, divided by the per-subagent RAM cost.
 - **Commit:** room under the commit hold line in force, divided by the per-subagent commit cost.
 - **Handles:** room under `AdmissionHandleTightCount`, divided by the per-subagent handle cost.
 
@@ -40,6 +41,7 @@ All are Vault settings with their own LampSettingsTests case. Defaults as shippe
 |---|---|---|
 | `MemoryGuard` | true | the guard is on |
 | `MemoryGuardStartPercent` | 98 | RAM in use (%) at which free RAM and fixed-pagefile commit start being judged |
+| `MemoryReservePercent` / `MemoryReserveResumePercent` | 15 / 2 | percent of all RAM kept free, under which nothing new starts, and the points past it to start again |
 | `MemoryTightGb` / `MemoryCriticalGb` / `MemoryEmergencyGb` | 4 / 2 / 1 | free RAM lines (GB) |
 | `MemoryTightCommitPercent` / `MemoryCriticalCommitPercent` / `MemoryEmergencyCommitPercent` | 80 / 88 / 94 | commit lines with a fixed pagefile |
 | `AdmissionCommitTightPercent` / `AdmissionCommitCriticalPercent` / `AdmissionCommitEmergencyPercent` | 95 / 97 / 99 | commit lines judged always |

@@ -228,7 +228,7 @@ internal sealed class MachineProbeCommand : ProbeCommand
     {
         if (!s.MemoryGuard || !memoryRead) return null;
         var reading = new MemoryReading(sample.FreeRamGb, sample.CommitPercent, CommitCounted: !unbounded,
-            UsedPercent: MachineHealth.RamUtilizationPercent() ?? 100);
+            UsedPercent: MachineHealth.RamUtilizationPercent() ?? 100, TotalGb: MachineHealth.Performance()?.TotalGb ?? 0);
         var (level, _) = MemoryGuard.Judge(reading, s, margin: false);
         return level == MemoryLevel.Ok ? null : $"memory guard would read {level.ToString().ToLowerInvariant()}";
     }

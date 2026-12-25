@@ -1940,6 +1940,15 @@ public sealed record OrchestratorSettings
     [MachineLocal]
     public double MemoryGuardStartPercent { get; init; } = 98;
 
+    /// <summary>Percent of all RAM kept free for running work and the machine itself (M.ORCH-T5722): under it no new work starts
+    /// (<see cref="Activity.MemoryLevel.Tight"/>), judged always, below <see cref="MemoryGuardStartPercent"/> too. 0 turns it off.</summary>
+    [MachineLocal]
+    public double MemoryReservePercent { get; init; } = 15;
+
+    /// <summary>How many points past <see cref="MemoryReservePercent"/> must be free before new work starts again.</summary>
+    [MachineLocal]
+    public double MemoryReserveResumePercent { get; init; } = 2;
+
     /// <summary>Free RAM (GB) under which no new work starts (<see cref="Activity.MemoryLevel.Tight"/>).</summary>
     [MachineLocal]
     public double MemoryTightGb { get; init; } = 4;

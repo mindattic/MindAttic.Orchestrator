@@ -2122,6 +2122,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(0, 100)]
     public double MemoryGuardStartPercent { get; set; } = 98;
 
+    /// <summary>Percent of all RAM kept free for running work and the PC itself; under it nothing new starts, and running work finishes.</summary>
+    [Setting("Keep free (% of RAM)", Group = "Memory", Order = 1,
+        Help = "Percent of all RAM kept free for running work and the PC itself. While less is free, nothing new starts (subagents, CLIs, test runs) and running work finishes. Judged always, whatever 'Guard starts at' says. 0 turns it off.")]
+    [SettingRange(0, 90)]
+    public double MemoryReservePercent { get; set; } = 15;
+
+    /// <summary>How many points more than the kept-free percent must be free before new work starts again.</summary>
+    [Setting("Keep free resume margin (points)", Group = "Memory", Order = 1,
+        Help = "How many points more than 'Keep free (% of RAM)' must be free before new work starts again.")]
+    [SettingRange(0, 50)]
+    public double MemoryReserveResumePercent { get; set; } = 2;
+
     /// <summary>Free RAM under which nothing new starts; running work finishes.</summary>
     [Setting("Hold new work under (free GB)", Group = "Memory", Order = 2, Help = "Free RAM under which nothing new starts; running work finishes.")]
     [SettingRange(0.5, 1024)]
@@ -3829,6 +3841,8 @@ public sealed class OrchestratorVaultSettings
         HeavyProcessUnknownMaxSeconds = s.HeavyProcessUnknownMaxSeconds,
         HeavyProcessSlackSeconds = s.HeavyProcessSlackSeconds,
         MemoryGuardStartPercent = s.MemoryGuardStartPercent,
+        MemoryReservePercent = s.MemoryReservePercent,
+        MemoryReserveResumePercent = s.MemoryReserveResumePercent,
         MemoryTightGb = s.MemoryTightGb,
         MemoryCriticalGb = s.MemoryCriticalGb,
         MemoryEmergencyGb = s.MemoryEmergencyGb,
@@ -4423,6 +4437,8 @@ public sealed class OrchestratorVaultSettings
         HeavyProcessUnknownMaxSeconds = HeavyProcessUnknownMaxSeconds,
         HeavyProcessSlackSeconds = HeavyProcessSlackSeconds,
         MemoryGuardStartPercent = MemoryGuardStartPercent,
+        MemoryReservePercent = MemoryReservePercent,
+        MemoryReserveResumePercent = MemoryReserveResumePercent,
         MemoryTightGb = MemoryTightGb,
         MemoryCriticalGb = MemoryCriticalGb,
         MemoryEmergencyGb = MemoryEmergencyGb,

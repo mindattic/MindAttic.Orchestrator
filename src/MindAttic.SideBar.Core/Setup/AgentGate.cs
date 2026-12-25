@@ -3021,6 +3021,29 @@ public static class AgentGate
             except Exception:
                 pass
             return None
+        def total_ram_gb():
+            # Installed RAM, what reserve_percent is a percent of (M.ORCH-T5722); None while free RAM is faked or simulated (tests set
+            # MINDATTIC_FAKE_TOTAL_RAM_GB) or unreadable, and then the reserve holds nothing, as in the daemon.
+            fake = os.environ.get("MINDATTIC_FAKE_TOTAL_RAM_GB")
+            if fake:
+                try:
+                    return float(fake)
+                except ValueError:
+                    pass
+            if ram_load_percent() is None:
+                return None
+            try:
+                import ctypes
+                class MEMORYSTATUSEX(ctypes.Structure):
+                    _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in (
+                        "ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual", "ullAvailExtendedVirtual")]
+                m = MEMORYSTATUSEX()
+                m.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+                if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+                    return m.ullTotalPhys / 1073741824.0
+            except Exception:
+                pass
+            return None
         def ram_load_percent():
             # Physical RAM in use, as Windows reports it; None when faked or unreadable (the guard then stays awake).
             if os.environ.get("MINDATTIC_FAKE_FREE_RAM_GB"):
@@ -3092,7 +3115,7 @@ public static class AgentGate
                 return "ok", None, None, []
             lines = dict(tight_gb={{MemoryDefault(s => s.MemoryTightGb)}}, critical_gb={{MemoryDefault(s => s.MemoryCriticalGb)}},
                          emergency_gb={{MemoryDefault(s => s.MemoryEmergencyGb)}}, per_subagent_gb={{MemoryDefault(s => s.MemoryPerSubagentGb)}},
-                         start_percent={{MemoryDefault(s => s.MemoryGuardStartPercent)}},
+                         start_percent={{MemoryDefault(s => s.MemoryGuardStartPercent)}}, reserve_percent={{MemoryDefault(s => s.MemoryReservePercent)}},
                          commit_tight_percent={{MemoryDefault(s => s.AdmissionCommitTightPercent)}},
                          commit_critical_percent={{MemoryDefault(s => s.AdmissionCommitCriticalPercent)}},
                          commit_emergency_percent={{MemoryDefault(s => s.AdmissionCommitEmergencyPercent)}},
@@ -3116,10 +3139,19 @@ public static class AgentGate
             # Dormant under the start line of RAM in use (M.ORCH-T1591): full speed until near the edge.
             load = ram_load_percent()
             awake = not (load is not None and load < lines.get("start_percent", 0))
-            if not awake:
+            # The reserve is judged always (M.ORCH-T5722): under reserve_percent of all RAM free, no new work starts. hold_gb is the
+            # free-RAM line in force for new work.
+            total = total_ram_gb()
+            reserve = total * lines["reserve_percent"] / 100.0 if total else 0.0
+            lines["hold_gb"] = max(reserve, lines["tight_gb"] if awake else 0.0)
+            reserve_held = free is not None and free < reserve
+            if not awake and reserve <= 0:
                 free = None
-            live = ("ok" if free is None else "emergency" if free < lines["emergency_gb"] else "critical" if free < lines["critical_gb"]
+            judged_free = free if awake else None
+            live = ("ok" if judged_free is None else "emergency" if free < lines["emergency_gb"] else "critical" if free < lines["critical_gb"]
                     else "tight" if free < lines["tight_gb"] else "ok")
+            if reserve_held and live == "ok":
+                live = "tight"
             crossed = []
             if live != "ok":
                 crossed.append(format(free, ".1f") + " GB RAM free")
@@ -3334,9 +3366,9 @@ public static class AgentGate
                         except Exception:
                             pass
                     left = free - (recent + 1) * lines["per_subagent_gb"]
-                    if left < lines["tight_gb"]:
+                    if left < lines["hold_gb"]:
                         return False, (free_text(free) + ", " + str(recent) + " subagent" + ("" if recent == 1 else "s") +
-                                       " just started and still loading: no room for one more above the " + format(lines["tight_gb"], "g") + " GB line")
+                                       " just started and still loading: no room for one more above the " + format(round(lines["hold_gb"], 1), "g") + " GB line")
                     (RESERVED / (str(os.getpid()) + "-" + str(time.time_ns()))).write_text("")
                     return True, None
                 finally:

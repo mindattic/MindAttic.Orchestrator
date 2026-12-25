@@ -708,6 +708,14 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("Physical RAM in use under which the memory guard does nothing: no holds, no subagent cap by free RAM; at it, the guard collects garbage and trims working sets first (default 98).")]
         public double? MemoryGuardStartPercent { get; init; }
 
+        [CommandOption("--memory-reserve-percent <PERCENT>")]
+        [Description("Percent of all RAM kept free for running work and the PC itself: while less is free, nothing new starts, however little --memory-start-percent says is in use (default 15; 0 turns it off).")]
+        public double? MemoryReservePercent { get; init; }
+
+        [CommandOption("--memory-reserve-resume-percent <POINTS>")]
+        [Description("Points past --memory-reserve-percent that must be free before new work starts again (default 2).")]
+        public double? MemoryReserveResumePercent { get; init; }
+
         [CommandOption("--memory-tight-gb <GB>")]
         [Description("Free RAM under which nothing new starts (default 4).")]
         public double? MemoryTightGb { get; init; }
@@ -1177,7 +1185,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             || settings.MemoryEmergencyGb is not null || settings.MemoryPerSubagentGb is not null
             || settings.MemoryTightCommitPercent is not null || settings.MemoryCriticalCommitPercent is not null || settings.MemoryEmergencyCommitPercent is not null
             || settings.MemoryResumeMarginGb is not null || settings.MemoryResumeMarginCommit is not null
-            || settings.MemoryGuardStartPercent is not null;
+            || settings.MemoryGuardStartPercent is not null || settings.MemoryReservePercent is not null || settings.MemoryReserveResumePercent is not null;
         if (memoryChanged)
         {
             s = s with
@@ -1193,7 +1201,11 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
                 MemoryResumeMarginGb = settings.MemoryResumeMarginGb ?? s.MemoryResumeMarginGb,
                 MemoryResumeMarginCommit = settings.MemoryResumeMarginCommit ?? s.MemoryResumeMarginCommit,
                 MemoryGuardStartPercent = settings.MemoryGuardStartPercent ?? s.MemoryGuardStartPercent,
+                MemoryReservePercent = settings.MemoryReservePercent ?? s.MemoryReservePercent,
+                MemoryReserveResumePercent = settings.MemoryReserveResumePercent ?? s.MemoryReserveResumePercent,
             };
+            if (!(s.MemoryReservePercent >= 0 && s.MemoryReservePercent <= 90 && s.MemoryReserveResumePercent >= 0 && s.MemoryReserveResumePercent <= 50))
+            { AnsiConsole.MarkupLine("[red]--memory-reserve-percent is 0 to 90 and --memory-reserve-resume-percent 0 to 50.[/]"); return 1; }
             if (!(s.MemoryGuardStartPercent >= 0 && s.MemoryGuardStartPercent <= 100))
             { AnsiConsole.MarkupLine("[red]--memory-start-percent is 0 to 100.[/]"); return 1; }
             if (!(s.MemoryEmergencyGb > 0 && s.MemoryEmergencyGb <= s.MemoryCriticalGb && s.MemoryCriticalGb <= s.MemoryTightGb))
@@ -1725,7 +1737,8 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             (s.LedgerSweepBuildOutputHours > 0 ? $"daemon worktrees' bin/obj after {s.LedgerSweepBuildOutputHours:0.#}h unwritten" : "daemon worktrees' bin/obj kept") + " · " +
             (s.LedgerSweepHistoryDays > 0 ? $"released rows kept {s.LedgerSweepHistoryDays:0.#}d" : "released rows kept"));
         AnsiConsole.MarkupLine("  memory guard " + (s.MemoryGuard
-            ? $"on from {s.MemoryGuardStartPercent:0.#}% RAM used: new work holds under {s.MemoryTightGb:0.#} GB free RAM or past {s.MemoryTightCommitPercent:0.#}% commit, " +
+            ? (s.MemoryReservePercent > 0 ? $"on: new work holds while less than {s.MemoryReservePercent:0.#}% of RAM is free (resumes {s.MemoryReserveResumePercent:0.#} points clear); " : "on: no percent kept free; ") +
+              $"from {s.MemoryGuardStartPercent:0.#}% RAM used it also holds under {s.MemoryTightGb:0.#} GB free RAM or past {s.MemoryTightCommitPercent:0.#}% commit, " +
               $"the newest subagent is shed under {s.MemoryCriticalGb:0.#} GB or past {s.MemoryCriticalCommitPercent:0.#}% commit, " +
               $"tool calls are refused under {s.MemoryEmergencyGb:0.#} GB or past {s.MemoryEmergencyCommitPercent:0.#}% commit; " +
               $"{s.MemoryPerSubagentGb:0.#} GB assumed per subagent; resumes {s.MemoryResumeMarginGb:0.#} GB / {s.MemoryResumeMarginCommit:0.#} points clear"

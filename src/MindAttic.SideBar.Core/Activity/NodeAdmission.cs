@@ -20,7 +20,8 @@ public sealed record NodeVerdict(MemoryLevel Level, int Fits, string Why, Memory
 /// commit lines with it only while the pagefile has a fixed size. Commit charge is also judged always, against the
 /// <see cref="OrchestratorSettings.AdmissionCommitTightPercent"/> lines, below the start line and with a system-managed pagefile
 /// too: on 12-04 commit ran out while the guard sat dormant. Kernel handles are judged always against
-/// <see cref="OrchestratorSettings.AdmissionHandleTightCount"/> and the lines after it.</para>
+/// <see cref="OrchestratorSettings.AdmissionHandleTightCount"/> and the lines after it. Free RAM under
+/// <see cref="OrchestratorSettings.MemoryReservePercent"/> of the total is judged always too, and holds new work only.</para>
 /// <para>How many more fit is the least of the RAM, commit and handle fits at their per-subagent costs. <see cref="MemoryGuard"/>
 /// keeps its hysteresis (up at once, down a step at a time) and judges each reading here.</para>
 /// </summary>
@@ -50,6 +51,8 @@ public static class NodeAdmission
                 Mark(Past(line => r.CommitPercent >= line - pts, s.MemoryTightCommitPercent, s.MemoryCriticalCommitPercent, s.MemoryEmergencyCommitPercent, out var c),
                     $"commit past {N(c)}%");
         }
+        // The reserve is judged always (M.ORCH-T5722): dormant until 98% used, the GB lines let new work take nearly all of the RAM.
+        if (r.FreeGb < r.ReserveGb(s, margin)) Mark(MemoryLevel.Tight, $"free RAM under {N(s.MemoryReservePercent)}% ({N(r.ReserveGb(s))} GB)");
         Mark(Past(line => r.CommitPercent >= line - pts, s.AdmissionCommitTightPercent, s.AdmissionCommitCriticalPercent, s.AdmissionCommitEmergencyPercent, out var always),
             $"commit past {N(always)}%");
         if (r.Handles > 0)
@@ -83,9 +86,12 @@ public static class NodeAdmission
 
     /// <summary>How many more fit in free RAM above <see cref="OrchestratorSettings.MemoryTightGb"/> at
     /// <see cref="OrchestratorSettings.MemoryPerSubagentGb"/> each (or <paramref name="cost"/>'s RAM, learned); unbounded while
-    /// the guard is dormant.</summary>
-    public static int RamFits(MemoryReading r, OrchestratorSettings s, AgentCost? cost = null) =>
-        r.Dormant(s) ? Unbounded : Count(r.FreeGb - s.MemoryTightGb, (cost ?? AgentCostLearning.Effective(s)).RamGb);
+    /// the guard is dormant, but never more than fit above the reserve (<see cref="MemoryReading.ReserveGb"/>, M.ORCH-T5722).</summary>
+    public static int RamFits(MemoryReading r, OrchestratorSettings s, AgentCost? cost = null)
+    {
+        var line = Math.Max(r.Dormant(s) ? 0 : s.MemoryTightGb, r.ReserveGb(s));
+        return line <= 0 ? Unbounded : Count(r.FreeGb - line, (cost ?? AgentCostLearning.Effective(s)).RamGb);
+    }
 
     /// <summary>How many more fit under the commit hold line in force (the always-judged
     /// <see cref="OrchestratorSettings.AdmissionCommitTightPercent"/>, or the fixed-pagefile
@@ -134,7 +140,7 @@ public static class NodeAdmission
         var commit = p.CommitLimitGb <= 0 ? 0 : 100.0 * p.CommitGb / p.CommitLimitGb;
         // No commit limit (any OS but Windows, M.ORCH-T3955): judged by free RAM alone.
         return new MemoryReading(p.FreeGb, commit, CommitCounted: fixedPagefile && p.CommitLimitGb > 0, UsedPercent: p.UsedPercent,
-            CommitGb: p.CommitGb, CommitLimitGb: p.CommitLimitGb, Handles: p.Handles);
+            CommitGb: p.CommitGb, CommitLimitGb: p.CommitLimitGb, Handles: p.Handles, TotalGb: p.TotalGb);
     }
 
     /// <summary>This node's verdict now, judged raw (no hysteresis); null when the machine can't be read. The daemon's

@@ -137,11 +137,11 @@ public static partial class MachineHealth
     /// <summary>Free and in-use physical RAM, commit charge and the commit limit (GB), and every kernel handle open on the machine,
     /// from one GetPerformanceInfo call (M.ORCH-T3155): no process walk, cheap enough to read every few seconds. Null when Windows
     /// can't say.</summary>
-    public static (double FreeGb, double UsedPercent, double CommitGb, double CommitLimitGb, long Handles)? Performance()
+    public static (double FreeGb, double UsedPercent, double CommitGb, double CommitLimitGb, long Handles, double TotalGb)? Performance()
     {
         // Through the platform seam (M.ORCH-T3955): commit, its limit and handles read 0 (unknown) off Windows.
         if (MindAttic.SideBar.Platform.Machine.MachineReadings.Current.Memory() is not { } m) return null;
-        return (m.FreeGb, m.UsedPercent, m.CommitGb ?? 0, m.CommitLimitGb ?? 0, m.Handles ?? 0);
+        return (m.FreeGb, m.UsedPercent, m.CommitGb ?? 0, m.CommitLimitGb ?? 0, m.Handles ?? 0, m.TotalGb);
     }
 
     /// <summary>The system's paged pool in MB (the kernel's pageable allocations), from one GetPerformanceInfo call. Null when
