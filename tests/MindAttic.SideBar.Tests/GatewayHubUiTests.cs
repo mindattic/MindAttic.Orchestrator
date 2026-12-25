@@ -17,6 +17,7 @@ public sealed class GatewayHubUiTests
     private sealed class FakeStore(string machine, List<MeshUiState.Row> rows, int schema) : IMeshStore
     {
         public IMeshClaimStore Claims => throw new NotSupportedException();
+        public Task<MeshOrgSnapshot> OrgSnapshotAsync(CancellationToken cancel = default) => throw new NotSupportedException();
 
         public Task<int> SchemaVersionAsync(CancellationToken cancel = default) => Task.FromResult(schema);
 

@@ -1000,7 +1000,7 @@ public sealed class OrchestratorDb(string path)
 
     /// <summary>The columns the dump lists for <paramref name="table"/>: all of them, but <c>state</c>'s write time, which
     /// changes with every write where only the name and value are history worth a diff.</summary>
-    private static string Columns(string table) => table switch
+    internal static string Columns(string table) => table switch
     {
         "state" => "name, value",
         "mesh_members" => "machine, CAST(protocol AS bigint) AS protocol, version, key_fingerprint, CONVERT(nvarchar(33), joined, 126) AS joined",
