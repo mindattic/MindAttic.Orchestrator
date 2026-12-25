@@ -32,6 +32,7 @@ public sealed class MeshMailRelay(Func<Mailbox> box, Func<OrchestratorSettings, 
     private Task? pass;
     private DateTime last = DateTime.MinValue;
     private bool waiting;
+    private string? refused;
 
     /// <summary>The one line logged while the shared schema is older than <see cref="MeshAgents.SchemaVersion"/>.</summary>
     public static string WaitNotice => $"mesh: cross-machine mail waits for schema v{MeshAgents.SchemaVersion}; {MeshSchema.UpdateNotice}";
@@ -110,8 +111,16 @@ public sealed class MeshMailRelay(Func<Mailbox> box, Func<OrchestratorSettings, 
                 store.MarkRead(Mailbox.MeshId(m.Id)!.Value);
                 receipted.Add(m.Id);
             }
+            refused = null;
         }
         catch (SqlException) { }
+        // The hub is down or busy: as an unreachable database, the next pass tries again (M.ORCH-T5711).
+        catch (MeshStoreException ex) when (ex.Reason is MeshStoreException.Unavailable or MeshStoreException.Busy) { }
+        catch (MeshStoreException ex) when (ex.Reason == MeshStoreException.Refused)
+        {
+            if (refused != ex.Message) Add(true, $"mail: no mail from other machines is taken here: {ex.Message}");
+            refused = ex.Message;
+        }
         catch (Exception ex) when (ex is DbException or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             Add(true, $"mail: cross-machine relay pass failed (tried again next pass): {ex.Message}");

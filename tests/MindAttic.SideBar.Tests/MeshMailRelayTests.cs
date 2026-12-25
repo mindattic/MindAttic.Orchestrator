@@ -196,8 +196,22 @@ public sealed class MeshMailRelayTests
         Assert.That(lines.Select(l => l.Line), Has.None.Contain("secret"));
     }
 
+    [Test]
+    public void A_hub_that_is_down_is_quiet_and_one_that_refuses_is_said_once()
+    {
+        var relay = new MeshMailRelay(() => box, _ => null, () => []);
+        relay.Pass(new FakeStore { Fails = new(MeshStoreException.Unavailable, "no link") }, DateTime.UtcNow);
+        Assert.That(relay.Tick(new OrchestratorSettings(), DateTime.UtcNow), Is.Empty);
+
+        var refusing = new FakeStore { Fails = new(MeshStoreException.Refused, "a kept node") };
+        relay.Pass(refusing, DateTime.UtcNow);
+        relay.Pass(refusing, DateTime.UtcNow);
+        Assert.That(relay.Tick(new OrchestratorSettings(), DateTime.UtcNow).Single().Line, Does.Contain("a kept node"));
+    }
+
     private sealed class FakeStore : MeshMail.IStore
     {
+        public MeshStoreException? Fails { get; init; }
         public Dictionary<Guid, MeshMail.Message> Rows { get; } = [];
         public bool IsReady { get; init; } = true;
         public bool FailMarkOnce { get; set; }
@@ -212,7 +226,7 @@ public sealed class MeshMailRelayTests
             return m;
         }
 
-        public bool Ready() => IsReady;
+        public bool Ready() => Fails is { } e ? throw e : IsReady;
 
         public IReadOnlyList<MeshMail.Message> Undelivered(int max) =>
             [.. Rows.Values.Where(m => m.ToMachine == Machine && m.DeliveredUtc is null).OrderBy(m => m.CreatedUtc).Take(max)];

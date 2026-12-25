@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using MindAttic.SideBar;
 using MindAttic.SideBar.Mesh;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Term;
 using Spectre.Console;
@@ -94,11 +95,19 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
     /// <summary>
     /// Sends to a CLI on another machine through <c>mesh_mail</c> (M.ORCH-T2717), found in the shared agent directory. Null when the
     /// target isn't there and needn't be (<paramref name="mustReach"/> false: an agent id or name that may still be this machine's),
-    /// so the local mailbox takes it; otherwise the exit code, after saying where it went or why it couldn't go.
+    /// so the local mailbox takes it; otherwise the exit code, after saying where it went or why it couldn't go. On a kept node, or a
+    /// spoke whose hub refuses or can't answer, it is never left in the local mailbox as though sent: whether that agent is on another
+    /// machine isn't known, and nothing would take it there (M.ORCH-T5711).
     /// </summary>
     private static int? SendRemote(Settings settings, MeshConfig? config, string target, bool mustReach, string? localError)
     {
         string Why(string reason) => (localError is null ? "" : localError + " ") + reason;
+        int NotSent(string reason)
+        {
+            AnsiConsole.MarkupLine($"[red]Not sent. {Markup.Escape(localError ?? $"No CLI running here is {target}.")} {Markup.Escape(reason)}[/]");
+            return 1;
+        }
+        if (MeshMail.Refusal(NodeOwnership.Here()) is { } refusal) return NotSent($"Mail to other machines was refused: {refusal}.");
         // Without a mesh (or on an older shared schema) only a machine:name target is told why; anything else is mailed as before.
         var named = localError is null && mustReach;
         if (config is null)
@@ -109,11 +118,14 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
         }
         var s = Ctx.Store().LoadSettings();
         var agents = MeshAgents.For(s, config)!;
-        var mail = new MeshMail(config, s.MeshConnectTimeoutSeconds);
+        var mail = MeshMail.For(s, config)!;
+        var sending = false;
+        Guid? sent = null;
         try
         {
             if (!mail.Ready())
             {
+                if (mail.ThroughHub) return NotSent($"The hub's shared mesh database is older than this build's mail needs; {MeshSchema.UpdateNotice}.");
                 if (!named) return null;
                 AnsiConsole.MarkupLine($"[red]{Markup.Escape(Why($"Cross-machine mail needs the shared mesh database at schema v{MeshAgents.SchemaVersion}; {MeshSchema.UpdateNotice}."))}[/]");
                 return 1;
@@ -125,7 +137,9 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
                 return 1;
             }
             var from = Sender();
+            sending = true;
             var id = mail.Send(row.Machine, row.AgentId, row.SessionId, row.Folder, from, null, settings.Body, settings.Unit);
+            sent = id;
             if (settings.Json)
                 Console.WriteLine(JsonSerializer.Serialize(new { Id = id, row.Machine, To = row.AgentId, row.SessionId, row.Folder, From = from, settings.Unit },
                     BranchesCommand.Indented));
@@ -138,7 +152,19 @@ internal sealed class MailSendCommand : Command<MailSendCommand.Settings>
                     mail.Find(id) is { } m ? (m.DeliveredUtc, m.DeliveredTo, m.ReadUtc) : (null, null, null));
             return 0;
         }
-        catch (Exception ex) when (ex is SqlException or MeshSchemaException or MeshStoreException)
+        catch (Exception ex) when (ex is MeshStoreException || mail.ThroughHub && ex is MeshSchemaException)
+        {
+            if (sent is not null)
+            {
+                AnsiConsole.MarkupLine($"[yellow]It was sent, but whether it was delivered can't be looked up: {Markup.Escape(ex.Message)}.[/]");
+                return 0;
+            }
+            if (!sending || ex is not MeshStoreException { Reason: MeshStoreException.Unavailable }) return NotSent($"The mesh said: {ex.Message}.");
+            // It was asked and its answer never came, so neither "sent" nor "not sent" is known.
+            AnsiConsole.MarkupLine($"[red]Not confirmed: the hub didn't say the message was stored ({Markup.Escape(ex.Message)}). It may still arrive; sent again, it could arrive twice.[/]");
+            return 1;
+        }
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException)
         {
             if (!mustReach) return null;
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(Why(ex is SqlException sql ? MeshTls.Explain(sql, config.ConnectionString) : ex.Message))}[/]");

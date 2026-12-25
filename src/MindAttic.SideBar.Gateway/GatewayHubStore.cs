@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
@@ -20,6 +21,10 @@ internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(Jso
     /// <summary>Whether a write's <c>machine</c> is the row it asks about and may be another node's: only spending a join nonce
     /// (M.ORCH-T5606), which the owner trigger holds to clearing it.</summary>
     public bool NamesAnother { get; init; }
+
+    /// <summary>Whether a repeated request id must come with the params it came with first, or is refused with
+    /// <see cref="MeshStoreException.Conflict"/> (M.ORCH-T5711): for mail, where the first one's answer would say another message was stored or marked.</summary>
+    public bool SameParams { get; init; }
 }
 
 /// <summary>
@@ -34,7 +39,11 @@ internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(Jso
 internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, MeshHubOptions options, IReadOnlyDictionary<string, HubStoreOp> ops,
     Action<string>? log = null, Func<DateTimeOffset>? clock = null, IMeshHubRequests? requests = null)
 {
-    private sealed record Remembered(string NodeId, string Op, DateTimeOffset At, Lazy<Task<(JsonNode? Result, int Rows)>> Answer);
+    private sealed record Remembered(string NodeId, string Op, DateTimeOffset At, Lazy<Task<(JsonNode? Result, int Rows)>> Answer)
+    {
+        /// <summary>The params' hash, for a <see cref="HubStoreOp.SameParams"/> operation; never the params themselves.</summary>
+        public string? Params { get; init; }
+    }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -47,7 +56,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
 
     /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).
     /// The ticket operations tell a kept node by <paramref name="roster"/> and its repos by <paramref name="orgs"/>, and refuse every call without them;
-    /// the organization write refuses a kept node by <paramref name="roster"/> too.</summary>
+    /// the organization write and mail refuse a kept node by <paramref name="roster"/> too.</summary>
     public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null,
         Func<RosterBody?>? roster = null, Func<OrgDirectory>? orgs = null)
     {
@@ -60,7 +69,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
 
         return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubOrg.Ops(For, options))
             .Concat(GatewayHubOrg.WriteOps(roster, (machine, verb, row) => MeshOrgWrites.Run(For(machine).Config, verb, row, DateTime.UtcNow))).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Judged))
-            .Concat(GatewayHubMembers.Ops(machine => For(machine), Judged))
+            .Concat(GatewayHubMembers.Ops(machine => For(machine), Judged)).Concat(GatewayHubMail.Ops(For, roster, options))
             .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
                 GatewayHubTicketScope.ByRoster(roster, orgs, settings))))
         {
@@ -121,11 +130,14 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
                 status = "replayed";
                 return earlier.Answer is null ? null : JsonNode.Parse(earlier.Answer);
             }
-            var mine = new Remembered(nodeId, method, now(), new(() => op.Durable ? RunAndKeepAsync(op, machine, args, request, nodeId, method) : RunAsync(op, machine, args)));
+            var mine = new Remembered(nodeId, method, now(), new(() => op.Durable ? RunAndKeepAsync(op, machine, args, request, nodeId, method) : RunAsync(op, machine, args)))
+            {
+                Params = op.SameParams ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(args))) : null,
+            };
             var kept = recent.GetOrAdd(request, mine);
             if (!ReferenceEquals(kept, mine))
             {
-                if (kept.NodeId != nodeId || kept.Op != method) throw UsedElsewhere();
+                if (kept.NodeId != nodeId || kept.Op != method || kept.Params != mine.Params) throw UsedElsewhere();
                 status = "replayed";
             }
             try
