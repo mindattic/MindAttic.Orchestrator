@@ -17,12 +17,15 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
 
     private static readonly OrchestratorSettings defaults = new();
     private volatile PresenceRead? read;
-    private int reading;
+    private readonly object readGate = new();
+    private Task reading = Task.CompletedTask;
     private MeshPresence.Publisher? publisher;
     private Task write = Task.CompletedTask;
+    private bool ended;
 
     /// <summary>Guards <see cref="publisher"/>'s creation and the <see cref="write"/> chain (bughunt M.ORCH-T5465): windows report at
-    /// once, and an unguarded swap ran two writes side by side and dropped one from the chain End waits on.</summary>
+    /// once, and an unguarded swap ran two writes side by side and dropped one from the chain End waits on. Also guards <see cref="ended"/>,
+    /// so no write joins the chain once End has taken it.</summary>
     private readonly object writeGate = new();
 
     private MeshPresence.Publisher Target(string machine)
@@ -32,7 +35,8 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
 
     private void Chain(Action publish)
     {
-        lock (writeGate) write = write.ContinueWith(_ => publish(), TaskScheduler.Default);
+        lock (writeGate)
+            if (!ended) write = write.ContinueWith(_ => publish(), TaskScheduler.Default);
     }
 
     /// <summary>One window's last report (M.ORCH-T4851): each of the machine's windows selects on its own, and the row names them all.</summary>
@@ -50,26 +54,26 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
             if (read is not { Config: { } config, Settings: var settings }) return;
             var target = Target(config.Machine);
             var expiry = TimeSpan.FromSeconds(Math.Max(1, settings.PresenceExpirySeconds));
-            List<WindowReport> live;
+            // Chained under the same lock as the snapshot, so a later report's row is never written before an earlier one's.
             lock (windows)
             {
                 windows[window] = new(shown, open, lastInputUtc, now);
                 foreach (var gone in windows.Where(w => now - w.Value.At >= expiry).Select(w => w.Key).ToList()) windows.Remove(gone);
-                live = [.. windows.Values.Where(w => !MeshPresence.Idle(w.LastInputUtc, now, settings.PresenceIdleMinutes))];
+                List<WindowReport> live = [.. windows.Values.Where(w => !MeshPresence.Idle(w.LastInputUtc, now, settings.PresenceIdleMinutes))];
+                var latest = live.OrderByDescending(w => w.LastInputUtc).FirstOrDefault();
+                Chain(() =>
+                {
+                    try
+                    {
+                        if (target.Publish(latest?.Shown ?? live.Select(w => w.Shown).FirstOrDefault(s => s is not null), live.SelectMany(w => w.Open),
+                                live.Count == 0, now, settings.PresenceExpirySeconds, live.Select(w => w.Shown).OfType<string>())) ui.Tick();
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
+                    }
+                });
             }
-            var latest = live.OrderByDescending(w => w.LastInputUtc).FirstOrDefault();
-            Chain(() =>
-            {
-                try
-                {
-                    if (target.Publish(latest?.Shown ?? live.Select(w => w.Shown).FirstOrDefault(s => s is not null), live.SelectMany(w => w.Open),
-                            live.Count == 0, now, settings.PresenceExpirySeconds, live.Select(w => w.Shown).OfType<string>())) ui.Tick();
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    OrchestratorLog.For("Dashboard").Error(ex, "Publishing this dashboard's presence failed; contained");
-                }
-            });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -89,11 +93,15 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     /// <summary>Whether this dashboard has published its presence, so there is a row to clear.</summary>
     public bool Publishing => publisher is not null;
 
-    /// <summary>Reads the mesh config and settings on the thread pool; one read at a time, the last one kept when a read fails.
-    /// Never throws.</summary>
-    public async Task ReadAsync()
+    /// <summary>Reads the mesh config and settings on the thread pool; one read at a time, which a call made during it waits for
+    /// too, and the last one kept when a read fails. Never throws.</summary>
+    public Task ReadAsync()
     {
-        if (Interlocked.Exchange(ref reading, 1) == 1) return;
+        lock (readGate) return reading.IsCompleted ? reading = ReadNowAsync() : reading;
+    }
+
+    private async Task ReadNowAsync()
+    {
         try
         {
             read = await Task.Run(() => new PresenceRead(MeshConfig.Load(), store.TryLoadSettings(out var s) ? s : new OrchestratorSettings()));
@@ -101,10 +109,6 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             OrchestratorLog.For("Dashboard").Error(ex, "Reading the settings for this dashboard's presence failed; contained");
-        }
-        finally
-        {
-            Interlocked.Exchange(ref reading, 0);
         }
     }
 
@@ -179,11 +183,12 @@ public sealed class PresenceModel(MeshUiFollower ui, JsonStore store)
     /// would only send it on the next start), within the mesh connect timeout. Never throws.</summary>
     public void End()
     {
-        if (publisher is not { } target) return;
+        Task last;
+        MeshPresence.Publisher? target;
+        lock (writeGate) (ended, last, target) = (true, write, publisher);
+        if (target is null) return;
         try
         {
-            Task last;
-            lock (writeGate) last = write;
             last.Wait(TimeSpan.FromSeconds(Math.Max(1, Settings.MeshConnectTimeoutSeconds)));
             if (!target.Clear()) return;
             if (store.TryLoadSettings(out var settings) && store.Db.MeshShare is { } mesh && MeshUiState.For(settings, mesh) is { } state)
