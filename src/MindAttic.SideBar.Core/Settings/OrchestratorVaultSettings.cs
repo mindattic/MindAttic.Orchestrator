@@ -1089,6 +1089,12 @@ public sealed class OrchestratorVaultSettings
         Help = "The model a review asks about the doubtful tickets. Empty uses the provider's smallest.")]
     public string ForemanJudgeModel { get; set; } = "";
 
+    /// <summary>How long a CLI sits idle in repos with no approved work before the Foreman parks it; 0 never.</summary>
+    [Setting("Foreman: park after idle (min)", Group = "Scheduler", Order = 12,
+        Help = "When the Foreman is on, a CLI idle this long with no approved work in its repos is closed, window and all, to free about 1.2 GB. Its row stays in the sidebar: a click resumes the conversation, and so does newly approved work. 0 never closes one.")]
+    [SettingRange(0, 10080)]
+    public int ForemanParkAfterMinutes { get; set; }
+
     /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333).</summary>
     [Setting("Queued image max (KB)", Group = "Scheduler", Order = 11,
         Help = "The largest image, in KB, a queued prompt may carry. Each image syncs to every mesh machine with the queue, so a bigger one costs every node.")]
@@ -3434,6 +3440,7 @@ public sealed class OrchestratorVaultSettings
         ForemanDoneQuietHours = s.ForemanDoneQuietHours,
         ForemanStaleDays = s.ForemanStaleDays,
         ForemanJudgeModel = s.ForemanJudgeModel,
+        ForemanParkAfterMinutes = s.ForemanParkAfterMinutes,
         PromptImageMaxKB = s.PromptImageMaxKB,
         PromptImageChipTimeoutMs = s.PromptImageChipTimeoutMs,
         PromptImageReplay = s.PromptImageReplay,
@@ -4001,6 +4008,7 @@ public sealed class OrchestratorVaultSettings
         ForemanDoneQuietHours = Math.Clamp(ForemanDoneQuietHours, 0, 8760),
         ForemanStaleDays = Math.Clamp(ForemanStaleDays, 1, 3650),
         ForemanJudgeModel = (ForemanJudgeModel ?? "").Trim(),
+        ForemanParkAfterMinutes = Math.Clamp(ForemanParkAfterMinutes, 0, 10080),
         PromptImageMaxKB = Math.Clamp(PromptImageMaxKB, 1, 51200),
         PromptImageChipTimeoutMs = Math.Clamp(PromptImageChipTimeoutMs, 250, 30000),
         PromptImageReplay = PromptImageReplay,

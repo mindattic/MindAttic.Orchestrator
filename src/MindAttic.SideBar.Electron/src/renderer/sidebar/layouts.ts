@@ -115,7 +115,7 @@ export function runningClis(
         readonly isThis: boolean;
         readonly logins: readonly {
           readonly email: string;
-          readonly clis: readonly { readonly tabId: string; readonly title: string; readonly kind: string }[];
+          readonly clis: readonly { readonly tabId: string; readonly title: string; readonly kind: string; readonly status?: string | null }[];
         }[];
       }[]
     | undefined,
@@ -137,7 +137,8 @@ export function runningClis(
     .flatMap((machine) =>
       machine.logins.flatMap((login) =>
         login.clis
-          .filter((cli) => cli.kind !== "chat")
+          // A parked CLI's row (M.ORCH-T5558) is disabled: nothing of it runs.
+          .filter((cli) => cli.kind !== "chat" && cli.status !== "disabled")
           .map((cli) => {
             const tab = tabOf(cli.tabId);
             return {

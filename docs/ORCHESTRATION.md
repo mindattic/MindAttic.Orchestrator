@@ -103,6 +103,14 @@ Every other CLI still gets it, and `orchestrator claim <ID>` takes it by name. A
 released counts as one that led to no work, so its back-off doubles. A ticket that waits on you is better released with
 `--waiting-on-owner`, which keeps it from every CLI.
 
+With the Foreman `on`, `orchestrator settings --foreman-park-after-minutes N` parks a CLI once it has been idle, and its repos
+without approved work, for N minutes (default 0: never; M.ORCH-T5558): it is closed, window and all, to free about 1.2 GB, and
+its sidebar row stays, marked "(parked)". A click on the row resumes the conversation in a new window, and so does approved work
+no idle CLI there can take; a ticket wakes only one. Its × drops the row. A CLI isn't parked while anything of it runs, is
+planned, queued or claimed, a ticket is marked as worked by it, it waits on you, its input box holds text or was typed in during
+those N minutes, you typed `/allocate` or `/crossrepo` in it, or any of that can't be read; the daemon's log says each park
+and each reason against one.
+
 ## The owner inbox: what waits on you (M.ORCH-T1689)
 
 Everything waiting on the owner is one list, so nothing stalls unseen: `orchestrator inbox` (`--json` for scripts), and

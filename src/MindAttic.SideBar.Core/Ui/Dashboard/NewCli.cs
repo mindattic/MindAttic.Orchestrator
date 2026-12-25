@@ -112,7 +112,7 @@ public static class NewCli
 
     /// <summary>Opens a just-started CLI's own window and brings it forward (M.ORCH-T5117); its session can take a moment to be
     /// listed, so a few tries over about five seconds. Whether its window is shown.</summary>
-    private static bool OpenOwnWindow(DashboardModel model, string id)
+    internal static bool OpenOwnWindow(DashboardModel model, string id)
     {
         for (var attempt = 0; attempt < 10; attempt++)
         {

@@ -18,7 +18,7 @@ public static class TabActions
     /// <summary>Handles <see cref="CloseTabCommand"/> and <see cref="RenameTabCommand"/> on <paramref name="commands"/>.</summary>
     internal static void Add(DashboardCommands commands, DashboardModel model)
     {
-        commands.Handle<CloseTabCommand, bool>(CloseTabCommand.Name, (p, ct) => Task.Run(() => Close(model.Tabs, p.TabId), ct));
+        commands.Handle<CloseTabCommand, bool>(CloseTabCommand.Name, (p, ct) => Task.Run(() => ParkedClis.Forget(p.TabId) || Close(model.Tabs, p.TabId), ct));
         // Renamed here, the CLI is told too; renamed in the CLI, its node follows (M.ORCH-T5247).
         commands.Handle<RenameTabCommand, bool>(RenameTabCommand.Name, p => CliTitles.Rename(model, p.TabId, p.Title));
         CliTitles.Watch(model);

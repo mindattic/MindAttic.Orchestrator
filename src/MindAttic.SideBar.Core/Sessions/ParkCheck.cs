@@ -199,8 +199,11 @@ public static class ParkCheck
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Every open CLI on this machine and whether it may be parked now, read as it stands. Nothing is changed.</summary>
-    public static IReadOnlyList<ParkVerdict> Scan(TimeSpan idleFor, ContextCycler? cycler = null, JsonStore? store = null, int? self = null, OrchestratorSettings? settings = null)
+    /// <summary>Every open CLI on this machine and whether it may be parked now, read as it stands. Nothing is changed.
+    /// <paramref name="strict"/>: something running or unreadable that can't be tied to a CLI holds every one back, as it may be any's.
+    /// <paramref name="allocateDone"/>: a CLI whose /allocate is known to have nothing left, so it holds it no more (M.ORCH-T5558).</summary>
+    public static IReadOnlyList<ParkVerdict> Scan(TimeSpan idleFor, ContextCycler? cycler = null, JsonStore? store = null, int? self = null, OrchestratorSettings? settings = null,
+        bool strict = false, int? allocateDone = null)
     {
         var now = DateTime.UtcNow;
         cycler ??= new ContextCycler();
@@ -217,13 +220,14 @@ public static class ParkCheck
             var pid = cli.Pid!.Value;
             var mine = sessions.GetValueOrDefault(pid) ?? [];
             var newest = mine.MaxBy(cycler.Newest);
-            var facts = new ParkFacts(pid, newest?.SessionId ?? cli.SessionId, cli.Activity, cli.Why, allocate.ContainsKey(pid), newest?.Goal,
+            var facts = new ParkFacts(pid, newest?.SessionId ?? cli.SessionId, cli.Activity, cli.Why, pid != allocateDone && allocate.ContainsKey(pid), newest?.Goal,
                 newest?.LimitStop, resumes is null || resumes.ContainsKey(pid.ToString(CultureInfo.InvariantCulture)),
                 mine.Count == 0 ? null : PendingWakes(cycler.ProjectsDir, mine.Select(s => s.SessionId), now, settings),
                 newest is { Idle: true } ? newest.TurnUtc : null);
             verdicts.Add(Judge(facts, idleFor, now));
         }
-        return verdicts;
+        var loose = strict ? report.Clis.Where(c => c.Pid is null).SelectMany(c => c.Why).Distinct().ToList() : [];
+        return loose.Count == 0 ? verdicts : [.. verdicts.Select(v => v with { Safe = false, Why = [.. v.Why, .. loose] })];
     }
 
     private sealed class Cron(DateTime madeUtc, string schedule, string? prompt, bool recurring)

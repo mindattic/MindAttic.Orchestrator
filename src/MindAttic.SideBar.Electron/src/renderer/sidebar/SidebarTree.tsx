@@ -250,6 +250,16 @@ export function SidebarTree() {
       });
   };
 
+  // A parked CLI's row (M.ORCH-T5558): the same call resumes its conversation, which can be refused (short of memory).
+  const resumeParked = async (cli: SidebarCli) => {
+    if ((await focusWindow.call(withPins({ tabId: cli.tabId }))) !== true)
+      toast({
+        kind: "warning",
+        title: "Not resumed",
+        message: `${cli.title} didn't open; it stays parked if it couldn't start. The log says why.`,
+      });
+  };
+
   // A click on the row already selected changes no selection; it still brings that CLI forward (M.ORCH-T5142).
   const handledByChange = useRef(false);
   const onSelectionChange = (keys: ReadonlySet<string>) => {
@@ -277,7 +287,8 @@ export function SidebarTree() {
     if (row?.kind === "cli") {
       // This machine's terminal CLI is a real window of its own (owner's choice B, M.ORCH-T5111): a click brings it front and
       // center, opening it when none is; SideBar draws no copy of it. A chat has no window and still opens here.
-      if (row.machine.isThis && row.cli.kind !== "chat") void focusWindow.call(withPins({ tabId: row.cli.tabId }));
+      if (row.machine.isThis && row.cli.kind !== "chat" && row.cli.status === "disabled") void resumeParked(row.cli);
+      else if (row.machine.isThis && row.cli.kind !== "chat") void focusWindow.call(withPins({ tabId: row.cli.tabId }));
       else if (row.machine.isThis) openRoute({ kind: "cli", tabId: row.cli.tabId });
       // Another machine's chat opens through UiHost's peer-chat relay (M.ORCH-T4785), a terminal in its own window.
       else if (row.cli.kind === "chat") openPeerChatRoute(row.machine, row.cli);

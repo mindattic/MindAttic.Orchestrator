@@ -995,6 +995,11 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public string ForemanJudgeModel { get; init; } = "";
 
+    /// <summary>How long, in minutes, a CLI must have been idle with no approved work in its repos before the Foreman, when it is on,
+    /// parks it: closes it and keeps its row to resume the conversation (M.ORCH-T5558). 0 never parks one.</summary>
+    [MeshShared]
+    public int ForemanParkAfterMinutes { get; init; }
+
     /// <summary>The largest image, in KB, a queued prompt may carry (M.ORCH-T3333, <see cref="Mesh.PromptImages"/>).</summary>
     [MeshShared]
     public int PromptImageMaxKB { get; init; } = 5120;

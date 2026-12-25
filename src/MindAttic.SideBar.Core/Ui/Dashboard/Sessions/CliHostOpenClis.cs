@@ -153,6 +153,21 @@ public sealed class CliHostOpenClis(DashboardModel model, Func<IReadOnlyList<Ter
 
     private static string? KeyOf(RestoreTab tab) => tab.HostId is { Length: > 0 } host ? host : tab.SessionId is { Length: > 0 } session ? session : null;
 
+    /// <summary>Resumes the CLI the Foreman parked (M.ORCH-T5558) that <paramref name="tab"/> was saved from; null for none, or when it
+    /// didn't start.</summary>
+    public IOpenCli? ResumeParked(RestoreTab tab)
+    {
+        if (ParkedClis.All().FirstOrDefault(p => p.Id.Equals(tab.HostId, StringComparison.OrdinalIgnoreCase)
+            || p.SessionId.Equals(tab.SessionId, StringComparison.OrdinalIgnoreCase)) is not { } parked) return null;
+        try
+        {
+            var cli = clis.GetOrAdd(ParkedClis.Resume(parked.Id, start ?? Start), key => new(this, key));
+            (cli.Name, cli.Directory, cli.Login, cli.Request, cli.HandoffCode) = (parked.Title, parked.Request.Directory, parked.Login, parked.Request, tab.HandoffCode);
+            return cli;
+        }
+        catch (InvalidOperationException) { return null; }
+    }
+
     public (IOpenCli? Cli, string Line) Reopen(RestoreTab tab)
     {
         var request = tab.Request;

@@ -37,6 +37,7 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
         model.MeshFeed.Passed += OnMeshRead;
         model.MeshFeed.WentDown += Build;
         links.Changed += OnLinksChanged;
+        ParkedClis.Changed += OnLinksChanged;
         links.Start();
         Build();
     }
@@ -86,7 +87,7 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
                     peerChats.FirstOrDefault(e => e.Machine.Equals(m.Machine, StringComparison.OrdinalIgnoreCase))?.Chats)
                     with { Link = links.SlowLine(m.Machine, m.Name), Linked = linked.ContainsKey(m.Machine) })];
             var mtu = links.MtuLine;
-            var self = SidebarModel.Here(machine, name, colour, tabs, cards, expansion);
+            var self = SidebarModel.Here(machine, name, colour, tabs, cards, expansion, ParkedClis.All());
             if (self is not null && mtu is not null) self = self with { Link = mtu, LinkFix = MeshLinkWarning.MtuFix };
             lock (model.Sidebar) model.Sidebar.Update(self, remotes);
         }
@@ -105,6 +106,7 @@ public sealed class SidebarFeed(DashboardModel model) : IDisposable
         model.MeshFeed.Passed -= OnMeshRead;
         model.MeshFeed.WentDown -= Build;
         links.Changed -= OnLinksChanged;
+        ParkedClis.Changed -= OnLinksChanged;
         links.Dispose();
         if (Volatile.Read(ref expansionFollowed) == 1) model.MeshUi.Replica.Changed -= OnRowChanged;
     }

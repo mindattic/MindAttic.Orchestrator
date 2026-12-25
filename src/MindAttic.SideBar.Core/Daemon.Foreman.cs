@@ -91,7 +91,8 @@ public sealed partial class Daemon
                 loop ??= new ForemanLoop(cycler, store, line => Say(LogEventLevel.Information, line), hands: now == ForemanModes.On
                     ? new ForemanHands(MeshUi.Replica, store, (pid, repos) => AllocateForForeman(cycler, pid, repos), line => Say(LogEventLevel.Information, line))
                       { Waiting = session => promptDelivery?.Waiting.GetValueOrDefault(session), Flush = () => MeshUi.Tick() }
-                    : null, reviews: reviews);
+                    : null, reviews: reviews, parking: now == ForemanModes.On
+                    ? new ForemanParking(cycler, store, MeshUi.Replica, () => foremanInput!.Root, line => Say(LogEventLevel.Information, line)) : null);
                 loop.Tick(now, input.Snapshot, input.Plan, input.Settings, DateTime.UtcNow);
                 failure = null;
             }

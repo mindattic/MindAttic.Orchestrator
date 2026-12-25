@@ -27,7 +27,7 @@ public static class BackgroundJobs
     public static TimeSpan MarkLife => SessionTimings.BackgroundJobMarkLife;
 
     /// <summary>The shells a background Bash or PowerShell call runs in.</summary>
-    private static readonly string[] Shells = ["bash.exe", "sh.exe", "powershell.exe", "pwsh.exe"];
+    internal static readonly string[] Shells = ["bash.exe", "sh.exe", "powershell.exe", "pwsh.exe"];
 
     /// <summary>One background shell's mark: its task id (the file name), its CLI's process id, session, when the hook wrote it,
     /// and what it runs (the call's description or command).</summary>

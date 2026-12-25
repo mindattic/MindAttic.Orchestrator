@@ -42,6 +42,8 @@ internal sealed class ForemanCommand : Command<ForemanCommand.Settings>
                     c.PromptedUtc is { } at ? Markup.Escape($"{at.ToLocalTime():HH:mm:ss} {c.Result}") : "");
             AnsiConsole.Write(table);
         }
+        foreach (var p in MindAttic.SideBar.Sessions.ParkedClis.All())
+            AnsiConsole.MarkupLine(Markup.Escape($"Parked: {p.Title} on {p.Login ?? "the global login"} since {p.ParkedUtc.ToLocalTime():yyyy-MM-dd HH:mm} (session {p.SessionId}); a click on its sidebar row resumes it"));
         if (status.Reviews.Count > 0)
         {
             // M.ORCH-T5559: each repo's last review.

@@ -913,6 +913,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("A CLI whose own scheduled wake is due within this isn't idle (0 to 86400, default 300).")]
         public int? ForemanWakeWaitSeconds { get; init; }
 
+        [CommandOption("--foreman-park-after-minutes <MINUTES>")]
+        [Description("With the Foreman on, a CLI idle this long with no approved work in its repos is closed, its sidebar row kept to resume it (0 to 10080, default 0: never).")]
+        public int? ForemanParkAfterMinutes { get; init; }
+
         [CommandOption("--foreman-review-hours <HOURS>")]
         [Description("How often the Foreman reviews the stories of each repo with an open CLI (1 to 720, default 6).")]
         public int? ForemanReviewHours { get; init; }
@@ -1043,7 +1047,8 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             (nameof(Settings.ForemanJudgeMax), flags.ForemanJudgeMax?.ToString(CultureInfo.InvariantCulture)),
             (nameof(Settings.ForemanDoneQuietHours), flags.ForemanDoneQuietHours?.ToString(CultureInfo.InvariantCulture)),
             (nameof(Settings.ForemanStaleDays), flags.ForemanStaleDays?.ToString(CultureInfo.InvariantCulture)),
-            (nameof(Settings.ForemanJudgeModel), flags.ForemanJudgeModel)];
+            (nameof(Settings.ForemanJudgeModel), flags.ForemanJudgeModel),
+            (nameof(Settings.ForemanParkAfterMinutes), flags.ForemanParkAfterMinutes?.ToString(CultureInfo.InvariantCulture))];
 
     /// <summary>What's wrong with the Foreman flags given, by the settings' own ranges and choices; null when nothing is.</summary>
     internal static string? ForemanError(Settings flags) => ForemanFlags(flags)
@@ -1072,6 +1077,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
             ForemanDoneQuietHours = flags.ForemanDoneQuietHours ?? s.ForemanDoneQuietHours,
             ForemanStaleDays = flags.ForemanStaleDays ?? s.ForemanStaleDays,
             ForemanJudgeModel = flags.ForemanJudgeModel?.Trim() ?? s.ForemanJudgeModel,
+            ForemanParkAfterMinutes = flags.ForemanParkAfterMinutes ?? s.ForemanParkAfterMinutes,
         };
 
     internal static string ForemanStatus(OrchestratorSettings s) =>
@@ -1079,7 +1085,8 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         $"{s.ForemanStartsPerMinute} starts a minute · {s.ForemanCooldownSeconds} s between prompts to one CLI · back-off {s.ForemanBackoffSeconds} s to {s.ForemanBackoffMaxSeconds} s · " +
         $"quiet {s.ForemanTypingQuietSeconds} s after typing · a CLI waking itself within {s.ForemanWakeWaitSeconds} s isn't idle · " +
         $"reviews each open repo every {s.ForemanReviewHours} h (at most every {s.ForemanReviewMinMinutes} min, {s.ForemanReviewTimeoutSeconds} s each), closing up to {s.ForemanCloseMax}; judges up to {s.ForemanJudgeMax} every {s.ForemanJudgeHours} h" +
-        $"{(s.ForemanJudgeModel.Length > 0 ? $" with {s.ForemanJudgeModel}" : "")}; done after {s.ForemanDoneQuietHours} quiet h, stale after {s.ForemanStaleDays} days";
+        $"{(s.ForemanJudgeModel.Length > 0 ? $" with {s.ForemanJudgeModel}" : "")}; done after {s.ForemanDoneQuietHours} quiet h, stale after {s.ForemanStaleDays} days · " +
+        (s.ForemanParkAfterMinutes > 0 ? $"when on, parks a CLI idle {s.ForemanParkAfterMinutes} min with no approved work" : "never parks a CLI (--foreman-park-after-minutes 0)");
 
     public override int Execute(CommandContext context, Settings settings)
     {

@@ -58,7 +58,8 @@ public static partial class CliWindows
     {
         commands.Declare<CliFocusCommand, bool>(CliFocusCommand.Name, "a sidebar CLI's click: its own window comes forward (M.ORCH-T4983)",
             p => string.IsNullOrWhiteSpace(p.TabId) ? ["A tab is needed."] : []);
-        commands.Handle<CliFocusCommand, bool>(CliFocusCommand.Name, p => Focus(model, p.TabId, p.Pinned ?? []));
+        commands.Handle<CliFocusCommand, bool>(CliFocusCommand.Name, (p, ct) =>
+            ParkedClis.Get(p.TabId) is null ? Task.FromResult(Focus(model, p.TabId, p.Pinned ?? [])) : Task.Run(() => Unpark(model, p.TabId), ct));
         commands.Declare<CliSoloCommand, bool>(CliSoloCommand.Name, "Focus mode: one CLI forward, the others minimised (M.ORCH-T5125)",
             p => string.IsNullOrWhiteSpace(p.TabId) ? ["A tab is needed."] : []);
         commands.Handle<CliSoloCommand, bool>(CliSoloCommand.Name, p => Solo(model, p.TabId, p.Others ?? []));
@@ -93,6 +94,25 @@ public static partial class CliWindows
             var (cols, rows) = Room(p.Pinned);
             return new Contract.CliRoom(cols, rows);
         });
+    }
+
+    /// <summary>A click on a parked CLI's row (M.ORCH-T5558): its conversation is resumed and its new window comes forward; false,
+    /// with why logged, when it couldn't start, and then its row stays.</summary>
+    private static bool Unpark(DashboardModel model, string tabId)
+    {
+        var log = OrchestratorLog.For("Dashboard");
+        try
+        {
+            var id = ParkedClis.Resume(tabId, request => NewCli.StartPaneThroughEngine(model.Store, request));
+            log.Information("Parked CLI {Tab:l} resumed as {Id:l}", tabId, id);
+            model.TabsFeed.PassNow();
+            return NewCli.OpenOwnWindow(model, id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            log.Warning("Parked CLI {Tab:l} not resumed: {Why:l}", tabId, ex.Message);
+            return false;
+        }
     }
 
     /// <summary><paramref name="login"/>'s tabs with each terminal CLI's window state on this machine as of now.</summary>

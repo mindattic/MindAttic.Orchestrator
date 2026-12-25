@@ -10,10 +10,11 @@ namespace MindAttic.SideBar.Foreman;
 /// <see cref="OrchestratorSettings.ForemanActAfterSeconds"/>, longest first, what it would be handed (<see cref="CliWork"/>, on the
 /// daemon's latest snapshot and plan; it makes none of its own), written to the <see cref="StateName"/> row. Two CLIs are never named
 /// the same ticket. In watch mode that is all it does; on, <paramref name="hands"/> then prompts them (M.ORCH-T5554).
+/// On, <paramref name="parking"/> closes the ones long idle in dry repos and brings them back for new work (M.ORCH-T5558).
 /// In either, <paramref name="reviews"/> has the repos with an open CLI reviewed (M.ORCH-T5559).
 /// </summary>
 public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<string> say, ForemanReads? reads = null, ForemanHands? hands = null,
-    ForemanReview? reviews = null) : IDisposable
+    ForemanReview? reviews = null, ForemanParking? parking = null) : IDisposable
 {
     /// <summary>The state row it writes, this machine's own.</summary>
     public const string StateName = "foreman";
@@ -66,6 +67,7 @@ public sealed class ForemanLoop(ContextCycler cycler, JsonStore store, Action<st
         acting?.Follow(verdicts, plan, nowUtc);
         var due = Decide(verdicts, hosts, snapshot, plan, settings, acting?.Outstanding, nowUtc);
         var waits = acting?.Act(due, snapshot, plan, settings, nowUtc);
+        if (mode == ForemanModes.On) parking?.Tick(due, snapshot, plan, settings, nowUtc);
         var byHost = due.ToDictionary(d => d.Host.Id, StringComparer.OrdinalIgnoreCase);
         var clis = verdicts.OrderBy(v => v.IdleSinceUtc ?? DateTime.MaxValue).ThenBy(v => v.HostSession, StringComparer.Ordinal)
             .Select(v => Row(v, byHost.GetValueOrDefault(v.HostSession)))

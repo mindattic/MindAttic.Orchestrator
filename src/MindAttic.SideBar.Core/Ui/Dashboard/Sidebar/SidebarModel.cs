@@ -149,9 +149,10 @@ public sealed class SidebarModel : IUiSliceSource
     };
 
     /// <summary>This machine's own section: each login of its tab strip (<paramref name="tabs"/>, in order) and then any other card,
-    /// laid out by the order people moved them into (<see cref="SidebarRules.ArrangeLogins"/>, M.ORCH-T4081), with its tabs and its card's sign-in, lock and off state; the API key's login never draws bars.</summary>
+    /// laid out by the order people moved them into (<see cref="SidebarRules.ArrangeLogins"/>, M.ORCH-T4081), with its tabs and its card's sign-in, lock and off state; the API key's login never draws bars.
+    /// Its CLIs in <paramref name="parked"/> that no tab shows follow them, each a row that resumes it (M.ORCH-T5558).</summary>
     public static SidebarMachine Here(string machine, string name, string? colour, TabsSlice tabs, IReadOnlyList<LoginCard> cards,
-        MeshNodeExpansion? expansion = null)
+        MeshNodeExpansion? expansion = null, IReadOnlyList<ParkedCli>? parked = null)
     {
         var logins = SidebarRules.ArrangeLogins(machine,
                 [.. tabs.Logins.Select(t => t.Login).Concat(cards.Select(c => c.Email)).Distinct(StringComparer.OrdinalIgnoreCase)], expansion)
@@ -169,7 +170,10 @@ public sealed class SidebarModel : IUiSliceSource
                     locked, off, expansion?.IsExpanded(machine, email) ?? true,
                     // Only this machine's own CLIs (M.ORCH-T4916): a tab opened here for another machine's CLI (its Node set) lists
                     // under that machine's section, never under this machine's login, as a CLI runs where its UI started it.
-                    [.. own.Where(t => t.Node is null).Select(t => new SidebarCli(t.Id, t.Title, t.Status, t.Kind, t.AskingText, t.HeldText, t.AskingId, SidebarRules.Engine(t.Provider)))], SidebarRules.StatusWord(email, status, display),
+                    [.. own.Where(t => t.Node is null).Select(t => new SidebarCli(t.Id, t.Title, t.Status, t.Kind, t.AskingText, t.HeldText, t.AskingId, SidebarRules.Engine(t.Provider))),
+                     .. (parked ?? []).Where(p => email.Equals(p.Login, StringComparison.OrdinalIgnoreCase) && !own.Any(t => t.Id.Equals(p.Id, StringComparison.OrdinalIgnoreCase)))
+                        .Select(p => new SidebarCli(p.Id, p.Title + " (parked)", TabState.Disabled, TabKind.Terminal,
+                            HeldText: "Parked: closed to free its memory while its repo had no approved work. Click to resume the conversation."))], SidebarRules.StatusWord(email, status, display),
                     Plan: card?.Billing);
             });
         return new(name, machine, true, true, [.. logins], Colour: colour, Expanded: expansion?.IsNodeExpanded(machine) ?? true);

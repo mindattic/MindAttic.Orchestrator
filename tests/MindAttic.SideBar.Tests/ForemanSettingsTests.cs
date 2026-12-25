@@ -25,6 +25,7 @@ public sealed class ForemanSettingsTests
         ForemanTypingQuietSeconds = 121,
         ForemanWakeWaitSeconds = 301,
         ForemanReviewHours = 7,
+        ForemanParkAfterMinutes = 45,
         ForemanReviewMinMinutes = 31,
         ForemanReviewTimeoutSeconds = 601,
         ForemanJudgeHours = 25,
@@ -48,7 +49,7 @@ public sealed class ForemanSettingsTests
         var listed = SettingChange.List(new OrchestratorSettings()).Select(r => r.Name).ToList();
         var custom = Custom();
         var back = OrchestratorVaultSettings.From(custom).ApplyTo(new OrchestratorSettings(), null);
-        Assert.That(Foreman, Has.Length.EqualTo(19));
+        Assert.That(Foreman, Has.Length.EqualTo(20));
         foreach (var p in Foreman)
         {
             Assert.That(listed, Does.Contain(p.Name));

@@ -215,11 +215,12 @@ public sealed class SessionRestoreStore(string? directory = null)
     /// <paramref name="state"/> without the tabs whose CliHost still lives (M.ORCH-T928): the dashboard reattaches those, so
     /// offering them for <c>--resume</c> would run each CLI twice. What stays died with its host or was never hosted (the fallback
     /// path). <see cref="RestoreState.SelectedTab"/> follows its tab, or goes when that tab was dropped.
-    /// <paramref name="hostAlive"/> says whether a session id has a live host (default: <see cref="Term.TermSessions.Get"/>).
+    /// <paramref name="hostAlive"/> says whether a session id has a live host (default: <see cref="Term.TermSessions.Get"/>) or was
+    /// parked, whose sidebar row resumes it (<see cref="ParkedClis"/>, M.ORCH-T5558).
     /// </summary>
     public static RestoreState Unhosted(RestoreState state, Func<string, bool>? hostAlive = null)
     {
-        hostAlive ??= id => Term.TermSessions.Get(id) is not null;
+        hostAlive ??= id => Term.TermSessions.Get(id) is not null || ParkedClis.Get(id) is not null;
         var kept = new List<RestoreTab>();
         int? selected = null;
         for (var i = 0; i < state.Tabs.Count; i++)
