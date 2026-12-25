@@ -171,7 +171,7 @@ internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
                     var listing = client.ListAsync(CancellationToken.None).GetAwaiter().GetResult();
                     return listing.Online ? null : listing.Problem ?? "offline";
                 },
-                (name, db) => new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds).Upsert(name, db, AppLogins.RemoteKind, RemoteSqlAdmin.DefaultServer),
+                (name, db) => MeshDatabases.For(Ctx.Settings, config)!.Upsert(name, db, AppLogins.RemoteKind, RemoteSqlAdmin.DefaultServer),
                 (peer, credential) => clients[peer].DeliverDbCredentialAsync(credential, CancellationToken.None).GetAwaiter().GetResult(),
                 sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app), hub: hub, machine: config.Machine);
             foreach (var line in lines) AnsiConsole.MarkupLine(ok ? Markup.Escape(line) : $"[red]{Markup.Escape(line)}[/]");

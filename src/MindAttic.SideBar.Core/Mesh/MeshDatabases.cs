@@ -16,9 +16,22 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5645); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshDatabases? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshDatabases(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshDatabases(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
+
+    /// <summary>Asks the hub off the caller's own context; its <c>schema</c> refusal is the <see cref="MeshSchemaException"/> this
+    /// machine's own SQL would throw.</summary>
+    private static T AskHub<T>(Func<Task<T>> ask)
+    {
+        try { return Task.Run(ask).GetAwaiter().GetResult(); }
+        catch (MeshStoreException e) when (e.Reason == MeshStoreException.Schema) { throw new MeshSchemaException(e.Message); }
+    }
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_databases') IS NULL
@@ -40,6 +53,7 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -52,12 +66,23 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
     /// <summary>Records that this machine hosts <paramref name="name"/> as <paramref name="databaseName"/> of
     /// <paramref name="kind"/>, or that <paramref name="hostMachine"/> does (an app's database on mindattic-01, M.ORCH-T3226; the
     /// owner trigger lets any paired machine write a remote row no mesh machine hosts, M.ORCH-T3236). Throws <see cref="MeshSchemaException"/> on an
-    /// older schema, <see cref="SqlException"/> when the database can't be reached or the name is hosted by another machine.</summary>
+    /// older schema, <see cref="SqlException"/> when the database can't be reached or the name is hosted by another machine, and
+    /// on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public void Upsert(string name, string databaseName, string kind, string? hostMachine = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        if (Hub is { } hub)
+        {
+            AskHub(async () =>
+            {
+                await hub.DatabaseUpsertAsync(Guid.NewGuid().ToString(), name.Trim(), databaseName.Trim(), kind.Trim(),
+                    string.IsNullOrWhiteSpace(hostMachine) ? null : hostMachine.Trim()).ConfigureAwait(false);
+                return true;
+            });
+            return;
+        }
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, MeshAgents.SchemaVersion))
             throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; the database registry needs schema version " + MeshAgents.SchemaVersion);
@@ -84,6 +109,7 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
     /// or a <see cref="MeshSchemaException"/> then when <paramref name="requireSchema"/>.</summary>
     public IReadOnlyList<Row> List(bool requireSchema = false)
     {
+        if (Hub is { } hub) return AskHub(() => hub.DatabasesAsync(requireSchema));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, MeshAgents.SchemaVersion))
             return requireSchema

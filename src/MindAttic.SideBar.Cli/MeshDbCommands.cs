@@ -32,7 +32,7 @@ internal static class MeshDb
             return (row, row is null ? 1 : 0);
         }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, connection))}[/]"); return (null, 3); }
-        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return (null, 3); }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return (null, 3); }
     }
 
     public static MeshDbShare.LocalSql Local(string? instance) =>
@@ -70,9 +70,9 @@ internal sealed class MeshDbHostCommand : Command<MeshDbHostCommand.Settings>
         }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]This machine's SQL Server didn't answer with Windows authentication: {Markup.Escape(ex.Message)}[/]"); return 3; }
 
-        try { new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds).Upsert(settings.Name, settings.Database, "sqlserver"); }
+        try { MeshDatabases.For(Ctx.Settings, config)!.Upsert(settings.Name, settings.Database, "sqlserver"); }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]"); return 3; }
-        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
         AnsiConsole.MarkupLine($"[green]Hosting[/] {Markup.Escape(settings.Name.Trim())}: {Markup.Escape(settings.Database.Trim())} on {Markup.Escape(config.Machine)}, reached at {Markup.Escape(ip)} (grants write that address).");
 
         var firewall = MeshDoctor.Firewall(new MeshDoctor.Probes().SqlListens1433(), new MeshDoctor.Probes().TailscaleAdapterExists(), new MeshDoctor.Probes().FirewallRules());
@@ -100,7 +100,7 @@ internal sealed class MeshDbGrantCommand : Command<MeshDbGrantCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         if (MeshDb.Config() is not { } config) return 1;
-        var (row, exit) = MeshDb.Row(new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds), settings.Name, config.ConnectionString);
+        var (row, exit) = MeshDb.Row(MeshDatabases.For(Ctx.Settings, config)!, settings.Name, config.ConnectionString);
         if (row is null) return exit;
         if (MeshOverlays.Current.SelfIpv4() is not { } ip) { AnsiConsole.MarkupLine("[red]The mesh overlay isn't up here (it has no address for this machine).[/]"); return 1; }
 
@@ -149,7 +149,7 @@ internal sealed class MeshDbRevokeCommand : Command<MeshDbRevokeCommand.Settings
     public override int Execute(CommandContext context, Settings settings)
     {
         if (MeshDb.Config() is not { } config) return 1;
-        var (row, exit) = MeshDb.Row(new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds), settings.Name, config.ConnectionString);
+        var (row, exit) = MeshDb.Row(MeshDatabases.For(Ctx.Settings, config)!, settings.Name, config.ConnectionString);
         if (row is null) return exit;
         if (!string.Equals(row.HostMachine, config.Machine, StringComparison.OrdinalIgnoreCase))
         {
@@ -177,9 +177,9 @@ internal sealed class MeshDbListCommand : Command<MeshDbListCommand.Settings>
     {
         if (MeshDb.Config() is not { } config) return 1;
         IReadOnlyList<MeshDatabases.Row> rows;
-        try { rows = new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds).List(requireSchema: true); }
+        try { rows = MeshDatabases.For(Ctx.Settings, config)!.List(requireSchema: true); }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(MeshTls.Explain(ex, config.ConnectionString))}[/]"); return 3; }
-        catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
 
         IReadOnlyList<string> logins = [];
         string? grantsProblem = null;
@@ -242,9 +242,9 @@ internal sealed class MeshDbReceiveCommand : Command<MeshDbReceiveCommand.Settin
         if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 3; }
         if (MeshDbShare.Parse(Console.In.ReadToEnd()) is not { } credential || string.IsNullOrWhiteSpace(settings.From)) { Console.Error.WriteLine("Not a database credential."); return 2; }
         IReadOnlyList<MeshDatabases.Row> rows;
-        try { rows = new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds).List(requireSchema: true); }
+        try { rows = MeshDatabases.For(Ctx.Settings, config)!.List(requireSchema: true); }
         catch (SqlException ex) { Console.Error.WriteLine(MeshTls.Explain(ex, config.ConnectionString)); return 3; }
-        catch (MeshSchemaException ex) { Console.Error.WriteLine(ex.Message); return 3; }
+        catch (Exception ex) when (ex is MeshSchemaException or MeshStoreException) { Console.Error.WriteLine(ex.Message); return 3; }
         string? refusal;
         try { refusal = MeshDbShare.Accept(credential, settings.From.Trim(), config.Machine, rows, VaultDatabasesFile.Default, MeshDbShare.SealedFileFor(credential),
             spoke: MeshHubOptions.From(Ctx.Settings).IsSpoke(config.Machine)); }

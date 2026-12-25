@@ -40,6 +40,8 @@ public sealed class GatewayHubUiTests
         public Task<long> UiEpochAsync(CancellationToken cancel = default) => Task.FromResult(3L);
         public Task<IReadOnlyList<MeshMembers.Member>> MembersAsync(string? machine = null, CancellationToken cancel = default) => throw new NotSupportedException();
         public Task HeartbeatAsync(string requestId, string? version, CancellationToken cancel = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MeshDatabases.Row>> DatabasesAsync(bool requireSchema = false, CancellationToken cancel = default) => throw new NotSupportedException();
+        public Task DatabaseUpsertAsync(string requestId, string name, string databaseName, string kind, string? hostMachine = null, CancellationToken cancel = default) => throw new NotSupportedException();
     }
 
     private static RosterMember Member(string node, string machine) => new(node, machine, [RosterMember.Node], "", DateTimeOffset.UtcNow, "test");
