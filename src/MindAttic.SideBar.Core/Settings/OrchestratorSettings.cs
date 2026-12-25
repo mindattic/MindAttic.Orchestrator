@@ -1224,6 +1224,10 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public bool KeepGoing { get; init; } = true;
 
+    /// <summary>Whether a new CLI starts with pacing on (M.ORCH-T5772). Off, the default: it starts as if <c>/pacing off</c> was typed
+    /// and <c>/pacing on</c> turns it on. The stops at its login's cutoffs hold either way.</summary>
+    public bool NewClisPaced { get; init; }
+
     /// <summary>Whether a CLI with /allocate on whose repos have nothing it can take is handed another repo's approved tickets
     /// (M.ORCH-T5653) instead of going idle: one repo at a time, its own asked first every time. False keeps it to its own repos.</summary>
     [MeshShared]

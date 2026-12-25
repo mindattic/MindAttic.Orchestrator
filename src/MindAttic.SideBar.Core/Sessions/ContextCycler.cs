@@ -341,7 +341,7 @@ public sealed class ContextCycler(string? directory = null)
         CliMarks.Prune(IsClaude);
         SessionStates.ReadIn(Directory);
         if (!System.IO.Directory.Exists(Directory)) return;
-        foreach (var prefix in new[] { "unthrottled-", "crossrepo-", "allocate-", "noallocate-", "foreman-", "switch-" })
+        foreach (var prefix in new[] { "unthrottled-", "crossrepo-", "allocate-", "noallocate-", "foreman-", "switch-", "pacing-default-" })
             foreach (var f in DirectoryFiles(prefix + "*"))
             {
                 // A read-in mark's .bak and a removal's .cleared go when their CLI does.
@@ -718,7 +718,7 @@ public sealed class ContextCycler(string? directory = null)
                      n != Billing.BillingModeFile.FileName && n != Setup.AgentGate.ApiKeySetAsideName &&
                      !n.StartsWith("unthrottled-", StringComparison.Ordinal) && !n.StartsWith("crossrepo-", StringComparison.Ordinal) &&
                      !n.StartsWith("allocate-", StringComparison.Ordinal) && !n.StartsWith("noallocate-", StringComparison.Ordinal) && !n.StartsWith("foreman-", StringComparison.Ordinal) &&
-                     !n.StartsWith("switch-", StringComparison.Ordinal)))
+                     !n.StartsWith("switch-", StringComparison.Ordinal) && !n.StartsWith("pacing-default-", StringComparison.Ordinal)))
             try { if (nowUtc - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(7)) File.Delete(f); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

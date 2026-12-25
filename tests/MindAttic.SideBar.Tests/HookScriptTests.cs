@@ -1456,13 +1456,13 @@ public sealed class HookScriptTests
     // ---- /pacing on|off replaces /unthrottle and /throttle (M.ORCH-T483) ----
 
     [Test]
-    public void A_new_cli_is_paced_by_default_and_a_bare_pacing_says_so_unsent()
+    public void A_cli_with_no_pacing_mark_is_paced_and_a_bare_pacing_says_so_unsent()
     {
         var status = Gate(Said("/pacing"), AgentGate.ContextScriptName).Output;
-        Assert.That(status, Does.Contain("\"block\"").And.Contain("Pacing is on in this CLI (the default)"), "answered by the hook, not sent");
+        Assert.That(status, Does.Contain("\"block\"").And.Contain("Pacing is on in this CLI"), "answered by the hook, not sent");
         Assert.That(File.Exists(Path.Combine(Marks, $"unthrottled-{Cli}")), Is.False, "asking changes nothing");
         Status(new { pace_delay_seconds = 3 });
-        Assert.That(Gate(ReadCall).Took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(2.9)), "a new CLI is held to the pace");
+        Assert.That(Gate(ReadCall).Took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(2.9)), "held to the pace");
     }
 
     [Test]
@@ -2334,7 +2334,7 @@ public sealed class HookScriptTests
 
     /// <summary>The SessionStart message's billing line (its first line: the "[Billing]" line billing_check returns), from
     /// this CLI's environment (the test host as the CLI, so it started before any set-aside). Asserts the two
-    /// "[Orchestrator]" lines that follow it read pacing and allocation on by default (no mark of either on this pid),
+    /// "[Orchestrator]" lines that follow it read pacing and allocation off, as a new CLI starts (M.ORCH-T5772),
     /// so callers that only care about billing don't have to restate them.</summary>
     private string StartLine(IDictionary<string, string>? env = null)
     {
@@ -2347,7 +2347,7 @@ public sealed class HookScriptTests
         var lines = full.Split('\n');
         Assert.That(lines, Has.Length.EqualTo(5), full);
         Assert.That(lines[0], Is.Empty, "a leading blank line so the billing line never shares a line with the hook's own label");
-        Assert.That(lines[2], Is.EqualTo("[Orchestrator] Pacing is on."));
+        Assert.That(lines[2], Is.EqualTo("[Orchestrator] Pacing is off."));
         Assert.That(lines[3], Is.EqualTo("[Orchestrator] Allocation is off in this CLI."));
         Assert.That(lines[4], Is.EqualTo("[Orchestrator] Crossrepo is off."));
         return lines[1];
@@ -2368,7 +2368,7 @@ public sealed class HookScriptTests
     {
         SignedIn("{" + TeamLogin + "}");
         string FullMessage() => JsonDocument.Parse(Gate(Starting, AgentGate.ContextScriptName).Output).RootElement.GetProperty("systemMessage").GetString()!;
-        Assert.That(FullMessage(), Does.EndWith("\n[Orchestrator] Pacing is on.\n[Orchestrator] Allocation is off in this CLI.\n[Orchestrator] Crossrepo is off."), "a fresh CLI is paced, not allocating, not crossrepo");
+        Assert.That(FullMessage(), Does.EndWith("\n[Orchestrator] Pacing is off.\n[Orchestrator] Allocation is off in this CLI.\n[Orchestrator] Crossrepo is off."), "a fresh CLI is not paced (M.ORCH-T5772), not allocating, not crossrepo");
 
         Gate(Said("/pacing off"), AgentGate.ContextScriptName);
         Gate(Said("/allocate"), AgentGate.ContextScriptName);
@@ -2376,7 +2376,7 @@ public sealed class HookScriptTests
 
         Gate(Said("/pacing on"), AgentGate.ContextScriptName);
         Gate(Said("/allocate off"), AgentGate.ContextScriptName);
-        Assert.That(FullMessage(), Does.EndWith("\n[Orchestrator] Pacing is on.\n[Orchestrator] Allocation is off in this CLI.\n[Orchestrator] Crossrepo is off."), "back off/off once each is turned back");
+        Assert.That(FullMessage(), Does.EndWith("\n[Orchestrator] Pacing is on.\n[Orchestrator] Allocation is off in this CLI.\n[Orchestrator] Crossrepo is off."), "a later session start in the same CLI keeps a typed /pacing on");
     }
 
     [Test]

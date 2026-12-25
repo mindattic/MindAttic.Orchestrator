@@ -254,6 +254,11 @@ public sealed class OrchestratorVaultSettings
         Help = "A CLI whose turn ends asking whether to go on while its repo still has open tickets is told to carry on. Off lets it stop and ask.")]
     public bool KeepGoing { get; set; } = true;
 
+    /// <summary>Whether a new CLI starts with pacing on (M.ORCH-T5772).</summary>
+    [Setting("New CLIs are paced", Group = "Scheduler", Order = 6,
+        Help = "Whether a new CLI starts with pacing on. Off (the default): it starts as if /pacing off was typed, and /pacing on turns it on. The stops at its login's cutoffs hold either way.")]
+    public bool NewClisPaced { get; set; }
+
     /// <summary>Whether an /allocate CLI whose repos ran dry is handed another repo's approved tickets.</summary>
     [Setting("Switch repos when dry", Group = "Scheduler", Order = 6,
         Help = "A CLI with /allocate on whose own repos have nothing approved left for it is handed another repo's approved tickets instead of going idle, one repo at a time and its own first. Off keeps it to its own repos.")]
@@ -3442,6 +3447,7 @@ public sealed class OrchestratorVaultSettings
         DefaultProvider = s.DefaultProvider,
         ProviderSpillover = s.ProviderSpillover,
         KeepGoing = s.KeepGoing,
+        NewClisPaced = s.NewClisPaced,
         AllocateSwitchRepos = s.AllocateSwitchRepos,
         ResumeAfterReset = s.ResumeAfterReset,
         QuietHours = [.. s.QuietHours ?? []],
@@ -4037,6 +4043,7 @@ public sealed class OrchestratorVaultSettings
         DefaultProvider = string.IsNullOrWhiteSpace(DefaultProvider) ? s.DefaultProvider : DefaultProvider,
         ProviderSpillover = Scheduling.ProviderChoice.Normalize(ProviderSpillover) ?? Scheduling.ProviderChoice.Off,
         KeepGoing = KeepGoing,
+        NewClisPaced = NewClisPaced,
         AllocateSwitchRepos = AllocateSwitchRepos,
         ResumeAfterReset = ResumeAfterReset,
         QuietHours = [.. QuietHours ?? []],

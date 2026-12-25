@@ -65,11 +65,12 @@ public static class AgentGate
         int WantLifeSeconds = AgentGate.WantLifeSeconds,
         int SubagentMarkLifeHours = AgentGate.SubagentMarkLifeHours,
         int StaleStopLatchSeconds = AgentGate.StaleStopLatchSeconds,
-        int GrantReadSeconds = AgentGate.GrantReadSeconds)
+        int GrantReadSeconds = AgentGate.GrantReadSeconds,
+        bool NewClisPaced = false)
     {
         public static GateTunables From(Settings.OrchestratorSettings s) => new(
             s.StopHookBudgetSeconds, s.MaxHoldSeconds, s.StatusLineRefreshSeconds, s.StopLatchFallbackSeconds, s.SlotLifeSeconds, s.WantLifeSeconds,
-            s.SubagentMarkLifeHours, s.StaleStopLatchSeconds, s.GrantReadSeconds);
+            s.SubagentMarkLifeHours, s.StaleStopLatchSeconds, s.GrantReadSeconds, s.NewClisPaced);
     }
 
     /// <summary>The timings the next written scripts carry; set from the settings before <see cref="Ensure"/> runs.</summary>
@@ -2364,7 +2365,7 @@ public static class AgentGate
     // Skill tool after the user's own prompt asked for them (M.ORCH-T435); the files make them real slash commands.
     internal const string PacingCommand = """
         ---
-        description: "/pacing off runs this CLI without pace holds until it closes or /pacing on (the default for every new CLI); a bare /pacing says which this CLI is on. The week's pace is held and lifted with it; the stops at the login's cutoffs still apply."
+        description: "/pacing off runs this CLI without pace holds until it closes or /pacing on; a new CLI starts off; a bare /pacing says which this CLI is on. The week's pace is held and lifted with it; the stops at the login's cutoffs still apply."
         argument-hint: "[on|off]"
         disable-model-invocation: true
         ---
@@ -4983,6 +4984,20 @@ public static class AgentGate
                 pass
         if event in ("SessionStart", "UserPromptSubmit"):
             chat_carry_restore()
+        # Every new CLI starts /pacing off (M.ORCH-T5772) unless settings --new-clis-paced true. Once per process, noted in
+        # pacing-default-<pid>, so a /pacing on typed later outlives a /clear or a compaction, which start a session again.
+        NEW_CLIS_PACED = {{{(Tunables.NewClisPaced ? "True" : "False")}}}
+        if event == "SessionStart" and not NEW_CLIS_PACED:
+            try:
+                pid = my_pid()
+                noted = DIR / ("pacing-default-" + str(pid)) if pid else None
+                if noted is not None and not noted.exists():
+                    DIR.mkdir(parents=True, exist_ok=True)
+                    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    noted.write_text(at)
+                    (DIR / ("unthrottled-" + str(pid))).write_text(at)
+            except Exception:
+                pass
         if event == "UserPromptSubmit" or (event == "Stop" and not data.get("agent_id")):
             import atexit
             atexit.register(chat_carry_save)
@@ -5617,7 +5632,7 @@ public static class AgentGate
                     split_note = ("This message names " + repo + ", split off to session " + target + " (orchestrator split), but it "
                                   "couldn't be sent there (" + why + "), so it's here. " + split_note)
             # /pacing off runs THIS CLI (its process, so subagents and /clear included) without pace holds until it closes or
-            # /pacing on; on is every new CLI's default. A bare /pacing says which, answered here unsent (M.ORCH-T483).
+            # /pacing on; a new CLI starts off (M.ORCH-T5772, --new-clis-paced). A bare /pacing says which, answered here unsent (M.ORCH-T483).
             # The stop at the window's target and the weekly stop hold either way.
             if re.match(r"/pacing\b", prompt):
                 pid = my_pid()
@@ -5635,7 +5650,7 @@ public static class AgentGate
                         why = ("Pacing is off in this CLI: no pace holds, the week's pace line and wind-down included, until it closes or you type "
                                "/pacing on. The stops at this login's cutoffs still apply.")
                     else:
-                        why = ("Pacing is on in this CLI (the default): its tool calls are held to the pace, the week's pace line and wind-down "
+                        why = ("Pacing is on in this CLI: its tool calls are held to the pace, the week's pace line and wind-down "
                                "included. /pacing off lifts the holds until it closes.")
                     if arg:
                         why = "/pacing takes on or off; nothing changed. " + why

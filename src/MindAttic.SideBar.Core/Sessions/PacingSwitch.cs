@@ -1,8 +1,8 @@
 namespace MindAttic.SideBar.Sessions;
 
 /// <summary>
-/// The machine-wide pacing switch (M.ORCH-T5374). A CLI is paced from the moment it opens, so the switch never unpaces CLIs
-/// opened later: off marks only the CLIs open right then <c>/pacing off</c> (their <c>unthrottled-&lt;pid&gt;</c> marks), on clears
+/// The machine-wide pacing switch (M.ORCH-T5374). It never changes how CLIs opened later start, which
+/// is <see cref="Settings.OrchestratorSettings.NewClisPaced"/>'s (M.ORCH-T5772): off marks only the CLIs open right then <c>/pacing off</c> (their <c>unthrottled-&lt;pid&gt;</c> marks), on clears
 /// those marks. The stored <see cref="Settings.OrchestratorSettings.Pacing"/> stays on.
 /// </summary>
 public static class PacingSwitch

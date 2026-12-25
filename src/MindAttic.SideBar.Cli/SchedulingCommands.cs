@@ -508,6 +508,10 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         [Description("true (default): a CLI that typed /allocate and ends its turn while its repos have workable tickets is told to carry on; false lets it stop.")]
         public bool? KeepGoing { get; init; }
 
+        [CommandOption("--new-clis-paced <ON>")]
+        [Description("true: a new CLI starts with pacing on; false (default): it starts as if /pacing off was typed, and /pacing on turns it on. The stops at its login's cutoffs hold either way.")]
+        public bool? NewClisPaced { get; init; }
+
         [CommandOption("--allocate-switch-repos <true|false>")]
         [Description("true (default): a CLI with /allocate on whose own repos have nothing approved left for it is handed another repo's approved tickets, one repo at a time and its own first; false keeps it to its own repos.")]
         public bool? AllocateSwitchRepos { get; init; }
@@ -1375,6 +1379,11 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         if (settings.AllocateSwitchRepos is { } switchRepos)
         {
             s = s with { AllocateSwitchRepos = switchRepos };
+            changed = true;
+        }
+        if (settings.NewClisPaced is { } paced)
+        {
+            s = s with { NewClisPaced = paced };
             changed = true;
         }
         if (settings.KeepGoing is { } keep)
