@@ -39,6 +39,7 @@ public sealed partial class Daemon
     {
         if (nowUtc - mailLookedUtc < MailEvery) return 0;
         mailLookedUtc = nowUtc;
+        TellHungAgents(cycler, settings, nowUtc);
         isAlive ??= MailTargets.IsRunning;
         mailbox ??= new Mailbox(store.Db);
         mailLeft ??= LoadMailLeft(cycler);
@@ -93,6 +94,29 @@ public sealed partial class Daemon
         // A CLI that took its mail, went busy or ended has no mail wake standing.
         WakeQueue.Retain(MailKind, idle);
         return read;
+    }
+
+    private Scheduling.HungAgentWatch? hungAgents;
+
+    /// <summary>Looks for subagents hung mid-turn (<see cref="Scheduling.HungAgentWatch"/>, M.ORCH-T5709) at the mail's own pace,
+    /// and says each new hang once: in the log and the Needs-you alert, beside the nudge left for its CLI, since a CLI blocked
+    /// waiting on that very agent takes no nudge until it's interrupted.</summary>
+    private void TellHungAgents(ContextCycler cycler, OrchestratorSettings settings, DateTime nowUtc)
+    {
+        try
+        {
+            foreach (var hung in (hungAgents ??= new Scheduling.HungAgentWatch(cycler)).Tick(settings, nowUtc))
+            {
+                var line = $"hung subagent {hung.AgentId}{(hung.TicketId is null ? "" : $" on {hung.TicketId}")} in CLI {hung.Cli}: " +
+                    $"nothing written for {(int)hung.Silent.TotalMinutes} min and no tool running. Its CLI is told; nothing was stopped.";
+                Say(LogEventLevel.Warning, line);
+                Alert("Needs you", line);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            Say(LogEventLevel.Warning, $"hung subagents: couldn't look (retrying next tick): {ex.Message}");
+        }
     }
 
     private Wakeups? wakeQueue;
