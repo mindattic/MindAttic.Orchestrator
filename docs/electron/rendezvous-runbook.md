@@ -35,56 +35,78 @@ gets no answer.
 State is in memory. A registration lapses `--presence-seconds` (75) after its last refresh, taking its waiting signals with
 it. `--snapshot <file>` writes live registrations every 30 s and on stop and reads them back at start.
 
-## Its certificate and key
+## Where it runs
+
+Any host both nodes can reach from outbound connections: a public address (or a port forward the owner controls), inbound
+TCP and UDP, and nothing in front that terminates TLS. A platform that does its own TLS (an app-hosting service) or takes
+no inbound UDP doesn't work, since the node certificates are checked end to end. Nothing in the code names a host; nodes
+find it through `MeshRendezvous`.
+
+| Host | Binaries | Key | Section |
+|---|---|---|---|
+| Linux, systemd (mindattic-01, any small VPS) | self-contained `linux-x64` | 0600 PEM | [Linux](#linux-systemd) |
+| Windows, as a service | self-contained `win-x64` | DPAPI, machine scope | [Windows service](#windows-service) |
+| Docker (Linux Engine) | image of the `linux-x64` folder | 0600 PEM on a mounted volume | [Docker](#docker) |
+
+`tools/publish-rendezvous.ps1` publishes both self-contained builds (`-Runtime` picks one, `-Out` the folder,
+`artifacts/rendezvous/<runtime>` by default), so no host needs .NET. Linux needs OpenSSL 3 and ICU (`libssl3`, `libicu`).
+`MindAttic.Orchestrator.Rendezvous --help` lists every option.
+
+## Ports
+
+| Port | Protocol | What | Needed |
+|---|---|---|---|
+| 7446 (`--port`) | TCP | HTTPS with mutual TLS: presence, punch signals, roster, join mailbox, relay WebSockets | always |
+| 7446 (`--echo-port`) | UDP | observed-address echo | for direct (punched) paths; without it only the relay works |
+| 443 | TCP and UDP | the same two, for networks that block other ports | optional |
+
+A node sends the echo to the UDP port with the **same number** as the TCP port in its `MeshRendezvous` entry, so keep
+`--port` and `--echo-port` equal, and open or redirect UDP wherever you do TCP. The service listens on one port of each. To
+offer 443 beside 7446, redirect 443 to 7446 in front of it (below, per host) and list both on the nodes
+(`rdv.example.com,rdv.example.com:443`): each uses the first that answers. Don't offer 443 on a box where another program
+holds it (on mindattic-01, Caddy does). Only the listening side needs rules; the nodes connect outbound.
+
+A cloud firewall or network security group in front of the box needs the same inbound rules, from `0.0.0.0/0` and `::/0`.
+A box behind NAT needs both protocols forwarded on its router.
+
+## Keygen and issue
 
 The rendezvous is a mesh node like any other: an issuer issues it a node certificate (`NodeCertificate.Issue`) for a key made
 on the rendezvous box (`NodeKeys`), and the roster carries it with the `rendezvous` role, not `node`, so no node keeps a link
-to it. Two commands do it (M.ORCH-T4484):
+to it. Two commands do it (M.ORCH-T4484), the same on every host:
 
-1. On the rendezvous box:
-   `MindAttic.Orchestrator.Rendezvous keygen --key C:\ProgramData\MindAttic\Rendezvous\rendezvous.key.dpapi --csr rendezvous.csr [--key-scope user|machine]`
-   makes its key, seals it with DPAPI (machine scope by default, for a service; user scope when it runs as a user) and writes
-   a PEM certificate request signed by that key. It refuses to overwrite a key file that exists. The sealed file is limited to
-   the account that ran keygen; when that isn't the service's account, grant it read (`icacls <key> /grant SYSTEM:R` for
-   LocalSystem).
-2. Copy the `.csr` (public) to an issuer node and run
-   `orchestrator mesh rendezvous issue rendezvous.csr --name <host> --out rendezvous.cer`. It checks the request's signature,
-   signs a certificate for `MeshNodeCertDays`, publishes the next roster with it as a `rendezvous` member and writes the certificate, then the issuer's, as PEM to `--out`.
-   Exit 1 when the machine isn't an issuer, 2 when the request or roster is refused.
+1. **On the rendezvous box**: `MindAttic.Orchestrator.Rendezvous keygen --key <file> --csr <file> [--key-scope user|machine]`
+   makes its key and writes a PEM certificate request signed by that key. On Windows the key is sealed with DPAPI (machine
+   scope by default, for a service; user scope when it runs as a user). On Linux, or for a `.pem` key path, it is an
+   unsealed PKCS#8 PEM with mode 0600 (`RendezvousKeyFile` in Core; `--key-scope` doesn't apply). It refuses to overwrite a
+   key file that exists. On Linux the files default to `/etc/mindattic/rendezvous`.
+2. **On an issuer node (SnowCrash)**: copy the `.csr` (public) there and run
+   `orchestrator mesh rendezvous issue rendezvous.csr --name <host> --out rendezvous.cer`. It checks the request's
+   signature, signs a certificate for `MeshNodeCertDays`, publishes the next roster with it as a `rendezvous` member and
+   writes the certificate, then the issuer's, as PEM to `--out`. Exit 1 when the machine isn't an issuer, 2 when the request
+   or roster is refused.
 
-The rendezvous sends the issuer certificate from that file with its own, so nodes chain it to the root; a `--cert` holding the
-DER certificate alone still loads. The key never leaves the box and is never logged; the process loads it into memory only.
+Then copy to the box each mesh root it serves (`root.cer`, public; on the issuer it is
+`%LOCALAPPDATA%\MindAttic\Orchestrator\mesh\root.cer`) and the `rendezvous.cer` that issue wrote. The key never leaves the
+box and is never logged; the process loads it into memory only. The rendezvous sends the issuer certificate from
+`rendezvous.cer` with its own, so nodes chain it to the root; a `--cert` holding the DER certificate alone still loads.
 
-Copy to the box: each mesh root it serves (`root.cer`, public) and the `.cer` that issue wrote; the sealed key is already there.
+Before the certificate runs out (`MeshNodeCertDays`), issue the same `.csr` again, replace `rendezvous.cer` and restart.
 
-## Running
+A node trusts the host only by its certificate: it chains to the mesh root, isn't revoked, and the roster the node holds
+gives its NodeId the `rendezvous` role (M.ORCH-T5182, [mesh-transport.md](mesh-transport.md) section 6). So issue while the
+nodes are linked (LAN or overlay), or while the old host still runs, and every node takes the new roster before it needs
+the host. Moving to another host is the same: keygen and issue there, then change `MeshRendezvous` on each node.
 
-```
-MindAttic.Orchestrator.Rendezvous --root C:\ProgramData\MindAttic\Rendezvous\root.cer ^
-  --cert C:\ProgramData\MindAttic\Rendezvous\rendezvous.cer --key C:\ProgramData\MindAttic\Rendezvous\rendezvous.key.dpapi ^
-  --port 7446 --echo-port 7446 --snapshot C:\ProgramData\MindAttic\Rendezvous\presence.json
-```
+## Linux (systemd)
 
-`--help` lists every option. Ports: TCP 7446 (HTTPS) and UDP 7446 (echo) by default, `MeshRendezvousPort` in the design.
-
-### mindattic-01 (Windows service)
-
-1. `dotnet publish src\MindAttic.SideBar.Rendezvous -c Release -o R:\Apps\MindAttic.SideBar.Rendezvous` and copy the
-   folder to the box.
-2. Put the root, certificate and machine-sealed key under `C:\ProgramData\MindAttic\Rendezvous` (ACL: SYSTEM and
-   Administrators only).
-3. `sc.exe create MindAttic.Orchestrator.Rendezvous binPath= "<folder>\MindAttic.Orchestrator.Rendezvous.exe --root ... --cert ... --key ... --snapshot ..." start= auto`
-   (it runs as LocalSystem, matching the machine-scope key), then `sc.exe start MindAttic.Orchestrator.Rendezvous`.
-4. Open the firewall: `New-NetFirewallRule -DisplayName "MindAttic Rendezvous" -Direction Inbound -Protocol TCP -LocalPort 7446 -Action Allow`
-   and the same for `-Protocol UDP`. Forward both on the router if the box is behind NAT.
-5. It runs beside the MindAttic.Mesh coordinator on its own ports; neither depends on the other.
+This covers mindattic-01 and any small VPS. mindattic-01 is Linux (Ubuntu 24.04) and runs the rendezvous under systemd, not
+as a Windows service.
 
 ### mindattic-01 (Linux, M.ORCH-T5157)
 
-mindattic-01 is Ubuntu 24.04 with the .NET 10 runtime from Ubuntu's packages, so the rendezvous goes there
-framework-dependent for linux-x64 and runs under systemd. There is no DPAPI on Linux: `keygen` writes the key as an unsealed
-PKCS#8 PEM with mode 0600, owned by the account that ran it, which is the service's own (a `.pem` key path picks this form on
-Windows too; `RendezvousKeyFile` in Core). `--key-scope` does not apply to it.
+This box has the .NET 10 runtime from Ubuntu's packages, so its script publishes framework-dependent for linux-x64. Its key is
+owned by the service's own account, the one that ran `keygen`.
 
 `scripts/deploy-rendezvous.ps1` does all of it from an issuer machine and is safe to run again:
 
@@ -115,8 +137,7 @@ Day to day: `systemctl status mindattic-rendezvous`, `journalctl -u mindattic-re
 
 ### Any Linux host (M.ORCH-T5180)
 
-`tools/publish-rendezvous.ps1` publishes it self-contained for linux-x64 and win-x64 (`-Runtime` picks one, `-Out` the folder,
-`artifacts/rendezvous/<runtime>` by default), so the box needs no .NET, only OpenSSL 3 and ICU (`libssl3`, `libicu`).
+Publish the self-contained `linux-x64` folder (`tools/publish-rendezvous.ps1 -Runtime linux-x64`).
 `deploy/rendezvous/mindattic-rendezvous.service` is its unit: its own `rendezvous` user, `Type=notify`, restart on failure,
 systemd 250 or later. mindattic-01 keeps the unit and paths `scripts/deploy-rendezvous.ps1` writes; don't install both.
 
@@ -129,27 +150,122 @@ As root on the box:
 1. Copy `linux-x64` to `/opt/mindattic/rendezvous` (owned by root) and `chmod +x` the `MindAttic.Orchestrator.Rendezvous` in it.
 2. `useradd --system --user-group --no-create-home --shell /usr/sbin/nologin rendezvous`
 3. `/opt/mindattic/rendezvous/MindAttic.Orchestrator.Rendezvous keygen` writes `rendezvous.key` and `rendezvous.csr` to
-   `/etc/mindattic/rendezvous`. Issue the `.csr` as above, and copy `root.cer` and `rendezvous.cer` into that folder.
+   `/etc/mindattic/rendezvous`. Issue the `.csr` ([Keygen and issue](#keygen-and-issue)), and copy `root.cer` and `rendezvous.cer` into that folder.
 4. Copy the unit to `/etc/systemd/system`, then `systemctl daemon-reload` and `systemctl enable --now mindattic-rendezvous`.
+
+5. Open the ports with the firewall the box runs (skip if it filters nothing):
+
+   ```
+   # ufw
+   ufw allow 7446/tcp && ufw allow 7446/udp
+   # firewalld
+   firewall-cmd --permanent --add-port=7446/tcp --add-port=7446/udp && firewall-cmd --reload
+   ```
+
+6. Optional, 443 as well. The unit has no capabilities, so it can't bind below 1024; redirect instead, and allow 443 in
+   the firewall in front:
+
+   ```
+   iptables -t nat -A PREROUTING -p tcp --dport 443 -j REDIRECT --to-ports 7446
+   iptables -t nat -A PREROUTING -p udp --dport 443 -j REDIRECT --to-ports 7446
+   ```
+
+   Repeat with `ip6tables` for IPv6, and keep the rules across reboots with the distribution's own means
+   (`iptables-persistent`, firewalld's `--add-forward-port=port=443:proto=tcp:toport=7446`, and the same for `udp`).
 
 Other options (ports, relay limits) go in `/etc/mindattic/rendezvous/rendezvous.env` as
 `RENDEZVOUS_OPTIONS=--port 7446 --echo-port 7446`. Rosters and the presence snapshot are in `/var/lib/mindattic/rendezvous`.
 
-### Azure
+## Windows service
 
-A small Windows VM set up exactly as for mindattic-01 (the project targets `net10.0-windows` because Core does). App Service
-does not fit: it terminates TLS itself (no end-to-end client certificates) and has no inbound UDP. A Windows container on
-Azure Container Instances runs it too, but DPAPI keys don't move between machines and a container's machine changes with each
-restart, so the VM is the supported route until keys can come from a vault. Make the key on the VM itself. Open TCP and UDP
-7446 in the network security group.
+On the box, in an elevated PowerShell. It runs as LocalSystem, matching the machine-scope key.
+
+1. Publish with `tools\publish-rendezvous.ps1 -Runtime win-x64` and copy the folder to
+   `C:\Program Files\MindAttic\Rendezvous`.
+2. Make the data folder and limit it to SYSTEM and Administrators:
+
+   ```
+   New-Item -ItemType Directory -Force C:\ProgramData\MindAttic\Rendezvous
+   icacls C:\ProgramData\MindAttic\Rendezvous /inheritance:r /grant "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
+   ```
+
+3. Make the key and request, then [issue](#keygen-and-issue) and put `root.cer` and `rendezvous.cer` in that folder:
+
+   ```
+   $d = "C:\ProgramData\MindAttic\Rendezvous"
+   & "C:\Program Files\MindAttic\Rendezvous\MindAttic.Orchestrator.Rendezvous.exe" keygen --key $d\rendezvous.key.dpapi --csr $d\rendezvous.csr
+   icacls $d\rendezvous.key.dpapi /grant SYSTEM:R
+   ```
+
+4. Install and start:
+
+   ```
+   $exe = "C:\Program Files\MindAttic\Rendezvous\MindAttic.Orchestrator.Rendezvous.exe"
+   New-Service -Name MindAttic.Orchestrator.Rendezvous -StartupType Automatic -BinaryPathName "`"$exe`" --root $d\root.cer --cert $d\rendezvous.cer --key $d\rendezvous.key.dpapi --port 7446 --echo-port 7446 --snapshot $d\presence.json"
+   Start-Service MindAttic.Orchestrator.Rendezvous
+   ```
+
+5. Open the firewall:
+
+   ```
+   New-NetFirewallRule -DisplayName "MindAttic Rendezvous TCP" -Direction Inbound -Protocol TCP -LocalPort 7446 -Action Allow
+   New-NetFirewallRule -DisplayName "MindAttic Rendezvous UDP" -Direction Inbound -Protocol UDP -LocalPort 7446 -Action Allow
+   ```
+
+For 443, Windows has no UDP port redirect (`netsh portproxy` is TCP only and hides the caller's address), so run the service
+on it instead of 7446: `--port 443 --echo-port 443`, rules for 443, and `host:443` in `MeshRendezvous`.
+
+## Docker
+
+`deploy/rendezvous/Dockerfile` packages the published `linux-x64` folder; the folder is the build context. The container
+runs as the image's unprivileged `app` user (UID 1654). Key, certificates, rosters and the presence snapshot are on a volume
+mounted at `/etc/mindattic/rendezvous`, the Linux default folder, so no path options are needed.
+
+Publish on a machine with the repo, then build where the repo (or the published folder and the Dockerfile) is:
+
+```
+powershell -NoProfile -File tools\publish-rendezvous.ps1 -Runtime linux-x64
+docker build -f deploy/rendezvous/Dockerfile -t mindattic-rendezvous artifacts/rendezvous/linux-x64
+```
+
+Then, on the Docker host (a POSIX shell):
+
+```
+docker run --rm -v rendezvous-data:/etc/mindattic/rendezvous mindattic-rendezvous keygen
+docker create --name rendezvous --restart unless-stopped -v rendezvous-data:/etc/mindattic/rendezvous \
+  -p 7446:7446/tcp -p 7446:7446/udp mindattic-rendezvous
+docker cp rendezvous:/etc/mindattic/rendezvous/rendezvous.csr .
+# issue it on SnowCrash, then:
+docker cp root.cer rendezvous:/etc/mindattic/rendezvous/
+docker cp rendezvous.cer rendezvous:/etc/mindattic/rendezvous/
+docker start rendezvous
+```
+
+- The certificates must be readable by UID 1654 (mode 0644). With a bind mount instead of the named volume, `chown 1654`
+  the host folder and keep it 0700.
+- The image starts with `--snapshot` only. Arguments after the image name replace that, so give it again with any other
+  option.
+- For 443 as well, add `-p 443:7446/tcp -p 443:7446/udp`.
+- The echo must see the caller's real address. Docker Engine on Linux keeps it for published IPv4 ports; Docker Desktop
+  (Windows or macOS) rewrites it, so don't host there.
+- Docker's published ports bypass `ufw` and firewalld's input rules, so publish only these. The cloud firewall still applies.
+- To update, rebuild, `docker rm -f rendezvous` and repeat `docker create` and `docker start`; the volume keeps the key.
+- Losing the volume loses the key: run keygen and issue again.
 
 ## Pointing nodes at it
 
-Set the mesh-shared setting `MeshRendezvous` to the host, or to several in order of preference separated by commas; each node
-uses the first that answers ([mesh-transport.md](mesh-transport.md) section 6). A gateway takes the change when it restarts.
+Set the mesh-shared setting `MeshRendezvous` ("Mesh rendezvous" in Settings) on **both** nodes, SnowCrash and Omni: until
+they reach each other there is no link to carry it between them. The value is the host (`host` or `host:port`;
+`MeshRendezvousPort`, 7446, when it names none), or several in order of preference separated by commas; each node uses the
+first that answers ([mesh-transport.md](mesh-transport.md) section 6). A gateway takes the change when it restarts.
 
 ## Checking it
 
+- The service is up: `systemctl status mindattic-rendezvous` and `journalctl -u mindattic-rendezvous`,
+  `Get-Service MindAttic.Orchestrator.Rendezvous`, or `docker logs rendezvous`.
+- On each node after its gateway restarts: `gateway.log` says `NAT traversal through the rendezvous`, and
+  `orchestrator mesh doctor`'s `rendezvous` check is ok. A warning that the echo gave no public address means UDP is
+  blocked or not forwarded.
 - The log line `rendezvous serving N mesh(es) on <bind>:<port>, echo on UDP <port>` at start.
 - A certificate from a mesh not in `--root` fails the TLS handshake. A caller with no certificate completes it (so a joiner
   reaches the join mailbox, M.ORCH-T4493) and gets 401 on every other route: `curl -k https://<host>:7446/peers` answers 401.
