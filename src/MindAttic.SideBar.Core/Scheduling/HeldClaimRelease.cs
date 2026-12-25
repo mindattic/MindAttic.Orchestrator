@@ -44,7 +44,7 @@ public static class HeldClaimRelease
 
     /// <summary>Gives up this machine's mesh lease on <paramref name="claim"/>'s ticket (the row its CLI or session holds); false
     /// when this machine holds none for it.</summary>
-    public static bool ReleaseLease(MeshClaims mesh, Assignment claim)
+    public static bool ReleaseLease(INodeClaims mesh, Assignment claim)
     {
         var held = mesh.HeldHere().FirstOrDefault(h => h.Ticket.Equals(claim.TicketId, StringComparison.OrdinalIgnoreCase) &&
             ((h.Cli is { } c && claim.Cli == c) || (h.Session is { } s && claim.CliSession == s) || (h.Cli is null && h.Session is null)));

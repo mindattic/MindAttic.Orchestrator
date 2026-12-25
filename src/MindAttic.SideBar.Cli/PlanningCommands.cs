@@ -254,7 +254,7 @@ internal sealed class ClaimCommand : Command<ClaimCommand.Settings>
             MindAttic.SideBar.Sessions.ContextCycler.IsClaude, a => a.Pilot is { } p && MindAttic.SideBar.Sessions.BackgroundAgent.IsRunning(p, a.PilotStartedUtc), DateTime.UtcNow);
         if (!result.Claimed) { Console.Error.WriteLine(result.Message); return 1; }
         // M.ORCH-T2565: in a mesh the claim is also granted in the shared database; refused there, this machine's claim is undone.
-        if (MindAttic.SideBar.Mesh.MeshClaims.For(store.LoadSettings()) is { } mesh &&
+        if (MindAttic.SideBar.Mesh.MeshLeases.For(store.LoadSettings()) is { } mesh &&
             MindAttic.SideBar.Mesh.MeshLeases.Claim(mesh, id, repo.Name, cli, self, login) is { } refused)
         {
             store.UpdateAssignments(all => all.RemoveAll(a => a.TicketId.Equals(id, StringComparison.OrdinalIgnoreCase) && a.Cli == cli));
@@ -290,7 +290,7 @@ internal sealed class MayCloseCommand : Command<MayCloseCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        if (MindAttic.SideBar.Mesh.MeshClaims.For(Ctx.Settings) is not { } mesh) return 0;
+        if (MindAttic.SideBar.Mesh.MeshLeases.For(Ctx.Settings) is not { } mesh) return 0;
         try
         {
             var id = Ctx.Id(settings.Ticket);
@@ -303,8 +303,9 @@ internal sealed class MayCloseCommand : Command<MayCloseCommand.Settings>
             Console.WriteLine(refusal);
             return 2;
         }
-        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+        catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException or MindAttic.SideBar.Mesh.Transport.PeerRpcException)
         {
+            // Any hub error is a 3 too: the commit gate fails closed on it, but lets a close through on another exit code.
             Console.WriteLine($"the shared mesh database is unreachable ({ex.Message.Split('\n')[0].Trim()}); the close isn't checked against mesh_claims");
             return 3;
         }

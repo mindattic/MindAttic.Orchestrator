@@ -1241,7 +1241,7 @@ and migration come first. There is no authority machine and no failover to build
 - **Shared database unreachable (M.ORCH-T2566, reduced).** Claims are refused everywhere while it's down (`MeshLeases.Claim`
   and the lease pass), running work carries on, the daemon logs the outage once, and on recovery each machine renews its own
   claims and sets `recovered_at`, which the claim statement honours (no lapsed claim requeued before `ClaimOrphanGraceMinutes`
-  after it). The dashboard's menu bar shows "Shared database unreachable since HH:MM - no new tickets" from its own
+  after it). On a spoke in hub mode the same holds for an unreachable hub (M.ORCH-T5649). The dashboard's menu bar shows "Shared database unreachable since HH:MM - no new tickets" from its own
   background read. Backups: `tools/mesh-backup-pull.ps1` pulls both databases nightly, verified, kept `MeshBackupKeepDays`
   (default 14; M.ORCH-T2594). Not yet done: the Tickets CLI serving reads from its `data/Tickets.db` copy while the server
   is down (today it reads the copy only while it is known current, M.TIX-T734).

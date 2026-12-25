@@ -952,12 +952,12 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             repo => snapshot.Repos.FirstOrDefault(r => r.Path.Length > 0 && r.Name.Equals(repo, StringComparison.OrdinalIgnoreCase))?.Path is { } path
                 ? Path.GetDirectoryName(path) : null);
         foreach (var a in released) Say(LogEventLevel.Warning, HeldClaimRelease.Describe(a, verdict, s.ClaimStartGraceSeconds));
-        if (released.Count == 0 || Mesh.MeshClaims.For(s) is not { } mesh) return;
+        if (released.Count == 0 || Mesh.MeshLeases.For(s) is not { } mesh) return;
         _ = Task.Run(() =>
         {
             foreach (var a in released)
                 try { HeldClaimRelease.ReleaseLease(mesh, a); }
-                catch (Exception ex) when (ex is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+                catch (Exception ex) when (Mesh.MeshLeases.IsOutage(ex) || ex is Mesh.Transport.PeerRpcException)
                 {
                     log.Write(LogEventLevel.Warning, "{Line:l}", $"held claim: couldn't release {a.TicketId}'s mesh lease, so it lapses: {ex.Message.Split('\n')[0].Trim()}");
                 }
@@ -1905,7 +1905,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         orchestratorDbTriedUtc = nowUtc;
         string[] files = shared ? [Settings.OrchestratorDb.DumpRelativePath] : [Settings.OrchestratorDb.RelativePath, Settings.OrchestratorDb.DumpRelativePath];
         // M.ORCH-T2569: in a mesh one machine at a time commits the file, holding the dump_commit lease; without it, nothing is staged.
-        var mesh = Mesh.MeshClaims.For(tunables);
+        var mesh = Mesh.MeshLeases.For(tunables);
         var dumpKey = Mesh.MeshLeases.DumpCommitKey(Path.GetFileName(Path.TrimEndingDirectorySeparator(repo)));
         long? lease = null;
         string? refused = null;

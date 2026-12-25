@@ -12,14 +12,28 @@ namespace MindAttic.SideBar.Mesh;
 /// </summary>
 public static class MeshLeases
 {
+    /// <summary>This node's claims as it reaches them (M.ORCH-T5649): through the hub when it is a spoke, where no SQL is opened, else
+    /// the shared database's SQL; null when this machine isn't in a mesh.</summary>
+    public static INodeClaims? For(OrchestratorSettings settings, MeshConfig? config = null) =>
+        (config ?? MeshConfig.Load()) is not { } c ? null
+            : c.Store(settings) is HubMeshStore hub ? new HubClaims(hub, c.Machine, settings.ClaimLeaseMinutes)
+            : MeshClaims.For(settings, c);
+
+    /// <summary>Whether <paramref name="ex"/> is the shared data being unreachable: the database, or the hub or its database. The hub
+    /// refusing, or being over its call rate, isn't: it answered.</summary>
+    internal static bool IsOutage(Exception ex) =>
+        ex is SqlException or InvalidOperationException or MeshStoreException { Reason: MeshStoreException.Unavailable };
+
+    private static string FirstLine(Exception ex) => ex.Message.Split('\n')[0].Trim();
+
     /// <summary>The check a claim path makes once its local claim is recorded: null when the shared database granted it to this
     /// CLI, else why not (held on another machine, or the database unreachable, when no claim may be made anywhere). Null itself
     /// when this machine isn't in a mesh.</summary>
     public static Func<QueueItem, string?>? ClaimFor(OrchestratorSettings settings, int? cli, string? session, string? login) =>
-        MeshClaims.For(settings) is { } mesh ? item => Claim(mesh, item.Id, item.Repo, cli, session, login) : null;
+        For(settings) is { } mesh ? item => Claim(mesh, item.Id, item.Repo, cli, session, login) : null;
 
     /// <summary>Claims <paramref name="ticket"/> in the shared database for this machine's CLI: null when granted, else why not.</summary>
-    public static string? Claim(MeshClaims mesh, string ticket, string? repo, int? cli, string? session, string? login)
+    public static string? Claim(INodeClaims mesh, string ticket, string? repo, int? cli, string? session, string? login)
     {
         try
         {
@@ -29,17 +43,24 @@ public static class MeshLeases
             return $"{ticket} is claimed on {grant.Holder ?? "another machine"}" + (grant.HolderCli is { } c ? $" (CLI {c})" : "") +
                 (grant.Expires is { } e ? $", its lease running to {e.ToLocalTime():HH:mm}" : "");
         }
-        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+        catch (Exception ex) when (IsOutage(ex))
         {
-            return $"{Unreachable} ({ex.Message.Split('\n')[0].Trim()}), so no ticket is claimed on any machine until it's back";
+            return $"{Unreachable} ({FirstLine(ex)}), so no ticket is claimed on any machine until it's back";
+        }
+        catch (Transport.PeerRpcException ex)
+        {
+            return ex is MeshStoreException { Reason: MeshStoreException.Busy or MeshStoreException.Schema }
+                ? $"{HubTakesNone} ({FirstLine(ex)}), so no ticket is claimed here until it does"
+                : $"{ticket} isn't claimed: the mesh hub refused it ({FirstLine(ex)})";
         }
     }
 
-    private const string Unreachable = "the shared mesh database is unreachable";
+    private const string Unreachable = "the shared mesh database is unreachable", HubTakesNone = "the mesh hub takes no claims from this machine now";
 
-    /// <summary>Whether a <see cref="Claim"/> refusal is the shared database being unreachable, when asking again for another
-    /// ticket would only wait out the connect timeout once more.</summary>
-    public static bool IsUnreachable(string refusal) => refusal.StartsWith(Unreachable, StringComparison.Ordinal);
+    /// <summary>Whether a <see cref="Claim"/> refusal is the shared database being unreachable, or the hub taking no claim from this
+    /// machine at all, when asking again for another ticket would only wait out the connect timeout, or be refused, once more.</summary>
+    public static bool IsUnreachable(string refusal) =>
+        refusal.StartsWith(Unreachable, StringComparison.Ordinal) || refusal.StartsWith(HubTakesNone, StringComparison.Ordinal);
 
     /// <summary>The <c>mesh_claims</c> key prefix of a repo's <c>dump_commit</c> lease (M.ORCH-T2569): not a ticket, so the
     /// daemon's lease pass neither releases nor renews it.</summary>
@@ -59,7 +80,7 @@ public static class MeshLeases
     /// <summary>Takes the <c>dump_commit</c> lease <paramref name="key"/> before this machine stages and commits a shared database
     /// dump (M.ORCH-T2569, docs/MESH_ARCHITECTURE.md f): its generation when granted, else null with why (another machine is
     /// committing it, or the shared database is unreachable, when nothing may be committed).</summary>
-    public static long? TakeDumpCommit(MeshClaims mesh, string key, out string? refused)
+    public static long? TakeDumpCommit(INodeClaims mesh, string key, out string? refused)
     {
         try
         {
@@ -67,18 +88,23 @@ public static class MeshLeases
             refused = grant.Granted ? null : grant.Refused ?? $"{key} is held by {grant.Holder ?? "another machine"}";
             return grant.Granted ? grant.Generation : null;
         }
-        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+        catch (Exception ex) when (IsOutage(ex))
         {
-            refused = $"the shared mesh database is unreachable ({ex.Message.Split('\n')[0].Trim()}), so {key} can't be taken";
+            refused = $"{Unreachable} ({FirstLine(ex)}), so {key} can't be taken";
+            return null;
+        }
+        catch (Transport.PeerRpcException ex)
+        {
+            refused = $"the mesh hub refused {key} ({FirstLine(ex)})";
             return null;
         }
     }
 
     /// <summary>Gives the <c>dump_commit</c> lease back once its commit landed or failed; an unreachable database lets it lapse.</summary>
-    public static void ReleaseDumpCommit(MeshClaims mesh, string key, long generation)
+    public static void ReleaseDumpCommit(INodeClaims mesh, string key, long generation)
     {
         try { mesh.Release(key, generation); }
-        catch (Exception ex) when (ex is SqlException or InvalidOperationException) { }
+        catch (Exception ex) when (IsOutage(ex) || ex is Transport.PeerRpcException) { }
     }
 
     /// <summary>
@@ -154,7 +180,7 @@ public static class MeshLeases
     /// records its local assignment before the mesh grants it, so neither can look orphaned. The outage mark lives in
     /// <paramref name="outageFile"/> when given, so a daemon restarted mid-outage still sets <c>recovered_at</c>. A claim whose CLI
     /// shows no progress, or that is past the lease cap, is no longer renewed and is reported stalled (M.ORCH-T2633, <see cref="LeaseProgress"/>).</summary>
-    public sealed class Keeper(Func<OrchestratorSettings, MeshClaims?>? meshFor = null, Func<int, string, bool>? nudge = null, string? outageFile = null)
+    public sealed class Keeper(Func<OrchestratorSettings, INodeClaims?>? meshFor = null, Func<int, string, bool>? nudge = null, string? outageFile = null)
     {
         private readonly object gate = new();
         private readonly List<(bool, string)> pending = [];
@@ -188,7 +214,7 @@ public static class MeshLeases
         public IReadOnlyList<(bool Warn, string Line)> Tick(OrchestratorSettings settings, Func<IReadOnlyList<Assignment>> assignments, DateTime nowUtc, string? version,
             Func<Assignment, string?>? stall = null)
         {
-            if ((meshFor ?? (s => MeshClaims.For(s)))(settings) is { } mesh && (pass is null || pass.IsCompleted)
+            if ((meshFor ?? (s => For(s)))(settings) is { } mesh && (pass is null || pass.IsCompleted)
                 && nowUtc - last >= TimeSpan.FromMinutes(mesh.LeaseMinutes / 3.0))
             {
                 last = nowUtc;
@@ -206,7 +232,7 @@ public static class MeshLeases
         public void Wait() => pass?.Wait();
 
         /// <summary>One pass, run synchronously; its lines are also queued for the next <see cref="Tick"/>.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, IReadOnlyList<Assignment> assignments, string? version,
+        public IReadOnlyList<(bool Warn, string Line)> Pass(INodeClaims mesh, IReadOnlyList<Assignment> assignments, string? version,
             Func<Assignment, string?>? stall = null) =>
             Pass(mesh, () => assignments, version, stall);
 
@@ -219,7 +245,7 @@ public static class MeshLeases
 
         /// <summary>One pass, run synchronously, reading the local assignments only after the held claims. A held claim whose
         /// assignment <paramref name="stall"/> gives a reason for is neither renewed nor released (M.ORCH-T2633): its lease lapses.</summary>
-        public IReadOnlyList<(bool Warn, string Line)> Pass(MeshClaims mesh, Func<IReadOnlyList<Assignment>> loadAssignments, string? version,
+        public IReadOnlyList<(bool Warn, string Line)> Pass(INodeClaims mesh, Func<IReadOnlyList<Assignment>> loadAssignments, string? version,
             Func<Assignment, string?>? stall = null)
         {
             var lines = new List<(bool, string)>();
@@ -288,9 +314,9 @@ public static class MeshLeases
                 }
                 SetDown(false);
             }
-            catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+            catch (Exception ex) when (IsOutage(ex))
             {
-                if (!down) lines.Add((true, $"mesh: the shared database is unreachable ({ex.Message.Split('\n')[0].Trim()}); no new claims until it's back, running work carries on"));
+                if (!down) lines.Add((true, $"mesh: the shared database is unreachable ({FirstLine(ex)}); no new claims until it's back, running work carries on"));
                 SetDown(true);
             }
             catch (Exception ex)

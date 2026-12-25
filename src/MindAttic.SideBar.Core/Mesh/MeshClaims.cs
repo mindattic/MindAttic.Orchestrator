@@ -19,7 +19,7 @@ namespace MindAttic.SideBar.Mesh;
 /// database recognises as the same holder's, so the retry doesn't bump the generation (M.ORCH-T2637).
 /// </summary>
 public sealed class MeshClaims(MeshConfig config, int leaseMinutes, int graceMinutes, int connectTimeoutSeconds = 0, int peerStaleSeconds = 600,
-    int claimRetries = 0)
+    int claimRetries = 0) : INodeClaims
 {
     /// <summary>Whether a claim's CLI (its pid on this machine) is still running; a claim whose CLI is gone doesn't refuse a close
     /// (M.ORCH-T2904). Tests swap it.</summary>
