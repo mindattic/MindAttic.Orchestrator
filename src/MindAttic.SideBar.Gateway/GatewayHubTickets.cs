@@ -10,7 +10,8 @@ namespace MindAttic.SideBar.Gateway;
 /// The hub's <c>store.tickets.*</c> operations (M.ORCH-T5598, docs/contracts/HUB_STORE.md "Tickets"), run by the Tickets library over the
 /// hub's own ticket store. Each takes the params it names and refuses any other, so a spoke can't pass the CLI's <c>--root</c> or
 /// another option; a value is only ever data, never a command line. An answer stays under the hub's request cap: the
-/// lists come in pages, and a long history loses its oldest events and says so.
+/// lists come in pages, and a long history loses its oldest events and says so. A kept node is answered as though only its own
+/// organization's repos existed (<see cref="GatewayHubTicketScope"/>, M.ORCH-T5661).
 /// </summary>
 internal static class GatewayHubTickets
 {
@@ -25,37 +26,40 @@ internal static class GatewayHubTickets
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The operations, over the ticket database <paramref name="open"/> opens for each call (null while there is none).</summary>
-    public static IReadOnlyDictionary<string, HubStoreOp> Ops(Func<TicketsDb?> open, MeshHubOptions options)
+    /// <summary>The operations, over the ticket database <paramref name="open"/> opens for each call (null while there is none).
+    /// <paramref name="repos"/> gives the repos a caller's machine may see and change, null for all of them.</summary>
+    public static IReadOnlyDictionary<string, HubStoreOp> Ops(Func<TicketsDb?> open, MeshHubOptions options, Func<string, Func<string, bool>?> repos)
     {
         var maxBytes = options.MaxRequestKb * 1024 - EnvelopeBytes;
 
-        HubStoreOp Op(bool write, string[] takes, Func<TicketsDb, string, JsonObject, (JsonNode? Result, int Rows)> run, bool durable = false) =>
+        HubStoreOp Op(bool write, string[] takes, Func<TicketsDb, GatewayHubTicketScope, JsonObject, (JsonNode? Result, int Rows)> run, bool durable = false) =>
             new(write, (machine, args) =>
             {
                 foreach (var (name, _) in args)
                     if (!takes.Contains(name) && !(write && name is ("requestId" or "machine"))) throw GatewayHubStore.Refused("a param this operation doesn't take");
+                var mine = repos(machine);
                 using var db = open() ?? throw new MeshStoreException(MeshStoreException.Unavailable, "the hub has no ticket database");
+                var scope = new GatewayHubTicketScope(db, machine, mine);
                 // The library says what is wrong with an argument by these; left alone they would read as its server failing.
-                try { return Task.FromResult(run(db, machine, args)); }
+                try { return Task.FromResult(run(db, scope, args)); }
                 catch (Exception e) when (e is KeyNotFoundException or ArgumentException or FormatException || (e is InvalidOperationException && write))
                 {
-                    throw GatewayHubStore.Refused(e.Message);
+                    throw GatewayHubStore.Refused(scope.Line(e.Message) ? e.Message : "the ticket store refuses that");
                 }
             }) { Durable = durable };
 
         // A write that changes one ticket, answered with that ticket.
-        HubStoreOp Change(string[] takes, Action<TicketsDb, string, string, JsonObject> change, bool durable = false) =>
-            Op(true, ["id", .. takes], (db, machine, args) =>
+        HubStoreOp Change(string[] takes, Action<TicketsDb, GatewayHubTicketScope, string, JsonObject> change, bool durable = false) =>
+            Op(true, ["id", .. takes], (db, scope, args) =>
             {
-                var id = Existing(db, args, "id");
-                change(db, machine, id, args);
-                return (Fit(Row(db, id), maxBytes), 1);
+                var id = Existing(db, scope, args, "id");
+                change(db, scope, id, args);
+                return (Fit(Row(db, scope, id), maxBytes), 1);
             }, durable);
 
         return new Dictionary<string, HubStoreOp>
         {
-            [List] = Op(false, ["repo", "status", "type", "since", "label", "query", "skip", "limit"], (db, _, args) =>
+            [List] = Op(false, ["repo", "status", "type", "since", "label", "query", "skip", "limit"], (db, scope, args) =>
             {
                 var (status, type, since) = (Text(args, "status", IdMax), Text(args, "type", IdMax), Text(args, "since", IdMax));
                 var label = Text(args, "label", NameMax) is { } l ? TicketsDb.NormalizeLabel(l) ?? throw GatewayHubStore.Refused("label isn't a label") : null;
@@ -63,9 +67,10 @@ internal static class GatewayHubTickets
                 var labels = db.AllLabels();
                 var names = db.Names();
                 var states = query is null ? null : db.QueueStates();
-                var graph = db.Graph();
+                var graph = scope.Graph();
                 IReadOnlyList<string> LabelsOf(string id) => labels.TryGetValue(id, out var of) ? of : [];
                 var rows = db.Tickets(Text(args, "repo", NameMax))
+                    .Where(x => scope.Repo(x.Repo))
                     .Where(x => status is null || x.Ticket.Status == status)
                     .Where(x => type is null || x.Ticket.Type == type)
                     .Where(x => since is null || string.CompareOrdinal(x.Ticket.Date, since) >= 0)
@@ -80,10 +85,10 @@ internal static class GatewayHubTickets
                     epic = TicketsDb.EpicAncestor(graph, labels, x.Ticket.Id),
                 })), args, options.MaxBatchRows, maxBytes);
             }),
-            [Queue] = Op(false, ["repo", "agent", "skip", "limit"], (db, _, args) =>
+            [Queue] = Op(false, ["repo", "agent", "skip", "limit"], (db, scope, args) =>
             {
                 var work = db.WorkStates();
-                return Page(db.Queue(Text(args, "repo", NameMax), Text(args, "agent", NameMax)).Select(x =>
+                return Page(scope.Queue(Text(args, "repo", NameMax), Text(args, "agent", NameMax)).Select(x =>
                 {
                     var w = work.GetValueOrDefault(x.Ticket.Id) ?? TicketWork.None;
                     return Node(new
@@ -91,27 +96,28 @@ internal static class GatewayHubTickets
                         repo = x.Repo, id = x.Ticket.Id, name = x.Name, caption = x.Caption, date = x.Ticket.Date,
                         weight = x.Weight?.Value ?? 0, why = x.Weight?.Why ?? "", type = x.Ticket.Type,
                         approval = x.Approval, priority = x.Priority, estimate = x.Estimate, summary = x.Ticket.Summary, @ref = x.Ticket.Ref,
-                        assignee = w.Assignee, reserved = w.Reserved, requires = db.Requires(x.Ticket.Id), scope = x.Scope,
+                        assignee = w.Assignee, reserved = w.Reserved, requires = db.Requires(x.Ticket.Id).Where(scope.Item), scope = x.Scope,
                         working = w.IsWorking ? new { login = w.Login, session = w.Session, since = w.Since, role = w.Role, subagent = w.Subagent, model = w.Model, identity = w.Identity } : null,
                     });
                 }), args, options.MaxBatchRows, maxBytes);
             }),
-            [Show] = Op(false, ["id"], (db, _, args) =>
+            [Show] = Op(false, ["id"], (db, scope, args) =>
             {
-                var id = Existing(db, args, "id");
-                var row = Row(db, id);
+                var id = Existing(db, scope, args, "id");
+                var row = Row(db, scope, id);
                 row["notes"] = Node(db.Notes(id).Select(n => new { seq = n.Seq, author = n.Author, at = n.At, markdown = n.Markdown }));
-                row["history"] = Node(History(db.History(id)));
+                row["history"] = Node(History(scope.History(db.History(id))));
                 return (Fit(row, maxBytes), 1);
             }),
-            [New] = Op(true, ["repo", "type", "summary", "ref", "name", "description", "parent", "level", "approved", "labels"], (db, _, args) =>
+            [New] = Op(true, ["repo", "type", "summary", "ref", "name", "description", "parent", "level", "approved", "labels"], (db, scope, args) =>
             {
                 // Everything is checked before the ticket is added: one refused half way would be filed again by its retry.
                 var (repo, type, summary) = (Needed(args, "repo", NameMax), Needed(args, "type", IdMax), Needed(args, "summary"));
                 if (!TicketRules.Types.Contains(type)) throw GatewayHubStore.Refused($"type must be one of {string.Join(", ", TicketRules.Types)}");
+                scope.CheckNew(repo, summary);
                 var level = Text(args, "level", IdMax) is { } l ? LevelNamed(l) : null;
                 var labels = Labels(args, "labels");
-                var parent = args["parent"] is null ? null : Existing(db, args, "parent");
+                var parent = args["parent"] is null ? null : Existing(db, scope, args, "parent");
                 var approved = Flag(args, "approved");
                 var id = db.Add(repo, type, TicketRules.Open, summary, Text(args, "ref") ?? "", description: Text(args, "description"), name: Text(args, "name", NameMax)).Id;
                 if (level is not null) db.SetLevel(id, level);
@@ -123,20 +129,21 @@ internal static class GatewayHubTickets
                 }
                 else if (level != TicketsDb.LevelEpic) db.SeatInIntake(repo, id);
                 if (approved) db.Approve(id);
-                return (Fit(Row(db, id), maxBytes), 1);
+                return (Fit(Row(db, scope, id), maxBytes), 1);
             }, durable: true),
             // Notes only ever append, so a retry after a restart mustn't add a second.
-            [Note] = Change(["markdown", "author"], (db, machine, id, args) =>
-                db.AddNote(id, Text(args, "author", NameMax) ?? machine, Needed(args, "markdown")), durable: true),
-            [Link] = Change(["kind", "to", "note", "remove"], (db, _, id, args) =>
+            [Note] = Change(["markdown", "author"], (db, scope, id, args) =>
+                db.AddNote(id, Text(args, "author", NameMax) ?? scope.Machine, Needed(args, "markdown")), durable: true),
+            [Link] = Change(["kind", "to", "note", "remove"], (db, scope, id, args) =>
             {
-                var (kind, to) = (Needed(args, "kind", IdMax), Needed(args, "to", IdMax));
+                var (kind, to) = (Needed(args, "kind", IdMax), Needed(args, "to", IdMax).Trim());
+                if (!scope.Item(to)) throw NoTicket("to");
                 if (Flag(args, "remove")) db.RemoveLink(id, to, kind);
                 else db.AddLink(id, to, kind, Text(args, "note"));
             }),
             [Level] = Change(["level"], (db, _, id, args) => db.SetLevel(id, LevelNamed(Needed(args, "level", IdMax)))),
-            [Priority] = Change(["priority", "cascade"], (db, _, id, args) =>
-                db.SetPriority(id, Number(args, "priority", long.MinValue) ?? throw GatewayHubStore.Refused("no priority given"), Flag(args, "cascade"))),
+            [Priority] = Change(["priority", "cascade"], (_, scope, id, args) =>
+                scope.SetPriority(id, Number(args, "priority", long.MinValue) ?? throw GatewayHubStore.Refused("no priority given"), Flag(args, "cascade"))),
             [Label] = Change(["add", "remove"], (db, _, id, args) =>
             {
                 var (add, remove) = (Labels(args, "add"), Labels(args, "remove"));
@@ -150,7 +157,7 @@ internal static class GatewayHubTickets
                 if (clear == (args["text"] is not null)) throw GatewayHubStore.Refused("give text or clear, one of them");
                 db.SetDescription(id, clear ? null : Needed(args, "text"));
             }),
-            [Changes] = Op(false, ["since", "mark", "after", "limit"], (db, _, args) =>
+            [Changes] = Op(false, ["since", "mark", "after", "limit"], (db, scope, args) =>
             {
                 var since = Number(args, "since", 0) ?? throw GatewayHubStore.Refused("no since given");
                 var after = Text(args, "after", IdMax);
@@ -158,12 +165,12 @@ internal static class GatewayHubTickets
                 // Later pages keep the first one's mark, so a ticket that changes between two pages comes again after it.
                 var mark = Number(args, "mark", 0) ?? changed.After;
                 var left = changed.Tickets.OrderBy(t => t.Ticket.Id, StringComparer.OrdinalIgnoreCase)
-                    .Where(t => after is null || StringComparer.OrdinalIgnoreCase.Compare(t.Ticket.Id, after) > 0).ToList();
+                    .Where(t => scope.Repo(t.Repo)).Where(t => after is null || StringComparer.OrdinalIgnoreCase.Compare(t.Ticket.Id, after) > 0).ToList();
                 var rows = Take(left.Select(t => Fit(Node(new
                 {
                     repo = t.Repo, id = t.Ticket.Id, name = t.Name, date = t.Ticket.Date, type = t.Ticket.Type, status = t.Ticket.Status,
                     summary = t.Ticket.Summary, @ref = t.Ticket.Ref, approval = t.Approval, priority = t.Priority, estimate = t.Estimate,
-                    labels = t.Labels, working = t.Working, history = History(t.History),
+                    labels = t.Labels, working = t.Working, history = History(scope.History(t.History)),
                 }), maxBytes)), Limit(args, options.MaxBatchRows), maxBytes);
                 return (new JsonObject
                 {
@@ -174,7 +181,7 @@ internal static class GatewayHubTickets
     }
 
     /// <summary>A ticket as it is now, with its description and links.</summary>
-    private static JsonObject Row(TicketsDb db, string id)
+    private static JsonObject Row(TicketsDb db, GatewayHubTicketScope scope, string id)
     {
         var (repo, t) = db.Ticket(id)!.Value;
         var (approval, priority) = db.QueueState(t.Id);
@@ -182,8 +189,8 @@ internal static class GatewayHubTickets
         return Node(new
         {
             repo, id = t.Id, name = db.Name(t.Id), date = t.Date, type = t.Type, status = t.Status, summary = t.Summary, @ref = t.Ref,
-            description = db.Description(t.Id), approval, priority, labels, level = TicketsDb.LevelOf(labels), requires = db.Requires(t.Id),
-            links = db.Links(t.Id).Select(l => new { from = l.From, kind = l.Kind, to = l.To, note = l.Note }),
+            description = db.Description(t.Id), approval, priority, labels, level = TicketsDb.LevelOf(labels), requires = db.Requires(t.Id).Where(scope.Item),
+            links = scope.Links(db.Links(t.Id)).Select(l => new { from = l.From, kind = l.Kind, to = l.To, note = l.Note }),
             assignee = work.Assignee, reserved = work.Reserved,
             working = work.IsWorking ? new { login = work.Login, session = work.Session, since = work.Since } : null,
         }).AsObject();
@@ -239,9 +246,12 @@ internal static class GatewayHubTickets
 
     private static JsonNode Node(object value) => JsonSerializer.SerializeToNode(value, Json)!;
 
-    /// <summary>The current id of the ticket <paramref name="name"/> names, which may be one it used to have.</summary>
-    private static string Existing(TicketsDb db, JsonObject args, string name) =>
-        db.Ticket(Needed(args, name, IdMax).Trim())?.Ticket.Id ?? throw GatewayHubStore.Refused($"{name}: no such ticket");
+    /// <summary>The current id of the ticket <paramref name="name"/> names, which may be one it used to have. One the caller
+    /// may not see is refused as one that doesn't exist.</summary>
+    private static string Existing(TicketsDb db, GatewayHubTicketScope scope, JsonObject args, string name) =>
+        db.Ticket(Needed(args, name, IdMax).Trim()) is { } found && scope.Repo(found.Repo) ? found.Ticket.Id : throw NoTicket(name);
+
+    private static MeshStoreException NoTicket(string name) => GatewayHubStore.Refused($"{name}: no such ticket");
 
     private static string LevelNamed(string level) =>
         TicketsDb.NormalizeLevel(level) ?? throw GatewayHubStore.Refused($"level must be one of {string.Join(", ", TicketsDb.Levels)}");

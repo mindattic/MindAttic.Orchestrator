@@ -214,7 +214,7 @@ The tickets CLI on a spoke is a separate process with no link, so it calls them 
 
 | op | params | answer | who |
 |---|---|---|---|
-| `store.tickets.list` | `{ repo?, status?, type?, since?, label?, query?, skip?, limit? }` | `{ tickets, next }` | any member; a kept node sees only its org's repos (not enforced yet) |
+| `store.tickets.list` | `{ repo?, status?, type?, since?, label?, query?, skip?, limit? }` | `{ tickets, next }` | any member; a kept node only for its org's repos (below) |
 | `store.tickets.queue` | `{ repo?, agent?, skip?, limit? }` | `{ tickets, next }` | as above |
 | `store.tickets.show` | `{ id }` | the ticket with its notes and history | as above |
 | `store.tickets.new` | `{ requestId, repo, type, summary, ref?, name?, description?, parent?, level?, approved?, labels[]? }` | the ticket | as above |
@@ -223,12 +223,24 @@ The tickets CLI on a spoke is a separate process with no link, so it calls them 
 | `store.tickets.level`, `.priority` | `{ requestId, id, level }`, `{ requestId, id, priority, cascade? }` | the ticket | as above |
 | `store.tickets.label`, `.describe` | `{ requestId, id, add[]?, remove[]? }`, `{ requestId, id, text \| clear }` | the ticket | as above |
 | `store.tickets.close` | `{ requestId, id, ref, session }` | the ticket | as above. The hub runs the close and `MeshFence.CheckSql` in one transaction across the two databases on one instance, so a close is always fenced on the hub. Today a spoke on a different instance only warns. |
-| `store.tickets.changes` | `{ since, mark?, after?, limit? }` | `{ version, next, tickets }`, for the spoke's SQLite mirror | any member |
+| `store.tickets.changes` | `{ since, mark?, after?, limit? }` | `{ version, next, tickets }`, for the spoke's SQLite mirror | as above |
 
 An operation refuses any param it doesn't name, so none of the CLI's options (`--root` among them) can be passed; a value is
 only data. A ticket in `list` and `queue` has the fields of the CLI's `--json`. `next` is the `skip` of the next page, null on
 the last. A page holds at most `MeshHubMaxBatchRows` tickets and stays under `MeshHubMaxRequestKb`. A ticket too big for that
 loses its oldest history, then its oldest notes, and has `truncated: true`.
+
+A **kept node** (its roster entry names a `Keeper`; docs/MESH_ARCHITECTURE.md section l) is answered as though only its keeper's
+org's repos existed (`GatewayHubTicketScope`, M.ORCH-T5661), by the rule dispatch uses (`OrgRouting`): a repo no org names, and a
+keeper no org names, are the default org's.
+- Another org's ticket is in no list, queue or feed, nor in a ticket's `requires`, `links`, `parent`, `epic` or `history`. The queue's
+  `weight`, `why` and order count only the node's own tickets. A milestone spans repos, so a kept node never sees one. Text people
+  wrote (a summary, description, ref or note) is given as written, even where it names another org's ticket.
+- An `id`, `parent`, `to`, `repo` or "blocked by" in a new summary that is another org's is `refused` in the same words as one that
+  doesn't exist. A `cascade` passes over other orgs' tickets.
+- While the hub can't read its roster, orgs or settings, the call is `unavailable`, never answered unfiltered.
+
+No roster entry has a `Keeper` until a member's machine can join (M.ORCH-T5002), so every node is the owner's own today.
 
 A `changes` version is the newest `ticket_events` number, not SQL Server's change-tracking version. While `next` isn't
 null, the spoke asks again with the same `since`, `mark` set to the first answer's `version` and `after` to `next`; it keeps

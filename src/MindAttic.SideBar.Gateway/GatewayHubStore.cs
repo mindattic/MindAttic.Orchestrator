@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
 using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Mesh.Transport;
+using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Gateway;
@@ -40,8 +41,10 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
     public IReadOnlyDictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>> Methods =>
         ops.Keys.ToDictionary(m => m, m => (Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>)((nodeId, args, cancel) => CallAsync(m, nodeId, args, cancel)));
 
-    /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).</summary>
-    public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null)
+    /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).
+    /// The ticket operations tell a kept node by <paramref name="roster"/> and its repos by <paramref name="orgs"/>, and refuse every call without them.</summary>
+    public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null,
+        Func<RosterBody?>? roster = null, Func<OrgDirectory>? orgs = null)
     {
         SqlMeshStore For(string machine) => new(HubConfig(options) with { Machine = machine, Caller = "mesh_" + machine });
         // The lease and the grace are the hub's own settings, so nothing is granted while they can't be read.
@@ -51,7 +54,8 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
         };
 
         return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Claims))
-            .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options)))
+            .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
+                GatewayHubTicketScope.ByRoster(roster, orgs, settings))))
         {
             [HubMeshStore.MembersRead] = new(false, async (machine, args) =>
             {

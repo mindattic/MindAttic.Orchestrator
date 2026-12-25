@@ -66,7 +66,7 @@ public static class KeyRotation
             var old = roster.Member(oldId) ?? RosterMember.For(oldCert, [RosterMember.Node], by, now);
             var cert = NodeCertificate.Issue(issuer, newRequest.PublicKey, old.Machine, MeshCa.MeshId(root), now, lifetime);
             var next = roster.With(old with { RotatedTo = newId, RotatedUntil = now + grace });
-            next = next.With(new RosterMember(newId, old.Machine, old.Roles, Convert.ToBase64String(cert.RawData), now, by, PreviousNodeId: oldId));
+            next = next.With(new RosterMember(newId, old.Machine, old.Roles, Convert.ToBase64String(cert.RawData), now, by, PreviousNodeId: oldId, Keeper: old.Keeper));
             return (new RotationGrant(cert, next with { Version = roster.Version + 1 }), null);
         }
     }

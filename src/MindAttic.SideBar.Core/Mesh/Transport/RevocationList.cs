@@ -9,9 +9,10 @@ namespace MindAttic.SideBar.Mesh.Transport;
 /// <summary>One member of the mesh in the roster: its NodeId, machine name, roles (<see cref="RosterMember.Node"/>,
 /// <see cref="RosterMember.Issuer"/>, <see cref="RosterMember.Rendezvous"/>), its certificate (public, base64 DER), when and by
 /// whom it was added. A rotated key names the key that replaced it (<see cref="RotatedTo"/>) and is refused from
-/// <see cref="RotatedUntil"/>; the replacement names the key it replaced (<see cref="PreviousNodeId"/>).</summary>
+/// <see cref="RotatedUntil"/>; the replacement names the key it replaced (<see cref="PreviousNodeId"/>).
+/// <see cref="Keeper"/> is the email of the member who keeps a kept node (docs/MESH_ARCHITECTURE.md section l), null for the owner's own machine.</summary>
 public sealed record RosterMember(string NodeId, string Machine, IReadOnlyList<string> Roles, string Certificate, DateTimeOffset AddedAt,
-    string AddedBy, string? RotatedTo = null, DateTimeOffset? RotatedUntil = null, string? PreviousNodeId = null)
+    string AddedBy, string? RotatedTo = null, DateTimeOffset? RotatedUntil = null, string? PreviousNodeId = null, string? Keeper = null)
 {
     public const string Node = "node", Issuer = "issuer", Rendezvous = "rendezvous";
 

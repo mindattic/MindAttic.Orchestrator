@@ -127,7 +127,8 @@ try
         () => flowSettings.TryLoadSettings(out var s) ? s : null, log.Write);
     // M.ORCH-T5166: on the hub, the shared mesh data for the spokes; any other node refuses them.
     var hubStore = meshLinks is null ? null
-        : new GatewayHubStore(() => flowRoster.Roster, meshLinks.Manager.Self.NodeId, options.MeshHub, GatewayHubStore.Sql(options.MeshHub, () => flowSettings.TryLoadSettings(out var s) ? s : null), log.Write);
+        : new GatewayHubStore(() => flowRoster.Roster, meshLinks.Manager.Self.NodeId, options.MeshHub, GatewayHubStore.Sql(options.MeshHub, () => flowSettings.TryLoadSettings(out var s) ? s : null,
+            () => flowRoster.Roster, () => MindAttic.SideBar.Sessions.OrgStore.LoadOrgs(flowSettings.Db)), log.Write);
     // M.ORCH-T3703: files from members land in the mesh inbox; builds from issuers are staged, checked and handed to node update.
     if (meshLinks is not null) GatewayDeployChannel.Register(meshLinks.Manager.Channels, options.DataDir, options.MeshDeploy, log.Write);
     // M.ORCH-T4512: SQL over the mesh: the host named serves db-tunnel to roster members; other nodes listen on loopback for it.
