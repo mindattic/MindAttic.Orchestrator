@@ -54,6 +54,7 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
                 previous.Reason ?? "?", previous.Clean ? "clean exit" : "not a clean exit", previous.Tabs.Count, previous.SavedUtc, rotated ?? "(not rotated)");
             var unhosted = SessionRestoreStore.Unhosted(previous, hostAlive);
             if (!SessionRestoreStore.ShouldOffer(unhosted)) return [];
+            KeepRecovery(unhosted);
             var clis = OpenClis.For(model);
             var lines = new List<string>();
             foreach (var tab in SessionRestoreStore.ToReopen(unhosted).Tabs)
@@ -74,6 +75,20 @@ public sealed class StartRestore(DashboardModel model, SessionRestoreStore? stor
             Log.Error(ex, "Restoring the last session's tabs failed; contained");
             return [];
         }
+    }
+
+    /// <summary>Opens a recovery (M.ORCH-T5769) for the CLIs an unclean exit took with it, before anything is reopened, so a
+    /// reopen that fails loses nothing; while an earlier one isn't signed off, that one stays and none is written.</summary>
+    private void KeepRecovery(RestoreState unhosted)
+    {
+        if (unhosted.Clean || !unhosted.Tabs.Any(t => t.HostId is { Length: > 0 })) return;
+        try
+        {
+            var opened = new RecoveryStore(store.Directory).Begin(unhosted);
+            if (opened is null) Log.Warning("Recovery: an earlier one isn't signed off, so no new one was written (orchestrator recover)");
+            else Log.Warning("Recovery {Number} opened: {Count} tab(s) lost; orchestrator recover lists, resumes and signs it off", opened.Number, unhosted.Tabs.Count);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { Log.Error(ex, "Recovery: not written; contained"); }
     }
 
     /// <summary>After <see cref="Begin"/> (M.ORCH-T4290, as WPF's RestoreAllOnStartAsync, M.ORCH-T2069): when the newer of the

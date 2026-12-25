@@ -146,4 +146,32 @@ public sealed class StartRestoreTests
         Assert.That(cli, Is.Null);
         Assert.That(line, Does.Contain("not reopened (no host exe)"));
     }
+
+    [Test]
+    public void A_crash_opens_a_recovery_and_no_new_one_is_written_until_it_is_signed_off()
+    {
+        var store = new SessionRestoreStore(temps.New());
+        var recoveries = new RecoveryStore(store.Directory);
+        void Crash(string title)
+        {
+            var model = NewModel();
+            OpenClis.Use(model, new FakeClis());
+            store.Save(State(false, 1, Tab(title, "dead")));
+            using var restore = new StartRestore(model, store, _ => false, _ => false);
+            restore.Begin();
+        }
+
+        Crash("First");
+        Crash("Second");
+        var open = recoveries.Open()!;
+
+        Assert.That((open.Number, open.State.Tabs.Single().Request.Title), Is.EqualTo((1, "First")));
+        Assert.That(File.Exists(recoveries.PathOf(2)), Is.False);
+
+        recoveries.SignOff(open);
+        Assert.That(recoveries.Open(), Is.Null);
+        Crash("Third");
+        Assert.That((recoveries.Open()!.Number, recoveries.Open()!.State.Tabs.Single().Request.Title), Is.EqualTo((2, "Third")));
+        Assert.That(File.Exists(recoveries.PathOf(1)), Is.True);
+    }
 }
