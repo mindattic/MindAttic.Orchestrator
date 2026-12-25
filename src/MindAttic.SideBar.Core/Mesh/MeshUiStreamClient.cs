@@ -31,7 +31,7 @@ public sealed class MeshUiStreamClient : IDisposable
     public static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(15);
 
     /// <summary>What <see cref="Take"/> does with a batch: <see cref="Ignore"/> it (an older epoch, or a delta of an epoch this
-    /// replica doesn't hold), <see cref="Replace"/> the rows with a snapshot of a newer epoch (or of any epoch before the replica
+    /// replica doesn't hold), <see cref="Replace"/> the rows with a snapshot of a newer epoch (or of its own epoch before the replica
     /// caught up once), <see cref="Merge"/> it as a delta that joins the watermark (each row kept only when its revision is higher, the
     /// watermark moved to its end), or <see cref="Push"/> its rows one by one when it leaves a gap above the watermark (the watermark
     /// stays, and the store catch-up fills the gap).</summary>
@@ -122,8 +122,8 @@ public sealed class MeshUiStreamClient : IDisposable
     /// <summary>The route for <paramref name="batch"/> into a replica at <paramref name="epoch"/> and <paramref name="watermark"/>.</summary>
     public static Route RouteOf(MeshUiStreamBatch batch, long epoch, long watermark)
     {
-        if (watermark <= 0 || batch.Epoch > epoch) return batch.IsSnapshot ? Route.Replace : Route.Ignore;
         if (batch.Epoch < epoch) return Route.Ignore;
+        if (watermark <= 0 || batch.Epoch > epoch) return batch.IsSnapshot ? Route.Replace : Route.Ignore;
         return batch.From <= watermark ? Route.Merge : Route.Push;
     }
 
