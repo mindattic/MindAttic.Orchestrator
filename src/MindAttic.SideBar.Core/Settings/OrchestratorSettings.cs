@@ -1739,11 +1739,6 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public int SubagentIdleLifeMinutes { get; init; } = 20;
 
-    /// <summary>Minutes of silence, with no tool of its own running, before a subagent's CLI is told it looks hung
-    /// (M.ORCH-T5709, <see cref="Scheduling.HungAgentWatch"/>); 0 never tells.</summary>
-    [MeshShared]
-    public int HungSubagentMinutes { get; init; } = 45;
-
     /// <summary>Minutes an interact grant lasts when no --for is given (M.ORCH-T2899).</summary>
     [MeshShared]
     public int TermGrantDefaultInteractMinutes { get; init; } = 60;

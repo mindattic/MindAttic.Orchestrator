@@ -2809,11 +2809,6 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(11, 1440)]
     public int SubagentIdleLifeMinutes { get; set; } = 20;
 
-    [Setting("Hung subagent after (minutes)", Group = "Scheduler", Order = 12,
-        Help = "A subagent that has written nothing for this long, with no tool of its own running, is reported to the CLI that owns it as hung; nothing is stopped. 0 turns it off.")]
-    [SettingRange(0, 360)]
-    public int HungSubagentMinutes { get; set; } = 45;
-
     /// <summary>Minutes an interact grant lasts when no --for is given (M.ORCH-T2899).</summary>
     [Setting("Interact grant default (minutes)", Group = "Scheduler", Order = 12,
         Help = "How long an interact grant on a hosted CLI lasts when no --for is given.")]
@@ -3896,7 +3891,6 @@ public sealed class OrchestratorVaultSettings
         BackgroundJobMarkLifeHours = s.BackgroundJobMarkLifeHours,
         SubagentMarkLifeHours = s.SubagentMarkLifeHours,
         SubagentIdleLifeMinutes = s.SubagentIdleLifeMinutes,
-        HungSubagentMinutes = s.HungSubagentMinutes,
         TermGrantDefaultInteractMinutes = s.TermGrantDefaultInteractMinutes,
         TermGrantMaxForDays = s.TermGrantMaxForDays,
         ProjectCommitGitSeconds = s.ProjectCommitGitSeconds,
@@ -4488,7 +4482,6 @@ public sealed class OrchestratorVaultSettings
         BackgroundJobMarkLifeHours = BackgroundJobMarkLifeHours,
         SubagentMarkLifeHours = SubagentMarkLifeHours,
         SubagentIdleLifeMinutes = SubagentIdleLifeMinutes,
-        HungSubagentMinutes = HungSubagentMinutes,
         TermGrantDefaultInteractMinutes = TermGrantDefaultInteractMinutes,
         TermGrantMaxForDays = TermGrantMaxForDays,
         ProjectCommitGitSeconds = ProjectCommitGitSeconds,
