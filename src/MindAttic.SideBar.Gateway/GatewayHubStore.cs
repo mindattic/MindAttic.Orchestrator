@@ -9,7 +9,12 @@ namespace MindAttic.SideBar.Gateway;
 
 /// <summary>One <c>store.*</c> operation: <paramref name="Run"/> takes the caller's roster machine and the params, and answers the result
 /// with how many rows it read or wrote. <paramref name="Write"/> takes a request id, is audited and may name no other machine.</summary>
-internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(JsonNode? Result, int Rows)>> Run);
+internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(JsonNode? Result, int Rows)>> Run)
+{
+    /// <summary>Whether a write's answer is also kept in <c>mesh_hub_requests</c>, so its retry gets it after a Gateway restart
+    /// (M.ORCH-T5597): for an operation that would do its work twice.</summary>
+    public bool Durable { get; init; }
+}
 
 /// <summary>
 /// The shared mesh data, served by the hub's gateway to the other nodes on their links' rpc channels (M.ORCH-T5166,
@@ -17,16 +22,17 @@ internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(Jso
 /// never anything the params say; a node the roster doesn't name or refuses (revoked, or a rotated key past its grace) is refused, as is
 /// every call when <c>MeshHubMachine</c> isn't this node (<paramref name="self"/>). Params over the caps are refused before any SQL. A
 /// write's request id is remembered for <c>MeshHubRequestKeepMinutes</c>, in memory: a repeat gets the first one's answer, or joins it
-/// while it runs. Each write leaves one line in <paramref name="log"/>, its op, caller, request id, rows and status, never a value.
+/// while it runs. A <see cref="HubStoreOp.Durable"/> one's answer is kept in <paramref name="requests"/> too, the hub's own table unless
+/// given, and looked up there first. Each write leaves one line in <paramref name="log"/>, its op, caller, request id, rows and status, never a value.
 /// </summary>
 internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, MeshHubOptions options, IReadOnlyDictionary<string, HubStoreOp> ops,
-    Action<string>? log = null, Func<DateTimeOffset>? clock = null)
+    Action<string>? log = null, Func<DateTimeOffset>? clock = null, IMeshHubRequests? requests = null)
 {
     private sealed record Remembered(string NodeId, string Op, DateTimeOffset At, Lazy<Task<(JsonNode? Result, int Rows)>> Answer);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private readonly ConcurrentDictionary<Guid, Remembered> requests = new();
+    private readonly ConcurrentDictionary<Guid, Remembered> recent = new();
     private readonly Func<DateTimeOffset> now = clock ?? (() => DateTimeOffset.UtcNow);
 
     /// <summary>The rpc methods, for <see cref="GatewayPeerRpc.Register"/>.</summary>
@@ -36,16 +42,9 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
     /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).</summary>
     public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options)
     {
-        SqlMeshStore For(string machine)
-        {
-            var config = MeshConfig.Load();
-            if (config is not { IsOnThisMachine: true })
-                throw new MeshStoreException(MeshStoreException.Unavailable, "the hub's mesh database isn't on its own SQL Server");
-            var local = new SqlConnectionStringBuilder(config.LocalAdminConnection(options.CallTimeoutSeconds)) { CommandTimeout = options.CallTimeoutSeconds };
-            return new(new MeshConfig(local.ConnectionString, machine) { Caller = "mesh_" + machine });
-        }
+        SqlMeshStore For(string machine) => new(HubConfig(options) with { Machine = machine, Caller = "mesh_" + machine });
 
-        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options))
+        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubDatabases.Ops(For)))
         {
             [HubMeshStore.MembersRead] = new(false, async (machine, args) =>
             {
@@ -61,6 +60,16 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
             }),
             [GatewayHubActivity.Append] = GatewayHubActivity.Op((machine, rows) => GatewayHubActivity.WriteAsync(machine, rows, options.CallTimeoutSeconds)),
         };
+    }
+
+    /// <summary>The mesh database on the hub's own SQL Server, as its administrator.</summary>
+    private static MeshConfig HubConfig(MeshHubOptions options)
+    {
+        var config = MeshConfig.Load();
+        if (config is not { IsOnThisMachine: true })
+            throw new MeshStoreException(MeshStoreException.Unavailable, "the hub's mesh database isn't on its own SQL Server");
+        var local = new SqlConnectionStringBuilder(config.LocalAdminConnection(options.CallTimeoutSeconds)) { CommandTimeout = options.CallTimeoutSeconds };
+        return new(local.ConnectionString, config.Machine);
     }
 
     /// <summary>One call of <paramref name="method"/> from the node whose link proved <paramref name="nodeId"/>. Every refusal and
@@ -86,11 +95,18 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
             if (Text(args, "machine", 128) is { } named && !string.Equals(named, machine, StringComparison.OrdinalIgnoreCase))
                 throw Refused("a node writes only its own rows");
             Prune();
-            var mine = new Remembered(nodeId, method, now(), new(() => RunAsync(op, machine, args)));
-            var kept = requests.GetOrAdd(request, mine);
+            if (op.Durable && !recent.ContainsKey(request)
+                && await GuardAsync(() => Kept().FindAsync(request)).WaitAsync(cancel).ConfigureAwait(false) is { } earlier)
+            {
+                if (earlier.NodeId != nodeId || earlier.Op != method) throw UsedElsewhere();
+                status = "replayed";
+                return earlier.Answer is null ? null : JsonNode.Parse(earlier.Answer);
+            }
+            var mine = new Remembered(nodeId, method, now(), new(() => op.Durable ? RunAndKeepAsync(op, machine, args, request, nodeId, method) : RunAsync(op, machine, args)));
+            var kept = recent.GetOrAdd(request, mine);
             if (!ReferenceEquals(kept, mine))
             {
-                if (kept.NodeId != nodeId || kept.Op != method) throw new MeshStoreException(MeshStoreException.Conflict, "that request id was used for another call");
+                if (kept.NodeId != nodeId || kept.Op != method) throw UsedElsewhere();
                 status = "replayed";
             }
             try
@@ -103,7 +119,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
             catch (Exception) when (kept.Answer.Value is { IsCompleted: true, IsCompletedSuccessfully: false })
             {
                 // One that failed is done again by its retry.
-                requests.TryRemove(new KeyValuePair<Guid, Remembered>(request, kept));
+                recent.TryRemove(new KeyValuePair<Guid, Remembered>(request, kept));
                 throw;
             }
         }
@@ -129,15 +145,30 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
     private void Prune()
     {
         var oldest = now() - TimeSpan.FromMinutes(options.RequestKeepMinutes);
-        foreach (var r in requests)
-            if (r.Value.At < oldest) requests.TryRemove(r);
+        foreach (var r in recent)
+            if (r.Value.At < oldest) recent.TryRemove(r);
     }
 
-    /// <summary>Runs <paramref name="op"/> off the link's own loop, its SQL failures as the contract's codes: an owner trigger's refusal
-    /// is <c>refused</c>, and a server that can't answer <c>unavailable</c>, its text kept to this machine's log.</summary>
-    private Task<(JsonNode? Result, int Rows)> RunAsync(HubStoreOp op, string machine, JsonObject args) => Task.Run(async () =>
+    /// <summary>Where durable answers are kept: the hub's own database, opened as itself and not as the caller.</summary>
+    private IMeshHubRequests Kept() => requests ?? new MeshHubRequests(HubConfig(options), options.RequestKeepMinutes);
+
+    /// <summary>Runs a durable write, then keeps its answer. One that ran but couldn't be kept still answers: it is done, and this
+    /// Gateway remembers it.</summary>
+    private async Task<(JsonNode? Result, int Rows)> RunAndKeepAsync(HubStoreOp op, string machine, JsonObject args, Guid request, string nodeId, string method)
     {
-        try { return await op.Run(machine, args).ConfigureAwait(false); }
+        var answer = await RunAsync(op, machine, args).ConfigureAwait(false);
+        try { await GuardAsync(async () => { await Kept().KeepAsync(request, new(nodeId, method, answer.Result?.ToJsonString())).ConfigureAwait(false); return true; }).ConfigureAwait(false); }
+        catch (Exception e) { log?.Invoke($"hub store: the answer of request {request} wasn't kept past a restart: {(e as MeshStoreException)?.Reason ?? e.GetType().Name}"); }
+        return answer;
+    }
+
+    private Task<(JsonNode? Result, int Rows)> RunAsync(HubStoreOp op, string machine, JsonObject args) => GuardAsync(() => op.Run(machine, args));
+
+    /// <summary>Runs <paramref name="work"/> off the link's own loop, its SQL failures as the contract's codes: an owner trigger's refusal
+    /// is <c>refused</c>, and a server that can't answer <c>unavailable</c>, its text kept to this machine's log.</summary>
+    private Task<T> GuardAsync<T>(Func<Task<T>> work) => Task.Run(async () =>
+    {
+        try { return await work().ConfigureAwait(false); }
         catch (SqlException e) when (e.Number == MeshOwners.NotYours) { throw Refused("a node writes only its own rows"); }
         catch (MeshSchemaException e) { throw new MeshStoreException(MeshStoreException.Schema, e.Message); }
         catch (Exception e) when (e is SqlException or InvalidOperationException or TimeoutException)
@@ -153,6 +184,8 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
         if (value is not JsonValue v || !v.TryGetValue<string>(out var text)) throw Refused($"{name} isn't text");
         return text.Length <= max ? text : throw Refused($"{name} is over {max} characters");
     }
+
+    private static MeshStoreException UsedElsewhere() => new(MeshStoreException.Conflict, "that request id was used for another call");
 
     private static MeshStoreException Refused(string why) => new(MeshStoreException.Refused, why);
 }

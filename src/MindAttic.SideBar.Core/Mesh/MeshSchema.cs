@@ -18,7 +18,7 @@ namespace MindAttic.SideBar.Mesh;
 public static class MeshSchema
 {
     /// <summary>The schema this build needs; one more with every change to <see cref="Script"/>.</summary>
-    public const int Version = 19;
+    public const int Version = 20;
 
     /// <summary>The oldest schema this build still runs on: version 2 (M.ORCH-T2615) only adds <c>mesh_members.display_name</c>
     /// and <c>mesh_machine_stats</c>, version 3 (M.ORCH-T2624) <c>mesh_pins</c>, which a node on an older database goes
@@ -49,7 +49,9 @@ public static class MeshSchema
     /// on the shared <c>members</c> table, which an older build neither writes nor reads and this build on an older database goes without
     /// (every member reads as a Team seat, and none can be set to not be one), and version 19
     /// (<see cref="MeshOwners.CallerContextVersion"/>, M.ORCH-T5166) the owner triggers' caller functions made again to take the node a
-    /// hub's Gateway runs a call for from the session context, which changes nothing for a connection that sets none.</summary>
+    /// hub's Gateway runs a call for from the session context, which changes nothing for a connection that sets none, and version 20
+    /// (<see cref="MeshHubRequests.SchemaVersion"/>, M.ORCH-T5597) the new table <c>mesh_hub_requests</c> with its trigger, which only the
+    /// hub's Gateway uses.</summary>
     public const int Required = 1;
 
     /// <summary>The one line a node whose shared database is behind this build shows and logs.</summary>
@@ -92,6 +94,7 @@ public static class MeshSchema
             yield return OrgTable(t);
         yield return Exec("IF COL_LENGTH(N'dbo.members', N'seat') IS NULL ALTER TABLE dbo.members ADD seat BIGINT NOT NULL DEFAULT 1;");
         yield return Exec(MeshOwners.Schema);
+        yield return Exec(MeshHubRequests.Schema);
         yield return Exec(MeshUiState.Schema);
         yield return OrgTable(OrchestratorServer.Tables.Single(t => t.Table == Sessions.AgentBook.Table));
         yield return "IF OBJECT_ID(N'dbo.mesh_schema') IS NULL CREATE TABLE dbo.mesh_schema (version INT NOT NULL);";
