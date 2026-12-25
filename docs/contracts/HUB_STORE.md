@@ -40,7 +40,7 @@ answer, and a spoke refuses a hub whose major version differs from its own.
 4. **Request ids.** Every write operation takes a `requestId` (a GUID the caller makes once and reuses on retry). The hub
    keeps `mesh_hub_requests(request_id PK, node_id, op, answer, at)`. A repeated id from the same NodeId gets the stored
    answer back and does no work. The same id from a different NodeId, or for another op, is refused with `conflict`.
-   The Gateway keeps every answer in memory, and those of a durable operation (tickets `new`, `note` and `close`, and `store.org.write`) in the
+   The Gateway keeps every answer in memory, and those of a durable operation (tickets `new`, `note` and `close`, `store.org.write`, and pins `set` and `clear`) in the
    table too, so they outlive its restart. Rows older than
    `MeshHubRequestKeepMinutes` are pruned. Claims also pass the id as today's `request_id`. Mail uses it as the message
    id, so a retried insert lands once, and refuses a repeated id whose params differ with `conflict`
@@ -202,8 +202,8 @@ there); on a spoke the command says so and changes nothing. This closes the gap 
 | `store.mail.undelivered` | `{ max, after?: { createdUtc, id } }` | `{ messages, more }`, the caller's own, oldest first | recipient | `Undelivered`, `MeshMailRelay.Pass`'s reads |
 | `store.mail.find` | `{ id }` | `{ message }`, null when there is none or the caller is neither end | its sender or recipient | `Find` |
 | `store.mail.delivered` / `.read` | `{ requestId, id, to }` / `{ requestId, id }` | `{ ok }`, false when it isn't the caller's or is already set | the recipient; only while unset | `MarkDelivered`, `MarkRead` |
-| `store.pins.set` / `.clear` | `{ requestId, target, machine, login, hard, forMin }` / `{ requestId, target }` | Pin / `{ ok }` | any of the owner's own nodes; a kept node only for its org's repos | `MeshPins.Set`, `Clear` |
-| `store.pins.read` | `{ what: all \| present \| pinOf \| elsewhereFor, key? }` | as today | any member | `All`, `Present`, `PinOf`, `ElsewhereFor` |
+| `store.pins.set` / `.clear` | `{ requestId, target, machine, login, hard, forMin }` / `{ requestId, target }` | Pin / `{ ok }`, false when it had none | any of the owner's own nodes, for any pin; a kept node none | `MeshPins.Set`, `Clear` |
+| `store.pins.read` | `{ what: all \| present }` | `{ pins }` / `{ machines, signedIn }` | any member; a kept node only its org's repos' pins | `All`, `Present`, and `PinOf` and `ElsewhereFor`, which the spoke works out from them |
 | `store.pushes.record` / `.latest` | `{ requestId, event }` / `{}` | `{ ok }` / events | own rows; idempotent on `event_id` / any member | `MeshRepoPushes` |
 
 **Mail** is served by `GatewayHubMail` (M.ORCH-T5711):
@@ -216,6 +216,22 @@ there); on a spoke the command says so and changes nothing. This closes the gap 
   itself too (`NodeOwnership`).
 - One `undelivered` answer holds at most `MeshHubMaxBatchRows` messages and half of `MeshHubMaxRequestKb`, one message at least. The
   spoke asks on from the last one while `more`. A body holds 8000 characters.
+
+**Pins** are served by `GatewayHubPins` (M.ORCH-T5712), which holds their rule, since `mesh_pins` has no owner trigger:
+
+- A kept node sets and clears no pins, its org's repos' included. A pin keeps every other machine and login off a repo and
+  clearing one lets them back, so either would steer the owner's own. `MemberNodeScope` doesn't list the two ops, and the hub and the
+  node itself refuse them too.
+- A kept node reads the pins of the repos someone mapped to its keeper's org (`RepoOrgs`), a ticket's pin by the repo the ticket is
+  in. A repo no one mapped is left out, unlike for the tickets below, and so is everything else, without saying so. `present` names
+  only the machines and logins that could work those pins. When the keeper is in no org the read is `refused`, and when the hub can't
+  read the roster, the orgs, the settings or the tickets it is `unavailable`.
+- `set_by` is the caller. `machine` in a set is who the work goes to, so it may name any machine.
+- Set and clear keep their answer in `mesh_hub_requests` in the same transaction as the change. So a retry, after a Gateway crash too,
+  gets the first answer and never clears a newer pin or brings back a cleared one. Of two different requests the later one to run wins.
+- An answer over `MeshHubMaxRequestKb` is `too-large`, never cut short: a pin left out would read as work open to anyone.
+- While the hub can't answer, a spoke's selection takes no pins into account, as with a database it can't reach; the claim checks them on
+  the hub.
 
 ### UI state, org tables, databases (M.ORCH-T5171)
 

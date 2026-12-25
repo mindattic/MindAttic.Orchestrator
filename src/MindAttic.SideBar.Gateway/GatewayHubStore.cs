@@ -7,6 +7,7 @@ using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
+using MindAttic.Tickets.Data;
 
 namespace MindAttic.SideBar.Gateway;
 
@@ -18,8 +19,12 @@ internal sealed record HubStoreOp(bool Write, Func<string, JsonObject, Task<(Jso
     /// (M.ORCH-T5597): for an operation that would do its work twice.</summary>
     public bool Durable { get; init; }
 
-    /// <summary>Whether a write's <c>machine</c> is the row it asks about and may be another node's: only spending a join nonce
-    /// (M.ORCH-T5606), which the owner trigger holds to clearing it.</summary>
+    /// <summary>A <see cref="Durable"/> write that keeps its own answer in its own transaction (M.ORCH-T5712), under the node and
+    /// operation it is given; run in place of <see cref="Run"/>, with nothing kept after it.</summary>
+    public Func<string, JsonObject, MeshHubAnswer, Task<(JsonNode? Result, int Rows)>>? RunAndKeep { get; init; }
+
+    /// <summary>Whether a write's <c>machine</c> is what it asks about and may be another node's: spending a join nonce
+    /// (M.ORCH-T5606), which the owner trigger holds to clearing it, and setting a pin (M.ORCH-T5712), where it says who works the target.</summary>
     public bool NamesAnother { get; init; }
 
     /// <summary>Whether a repeated request id must come with the params it came with first, or is refused with
@@ -56,7 +61,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
 
     /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).
     /// The ticket operations tell a kept node by <paramref name="roster"/> and its repos by <paramref name="orgs"/>, and refuse every call without them;
-    /// the organization write and mail refuse a kept node by <paramref name="roster"/> too.</summary>
+    /// the organization write and mail refuse a kept node by <paramref name="roster"/> too, and the pins show it its org's repos' alone.</summary>
     public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null,
         Func<RosterBody?>? roster = null, Func<OrgDirectory>? orgs = null)
     {
@@ -70,7 +75,12 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
         return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubOrg.Ops(For, options))
             .Concat(GatewayHubOrg.WriteOps(roster, (machine, verb, row) => MeshOrgWrites.Run(For(machine).Config, verb, row, DateTime.UtcNow))).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Judged))
             .Concat(GatewayHubMembers.Ops(machine => For(machine), Judged)).Concat(GatewayHubMail.Ops(For, roster, options))
-            .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
+            .Concat(GatewayHubPins.Ops((machine, asked) =>
+            {
+                var judged = Judged(machine);
+                return new SqlMeshStore(judged.Config) { ClaimSettings = judged.ClaimSettings, Asked = asked };
+            }, roster, GatewayHubPins.ByRoster(roster, orgs, settings, () => TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot)), options))
+            .Concat(GatewayHubTickets.Ops(() => TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
                 GatewayHubTicketScope.ByRoster(roster, orgs, settings))))
         {
             [HubMeshStore.MembersRead] = new(false, async (machine, args) =>
@@ -196,6 +206,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
     /// Gateway remembers it.</summary>
     private async Task<(JsonNode? Result, int Rows)> RunAndKeepAsync(HubStoreOp op, string machine, JsonObject args, Guid request, string nodeId, string method)
     {
+        if (op.RunAndKeep is { } own) return await GuardAsync(() => own(machine, args, new(nodeId, method, null))).ConfigureAwait(false);
         var answer = await RunAsync(op, machine, args).ConfigureAwait(false);
         try { await GuardAsync(async () => { await Kept().KeepAsync(request, new(nodeId, method, answer.Result?.ToJsonString())).ConfigureAwait(false); return true; }).ConfigureAwait(false); }
         catch (Exception e) { log?.Invoke($"hub store: the answer of request {request} wasn't kept past a restart: {(e as MeshStoreException)?.Reason ?? e.GetType().Name}"); }

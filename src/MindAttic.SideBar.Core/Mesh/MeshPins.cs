@@ -1,5 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Scheduling;
 using MindAttic.SideBar.Settings;
 
@@ -19,6 +22,8 @@ namespace MindAttic.SideBar.Mesh;
 /// nowhere live it shows as blocked, its work waiting; a soft pin refuses nothing, /allocate's selection only leaves its work to its
 /// machine and login while they're there. An expired pin is ignored (it says nothing any more), and a version 3 database's pins
 /// are all hard and never expire.
+/// A spoke asks its hub for all of it, no SQL opened (M.ORCH-T5712). There a kept node sees only its keeper's org's repos' pins, and sets
+/// and clears none: a pin on a repo steers every machine and login that could work it, the owner's too.
 /// </summary>
 public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSeconds = 0, int peerStaleSeconds = 600)
 {
@@ -43,9 +48,33 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
 
     internal string Key => config.ConnectionString;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5712); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Whose machine this is, asked before a spoke sets or clears a pin.</summary>
+    internal Func<NodeOwnership> Ownership { get; init; } = NodeOwnership.Here;
+
+    /// <summary>On the hub, the request a write is for: its answer is kept in <c>mesh_hub_requests</c> in the write's own transaction,
+    /// so a retry never sets or clears again over what came after it. Null everywhere else, and nothing is kept.</summary>
+    internal (Guid RequestId, MeshHubAnswer Asked)? Keep { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshPins? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshPins(c, settings.MeshConnectTimeoutSeconds, settings.MeshPeerStaleSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshPins(c, settings.MeshConnectTimeoutSeconds, settings.MeshPeerStaleSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
+
+    /// <summary>A write on a spoke; <see cref="MeshStoreException"/> when this is a kept node, or the hub refuses it or can't answer.</summary>
+    private T Write<T>(Func<Task<T>> ask) => Ownership().Refusal("pins set or cleared from it, since they steer the owner's machines and logins too") is { } why
+        ? throw new MeshStoreException(MeshStoreException.Refused, why) : MeshDatabases.AskHub(ask);
+
+    /// <summary>A read on a spoke. One the hub refuses or can't answer is an <see cref="InvalidOperationException"/>, which every reader
+    /// of the pins takes as a store that can't be read now: the claim checks them again, on the hub.</summary>
+    private static T Ask<T>(Func<Task<T>> ask)
+    {
+        try { return MeshDatabases.AskHub(ask); }
+        catch (MeshStoreException e) { throw new InvalidOperationException($"The pins can't be read: {e.Message}", e); }
+    }
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_pins') IS NULL
@@ -106,6 +135,21 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
         (pin.Machine is null || string.Equals(pin.Machine, m, StringComparison.OrdinalIgnoreCase))
         && (pin.Login is null || presence.SignedIn.Contains(MeshLogins.Grid.Key(m, pin.Login))));
 
+    /// <summary>Who of <paramref name="there"/> could work one of <paramref name="pins"/>, naming no other machine or login: what a kept
+    /// node is told (M.ORCH-T5712). A machine is in it when a pin names it or a login a pin names is signed in on it.</summary>
+    public static Presence Among(Presence there, IEnumerable<Pin> pins)
+    {
+        var (machines, signedIn) = (new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(StringComparer.Ordinal));
+        foreach (var pin in pins)
+            foreach (var machine in there.Machines.Where(m => pin.Machine is null || string.Equals(pin.Machine, m, StringComparison.OrdinalIgnoreCase)))
+            {
+                var on = pin.Login is { } login && MeshLogins.Grid.Key(machine, login) is var key && there.SignedIn.Contains(key) ? key : null;
+                if (on is not null) signedIn.Add(on);
+                if (pin.Machine is not null || on is not null) machines.Add(machine);
+            }
+        return new(machines, signedIn);
+    }
+
     /// <summary>Why <paramref name="pin"/>'s work can't run anywhere now (a hard pin whose machine is away or whose login is signed
     /// in on none of its live machines), or null when it can or the pin is soft.</summary>
     public static string? Blocked(Pin pin, Presence presence)
@@ -162,9 +206,11 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     /// <paramref name="login"/>, replacing its pin: hard (required) unless <paramref name="hard"/> is false, expiring
     /// <paramref name="forMinutes"/> from now by the database's clock when given. Throws <see cref="MeshSchemaException"/> while
     /// the shared schema is older than <see cref="SchemaVersion"/> (or <see cref="HardSoftVersion"/>, for a soft or expiring pin),
-    /// <see cref="SqlException"/> when the database can't be reached.</summary>
+    /// <see cref="SqlException"/> when the database can't be reached, and on a spoke <see cref="MeshStoreException"/> when the hub
+    /// refuses it or can't answer.</summary>
     public Pin Set(string target, string? machine, string? login, bool hard = true, int? forMinutes = null)
     {
+        if (Hub is { } hub) return Write(() => hub.PinSetAsync(Guid.NewGuid().ToString(), target, machine, login, hard, forMinutes));
         using var connection = Open();
         Require();
         var extended = MeshSchema.Has(config.ConnectionString, HardSoftVersion);
@@ -176,7 +222,9 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
         var (set, columns, values, read) = extended
             ? (", hard = @h, expires = @x", ", hard, expires", ", @h, @x", "set_at, expires")
             : ("", "", "", "set_at, NULL");
+        using var transaction = Keep is null ? null : connection.BeginTransaction();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"""
             DECLARE @x DATETIME2 = CASE WHEN @for IS NULL THEN NULL ELSE DATEADD(MINUTE, @for, SYSUTCDATETIME()) END;
             UPDATE dbo.mesh_pins SET machine = @m, login = @l, set_by = @by, set_at = SYSUTCDATETIME(){set} WHERE kind = @k AND target = @t;
@@ -198,33 +246,56 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
         command.Parameters.AddWithValue("@h", hard);
         // Typed: a bare DBNull.Value is sent as nvarchar, which DATEADD rejects as its number argument.
         command.Parameters.Add("@for", System.Data.SqlDbType.Int).Value = forMinutes is { } f ? Math.Max(1, f) : DBNull.Value;
-        using var reader = command.ExecuteReader();
         DateTime at = DateTime.UtcNow;
         DateTime? expires = null;
-        if (reader.Read())
-        {
-            at = reader.GetDateTime(0);
-            expires = reader.IsDBNull(1) ? null : reader.GetDateTime(1);
-        }
-        return new(kind, key, machine, login, config.Machine, at, hard, expires);
+        using (var reader = command.ExecuteReader())
+            if (reader.Read())
+            {
+                at = reader.GetDateTime(0);
+                expires = reader.IsDBNull(1) ? null : reader.GetDateTime(1);
+            }
+        var pin = new Pin(kind, key, machine, login, config.Machine, at, hard, expires);
+        Finish(connection, transaction, AnswerOf(pin));
+        return pin;
     }
 
-    /// <summary>Clears <paramref name="target"/>'s pin; false when it had none.</summary>
+    /// <summary>Clears <paramref name="target"/>'s pin; false when it had none. On a spoke it throws as <see cref="Set"/> does.</summary>
     public bool Clear(string target)
     {
+        if (Hub is { } hub) return Write(() => hub.PinClearAsync(Guid.NewGuid().ToString(), target));
         using var connection = Open();
         Require();
         var (kind, key) = TargetOf(target);
+        using var transaction = Keep is null ? null : connection.BeginTransaction();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "DELETE dbo.mesh_pins WHERE kind = @k AND target = @t;";
         command.Parameters.AddWithValue("@k", kind);
         command.Parameters.AddWithValue("@t", key);
-        return command.ExecuteNonQuery() > 0;
+        var cleared = command.ExecuteNonQuery() > 0;
+        Finish(connection, transaction, AnswerOf(cleared));
+        return cleared;
     }
 
-    /// <summary>Every pin, repos first; empty while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
+    /// <summary>What the hub answers a set and a clear, and keeps for its retry.</summary>
+    public static JsonNode AnswerOf(Pin pin) => JsonSerializer.SerializeToNode(pin, JsonSerializerOptions.Web)!;
+
+    /// <inheritdoc cref="AnswerOf(Pin)"/>
+    public static JsonNode AnswerOf(bool cleared) => new JsonObject { ["ok"] = cleared };
+
+    /// <summary>Keeps the request's answer and commits, on the hub; nothing without a transaction.</summary>
+    private void Finish(SqlConnection connection, SqlTransaction? transaction, JsonNode answer)
+    {
+        if (transaction is null || Keep is not { } keep) return;
+        MeshHubRequests.Keep(connection, transaction, keep.RequestId, keep.Asked with { Answer = answer.ToJsonString() });
+        transaction.Commit();
+    }
+
+    /// <summary>Every pin, repos first; empty while the shared schema is older than <see cref="SchemaVersion"/>. On a kept node only
+    /// those of its keeper's org's repos.</summary>
     public IReadOnlyList<Pin> All()
     {
+        if (Hub is { } hub) return Ask(() => hub.PinsAsync());
         using var connection = Open();
         return Read(connection, config.ConnectionString);
     }
@@ -258,6 +329,7 @@ public sealed partial class MeshPins(MeshConfig config, int connectTimeoutSecond
     /// them (<see cref="Blocked"/>).</summary>
     public Presence Present()
     {
+        if (Hub is { } hub) return Ask(() => hub.PinPresenceAsync());
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """

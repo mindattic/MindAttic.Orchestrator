@@ -76,6 +76,25 @@ public sealed class MeshHubRequests(MeshConfig config, int keepMinutes) : IMeshH
         await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Keeps <paramref name="answer"/> in the write's own transaction (M.ORCH-T5712), so the write and its answer are there
+    /// together or not at all. An id already kept is <see cref="MeshStoreException.Unavailable"/>: the same request ran at the same time,
+    /// this one is undone, and asked again it gets that one's answer.</summary>
+    internal static void Keep(SqlConnection connection, SqlTransaction transaction, Guid requestId, MeshHubAnswer answer)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT dbo.mesh_hub_requests (request_id, node_id, op, answer) VALUES (@id, @node, @op, @answer);";
+        command.Parameters.AddWithValue("@id", requestId);
+        command.Parameters.AddWithValue("@node", answer.NodeId);
+        command.Parameters.AddWithValue("@op", answer.Op);
+        command.Parameters.Add("@answer", System.Data.SqlDbType.NVarChar, -1).Value = (object?)answer.Answer ?? DBNull.Value;
+        try { command.ExecuteNonQuery(); }
+        catch (SqlException e) when (e.Number is 2627 or 2601)
+        {
+            throw new MeshStoreException(MeshStoreException.Unavailable, "the same request is being answered; ask again");
+        }
+    }
+
     private SqlConnection Open()
     {
         var connection = new SqlConnection(config.ConnectionString);

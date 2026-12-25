@@ -111,5 +111,13 @@ internal sealed class PinsCommand : Command
         try { act(pins); return 0; }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]"); return 3; }
         catch (MeshSchemaException ex) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]"); return 3; }
+        // On a spoke (M.ORCH-T5712): the hub refused the change, never answered it, or couldn't be asked for the pins.
+        catch (MeshStoreException ex) when (ex.Reason == MeshStoreException.Unavailable)
+        {
+            AnsiConsole.MarkupLine($"[red]Not confirmed: {Markup.Escape(ex.Message)}. The change may or may not have been made; orchestrator pins shows it once the hub answers.[/]");
+            return 3;
+        }
+        catch (MeshStoreException ex) { AnsiConsole.MarkupLine($"[red]Nothing was changed: {Markup.Escape(ex.Message)}.[/]"); return 3; }
+        catch (InvalidOperationException ex) when (ex.InnerException is MeshStoreException) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}.[/]"); return 3; }
     }
 }
