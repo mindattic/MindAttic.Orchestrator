@@ -225,7 +225,7 @@ boundary.
 | Tangle | What runs in the loop today | Boundary | Ticket |
 |---|---|---|---|
 | Repo gates | nothing since M.ORCH-T4995: the mainline suite, branch builds and merges, feature gate, milestone checks, release gate and audit run in `GateRunner` | one gate runner with its own lease, status row and thread, off the pacing loop (section 3b) | M.ORCH-T4995, done |
-| Machine care | RAM and pagefile watch, the SQL Server memory cap, disk watch and cleanup, temp and extraction pruning, the resource-ledger sweep, health probes and health rows | one machine-care service whose readings the daemon, UiHost and the mesh read | M.ORCH-T4996 |
+| Machine care | nothing since M.ORCH-T4996: RAM and pagefile watch, the SQL Server memory cap, disk watch and cleanup, temp and extraction pruning, the resource-ledger sweep, health probes and health rows run in `MachineCare` | one machine-care service with its own timer and lease, whose readings the daemon, UiHost and the mesh read (section 3c) | M.ORCH-T4996, done |
 | Starting other processes | the gateway (`GatewaySupervisor`), fallback viewers (off since M.ORCH-T5116: under choice B a CLI's own Windows Terminal window, opened from the sidebar, replaces the life raft), hook repair (`EnsureHooks`), relaunches (`TermRelaunch`) | one starter and one restarter per process, in section 1b; anything else asks the owner | M.ORCH-T4999 |
 | Claims | `/allocate` claims in the `claims` row, the ticket's `working` field and `mesh_claims`, kept in step by the loop | one claim authority | M.ORCH-T2547 |
 | The app bus | the status pipe and its inbox live and die with the daemon process; logins and running CLIs are not on it yet | the bus carries logins and CLIs, so no other app scans for them | M.ORCH-T4978, M.ORCH-T4979 |
@@ -266,6 +266,30 @@ gate never delays pacing, wakes or the bus. The daemon's tick only hands it the 
   throws is said in the daemon's log and the others still run.
 - **What may start** is as before: `MainTestsEnabled` (suites, bisects and the feature gate), `RemoteBranchBuilds` and
   `AuditEveryHours`, read afresh each pass; no suite or build starts while memory is short or the disk is under its floor.
+
+## 3c. Machine care: one reading of the machine
+
+The machine's housekeeping runs in `MachineCare` (`Core/MachineCare*.cs`, M.ORCH-T4996), inside the daemon process on a timer of its own
+(`MachineCareSeconds`, 15), so none of it is a step of the pacing tick. Each look starts the jobs that are due, each on its own task and never
+twice at once, so one that hangs or fails holds up no other. It is said in the log once, after `MachineCareStuckMinutes` (10) when it hangs.
+
+| Job | When | Which daemon |
+|---|---|---|
+| The RAM guard's and the disk floor's judgments, the drives, the disk watch and self-cleanup, the SQL Server keeper | every look | every one: they guard the machine, and the lease is a row in the database they keep alive |
+| Machine health, what an agent costs, the health lines and the hub's links probe | `HealthSampleSeconds` | every one; only the lease holder learns agent costs |
+| The SQL Server memory cap (never under 4096 MB) | when `SqlServerMaxMemoryMb` changes | the `machine-care` lease holder |
+| The pagefile check | `PagefileCheckHours` | the lease holder |
+| Ended sessions' temp folders and the resource-ledger sweep | `SessionTempPruneMinutes` | the lease holder |
+| The probe CLIs | `HealthProbeMachineSeconds`, `HealthProbeLinksSeconds` | the lease holder |
+| Health rows, and once per process the old builds' unpacked files | `HealthSampleSeconds` | the machine's own daemon process, never one run inside a CLI |
+
+**The readings** (`MachineCareReadings`): RAM, volumes, the RAM guard's level, the disk hold, machine health, and how each job stands. The
+daemon and the mesh rows it publishes read them in the process; UiHost reads the machine-local `machine-care` state row, which only the lease
+holder writes. Each reading has its own time. One older than `MachineCareStaleSeconds` (60) is not used, and its reader measures for itself.
+The repo gates (section 3b) are handed nothing until RAM and disk space have each been judged once.
+
+**Not on it:** `MemoryGuard.Shared` and `DiskGuard.Shared` still judge in each process that starts work, as before. Old-log pruning, the process
+reaper and the old side-by-side versions are still in the pacing loop.
 
 ## 4. Duplicated between the Launcher and the engine
 
