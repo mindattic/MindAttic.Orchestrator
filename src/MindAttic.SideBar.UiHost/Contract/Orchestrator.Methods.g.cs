@@ -495,7 +495,7 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTermKey)]
     Task<bool> CmdTermKeyAsync(CmdTermKeyParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.</summary>
+    /// <summary>ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them, with the API key of the chat’s provider.</summary>
     [HostMethod(OrchestratorMethodNames.ChatLaunchEnv)]
     Task<ChatLaunch> ChatLaunchEnvAsync(ChatLaunchEnvParams parameters, CancellationToken cancellationToken);
 

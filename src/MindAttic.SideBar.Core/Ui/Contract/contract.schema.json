@@ -3491,7 +3491,7 @@
       }
     },
     "chat.launchEnv": {
-      "description": "ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.",
+      "description": "ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them, with the API key of the chat’s provider.",
       "params": {
         "type": "object",
         "properties": {
@@ -3505,6 +3505,10 @@
           "billing": {
             "type": "string",
             "description": "api only when the person chose the API key for this chat; anything else bills the login."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The chat's provider (Codex, ...), whose Vault API key is added to env; none is Claude."
           }
         },
         "required": [

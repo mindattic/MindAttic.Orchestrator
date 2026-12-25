@@ -94,7 +94,7 @@ const chats = new SessionManager({
   queryFn: fake ? createFakeQuery() : query,
   // Other CLIs run headless behind the same chat protocol (M.ORCH-T4883, feature M.ORCH-T4879).
   engines: fake ? {} : { [codexProvider]: codexQuery(), [antigravity.provider]: acpQuery(antigravity), [kimi.provider]: acpQuery(kimi) },
-  launchEnv: fake ? fakeLaunchEnv : (login, cwd) => uiHost.launchEnv(login, cwd),
+  launchEnv: fake ? fakeLaunchEnv : (login, cwd, provider) => uiHost.launchEnv(login, cwd, provider),
   log,
   imagesDir: promptImagesDir(),
   transcripts: new TranscriptStore(chatsRoot, log),

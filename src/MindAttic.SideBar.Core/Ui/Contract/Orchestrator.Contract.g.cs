@@ -699,7 +699,8 @@ public sealed record CmdTermKeyParams(
 public sealed record ChatLaunchEnvParams(
     [property: JsonPropertyName("cwd")] string Cwd,
     [property: JsonPropertyName("login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Login = null,
-    [property: JsonPropertyName("billing"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Billing = null);
+    [property: JsonPropertyName("billing"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Billing = null,
+    [property: JsonPropertyName("provider"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
 
 /// <param name="Env">Variables to set on top of the starting process environment; null removes one. Holds a credential: never log it.</param>
 /// <param name="Billing">token, login or api: what the claude.exe bills.</param>

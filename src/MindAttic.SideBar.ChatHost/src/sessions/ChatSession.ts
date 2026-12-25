@@ -19,8 +19,8 @@ export type ChatQuery = AsyncIterable<SDKMessage> &
   Pick<Query, "close" | "interrupt" | "setPermissionMode" | "setModel" | "supportedModels" | "supportedCommands">;
 /** The SDK's `query` in streaming input mode; a test passes a fake. */
 export type QueryFn = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => ChatQuery;
-/** UiHost's `chat.launchEnv` for a login and folder. */
-export type LaunchEnvFn = (login: string, cwd: string) => Promise<ChatLaunch>;
+/** UiHost's `chat.launchEnv` for a login, a folder and the chat's provider (null or absent for Claude), whose API key it adds. */
+export type LaunchEnvFn = (login: string, cwd: string, provider?: string | null) => Promise<ChatLaunch>;
 
 export interface ChatSessionOptions {
   readonly chatId: string;
@@ -437,7 +437,7 @@ export class ChatSession {
     const { chatId, login, cwd, queryFn, launchEnv } = this.#options;
     const model = this.#model;
     const permissionMode = this.#permissionMode;
-    const launch = this.#launch ?? (await launchEnv(login, cwd));
+    const launch = this.#launch ?? (await launchEnv(login, cwd, this.#options.provider));
     this.#launch = undefined;
     const sources = launch.settingSources.filter((s): s is SettingSource => (settingSources as readonly string[]).includes(s));
     const options: Options = {

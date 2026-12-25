@@ -377,12 +377,13 @@ every `HubConsentPollSeconds` (5), since one lapses after 30 seconds.
   answers them with error 2000 (NotAvailableHere) until each is handled without a window. A tab is named by its
   tabs-slice id and a login by its email (the global login's own). A `cmd.inbox.act` result's `release` and `start` are left to the host: it releases that claim, or
   starts that ticket once its refreshed plan says it is workable; Electron's Inbox sends `cmd.queue.release` or `cmd.queue.start` for them.
-- `chat.launchEnv { login?, cwd, billing? }` (ChatHost only; any other role is refused with 1006): `ChatLaunch
+- `chat.launchEnv { login?, cwd, billing?, provider? }` (ChatHost only; any other role is refused with 1006): `ChatLaunch
   { claudeExe, cwd, env, billing, settingSources }`, what Core's `ClaudeLaunchEnv.For` builds for that login (none: the
   global login) as for a dashboard Claude pane. `env` is the variables to set on top of ChatHost's own (null removes
   one) and holds the login's token or the Vault key in plain text, so neither side logs it; `billing` in the params is
   `api` only when the person chose the API key for that chat, and in the result is `token`, `login` or `api`
-  (M.ORCH-T3767).
+  (M.ORCH-T3767). `provider` is the chat's (none: Claude); a Codex chat's `env` also holds the Vault's OpenAI key as
+  `OPENAI_API_KEY` when there is one (`ProviderCredentials.EnvironmentFor`, M.ORCH-T5618).
 - `log.write { component, records: [{ at, level, message, props }] }`.
 - `event.*` notifications from UiHost: `event.toast`, `event.notify`, `event.focusTab`, `event.sound`, a commit run's `event.commitResult` and `event.commitLine` (M.ORCH-T4102), and the workspace build's `event.welcome.build` (`WelcomeBuildEvent { kind: line, cloned, askApps, appsDone or error, text?, cloned, alreadyThere, failed?, retries?, apps?, message? }`, M.ORCH-T4199).
 

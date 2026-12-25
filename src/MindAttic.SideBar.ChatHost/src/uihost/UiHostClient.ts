@@ -28,10 +28,10 @@ export class UiHostClient {
     this.#dir = dir;
   }
 
-  /** claude.exe and its environment for `login` ("" is the global login) in `cwd`, billed to the login. */
-  async launchEnv(login: string, cwd: string): Promise<ChatLaunch> {
+  /** claude.exe and its environment for `login` ("" is the global login) in `cwd`, billed to the login, with `provider`'s API key. */
+  async launchEnv(login: string, cwd: string, provider?: string | null): Promise<ChatLaunch> {
     const client = await this.#client();
-    return client.call<ChatLaunch>("chat.launchEnv", login === "" ? { cwd } : { login, cwd });
+    return client.call<ChatLaunch>("chat.launchEnv", { cwd, ...(login === "" ? {} : { login }), ...(provider ? { provider } : {}) });
   }
 
   /** Hands UiHost ChatHost's flow counts; answers when to report again. */

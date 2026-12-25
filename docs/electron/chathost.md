@@ -5,7 +5,7 @@ obeys the same rules as a dashboard Claude pane on the same login (story M.ORCH-
 
 ## Credentials
 
-ChatHost never works out credentials itself. Before a chat's query starts it calls UiHost's `chat.launchEnv { login, cwd }`
+ChatHost never works out credentials itself. Before a chat's query starts it calls UiHost's `chat.launchEnv { login, cwd, provider }`
 (ChatHost only, protocol.md section 5), which answers what Core's `ClaudeLaunchEnv.For` (M.ORCH-T3652) builds for a WPF pane:
 
 - `CLAUDE_CONFIG_DIR`: the login's folder under `~/.claude-accounts`.
@@ -13,6 +13,9 @@ ChatHost never works out credentials itself. Before a chat's query starts it cal
   variable that outranks a Claude login (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`) removed.
 - The Vault's Claude key only when that billing was chosen or the login is the API key's person, never otherwise.
 - `MINDATTIC_CLAUDE_BILLING`: `token`, `login` or `api`, what it started on.
+- On a Codex chat, the Vault's OpenAI key as `OPENAI_API_KEY` when there is one (`ProviderCredentials.EnvironmentFor`, the
+  same as a Codex pane; M.ORCH-T5618). A Claude chat never gets it. Codex 0.153.4's `codex exec` doesn't sign in with that
+  variable (it reads `CODEX_API_KEY`, which is never set here), so a Codex signed in to a ChatGPT plan keeps billing the plan.
 
 ChatHost puts those on top of its own environment (a null value removes one) and holds them in memory for that query only; it
 never writes or logs them.
@@ -101,6 +104,8 @@ quoted lines, and `turn.completed`'s tokens as the turn's usage (cost 0: Codex b
 are `@path` mentions in the text. Codex asks nothing in exec mode, so the permission mode picks its sandbox: plan is read-only,
 bypassPermissions runs unsandboxed, the rest write inside the workspace. A Claude login's credentials from `chat.launchEnv` are
 removed from its environment. `MINDATTIC_CODEX_EXE` names the exe, else `codex` on PATH.
+
+A ticket dispatched to Codex opens as a Codex chat (M.ORCH-T5629).
 
 ## Asking Codex from a Claude chat
 

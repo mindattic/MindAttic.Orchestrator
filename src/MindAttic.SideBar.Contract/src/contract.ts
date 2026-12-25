@@ -802,6 +802,7 @@ export default defineContract({
         login: t.optional(t.string().describe('The login email; none is the global login.')),
         cwd: t.string(),
         billing: t.optional(t.string().describe('api only when the person chose the API key for this chat; anything else bills the login.')),
+        provider: t.optional(t.string().describe("The chat's provider (Codex, ...), whose Vault API key is added to env; none is Claude.")),
       }),
       t
         .object({
@@ -812,7 +813,7 @@ export default defineContract({
           settingSources: t.array(t.string()),
         })
         .named('ChatLaunch'),
-      'ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them.',
+      'ChatHost only (any other role: 1006): claude.exe and its environment for a login, as a dashboard Claude pane gets them, with the API key of the chat’s provider.',
     ),
     'flow.report': command(
       t.object({

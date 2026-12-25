@@ -115,7 +115,7 @@ export class SessionManager {
 
   async create(params: ChatCreateParams): Promise<ChatCreated> {
     const { launchEnv, log, index } = this.#options;
-    const launch = await launchEnv(params.login, params.cwd);
+    const launch = await launchEnv(params.login, params.cwd, params.provider);
     const chatId = randomUUID();
     const cwd = launch.cwd || params.cwd;
     const title = params.title ?? (path.basename(cwd) || cwd);
