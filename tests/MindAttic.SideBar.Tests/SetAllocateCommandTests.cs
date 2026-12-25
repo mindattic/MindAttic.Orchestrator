@@ -28,6 +28,7 @@ public sealed class SetAllocateCommandTests
     public void On_adds_the_CLIs_own_repo_and_drops_the_all_star()
     {
         Assert.That(UnattendedCommands.ReposOn(Cli("a", 1, "A")), Is.EqualTo(new[] { "A" }));
+        Assert.That(UnattendedCommands.ReposOn(Cli("r", 9, MindAttic.SideBar.StatusAggregator.WorkspaceRootName)), Is.EqualTo(new[] { "*" }), "the workspace root: every child repo");
         Assert.That(UnattendedCommands.ReposOn(Cli("a", 1, "A", true, "*", "B", "a")), Is.EqualTo(new[] { "B", "A" }));
         Assert.That(UnattendedCommands.ReposOn(Cli("a", 1, "")), Is.Null);
     }

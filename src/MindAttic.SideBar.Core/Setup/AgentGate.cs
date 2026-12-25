@@ -1966,6 +1966,14 @@ public static class AgentGate
                 return name
             return None
 
+        def in_workspace(path):
+            # The workspace root or a folder under it. With no repo_of, that's the root's own checkout (M.ORCH-T5592).
+            try:
+                p = Path(re.sub(r"^/([a-zA-Z])(?=/|$)", r"\1:", str(path))).resolve() if path else None
+                return p is not None and (p == WS.resolve() or WS.resolve() in p.parents)
+            except Exception:
+                return False
+
         _canonical_repo_cache = {}
         def canonical_repo(name):
             # name's current name, by the ticket database's repo rename history (repo_renames): the same chain
@@ -2212,7 +2220,7 @@ public static class AgentGate
             return None
         def set_allocate_one(pid, args, cwd):
             # /allocate [off|all] [-repo=A,B]: the CLI works those repos' tickets through its own subagents (its own
-            # repo when none are named) until /allocate off there. Nothing is marked for any other CLI. A name may be a
+            # repo when none are named, or every child repo at the workspace root, M.ORCH-T5592) until /allocate off there. Nothing is marked for any other CLI. A name may be a
             # wildcard (-repo=GTFO.*), kept as typed and matched wherever the repos are read (M.ORCH-T165).
             # Returns why nothing changed, or None once it's recorded.
             import fnmatch
@@ -2239,6 +2247,8 @@ public static class AgentGate
                 names = [] if re.match(r"off\s+all\b", args, re.I) or not m else [n for n in names if n.lower() not in lower]
             elif re.match(r"all\b", args, re.I):
                 names = ["*"]
+            elif not m and not mine and in_workspace(cwd):
+                names = ["*"]  # at the workspace root: drill down into every child repo (M.ORCH-T5592)
             else:
                 names = [n for n in names if n != "*" and n.lower() not in lower] + named
             try:
@@ -2420,17 +2430,17 @@ public static class AgentGate
 
     internal const string AllocateCommand = """
         ---
-        description: Auto-allocates the open tickets of this CLI's repo (or -repo=A,B, wildcards like -repo=GTFO.*, or "all") to its own subagents whenever one has a free slot, all in the repo's own checkout on main (no worktrees or branches), each landing on main and closing its ticket, until none are left. /allocate off stops it in this CLI (its subagents finish, then it quicksaves its repo's handoff); /allocate off all in every CLI; -target=PID,PID|others|all turns it on or off in other CLIs.
+        description: Auto-allocates the open tickets of this CLI's repo (at the workspace root, every child repo's; or -repo=A,B, wildcards like -repo=GTFO.*, or "all") to its own subagents whenever one has a free slot, all in the repo's own checkout on main (no worktrees or branches), each landing on main and closing its ticket, until none are left. /allocate off stops it in this CLI (its subagents finish, then it quicksaves its repo's handoff); /allocate off all in every CLI; -target=PID,PID|others|all turns it on or off in other CLIs.
         argument-hint: "[off|off all|all] [-repo=A,B | -repo=GTFO.*] [-target=PID,session,name | -target=others | -target=all]"
         ---
         /allocate $ARGUMENTS is running in this CLI. MindAttic.Orchestrator's gates record it for this CLI only (no other CLI is affected) when the user typed it, or when you called it through the Skill tool because the user's own latest prompt asked for it; a Skill call the user didn't ask for is refused and records nothing, so never start it on your own. Once recorded, while it's on, the repos named (a wildcard such as GTFO.* names every repo it matches) are this CLI's cross-repo exception so your subagents can work and close tickets there.
 
-        -target= points it (on or off) at other CLIs instead of this one, each changed in its own record: a comma-separated list of CLIs, each a PID, a session id (or its first 4+ characters) or a name (the repo or folder the CLI runs in, wildcards too), or a selector: -target=others (every running CLI except this one) or -target=all (every running CLI, this one included). For example /allocate off -target=others, /allocate off -target=4120,8836, /allocate -target=GTFO.Api, /allocate all -target=all. Without -repo a targeted CLI works its own repo. If the arguments have -target: say in one short line each CLI the orchestrator's note says it changed (and any target that matched none). Only if it was switched on and this CLI is among those changed, go on to the steps below; otherwise end your turn without working any tickets here. A target that matches no running CLI changes nothing.
+        -target= points it (on or off) at other CLIs instead of this one, each changed in its own record: a comma-separated list of CLIs, each a PID, a session id (or its first 4+ characters) or a name (the repo or folder the CLI runs in, wildcards too), or a selector: -target=others (every running CLI except this one) or -target=all (every running CLI, this one included). For example /allocate off -target=others, /allocate off -target=4120,8836, /allocate -target=GTFO.Api, /allocate all -target=all. Without -repo a targeted CLI works its own repo, or every child repo when it runs at the workspace root. If the arguments have -target: say in one short line each CLI the orchestrator's note says it changed (and any target that matched none). Only if it was switched on and this CLI is among those changed, go on to the steps below; otherwise end your turn without working any tickets here. A target that matches no running CLI changes nothing.
 
         If the arguments start with "off" (and have no -target): reply with one short line confirming /allocate is off in this CLI (with -repo, just for those repos; "off all": in every CLI). Claim no new ticket and start no new subagent; subagents already working finish, land and close their tickets. Once it's off for every repo here and this CLI's last subagent has, the orchestrator has it quicksave this repo's handoff, as /quicksave does, and say "<repo> quiet, handoff saved" (with nothing working, that's at the end of this turn). Then end your turn.
 
         Otherwise you work the tickets yourself, through subagents, now:
-        1. Run `orchestrator next --repos "<repos>" --claim`, where <repos> is the -repo list as typed (wildcards included), * for all, or this CLI's own repo when none are named; keep the quotes so no shell expands a wildcard. It claims the next workable tickets (fixes and tickets the user approved, in queue order, as many as the pace allows right now), records each as this CLI's, and prints each ticket's id, its `model:` line and a full prompt. Every ticket is worked in its repo's own checkout on main: no worktree or branch is made.
+        1. Run `orchestrator next --repos "<repos>" --claim`, where <repos> is the -repo list as typed (wildcards included), * for all, or when none are named this CLI's own repo; at the workspace root, drill down: pass * so every child repo's tickets are found, never just the root's own; keep the quotes so no shell expands a wildcard. It claims the next workable tickets (fixes and tickets the user approved, in queue order, as many as the pace allows right now), records each as this CLI's, and prints each ticket's id, its `model:` line and a full prompt. Every ticket is worked in its repo's own checkout on main: no worktree or branch is made.
         2. Start one subagent per ticket it printed, every one of them at once, all in one message, each with exactly the prompt printed for it and on the model its `model:` line names (the Agent tool's model: sonnet or opus; a general-purpose subagent, in the foreground). Don't hold a claimed ticket back because its files overlap another's: they share the checkout, and each touches only its own ticket's files, stages them by explicit path (never git add -A), commits one ticket per commit naming its paths (git commit -m ... -- <path> ..., so another agent's staged files never ride along, M.ORCH-T1149), lands with git fetch + git merge --no-edit origin/main (never a stash, M.ORCH-T1417), pushes to main, and closes its ticket with --ref.
         3. When they've returned, say in one line per ticket what happened, and go back to step 1.
         4. Stop when `orchestrator next` hands out nothing (it says why: none left, waiting for approval, or the pace), and say so in one short line. Don't start anything else on your own. Nothing works these tickets in the background: it's this CLI's own subagents or nobody. /allocate stays on here, so when this turn ends while the repos still have workable tickets and the pace has room, the orchestrator sends this CLI back to step 1; /allocate off stops that.

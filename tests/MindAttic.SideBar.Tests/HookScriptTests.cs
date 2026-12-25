@@ -1233,6 +1233,13 @@ public sealed class HookScriptTests
         Gate(Prompt("/allocate off"), AgentGate.ContextScriptName);
         Assert.That(Mark(), Is.Null);
         Assert.That(Gate(new { tool_name = "Edit", tool_input = new { file_path = file }, cwd = uss }).Output, Does.Contain("\"deny\""), "off: back to its own repo");
+
+        // At the workspace root, with no repo named, it drills into every child repo (M.ORCH-T5592); in a repo it stays there.
+        Gate(Prompt("/allocate"), AgentGate.ContextScriptName);
+        Assert.That(Mark(), Is.EqualTo("*"));
+        Gate(Prompt("/allocate off"), AgentGate.ContextScriptName);
+        Gate(new { hook_event_name = "UserPromptSubmit", session_id = "s1", prompt = "/allocate", cwd = uss }, AgentGate.ContextScriptName);
+        Assert.That(Mark(), Is.EqualTo("UnitySolarSystem"));
     }
 
     // ---- a repo split off from this CLI (M.ORCH-T5332): its messages go to the new CLI ----

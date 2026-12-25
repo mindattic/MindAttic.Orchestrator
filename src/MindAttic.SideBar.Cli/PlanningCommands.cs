@@ -46,7 +46,7 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--repos <REPOS>")]
-        [Description("Repos to take tickets from, comma-separated (also --repo), wildcards allowed (\"GTFO.*\"); \"*\" for every repo. Default: the repo of the current folder.")]
+        [Description("Repos to take tickets from, comma-separated (also --repo), wildcards allowed (\"GTFO.*\"); \"*\" for every repo. Default: the repo of the current folder, or every child repo at the workspace root.")]
         public string? Repos { get; init; }
 
         [CommandOption("--repo <REPOS>")]
@@ -70,7 +70,7 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
         var (_, store, snapshot, plan) = Ctx.Load(cli);
         IReadOnlyList<string> repos = (settings.Repos ?? settings.Repo) is { } list
             ? [.. list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)]
-            : Allocate.RepoFor(Environment.CurrentDirectory, snapshot) is { } here ? [here.Name] : [];
+            : Allocate.DefaultRepos(Environment.CurrentDirectory, snapshot);
         if (repos.Count == 0) { Console.Error.WriteLine("No repo here; name them with --repos A,B (or \"*\")."); return 1; }
         // A name that matches no repo is said as one, not read as a repo that ran dry with a bug hunt offered (M.ORCH-T728).
         if (Allocate.Unmatched(repos, snapshot) is { Count: > 0 } unknown)

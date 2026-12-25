@@ -203,7 +203,13 @@ public static class UnattendedCommands
     /// it has, less "*", and its own; null when its repo isn't known, so there is nothing to turn on.</summary>
     public static IReadOnlyList<string>? ReposOn(UnattendedCli cli) =>
         string.IsNullOrWhiteSpace(cli.Repo) ? null
+            : IsWorkspaceRoot(cli.Repo) ? [MindAttic.SideBar.Scheduling.Allocate.AllRepos] // drills into every child repo (M.ORCH-T5592)
             : [.. cli.AllocateRepos.Where(r => r != "*" && !r.Equals(cli.Repo, StringComparison.OrdinalIgnoreCase)), cli.Repo];
+
+    /// <summary>Whether <paramref name="repo"/> is the workspace root: the roster names a CLI there by its folder (M.ORCH-T5592).</summary>
+    private static bool IsWorkspaceRoot(string repo) => repo == StatusAggregator.WorkspaceRootName
+        || (MindAttic.SideBar.Term.SetupConfig.Current.Workspace is { Length: > 0 } root
+            && repo.Equals(System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(root)), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Turns /allocate <paramref name="on"/> or off in each of <paramref name="clis"/> through <paramref name="set"/>
     /// (a process id and its repos, none for off); how many changed. One whose repo isn't known is not turned on, and one that

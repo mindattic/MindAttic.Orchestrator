@@ -1196,6 +1196,11 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         });
     }
 
+    /// <summary>The repos <c>orchestrator next</c> takes from when none are named: the repo of <paramref name="cwd"/>, or at the
+    /// workspace root every repo (M.ORCH-T5592), whose own queue would otherwise read as dry over full child repos.</summary>
+    public static IReadOnlyList<string> DefaultRepos(string? cwd, Snapshot snapshot) =>
+        RepoFor(cwd, snapshot) is not { } here ? [] : here.Name == StatusAggregator.WorkspaceRootName ? [AllRepos] : [here.Name];
+
     private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether <paramref name="repo"/> is one of <paramref name="names"/>: a name, or a wildcard (<c>*</c>, <c>?</c>)

@@ -1220,6 +1220,18 @@ public sealed class AllocateTests
         Assert.That(Allocate.RepoFor(@"D:\Projects\MindAttic.worktrees\A\A-T1", snap), Is.Null);
     }
 
+    /// <summary>M.ORCH-T5592: at the workspace root, whose own queue is nearly always empty, every child repo's tickets are found.</summary>
+    [Test]
+    public void With_no_repo_named_the_workspace_root_drills_into_every_child_repo()
+    {
+        var snap = Snap(("A", []), ("B", []));
+        snap = snap with { Repos = [.. snap.Repos, snap.Repos[0] with { Name = StatusAggregator.WorkspaceRootName, Path = @"D:\W" }] };
+        Assert.That(Allocate.DefaultRepos(@"D:\W", snap), Is.EqualTo(new[] { "*" }));
+        Assert.That(Allocate.DefaultRepos(@"D:\W\docs", snap), Is.EqualTo(new[] { "*" }));
+        Assert.That(Allocate.DefaultRepos(@"D:\W\A\src", snap), Is.EqualTo(new[] { "A" }));
+        Assert.That(Allocate.DefaultRepos(@"D:\Elsewhere", snap), Is.Empty);
+    }
+
     [Test]
     public async Task Enter_goes_to_the_tab_on_its_own_after_the_text_so_it_isnt_read_as_part_of_a_paste()
     {
