@@ -26,10 +26,11 @@ internal sealed class DryRunCommand : Command
             var self = cycler.LatestSessionOf(pid);
             // Its login (M.ORCH-T668): a ticket assigned to a user goes only to a CLI on theirs.
             var login = (self is not null && own.TryGetValue(self, out var dir) ? dirs.Of(dir)?.Email : null) ?? snapshot.GlobalEmail;
-            var (handed, why) = Allocate.Next(plan, store.LoadSettings(), store, repos, null, claim: false, DateTime.UtcNow,
-                self: self,
+            var (handed, why, switchedTo) = Allocate.NextOrSwitch(plan, store.LoadSettings(), store, repos, null, claim: false, DateTime.UtcNow,
+                RepoSwitch.For(pid, repos, clis, cycler, store.LoadSettings(), snapshot), self: self,
                 // Each CLI's login (M.ORCH-T2246): without it every login's claims counted against this one's allowance, as `next` never does.
                 cli: pid, pilots: clis, onSince: since, loginOf: cycler.LoginOfCli(), login: login, orgs: orgs);
+            if (switchedTo is not null) AnsiConsole.MarkupLine($"  switched: {Markup.Escape(string.Join(", ", repos))} has nothing for it now, so it would work {Markup.Escape(switchedTo)}");
             foreach (var h in handed) AnsiConsole.MarkupLine($"  next: {Markup.Escape(h.Item.Id)} in {Markup.Escape(h.Item.Repo)}" +
                 (h.Model is { } m ? $" on {m.Model}" : "") + $": {Markup.Escape(h.Item.Ticket.Summary)}");
             if (why is not null) AnsiConsole.MarkupLine($"  [grey]{Markup.Escape(why)}[/]");
@@ -98,12 +99,15 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
         var own = Ctx.CurrentLogin is { } seam ? seam() : Ctx.LoginOfCli(cli) ?? dirs.Current();
         var login = own?.Email ?? snapshot.GlobalEmail;
         IReadOnlyList<Allocate.Handout> all;
-        string? why;
+        string? why, switchedTo;
+        var pilots = cycler.AllocateClis();
         try
         {
-            (all, why) = Allocate.Next(plan, orchestratorSettings, store, repos, settings.Count, settings.Claim, DateTime.UtcNow,
+            // M.ORCH-T5657: an /allocate CLI whose own repo is dry is handed another repo's approved tickets.
+            (all, why, switchedTo) = Allocate.NextOrSwitch(plan, orchestratorSettings, store, repos, settings.Count, settings.Claim, DateTime.UtcNow,
+                cli is { } asking ? RepoSwitch.For(asking, repos, pilots, cycler, orchestratorSettings, snapshot) : null,
                 unthrottled: unthrottled, self: self,
-                cli: cli, pilots: cycler.AllocateClis(), onSince: cycler.AllocateSince(), loginOf: cycler.LoginOfCli(),
+                cli: cli, pilots: pilots, onSince: cycler.AllocateSince(), loginOf: cycler.LoginOfCli(),
                 login: login,
                 orgs: MindAttic.SideBar.Sessions.OrgRouting.Load(store, orchestratorSettings, snapshot.GlobalEmail),
                 // M.ORCH-T1676: each claimed ticket gets its own scratch dir, in the resource ledger, named in its prompt as ORCH_SCRATCH.
@@ -125,6 +129,10 @@ internal sealed class NextCommand : Command<NextCommand.Settings>
             Console.WriteLine($"Nothing handed out: the orchestrator's database is busy right now ({ex.Message}) - nothing was claimed; ask again shortly.");
             return 0;
         }
+        // Never starting with "===", which the context gate counts as a ticket.
+        if (switchedTo is not null)
+            Console.WriteLine($"switched: {string.Join(", ", repos)} has nothing for this CLI now, so {(settings.Claim ? "it works" : "it would work")} {switchedTo} " +
+                "until that runs dry or its own repo has work again (keep asking for its own repo; settings --allocate-switch-repos false stops this).");
         foreach (var d in all.Where(h => h.DelegatedTo is not null))
             Console.WriteLine($"=== {d.Item.Id} ({d.Item.Repo}) {d.Delegated}. A tab opened on {d.DelegatedTo!.Label} works it: it isn't this CLI's to start.");
         var handed = all.Where(h => h.DelegatedTo is null).ToList();
