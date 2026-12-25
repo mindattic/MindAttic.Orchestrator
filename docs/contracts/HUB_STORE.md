@@ -141,7 +141,10 @@ restore-epoch floor, and the grace rule. `holder` is always the caller.
 settings. The hub can't see a spoke's processes, so a `refusal` with `unlessCliGone` (a pid on the caller's machine) counts only
 while that CLI still runs there, which the spoke judges against `granted`. `claims.read` answers `{ epoch, changed }`, `{ held[] }`,
 `{ holder }` (null when never claimed) or `{ protocol }`. An answer missing its field is `unavailable` to the spoke, never a grant.
-`IMeshStore.Claims` holds these operations (M.ORCH-T5660, `GatewayHubClaims`); the keeper and the CLI commands move onto it with M.ORCH-T5649.
+`IMeshStore.Claims` holds these operations (M.ORCH-T5660, `GatewayHubClaims`); `MeshLeases.For`
+gives the daemon's keeper, the held-claim release, the `dump_commit` lease, `orchestrator claim`, `next --claim` and `may-close` this
+node's claims (`INodeClaims`, M.ORCH-T5649): `HubClaims` on a spoke, `MeshClaims` on SQL elsewhere. Only `unavailable` is an outage to
+the keeper, which later sets `recovered_at`. `may-close` exits 3 on any hub error, which the commit gate fails closed on.
 
 `BumpEpoch` is not served: it belongs to the hub's restore runbook and runs on the hub's CLI. The Tickets
 `MeshDumpLease` grants at generation 0, while `MeshClaims` uses the epoch floor. In hub mode it goes through `store.claim`
@@ -162,14 +165,17 @@ Each publish replaces the caller's own rows in one transaction, as today. A read
 | `store.agents.read` | `{ by: ready \| sessions \| all \| agent \| folder \| session, key? }` | rows | any member | `Ready`, `Sessions`, `List`, `ByAgent`, `ByFolder`, `BySession` |
 | `store.accounts.publish` / `.read` | `{ requestId, rows[] }` / `{}` | `{ ok }` / rows | own rows / any member | `MeshAccounts.Publish`, `Read` |
 | `store.builds.report` / `.read` | `{ requestId, app, commit, label, dirty, at }` / `{}` | `{ ok }` / rows | own row / any member | `MeshBuilds.Report`, `List` |
-| `store.burn.publishAndRead` | `{ requestId, rows[] }` | snapshot with `dbNow` | own rows | `MeshBurn.PublishAndRead`, `Keeper.Pass` |
-| `store.burn.read` | `{}` | rows with `dbNow` | any member | `MeshBurn.Read` |
+| `store.burn.publishAndRead` | `{ requestId, rows[], protocol }` | snapshot with `dbNow` | own rows | `MeshBurn.PublishAndRead`, `Keeper.Pass` |
+| `store.burn.read` | `{ protocol }` | rows with `dbNow` | any member | `MeshBurn.Read` |
 | `store.logins.publish` | `{ requestId, rows[], roster[] }` | `{}` | own rows | `MeshLogins.Publish`, `Keeper.Pass` |
 | `store.logins.usage` | `{ requestId, rows[] }` | `{ ok }` | own rows | `MeshLogins.PublishUsage` |
 | `store.logins.read` | `{}` | rows | any member | `MeshLogins.Read` |
 | `store.stats.publish` / `.read` | `{ requestId, drives[], ramUsed, ramTotal }` / `{}` | `{ ok }` / rows | own row / any member | `MeshStats` |
 | `store.resources.publish` / `.read` | `{ requestId, reading }` / `{}` | `{ ok }` / rows | own row / any member | `MeshResources` and its `PeersFor` |
 | `store.peers.read` | `{}` | `MeshPeers` snapshot | any member | `MeshPeers.Read`: one call for the combined read |
+
+The accounts, builds and burn rows are served by `GatewayHubNodeRows` (M.ORCH-T5604). Burn's `protocol` is the caller's own mesh
+protocol: machines on another one are left out of its answer, judged for the spoke and not the hub.
 
 `MeshMembers.Remove` is not served to spokes. Removing a member is the owner's act on the hub (`orchestrator mesh remove`
 there). This closes the gap where any login could delete any member row.
@@ -196,7 +202,7 @@ dedup run on the hub unchanged, and the `set_by` trigger stamps the caller throu
 |---|---|---|---|---|
 | `store.ui.flush` | `{ rows[] }`, each `{ key, value, mode: lww \| ifUnchanged, rev?, opId }` | `Result` per row | any member; `set_by` = caller | `MeshUiState.Set`, `Delete`, `SetIfUnchanged`, `SqlReplicaSync.Flush` |
 | `store.ui.since` | `{ epoch, rev }` | changes, `epoch`, `snapshot?` | any member | `Epoch`, `Snapshot`, `Since`, `SqlReplicaSync.CatchUp` |
-| `store.org.snapshot` | `{}` | `members`, `organizations`, `org_members`, `agents` | any member | the reads behind `MeshOrgTables.Open`. A spoke never seeds: the hub seeded once. |
+| `store.org.snapshot` | `{}` | `{ schema, members, organizations, org_members, agents, mesh_members }`, each table its rows as the database has them, columns by name. `agents` is null under schema 11; `mesh_members` has the dump's columns only. Over `MeshHubMaxRequestKb` it is `too-large`, never cut short. | any member | the reads behind `MeshOrgTables.Open`, and the dump's. The read seeds nothing. The spoke's readers move onto it next. |
 | `store.org.write` | `{ requestId, verb, row }`, verb one of `member.add`, `member.set`, `member.remove`, `orgMember.set`, `orgMember.remove`, `agent.set` | `{ ok }` | the owner's own nodes only; kept and rented nodes are refused | the org writes under `MeshOrgTables.Lock`, which the hub takes |
 | `store.databases.read` | `{ requireSchema }` | rows | any member | `MeshDatabases.List` |
 | `store.databases.upsert` | `{ requestId, name, db, kind, host }` | `{}` | own host, or a paired node's `remote` row, as the trigger says | `MeshDatabases.Upsert` |

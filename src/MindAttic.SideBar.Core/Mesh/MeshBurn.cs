@@ -20,9 +20,17 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5604); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshBurn? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshBurn(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshBurn(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
+
+    /// <summary>The mesh protocol the reader is on: this build's, or the spoke's whose call the hub is running.</summary>
+    internal int Protocol { get; init; } = MeshClaims.Protocol;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_burn') IS NULL
@@ -50,6 +58,7 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -60,9 +69,12 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
     }
 
     /// <summary>Writes this machine's rows (one per login it runs) and drops its rows for logins it no longer runs, then reads every
-    /// machine's rows, all on one connection. Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
+    /// machine's rows, all on one connection. Throws <see cref="SqlException"/> when the shared database can't be
+    /// reached, and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public Snapshot PublishAndRead(IReadOnlyList<Row> mine)
     {
+        if (Hub is { } hub)
+            return MeshDatabases.AskHub(() => hub.BurnPublishAndReadAsync(Guid.NewGuid().ToString(), [.. mine.Select(r => r with { Machine = config.Machine })], Protocol));
         using var connection = Open();
         using (var tx = connection.BeginTransaction())
         {
@@ -108,11 +120,12 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
     /// out: pacing is refused across a version skew, so each side paces without the other's rows.</summary>
     public Snapshot Read()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.BurnAsync(Protocol));
         using var connection = Open();
         return Read(connection);
     }
 
-    private static Snapshot Read(SqlConnection connection)
+    private Snapshot Read(SqlConnection connection)
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
@@ -120,7 +133,7 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
                 published, SYSUTCDATETIME() FROM dbo.mesh_burn b
             WHERE NOT EXISTS (SELECT 1 FROM dbo.mesh_members m WHERE m.machine = b.machine AND m.protocol <> @p);
             """;
-        command.Parameters.AddWithValue("@p", MeshClaims.Protocol);
+        command.Parameters.AddWithValue("@p", Protocol);
         var rows = new List<Row>();
         var now = DateTime.MinValue;
         using var reader = command.ExecuteReader();
@@ -212,7 +225,7 @@ public sealed class MeshBurn(MeshConfig config, int connectTimeoutSeconds = 0)
                     }
                 }
             }
-            catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+            catch (Exception ex) when (ex is SqlException or InvalidOperationException or MeshStoreException)
             {
                 Down = ex.Message.Split('\n')[0].Trim();
             }

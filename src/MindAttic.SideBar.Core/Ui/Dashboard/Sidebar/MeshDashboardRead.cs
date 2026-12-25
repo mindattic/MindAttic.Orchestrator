@@ -44,7 +44,7 @@ public sealed record MeshDashboardRead(string Machine, IReadOnlyList<MeshLogins.
         var peers = MeshPeers.Build(config.Machine, members, [], now, settings.MeshPeerStaleSeconds, 0, null).Peers;
         var stats = new MeshStats(config, timeoutSeconds).Read();
         var resources = new MeshResources(config, timeoutSeconds).Read();
-        var accounts = new MeshAccounts(config, timeoutSeconds);
+        var accounts = MeshAccounts.For(settings, config)!;
         if (local is not null) accounts.Publish(local);
         return new(config.Machine, rows, [.. members.Select(m => m.Machine)], peers, ReadPeerGateways(settings),
             members.ToDictionary(m => m.Machine, m => m.DisplayName, StringComparer.OrdinalIgnoreCase), stats, settings.MeshPeerStaleSeconds,

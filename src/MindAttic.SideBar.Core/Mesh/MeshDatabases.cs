@@ -27,7 +27,7 @@ public sealed class MeshDatabases(MeshConfig config, int connectTimeoutSeconds =
 
     /// <summary>Asks the hub off the caller's own context; its <c>schema</c> refusal is the <see cref="MeshSchemaException"/> this
     /// machine's own SQL would throw.</summary>
-    private static T AskHub<T>(Func<Task<T>> ask)
+    internal static T AskHub<T>(Func<Task<T>> ask)
     {
         try { return Task.Run(ask).GetAwaiter().GetResult(); }
         catch (MeshStoreException e) when (e.Reason == MeshStoreException.Schema) { throw new MeshSchemaException(e.Message); }

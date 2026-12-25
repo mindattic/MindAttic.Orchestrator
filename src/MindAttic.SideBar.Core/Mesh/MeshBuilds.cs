@@ -21,9 +21,14 @@ public sealed class MeshBuilds(MeshConfig config, int connectTimeoutSeconds = 0)
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5604); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshBuilds? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshBuilds(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshBuilds(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_builds') IS NULL
@@ -65,6 +70,7 @@ public sealed class MeshBuilds(MeshConfig config, int connectTimeoutSeconds = 0)
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -75,9 +81,11 @@ public sealed class MeshBuilds(MeshConfig config, int connectTimeoutSeconds = 0)
     }
 
     /// <summary>Writes or refreshes this machine's row for <paramref name="app"/>; false (nothing written) while the shared schema is
-    /// older than <see cref="SchemaVersion"/>. Throws <see cref="SqlException"/> when the shared database can't be reached.</summary>
+    /// older than <see cref="SchemaVersion"/>. Throws <see cref="SqlException"/> when the shared database can't be reached,
+    /// and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public bool Report(string app, string commit, string? label, bool dirty, DateTime? publishedAt)
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.BuildReportAsync(Guid.NewGuid().ToString(), app, commit, label, dirty, publishedAt));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return false;
         using var command = connection.CreateCommand();
@@ -106,6 +114,7 @@ public sealed class MeshBuilds(MeshConfig config, int connectTimeoutSeconds = 0)
     /// <summary>Every machine's builds, by app and machine; empty while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
     public IReadOnlyList<Row> List()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.BuildsAsync());
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return [];
         using var command = connection.CreateCommand();

@@ -91,7 +91,7 @@ public static class MeshBuildReport
 
     /// <summary>The daemon's side: every <c>MeshBuildReportSeconds</c> (Vault) a background task reads the core apps' sidecars and reports
     /// each one whose commit, dirty flag or publish time changed since it was last written, so the tick never waits on the shared
-    /// database. A missing or unreadable sidecar is skipped; a schema older than v6 or an unreachable database writes nothing, quietly,
+    /// database. A missing or unreadable sidecar is skipped; a schema older than v6, an unreachable database or a hub that can't answer writes nothing, quietly,
     /// and the next pass tries again.</summary>
     public sealed class Keeper(Func<OrchestratorSettings, Reporter?>? reporterFor = null, Func<string>? releaseFolder = null)
     {
@@ -134,7 +134,7 @@ public static class MeshBuildReport
                 {
                     if (!reporter(app, sidecar.Commit, label, sidecar.Dirty, sidecar.PublishedUtc)) return;
                 }
-                catch (Exception ex) when (ex is SqlException or InvalidOperationException) { return; }
+                catch (Exception ex) when (ex is SqlException or InvalidOperationException or MeshStoreException) { return; }
                 reported[app] = sidecar;
                 lock (gate)
                     pending.Add((false, $"mesh: {app} build {sidecar.Commit[..Math.Min(7, sidecar.Commit.Length)]}{(label is null ? "" : $" ({label})")}{(sidecar.Dirty ? " dirty" : "")} reported"));

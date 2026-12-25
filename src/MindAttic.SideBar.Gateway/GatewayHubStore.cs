@@ -50,7 +50,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
             ClaimSettings = settings?.Invoke() ?? throw new MeshStoreException(MeshStoreException.Unavailable, "the hub's settings can't be read"),
         };
 
-        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubClaims.Ops(Claims))
+        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Claims))
             .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options)))
         {
             [HubMeshStore.MembersRead] = new(false, async (machine, args) =>

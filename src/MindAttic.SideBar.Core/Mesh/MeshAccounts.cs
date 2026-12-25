@@ -22,9 +22,14 @@ public sealed class MeshAccounts(MeshConfig config, int connectTimeoutSeconds = 
 
     public string Machine => config.Machine;
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5604); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshAccounts? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshAccounts(c, settings.MeshConnectTimeoutSeconds) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshAccounts(c, settings.MeshConnectTimeoutSeconds)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     internal const string Schema = """
         IF OBJECT_ID(N'dbo.mesh_accounts') IS NULL
@@ -50,6 +55,7 @@ public sealed class MeshAccounts(MeshConfig config, int connectTimeoutSeconds = 
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
+            config.StampCaller(connection);
             return connection;
         }
         catch
@@ -61,13 +67,18 @@ public sealed class MeshAccounts(MeshConfig config, int connectTimeoutSeconds = 
 
     /// <summary>Writes this machine's reading of every row in <paramref name="local"/> that has one (its own roster, never a merged
     /// one), in one transaction; a row is only moved forward, never back to an older reading. False (nothing written) while the
-    /// shared schema is older than <see cref="SchemaVersion"/>. Throws <see cref="SqlException"/> when the database can't be reached.</summary>
+    /// shared schema is older than <see cref="SchemaVersion"/>. Throws <see cref="SqlException"/> when the database can't be reached,
+    /// and on a spoke <see cref="MeshStoreException"/> when the hub refuses it or can't answer.</summary>
     public bool Publish(IEnumerable<AccountRow> local)
     {
+        List<AccountRow> read = [.. local.Where(r => r.ReadUtc is not null && r.Account.Length > 0).GroupBy(r => r.Account).Select(g => g.MaxBy(r => r.ReadUtc)!)];
+        if (Hub is { } hub)
+            return MeshDatabases.AskHub(() => hub.AccountsPublishAsync(Guid.NewGuid().ToString(),
+                [.. read.Select(r => r with { Org = null, Plan = null, SignedInUtc = null })]));
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return false;
         using var tx = connection.BeginTransaction();
-        foreach (var row in local.Where(r => r.ReadUtc is not null && r.Account.Length > 0).GroupBy(r => r.Account).Select(g => g.MaxBy(r => r.ReadUtc)!))
+        foreach (var row in read)
         {
             using var command = connection.CreateCommand();
             command.Transaction = tx;
@@ -96,6 +107,7 @@ public sealed class MeshAccounts(MeshConfig config, int connectTimeoutSeconds = 
     /// <summary>Every machine's readings; empty while the shared schema is older than <see cref="SchemaVersion"/>.</summary>
     public IReadOnlyList<Row> Read()
     {
+        if (Hub is { } hub) return MeshDatabases.AskHub(() => hub.AccountsAsync());
         using var connection = Open();
         if (!MeshSchema.Has(config.ConnectionString, SchemaVersion)) return [];
         using var command = connection.CreateCommand();
