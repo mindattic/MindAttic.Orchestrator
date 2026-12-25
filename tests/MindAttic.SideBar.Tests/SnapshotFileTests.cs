@@ -426,17 +426,18 @@ public sealed class SnapshotFileTests
     public void A_changed_part_is_written_anew_and_the_old_one_swept_once_past_KeepParts()
     {
         var now = Now;
-        var file = new SnapshotFile(path);
+        var file = new SnapshotFile(path) { KeepParts = TimeSpan.FromMilliseconds(200) };
         file.Write(Sample(now, repos: 1));
         var first = PartFile("repos");
+        File.SetLastWriteTimeUtc(first, DateTime.UtcNow.AddDays(-1));
         file.Write(Sample(now, repos: 2));
         var second = Directory.GetFiles(dir, "snapshot.repos.*.json").Single(f => f != first);
         Assert.That(first, Does.Exist, "a part only just replaced stays for a reader of the head before");
 
-        File.SetLastWriteTimeUtc(first, DateTime.UtcNow - file.KeepParts - TimeSpan.FromSeconds(5));
+        Thread.Sleep(file.KeepParts * 2);
         file.Write(Sample(now, repos: 2, marker: "again"));
 
-        Assert.That(first, Does.Not.Exist, "a part no head names is swept once it's older than KeepParts");
+        Assert.That(first, Does.Not.Exist, "a part no head names is swept once it's been superseded for KeepParts");
         Assert.That(second, Does.Exist, "the part the head names is never swept");
         Assert.That(new SnapshotFile(path).Read(now)!.Repos, Has.Count.EqualTo(2));
     }

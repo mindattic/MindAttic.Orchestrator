@@ -204,7 +204,9 @@ public sealed class SnapshotFile(string path)
             var name = System.IO.Path.GetFileName(file);
             if (name.Length <= stem.Length + ext.Length) continue;
             if (name[stem.Length..^ext.Length].Split('.') is not [var part, var version] ||
-                !versions.TryGetValue(part, out var current) || version.Length != current.Length || version == current) continue;
+                !versions.TryGetValue(part, out var current) || version.Length != current.Length) continue;
+            // Named again (a part that changed back): its grace starts over the next time it's superseded.
+            if (version == current) { superseded.TryRemove(file, out _); continue; }
             var since = superseded.GetOrAdd(file, now);
             try
             {
