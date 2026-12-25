@@ -64,12 +64,19 @@ public static partial class LauncherProviders
         return Defaults;
     }
 
-    /// <summary>The models to offer for <paramref name="provider"/>: its current one first (when set), then the known ones.</summary>
-    public static IReadOnlyList<string> ModelsFor(Provider provider)
+    /// <summary>
+    /// The models to offer for <paramref name="provider"/>: its current one first (when set), then the known ones. Codex's
+    /// are the ones Codex itself lists (<see cref="CodexModels"/>, M.ORCH-T5615), read from <paramref name="codexHome"/>
+    /// (null: this user's Codex home).
+    /// </summary>
+    public static IReadOnlyList<string> ModelsFor(Provider provider, string? codexHome = null)
     {
         List<string> models = [];
         if (provider.Model is { } current) models.Add(current);
-        foreach (var m in KnownModels.GetValueOrDefault(provider.Key) ?? [])
+        var known = provider.Key.Equals(Providers.Codex, StringComparison.OrdinalIgnoreCase)
+            ? CodexModels.Listed(codexHome)
+            : KnownModels.GetValueOrDefault(provider.Key) ?? [];
+        foreach (var m in known)
             if (!models.Contains(m, StringComparer.OrdinalIgnoreCase)) models.Add(m);
         return models;
     }
