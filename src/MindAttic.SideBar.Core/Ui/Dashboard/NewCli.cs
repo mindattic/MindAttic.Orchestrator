@@ -32,6 +32,12 @@ public sealed record ChatOpenRequest(string Login, string Cwd)
     /// <summary>Whether its claude.exe runs elevated (M.ORCH-T4886): ChatHost starts it through a UAC prompt when the chat's
     /// first message goes. Claude only.</summary>
     public bool Elevated { get; init; }
+    /// <summary>The permission mode it starts in (chat.create's <c>permissionMode</c>); null for the chat's default. A Codex ticket's is
+    /// <see cref="BypassPermissions"/> (M.ORCH-T5629).</summary>
+    public string? PermissionMode { get; init; }
+
+    /// <summary>The mode that asks nothing; a Codex chat in it runs unsandboxed.</summary>
+    public const string BypassPermissions = "bypassPermissions";
 }
 
 public static class NewCli

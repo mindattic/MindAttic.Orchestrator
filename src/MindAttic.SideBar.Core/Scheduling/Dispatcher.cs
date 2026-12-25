@@ -26,10 +26,10 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
 
     /// <param name="submit">Press Enter on the pre-filled prompt once the agent is up (auto-submit repos only).</param>
     /// <param name="login">The login a Claude tab opens on; null picks one as a new tab's is (Auto, else the global login).</param>
-    /// <param name="prompt">The tab's opening prompt; null is <see cref="Scheduler.PromptFor"/>'s (M.ORCH-T748: a redispatch carries its work forward).</param>
+    /// <param name="prompt">The tab's opening prompt; null is <see cref="BriefFor"/>'s (M.ORCH-T748: a redispatch carries its work forward).</param>
     public Result Dispatch(QueueItem item, string provider, bool submit = false, TabLogin? login = null, string? prompt = null)
     {
-        prompt ??= Scheduler.PromptFor(item);
+        prompt ??= BriefFor(item, provider);
         // The caller's plan may be seconds old: an /allocate CLI's `next --claim` (or another window) may have taken the
         // ticket since. Only the assignment the plan saw (a stale one) may be replaced.
         bool ClaimedElsewhere(IEnumerable<Assignment> all) => all.Any(a => a.TicketId == item.Id && a != item.Assignment);
@@ -61,7 +61,7 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
             return new Result(false, $"{item.Id} is {orgs.NameOf(orgId)}'s: it starts only on its members' logins, not {chosen} ({orgs.NameOf(orgs.OrgOfLogin(chosen))}). " +
                 "orchestrator orgs repo moves a repo to another org.", null);
         // A mesh pin (M.ORCH-T2624) keeps the ticket on its machine and login: refused elsewhere, opened on the pinned login here.
-        if (provider == Providers.Claude && (MeshPin ?? MeshPinNow)(item) is { } pinned)
+        if (provider is Providers.Claude or Providers.Codex && (MeshPin ?? MeshPinNow)(item) is { } pinned)
         {
             if (Mesh.MeshPins.Refusal(pinned.Pin with { Login = null }, item.Id, pinned.Machine, null) is { } elsewhere)
                 return new Result(false, $"{elsewhere}.", null);
@@ -73,6 +73,12 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
                 if (login is null)
                     return new Result(false, $"{item.Id} is pinned to login {pinLogin}, which isn't signed in on this machine: it waits for it.", null);
             }
+        }
+        // Codex runs on its own sign-in, but its chat opens under a login here, held to the same locks and orgs (M.ORCH-T5629).
+        if (provider == Providers.Codex)
+        {
+            (login, var refused) = CodexLogin(item, orgs, login);
+            if (refused is not null) return new Result(false, refused, null);
         }
         // The repo's own checkout, on main (M.ORCH-T1122): no worktree, no branch. The title names the ticket, which is how a
         // tab in a checkout other agents share is told apart from theirs (OrphanWatch).
@@ -106,10 +112,11 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
 
         string? startError;
         Task<bool>? cameUp;
+        var asChat = false;
         try
         {
             (startError, cameUp) = OpenTab is { } seam ? seam(title, directory, provider, prompt, submit)
-                : Open(title, directory, provider, prompt, submit, login, eligible, assignment.AgentId, out pickedEmail);
+                : Open(title, directory, provider, prompt, submit, login, eligible, assignment.AgentId, out pickedEmail, out asChat);
         }
         catch { RollBack(); throw; }
         if (startError is not null) { RollBack(); return new Result(false, startError, null); }
@@ -128,9 +135,58 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
         // Who works it, for Tickets Desktop's link back (M.ORCH-T766): its login now, its session once the daemon sees the tab's.
         Tickets.TicketWorking.Set(Path.GetDirectoryName(item.RepoPath), item.Id, assignment.Account, null);
 
-        return new Result(true, $"Opened {provider} on {item.Id} in {item.Repo}'s checkout ({directory}), on main. " + (!submit
+        return new Result(true, $"Opened {provider} on {item.Id} in {item.Repo}'s checkout ({directory}), on main. " + (asChat
+            ? "It runs as a chat, and its prompt is sent."
+            : !submit
             ? "Its prompt is pre-filled; press Enter in the tab to begin."
             : "Its prompt submits by itself once the agent is up."), assignment, cameUp);
+    }
+
+    /// <summary>What <paramref name="provider"/>'s agent is told about <paramref name="item"/>: <see cref="Scheduler.PromptFor"/>'s brief,
+    /// and for Codex (M.ORCH-T5629), whose CLI has no claim hooks, that the ticket is claimed for it already.</summary>
+    internal static string BriefFor(QueueItem item, string provider) => Scheduler.PromptFor(item) + (provider == Providers.Codex
+        ? $" {item.Id} is already claimed for you, so don't claim it again, and work no other ticket."
+        : "");
+
+    /// <summary>Why a Codex chat under <paramref name="email"/>'s login may not work <paramref name="item"/> (M.ORCH-T5629): the login is
+    /// locked, or it is another org's. Null when it may.</summary>
+    /// <param name="email">The login's email; null when the global login's isn't known.</param>
+    internal static string? CodexRefusal(IEnumerable<Budget.LoginLock> locks, OrgRouting orgs, QueueItem item, string? email)
+    {
+        if (email is not null && Budget.LoginLocks.Refusal(locks, email, email) is { } locked) return $"{item.Id} isn't started: {locked}.";
+        if (orgs.MayTake(item, email)) return null;
+        return $"{item.Id} is {orgs.NameOf(orgs.OrgOf(item))}'s: it starts only on its members' logins, not {email ?? "the global login"} " +
+            $"({orgs.NameOf(orgs.OrgOfLogin(email))}). orchestrator orgs repo moves a repo to another org.";
+    }
+
+    /// <summary>Seam: the emails of the logins signed in here, the global one first; null reads the real ones.</summary>
+    internal Func<IReadOnlyList<string>>? SignedInLogins { get; init; }
+
+    /// <summary>The login a Codex ticket opens under: <paramref name="chosen"/>, else the first signed in here that may work it, else the
+    /// global login. With none allowed, why the first one isn't.</summary>
+    private (TabLogin? Login, string? Refusal) CodexLogin(QueueItem item, OrgRouting orgs, TabLogin? chosen)
+    {
+        var locks = Budget.LoginLocks.Load(store);
+        IEnumerable<string?> emails = chosen is not null ? [chosen.Email ?? (chosen.ConfigDir is null ? GlobalEmail() : null)]
+            : (SignedInLogins ?? SignedInHere)().DefaultIfEmpty();
+        string? why = null;
+        foreach (var email in emails)
+        {
+            if (CodexRefusal(locks, orgs, item, email) is not { } refusal) return (new TabLogin(chosen?.ConfigDir, email), null);
+            why ??= refusal;
+        }
+        return (null, why);
+    }
+
+    private static IReadOnlyList<string> SignedInHere()
+    {
+        try
+        {
+            // Locked ones too: when every login is locked the ticket is refused, not opened under a signed-out global login.
+            var own = new AccountDirs().All().Where(a => a.SignedIn && a.BorrowedFrom is null).Select(a => a.Email);
+            return [.. (GlobalEmail() is { } global ? own.Prepend(global) : own).Distinct(StringComparer.OrdinalIgnoreCase)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
     /// <summary>Seam: opens the agent's tab (title, directory, provider, prompt, submit) and returns the error, or the
@@ -138,8 +194,9 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
     internal Func<string, string, string, string, bool, (string? Error, Task<bool>? CameUp)>? OpenTab { get; init; }
 
     /// <summary>Opens a ticket's Claude CLI as a chat in ChatHost and gives its chat id (M.ORCH-T4860): set only where a ChatHost link
-    /// is (UiHost, <see cref="Ui.Dashboard.NewCli.TryChatOpener"/>). Unset, as in the daemon, every ticket opens in a CliHost.</summary>
-    internal Func<Ui.Dashboard.ChatOpenRequest, string>? OpenChat { get; init; }
+    /// is (UiHost, <see cref="Ui.Dashboard.NewCli.TryChatOpener"/>) or can be opened (the daemon, <c>orchestrator dispatch</c> for
+    /// Codex). Unset, every ticket opens in a CliHost.</summary>
+    public Func<Ui.Dashboard.ChatOpenRequest, string>? OpenChat { get; init; }
 
     /// <summary>Where <see cref="Open"/> writes a dispatched ticket's <see cref="TermPaneFile"/> sidecar; null is its default
     /// (<see cref="TermSessions.DefaultDirectory"/>), as <c>TerminalsViewModel.PaneDirectory</c> is. Tests point this at a temp
@@ -211,22 +268,28 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
 
     private OrgRouting OrgsNow()
     {
-        if (Orgs is { } seam) return seam();
+        return Orgs is { } seam ? seam() : OrgsOf(store);
+    }
+
+    /// <summary>The orgs in <paramref name="store"/> and its repos' orgs, with the global login's email where it matters.</summary>
+    internal static OrgRouting OrgsOf(JsonStore store)
+    {
         var routing = OrgRouting.Load(store, store.LoadSettings());
         if (!routing.Active) return routing;
         // The global login's email only matters once there's more than one org.
         return routing with { GlobalEmail = GlobalEmail() };
     }
 
-    private static string? GlobalEmail()
+    internal static string? GlobalEmail()
     {
         try { return Budget.AccountProfile.Read(new AccountDirs().HomeConfigPath)?.Email; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private (string? Error, Task<bool>? CameUp) Open(string title, string directory, string provider, string prompt, bool submit, TabLogin? login, Func<string, bool>? eligible,
-        string? agentId, out string? pickedEmail)
+        string? agentId, out string? pickedEmail, out bool asChat)
     {
+        asChat = false;
         var noLogin = false;
         var apiBillingOn = false;
         string? picked = null;
@@ -257,7 +320,10 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
         // on the page. Titled for the ticket and running as the claim's agent, so the orphan watch and the claim see it (M.ORCH-T4861).
         // The API key's login opens as a chat too, its launch billing the Vault key (M.ORCH-T4880). Only ChatHost being down or
         // refusing falls back to a CliHost, which runs headless and becomes a chat once a frontend links ChatHost (M.ORCH-T4881).
-        if (OpenChat is { } openChat && Ui.Dashboard.NewCli.IsChatProvider(provider) && (login?.Email ?? pickedEmail) is { Length: > 0 } chatLogin)
+        // Codex's chat (M.ORCH-T5629) needs no Claude login ("" is the global one) and runs unsandboxed: its sandbox can't push or close.
+        var codex = provider == Providers.Codex;
+        if (OpenChat is { } openChat && Ui.Dashboard.NewCli.IsChatProvider(provider) && (login?.Email ?? pickedEmail ?? (codex ? "" : null)) is { } chatLogin
+            && (codex || chatLogin.Length > 0))
         {
             Sessions.ProviderCredentials.Prepare(Ui.Dashboard.NewCli.ChatProviderOf(provider));
             try
@@ -266,7 +332,9 @@ public sealed class Dispatcher(SessionControl sessions, JsonStore store)
                 {
                     Title = title, Prompt = string.IsNullOrWhiteSpace(prompt) ? null : prompt, AgentId = agentId,
                     Provider = Ui.Dashboard.NewCli.ChatProviderOf(provider),
+                    PermissionMode = codex ? Ui.Dashboard.ChatOpenRequest.BypassPermissions : null,
                 });
+                asChat = true;
                 OrchestratorLog.For("Dispatch").Information("{Title:l}: opened as chat {ChatId:l}", title, chatId);
                 return (null, Task.FromResult(true));
             }

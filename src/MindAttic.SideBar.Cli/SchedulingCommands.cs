@@ -79,8 +79,14 @@ internal static class Ctx
 
     public static OrchestratorSettings Settings => Ctx.Store().LoadSettings();
 
-    public static Dispatcher Dispatcher(JsonStore store) =>
-        new(new SessionControl(OrchestratorOptions.Load()), store);
+    /// <param name="provider">What it will start: a Codex ticket opens as a chat in ChatHost when it runs (M.ORCH-T5629).</param>
+    public static Dispatcher Dispatcher(JsonStore store, string? provider = null) =>
+        new(new SessionControl(OrchestratorOptions.Load()), store)
+        {
+            OpenChat = provider == Providers.Codex
+                ? request => MindAttic.SideBar.Chats.ChatHostDirect.OpenAsync(request).GetAwaiter().GetResult()
+                : null,
+        };
 
     /// <summary>A typed --provider as its known name, or null (said in red) when the Launcher wouldn't start it: an unknown
     /// one opens a tab that closes at once, while the ticket would read as assigned.</summary>
@@ -191,7 +197,7 @@ internal sealed class DispatchCommand : Command<DispatchCommand.Settings>
 
         if (Ctx.Provider(settings.Provider ?? store.LoadSettings().DefaultProvider) is not { } provider) return 1;
         // In the repo's own checkout on main, whatever else runs there (M.ORCH-T1122): no worktree, no branch.
-        var r = Ctx.Dispatcher(store).Dispatch(item, provider);
+        var r = Ctx.Dispatcher(store, provider).Dispatch(item, provider);
         AnsiConsole.MarkupLine(r.Ok ? Markup.Escape(r.Message) : $"[red]{Markup.Escape(r.Message)}[/]");
         return r.Ok ? 0 : 1;
     }

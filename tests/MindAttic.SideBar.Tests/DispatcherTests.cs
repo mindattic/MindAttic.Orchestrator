@@ -348,6 +348,51 @@ public sealed class DispatcherTests
             "an unlocked login still starts");
     }
 
+    [Test]
+    public void A_Codex_ticket_opens_as_an_unsandboxed_chat_with_its_brief_and_is_claimed_as_Codexs()
+    {
+        MindAttic.SideBar.Ui.Dashboard.ChatOpenRequest? asked = null;
+
+        var result = Codex(["ryan@example.com"], r => { asked = r; return "c-1"; }).Dispatch(Item("A-T1"), "Codex");
+
+        Assert.That(result.Ok, Is.True, result.Message);
+        Assert.That(result.Message, Does.Contain("runs as a chat"));
+        Assert.That((asked!.Provider, asked.PermissionMode, asked.Login, asked.Cwd), Is.EqualTo(("Codex", "bypassPermissions", "ryan@example.com", repo)));
+        Assert.That(asked.Prompt, Does.StartWith(Scheduler.PromptFor(Item("A-T1"))).And.Contain("already claimed for you"));
+        var claim = store.LoadAssignments().Single();
+        Assert.That((claim.Provider, claim.Account, claim.AgentId), Is.EqualTo(("Codex", "ryan@example.com", asked.AgentId)));
+    }
+
+    [Test]
+    public void A_Codex_ticket_skips_a_locked_login_and_waits_when_every_one_is_locked_or_another_orgs()
+    {
+        LoginLocks.Lock(store, "ryan@example.com", "Ryan", LoginLocks.ReasonManual, "you", null, Now);
+        var logins = new List<string>();
+        string Open(MindAttic.SideBar.Ui.Dashboard.ChatOpenRequest r) { logins.Add(r.Login); return "c-1"; }
+
+        var locked = Codex(["ryan@example.com"], Open).Dispatch(Item("A-T1"), "Codex");
+        Assert.That((locked.Ok, logins.Count, store.LoadAssignments().Count), Is.EqualTo((false, 0, 0)));
+        Assert.That(locked.Message, Does.Contain("ryan@example.com is locked"));
+
+        Assert.That(Codex(["ryan@example.com", "amy@example.com"], Open).Dispatch(Item("A-T1"), "Codex").Ok, Is.True);
+        Assert.That(logins, Is.EqualTo(new[] { "amy@example.com" }));
+
+        store.UpdateAssignments(all => all.Clear());
+        var orgs = new OrgRouting(new OrgDirectory([new Organization("sales", "Sales", 1)], [new OrgMember("sales", "Jordan", "jordan@example.com")]),
+            new Dictionary<string, string> { ["A"] = "sales" });
+        var other = Codex(["amy@example.com"], Open, orgs).Dispatch(Item("A-T1"), "Codex");
+        Assert.That(other.Ok, Is.False);
+        Assert.That(other.Message, Does.Contain("Sales's").And.Contain("amy@example.com"));
+        Assert.That(store.LoadAssignments(), Is.Empty);
+    }
+
+    private Dispatcher Codex(string[] logins, Func<MindAttic.SideBar.Ui.Dashboard.ChatOpenRequest, string> open, OrgRouting? orgs = null) =>
+        new(new SessionControl(new OrchestratorOptions()), store)
+        {
+            OpenChat = open, SignedInLogins = () => logins, Orgs = () => orgs ?? OrgRouting.Single, MeshPin = _ => null,
+            StartHost = _ => throw new InvalidOperationException("no terminal should open"), PaneDirectory = Path.Combine(dir, "terms"),
+        };
+
     private Dispatcher Make(Func<string, string, string, string, bool, (string?, Task<bool>?)>? open = null) =>
         new(new SessionControl(new OrchestratorOptions()), store)
         {

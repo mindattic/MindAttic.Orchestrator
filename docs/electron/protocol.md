@@ -455,6 +455,8 @@ Built (registered in `main.ts`):
   started in another mode to it ends that query, and the next message starts one that resumes the session in
   `bypassPermissions`; while a turn runs that switch is refused with 1004 (interrupt first or let it end).
   `bypassPermissions` is never a default: a chat is in it only when the person picks it, at `chat.create` or here.
+  The one exception is a ticket dispatched to Codex (M.ORCH-T5629), whose chat the dispatcher creates in it: Codex's sandbox
+  would stop it pushing and closing the ticket.
 - `chat.setModel { chatId, model }` answers `{}` once the running query takes the model (the SDK's `setModel`); a chat
   with no query running starts its next one with it. Sends `model.changed`.
 - `chat.models { chatId }` answers `[{ value, displayName, description }]`, the SDK's `supportedModels()`; `value` is
