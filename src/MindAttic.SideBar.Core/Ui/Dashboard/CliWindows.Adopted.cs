@@ -34,6 +34,7 @@ public static partial class CliWindows
     {
         var hwnd = AdoptedWindow(tabId);
         var raised = hwnd != IntPtr.Zero && Forward(hwnd);
+        BesideSideBar(hwnd, justOpened: false);
         Advertise(model, tabId, hwnd);
         OrchestratorLog.For("Dashboard").Information("Focus CLI {Tab:l} (opened by hand): {What:l}", tabId,
             hwnd == IntPtr.Zero ? "no window carries its name" : raised ? "its window came forward" : "its window couldn't be brought forward");

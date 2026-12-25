@@ -93,6 +93,37 @@ public static partial class CliWindows
         return best;
     }
 
+    /// <summary>Moves <paramref name="hwnd"/>, a CLI's window just brought forward, out from under a pinned sidebar into the screen
+    /// beside it (M.ORCH-T5111, M.ORCH-T5246); any other window, and every one while the sidebar isn't pinned, keeps its place.
+    /// One <paramref name="justOpened"/> is held there while Windows Terminal still sizes itself.</summary>
+    private static void BesideSideBar(IntPtr hwnd, bool justOpened)
+    {
+        if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero || IsIconic(hwnd) || IsZoomed(hwnd)) return;
+        if (SideBarFrame() is not { } sidebar || VisibleFrame(hwnd) is not { } frame) return;
+        var middle = new Point((sidebar.Left + sidebar.Right) / 2, (sidebar.Top + sidebar.Bottom) / 2);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfoW(MonitorFromPoint(middle, 2 /* MONITOR_DEFAULTTONEAREST */), ref info)) return;
+        if (OutFromUnder(Box(frame), Box(info.Work), Box(sidebar)) is not { } place) return;
+        Place(hwnd, Unbox(place));
+        if (justOpened) Settle([hwnd], [Unbox(place)]);
+    }
+
+    /// <summary>Where a window at <paramref name="window"/> goes when the pinned <paramref name="sidebar"/> covers part of it: into
+    /// <paramref name="work"/>, the sidebar's screen's work area, which Windows leaves its strip out of, moved no further than
+    /// needed and made smaller only when it doesn't fit. None when they don't overlap, or the sidebar isn't pinned (it lies over
+    /// the work area and slides away again).</summary>
+    internal static (int Left, int Top, int Right, int Bottom)? OutFromUnder((int Left, int Top, int Right, int Bottom) window,
+        (int Left, int Top, int Right, int Bottom) work, (int Left, int Top, int Right, int Bottom) sidebar)
+    {
+        if (sidebar.Right > work.Left + 16 && sidebar.Left < work.Right - 16) return null;
+        if (window.Left >= sidebar.Right || window.Right <= sidebar.Left || window.Top >= sidebar.Bottom || window.Bottom <= sidebar.Top) return null;
+        var width = Math.Min(window.Right - window.Left, work.Right - work.Left);
+        var height = Math.Min(window.Bottom - window.Top, work.Bottom - work.Top);
+        var left = Math.Clamp(window.Left, work.Left, work.Right - width);
+        var top = Math.Clamp(window.Top, work.Top, work.Bottom - height);
+        return (left, top, left + width, top + height);
+    }
+
     [LibraryImport("user32.dll")]
     private static partial uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 

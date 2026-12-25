@@ -54,7 +54,7 @@ of the way, so the screen stays free for the three or so CLIs you are working in
 | Drag a row to reorder or hand it off | Press its row and move at least 8 px with the button held (the sidebar's `dragThreshold` setting, 2 to 30 px). A press that moves less is a click, so it selects the row and doesn't drag. A copy of the row follows the pointer and a line or outline shows where it lands. Escape cancels the drag |
 | Copy what a CLI last printed | Right-click its row › **Copy its last lines** |
 | Work the tree from the keyboard | Click into the tree (or Tab from Find); the arrows move, Home and End jump, Enter brings the highlighted CLI forward, Delete asks to stop it |
-| Bring a CLI to the front | Click its row. Its window opens if it had none, and keeps its own screen, place and size |
+| Bring a CLI to the front | Click its row. Its window opens if it had none, and keeps its own screen, place and size; one a pinned sidebar covers moves into the screen beside it |
 | Start a CLI for someone | Use **+ Add** under that person. The CLI starts on their login, and its window opens and comes forward |
 | Work on one CLI alone | **Shift+Enter** in Find, or right-click its row › **Focus on this alone**. It comes forward and every other CLI window is minimised |
 | Stop a CLI | Click the **×** on its row and confirm. The CLI stops and its terminal tab closes. For a minute its toast offers **Reopen**, which starts it again in the same repo on the same login |

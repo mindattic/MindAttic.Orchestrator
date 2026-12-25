@@ -162,6 +162,7 @@ public static partial class CliWindows
         var (_, window) = CliVisibility.WindowOf(tabId);
         var hwnd = WindowFor(tabId, window, opened);
         var raised = hwnd != IntPtr.Zero && Forward(hwnd);
+        BesideSideBar(hwnd, opened);
         // Then show where focus went (M.ORCH-T5235): a ring around it, the pointer on it.
         Advertise(model, tabId, hwnd);
         log.Information("Focus CLI {Tab:l}: {What:l}", tabId,
@@ -427,7 +428,7 @@ public static partial class CliWindows
     }
 
     /// <summary>
-    /// Holds each window to its cell (M.ORCH-T5262): a Windows Terminal window opened a moment ago still sizes itself to its own
+    /// Holds each window to its cell (M.ORCH-T5262), now a just opened one beside a pinned sidebar (M.ORCH-T5111): a Windows Terminal window opened a moment ago still sizes itself to its own
     /// launch size after it shows, and its invisible border may not be known yet when it is first placed, so it ended up
     /// overlapping its neighbour. After a short wait, each window whose visible frame isn't exactly its cell is placed again,
     /// a few times at most.
@@ -445,7 +446,7 @@ public static partial class CliWindows
                 Place(windows[i], cells[i]);
             }
             if (off == 0) return;
-            OrchestratorLog.For("Dashboard").Information("Tile CLIs: {Off} window(s) moved off their cells; placed again", off);
+            OrchestratorLog.For("Dashboard").Information("CLI windows: {Off} moved off their place; placed again", off);
         }
     }
 
@@ -519,8 +520,8 @@ public static partial class CliWindows
     }
 
     /// <summary>Brings <paramref name="hwnd"/> to the front where it is (M.ORCH-T5111, M.ORCH-T5117): restored when minimised, else
-    /// left on its own screen at its own place and size (a maximised one stays so), since SideBar is now a sidebar that slides in
-    /// over the screens and away. UiHost runs in the background, so when Windows' foreground lock refuses
+    /// left on its own screen at its own place and size (a maximised one stays so); <see cref="BesideSideBar"/> then moves it
+    /// out from under a pinned sidebar. UiHost runs in the background, so when Windows' foreground lock refuses
     /// <c>SetForegroundWindow</c>, <c>SwitchToThisWindow</c> (Alt+Tab's way) does it.</summary>
     private static bool Forward(IntPtr hwnd)
     {
@@ -550,41 +551,6 @@ public static partial class CliWindows
         Thread.Sleep(100);
         return GetForegroundWindow() == hwnd;
     }
-
-    /// <summary>The part of SideBar's monitor's work area right of SideBar's window, when SideBar sits at that work area's left edge (docked
-    /// or placed there) and leaves at least half of it; null otherwise, and the CLI's window keeps its own place and size.</summary>
-    private static Rect? BesideSideBar()
-    {
-        foreach (var sidebar in Process.GetProcessesByName("MindAttic.SideBar.Electron"))
-        {
-            using (sidebar)
-            {
-                var hwnd = sidebar.MainWindowHandle;
-                if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd) || VisibleFrame(hwnd) is not { } bounds) continue;
-                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-                if (!GetMonitorInfoW(MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */), ref info)) continue;
-                var work = info.Work;
-                // The visible frame's own edges (M.ORCH-T5262), not the window rectangle's guessed 8px of invisible border.
-                var atLeft = Math.Abs(bounds.Left - work.Left) <= 16;
-                // Docked at the right edge (M.ORCH-T5301): the part left of it.
-                var atRight = Math.Abs(bounds.Right - work.Right) <= 16;
-                if (atRight && !atLeft)
-                {
-                    var left = Math.Min(bounds.Left, work.Right);
-                    if (left - work.Left < (work.Right - work.Left) / 2) continue;
-                    return new Rect(work.Left, work.Top, left, work.Bottom);
-                }
-                var right = Math.Max(bounds.Right, work.Left);
-                if (!atLeft || work.Right - right < (work.Right - work.Left) / 2) continue;
-                return new Rect(right, work.Top, work.Right, work.Bottom);
-            }
-        }
-        return null;
-    }
-
-    /// <summary>Whether <paramref name="window"/> lies within <paramref name="area"/>, allowing for the frame's few invisible pixels.</summary>
-    private static bool Inside(Rect window, Rect area) =>
-        window.Left >= area.Left - 16 && window.Top >= area.Top - 16 && window.Right <= area.Right + 16 && window.Bottom <= area.Bottom + 16;
 
     [StructLayout(LayoutKind.Sequential)]
     private record struct Rect(int Left, int Top, int Right, int Bottom);
