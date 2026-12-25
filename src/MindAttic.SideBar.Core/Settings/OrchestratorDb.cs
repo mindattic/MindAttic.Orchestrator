@@ -827,6 +827,7 @@ public sealed class OrchestratorDb(string path)
          Mesh.MeshJoin.RefusedStateName, // the peers that refused this machine's peer key, for the daemon to pair again (M.ORCH-T2602)
          Foreman.ForemanLoop.StateName, // what the Foreman decided about each CLI this machine hosts (M.ORCH-T5553)
          Scheduling.ReleasedTickets.StoreName, // the tickets this machine's CLIs claimed and released themselves (M.ORCH-T5582)
+         Budget.ProviderLimitsState.StateName, // the other providers' own limits, for their CLIs' hooks (M.ORCH-T5623)
          Mesh.MeshUiReplica.StateName]; // this machine's replica of the shared UI state, caught up from the mesh (M.ORCH-T3020)
 
     /// <summary>The volatile rows kept in the untracked machine-local file beside the database (<see cref="LocalPath"/>)

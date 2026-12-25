@@ -94,6 +94,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
 
     /// <summary>Codex's and Gemini's own logs under your profile; replaceable for tests.</summary>
     internal ProviderLogReader OtherProviders { get; init; } = ProviderLogReader.Default();
+    private readonly ProviderLimitsState providerLimits = new();
 
     /// <summary>Claude's own usage report (claude-usage.json); null reads the real one. Replaceable for tests.</summary>
     internal string? ReportedUsagePath { get; init; }
@@ -640,6 +641,8 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
                 p.Item2.Aggregate(default(TokenUsage), (sum, s) => sum + s.UsageSince(weekFrom)),
                 [.. OtherProviders.Limits.Where(l => l.Provider == p.Item1 && l.ResetsUtc > now)]))
             .ToList();
+        // The other providers' own limits, for their CLIs' hooks (M.ORCH-T5623), by the process writing the pace status.
+        if (writing) providerLimits.Publish(Db, providerUsage, settings.ProviderCapPercent, now);
 
         // A database held past its busy timeout reads as empty: merged and saved, a year of history would be cut to the week.
         var historyRead = Db.TryLoadUsageHistory(out var storedHistory);
