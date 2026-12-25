@@ -118,6 +118,7 @@ internal static class UiCli
                 $"{MeshUiState.SchemaVersion}: {Markup.Escape(MeshSchema.UpdateNotice)}, and try again.[/]");
         }
         catch (SqlException ex) { AnsiConsole.MarkupLine($"[red]The shared database didn't answer: {Markup.Escape(ex.Message)}[/]"); }
+        catch (MeshStoreException ex) { AnsiConsole.MarkupLine($"[red]The hub didn't take it: {Markup.Escape(ex.Message)}[/]"); }
         catch (MeshSchemaException ex)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}" +
@@ -378,8 +379,8 @@ internal sealed class UiFollowCommand : Command<UiFollowCommand.Settings>
                 }
                 failing = false;
             }
-            catch (IOException) { return 0; }
-            catch (Exception ex) when (ex is SqlException or MeshSchemaException or InvalidOperationException)
+            catch (IOException ex) when (ex is not MeshStoreException) { return 0; }
+            catch (Exception ex) when (ex is SqlException or MeshStoreException or MeshSchemaException or InvalidOperationException)
             {
                 if (!failing) Console.Error.WriteLine($"Couldn't read the shared UI state: {ex.Message}");
                 failing = true;

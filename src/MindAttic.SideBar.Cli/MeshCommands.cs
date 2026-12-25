@@ -466,6 +466,18 @@ internal sealed class MeshSchemaCommand : Command<MeshSchemaCommand.Settings>
         }
         if (!settings.Check && !settings.Apply) { Console.Error.WriteLine("Give --print (the schema's T-SQL), --check (whether the owner step is due) or --apply (run it on this machine's SQL Server)."); return 1; }
         if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 1; }
+        if (MeshHubOptions.From(Ctx.Settings).IsSpoke(config.Machine))
+        {
+            // A spoke only asks the hub's version; the hub's owner changes the schema (M.ORCH-T5171).
+            if (settings.Apply) { Console.Error.WriteLine($"This machine is a spoke, which never changes the shared schema: {MeshSchema.UpdateNotice}."); return 1; }
+            try
+            {
+                var version = config.Store(Ctx.Settings).SchemaVersionAsync().GetAwaiter().GetResult();
+                Console.WriteLine(version < MeshSchema.Version ? $"The hub's schema is version {version}; this build needs {MeshSchema.Version}: {MeshSchema.UpdateNotice}." : $"The hub's schema version is {version}.");
+                return version < MeshSchema.Version ? 2 : 0;
+            }
+            catch (MeshStoreException ex) { Console.Error.WriteLine(ex.Message); return 3; }
+        }
         if (settings.Apply) return ApplyHere(config);
         MeshSchema.State state;
         try
@@ -598,7 +610,7 @@ internal sealed class MeshRemoveCommand : Command<MeshRemoveCommand.Settings>
         catch (MeshSchemaException ex) { problems++; AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(ex.Message)}[/]"); }
         // Its presence row goes with it (M.ORCH-T2959); every dashboard ignores a non-member's row meanwhile anyway.
         try { MeshUiState.For(s, config)?.Delete(MeshUiKeys.PresenceKey(machine), Guid.NewGuid()); }
-        catch (Exception ex) when (ex is SqlException or MeshSchemaException) { }
+        catch (Exception ex) when (ex is SqlException or MeshSchemaException or MeshStoreException) { }
 
         foreach (var peer in s.Gateway.Remotes.Where(r => GatewayRemotes.IsMeshPeer(r) && !string.Equals(r.Name, machine, StringComparison.OrdinalIgnoreCase)))
         {

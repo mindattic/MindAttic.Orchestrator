@@ -45,7 +45,7 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
             return new(new MeshConfig(local.ConnectionString, machine) { Caller = "mesh_" + machine });
         }
 
-        return new Dictionary<string, HubStoreOp>
+        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options))
         {
             [HubMeshStore.MembersRead] = new(false, async (machine, args) =>
             {

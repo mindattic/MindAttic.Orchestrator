@@ -134,6 +134,7 @@ public static class MeshSchema
     {
         if (Found.TryGetValue(key, out var found) && found >= Version) return;
         var state = Read(connection);
+        if (state.Version < Version && state.CanChange && IsSpokeHere()) state = state with { CanChange = false };
         if (Refusal(state) is { } refusal) throw new MeshSchemaException(refusal);
         if (state.Version < Version && state.CanChange)
         {
@@ -143,6 +144,24 @@ public static class MeshSchema
             Record(key, Version);
         }
         else Record(key, state.Version);
+    }
+
+    /// <summary>The store settings this process loaded last, which say whether this machine is a spoke.</summary>
+    internal static MeshHubOptions? Hub { get; set; }
+
+    /// <summary>Whether this machine is a spoke, which never runs DDL whatever its login may do (M.ORCH-T5171).</summary>
+    private static bool IsSpokeHere() => Hub is { Access: MeshHubOptions.Hub } hub && hub.IsSpoke(MeshConfig.Load()?.Machine ?? Environment.MachineName);
+
+    /// <summary><see cref="Ensure"/> for a spoke (M.ORCH-T5171): notes the version <paramref name="hub"/> answers for
+    /// <paramref name="key"/>, asked again on every call while it is behind this build, and changes nothing. Throws
+    /// <see cref="MeshSchemaException"/> naming the owner step when it's behind <see cref="Required"/>, and
+    /// <see cref="MeshStoreException"/> when the hub can't answer.</summary>
+    internal static void EnsureHub(IMeshStore hub, string key)
+    {
+        if (Found.TryGetValue(key, out var found) && found >= Version) return;
+        var version = Task.Run(() => hub.SchemaVersionAsync()).GetAwaiter().GetResult();
+        if (version < Required) throw new MeshSchemaException($"The hub's shared mesh schema is version {version}, this build needs {Version}: {UpdateNotice}");
+        Record(key, version);
     }
 
     /// <summary>Notes the schema version <paramref name="key"/>'s database has, keeping at most <see cref="CacheBound.Max"/>

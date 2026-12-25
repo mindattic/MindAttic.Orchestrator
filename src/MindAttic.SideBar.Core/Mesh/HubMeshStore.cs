@@ -10,7 +10,7 @@ namespace MindAttic.SideBar.Mesh;
 /// <c>MeshHubCallTimeoutSeconds</c>. No link, a dropped channel or a timeout is <see cref="MeshStoreException.Unavailable"/>, the
 /// hub-down path of decision 7; the hub's own error codes come through as it sent them.
 /// </summary>
-public sealed class HubMeshStore(Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? call, MeshHubOptions options) : IMeshStore
+public sealed partial class HubMeshStore(Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>? call, MeshHubOptions options) : IMeshStore
 {
     public const string MembersRead = "store.members.read", Heartbeat = "store.heartbeat";
 

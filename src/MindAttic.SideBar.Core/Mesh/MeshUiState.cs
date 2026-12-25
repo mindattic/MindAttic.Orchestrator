@@ -137,9 +137,21 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
     /// <see cref="Status.Duplicate"/>) and the key's row as it stands after it.</summary>
     public sealed record Result(Status Status, long Rev, Row? Current);
 
-    /// <summary>Built from this machine's mesh config; null when it isn't in a mesh.</summary>
+    /// <summary>One write as the hub's <c>store.ui.flush</c> takes it: a null <paramref name="Value"/> deletes, and
+    /// <paramref name="Rev"/> is the revision an <c>ifUnchanged</c> one was made on.</summary>
+    public sealed record Edit(string Key, string? Value, string Mode, long? Rev, Guid OpId, string? By)
+    {
+        public const string Lww = "lww", IfUnchanged = "ifUnchanged";
+    }
+
+    /// <summary>The hub's store on a spoke, which every read and write then goes through, no SQL opened (M.ORCH-T5171); null for this
+    /// machine's own SQL.</summary>
+    internal IMeshStore? Hub { get; init; }
+
+    /// <summary>Built from this machine's mesh config, through the hub on a spoke; null when it isn't in a mesh.</summary>
     public static MeshUiState? For(OrchestratorSettings settings, MeshConfig? config = null) =>
-        (config ?? MeshConfig.Load()) is { } c ? new MeshUiState(c, settings.MeshConnectTimeoutSeconds, settings.MeshUiOpsSeenDays) : null;
+        (config ?? MeshConfig.Load()) is { } c ? new MeshUiState(c, settings.MeshConnectTimeoutSeconds, settings.MeshUiOpsSeenDays)
+            { Hub = c.Store(settings) as HubMeshStore } : null;
 
     /// <summary>Whether <paramref name="have"/> gives way to <paramref name="incoming"/>: nothing held yet, or a higher revision.</summary>
     public static bool Keeps(Row? have, Row incoming) => have is null || incoming.Rev > have.Rev;
@@ -174,6 +186,7 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
     /// <summary>The current restore epoch (<see cref="MeshClaims"/>'s <c>mesh_meta</c> row; 0 when never bumped).</summary>
     public long Epoch()
     {
+        if (Hub is not null) return AskHub(hub => hub.UiEpochAsync());
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = EpochSql + "SELECT @epoch;";
@@ -188,6 +201,11 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
     /// snapshot. <see cref="Batch.To"/> is the highest revision returned, or the watermark when nothing is newer.</summary>
     public Batch Since(long epoch, long watermark, string scope = OwnerScope)
     {
+        if (Hub is not null)
+        {
+            OwnerOnly(scope);
+            return AskHub(hub => hub.UiSinceAsync(epoch, watermark));
+        }
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = EpochSql + """
@@ -214,6 +232,13 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
     private Result Write(string scope, string key, string? value, bool deleted, Guid opId, long? baseRev, string mode, string? byUser)
     {
         MeshUiKeys.Require(key);
+        if (Hub is not null)
+        {
+            OwnerOnly(scope);
+            var edit = new Edit(key, deleted ? null : value, baseRev is null ? Edit.Lww : Edit.IfUnchanged, baseRev, opId, byUser);
+            return AskHub(hub => hub.UiFlushAsync(Guid.NewGuid().ToString(), [edit])) is [var result] ? result
+                : throw new MeshStoreException(MeshStoreException.Unavailable, "the hub didn't answer the shared UI write");
+        }
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = "EXEC dbo.mesh_ui_set @scope = @scope, @k = @k, @v = @v, @deleted = @d, @op_id = @op, @base_rev = @b, " +
@@ -235,6 +260,31 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
         return new(status, reader.GetInt64(1), current);
     }
 
+    /// <summary>Asks the hub off the caller's own context, once its schema is known to have the shared UI state; its <c>schema</c>
+    /// refusal is the <see cref="MeshSchemaException"/> this machine's own SQL would throw.</summary>
+    private T AskHub<T>(Func<IMeshStore, Task<T>> ask)
+    {
+        var hub = Hub!;
+        try
+        {
+            MeshSchema.EnsureHub(hub, config.ConnectionString);
+            RequireSchema();
+            return Task.Run(() => ask(hub)).GetAwaiter().GetResult();
+        }
+        catch (MeshStoreException e) when (e.Reason == MeshStoreException.Schema) { throw new MeshSchemaException(e.Message); }
+    }
+
+    private static void OwnerOnly(string scope)
+    {
+        if (scope != OwnerScope) throw new InvalidOperationException($"the hub serves only the {OwnerScope} scope of the shared UI state");
+    }
+
+    private void RequireSchema()
+    {
+        if (!MeshSchema.Has(config.ConnectionString, SchemaVersion))
+            throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; shared UI state needs schema version " + SchemaVersion);
+    }
+
     private static Row ReadRow(SqlDataReader r) => new(r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetBoolean(3),
         r.GetInt64(4), r.GetGuid(5), r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7), r.GetDateTime(8));
 
@@ -247,8 +297,8 @@ public sealed class MeshUiState(MeshConfig config, int connectTimeoutSeconds = 0
         {
             connection.Open();
             MeshSchema.Ensure(connection, config.ConnectionString);
-            if (!MeshSchema.Has(config.ConnectionString, SchemaVersion))
-                throw new MeshSchemaException(MeshSchema.Behind(config.ConnectionString) + "; shared UI state needs schema version " + SchemaVersion);
+            RequireSchema();
+            config.StampCaller(connection);
             return connection;
         }
         catch

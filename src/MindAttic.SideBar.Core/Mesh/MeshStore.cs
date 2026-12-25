@@ -9,7 +9,7 @@ namespace MindAttic.SideBar.Mesh;
 /// runs today's SQL, the hub's path and every node's under <c>MeshStoreAccess=sql</c>; <see cref="HubMeshStore"/> asks the hub's
 /// Gateway over the mesh link. Callers move onto it one operation at a time; the members read is the first.
 /// </summary>
-public interface IMeshStore
+public partial interface IMeshStore
 {
     /// <summary><c>store.members.read</c>: every member row, or only <paramref name="machine"/>'s.</summary>
     Task<IReadOnlyList<MeshMembers.Member>> MembersAsync(string? machine = null, CancellationToken cancel = default);
@@ -64,7 +64,7 @@ public sealed record MeshBeat(string? Version, int Protocol, string? DisplayName
 }
 
 /// <summary>Today's SQL behind <see cref="IMeshStore"/>, unchanged.</summary>
-public sealed class SqlMeshStore(MeshConfig config, int connectTimeoutSeconds = 0) : IMeshStore
+public sealed partial class SqlMeshStore(MeshConfig config, int connectTimeoutSeconds = 0) : IMeshStore
 {
     public MeshConfig Config => config;
 
