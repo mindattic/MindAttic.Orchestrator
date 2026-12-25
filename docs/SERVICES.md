@@ -154,9 +154,16 @@ the Run value starts the daemon at logon, and `EnsureDaemon` starts the exe dire
 owner is the daemon's own systemd unit or launchd agent. A headless node (`orchestrator node run`) is its own supervisor: it
 starts and restarts both the daemon and the gateway, so neither `GatewaySupervisor` nor `DaemonWatch` acts there.
 
-**What nothing covers.** If the daemon and the gateway both die with no SideBar window open, the daemon comes back only if the
-job's own "restart on failure" acts, else at the next logon or when SideBar opens. Whether Task Scheduler counts a killed
-daemon as a failure hasn't been checked here.
+**What nothing covers.** If the daemon and the gateway both die with no SideBar window open, the daemon comes back at the next
+logon or when SideBar opens. The job's own "restart on failure" doesn't help: Task Scheduler didn't restart a killed program
+in two and a half minutes with a one-minute interval (measured on a throwaway task, 2026-12-25, M.ORCH-T5696).
+
+**What the job's daemon starts.** Task Scheduler puts the daemon in a Windows job object that forbids breaking away. What must
+outlive the daemon (each CliHost, the gateway) goes through `Breakaway.Start`, which then creates it as a child of the user's
+shell, outside that job (`ShellParent`, M.ORCH-T5696). So their parent process is Explorer, and ending the task leaves them
+running. If no shell can be used, the process starts inside the job and the log warns, category `Breakaway` (a CliHost's own
+start warns in its `terms\<id>.log`). An elevated CLI is such a case if its host starts inside the job, because the shell isn't
+elevated. The daemon stays the task's own program, so the task shows Running while it runs.
 
 The job runs at Task Scheduler's below-normal priority, which every CLI would inherit, so the daemon first puts itself back at
 normal (`NormalPriority`).
