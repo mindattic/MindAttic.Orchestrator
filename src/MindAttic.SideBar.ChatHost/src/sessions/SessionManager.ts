@@ -191,7 +191,7 @@ export class SessionManager {
       return false;
     }
     if (this.#chats.has(entry.chatId)) return false;
-    this.#open(entry, undefined, nextSeqAfter(events));
+    this.#open(entry, undefined, nextSeqAfter(events, this.#options.transcripts.markedSeq(entry.chatId)));
     this.#publishOpenChats();
     this.#activeAt.set(entry.chatId, activeAt);
     return true;

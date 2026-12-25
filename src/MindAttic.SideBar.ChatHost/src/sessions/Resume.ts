@@ -14,9 +14,9 @@ export function titleFromMessage(text: string, max = titleMaxChars): string | nu
   return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** The seq a restored chat's next event gets: one past the newest its transcript holds. */
-export function nextSeqAfter(events: readonly ChatTranscriptEvent[] | undefined): number {
-  let last = 0;
+/** The seq a restored chat's next event gets: one past the newest its transcript holds, and past its seq mark. */
+export function nextSeqAfter(events: readonly ChatTranscriptEvent[] | undefined, markedSeq = 0): number {
+  let last = markedSeq;
   for (const event of events ?? []) last = Math.max(last, event.seq);
   return last + 1;
 }

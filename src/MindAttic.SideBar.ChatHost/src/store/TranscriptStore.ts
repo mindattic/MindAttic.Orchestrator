@@ -19,10 +19,17 @@ interface Transcript {
   writing: Promise<void>;
   /** Whether this process has checked the file's last line for a tear. */
   checked: boolean;
+  /** The last seq appended. */
+  lastSeq: number;
+  /** The seq written as the chat's mark: no event above it has been appended. */
+  reserved: number;
 }
 
 /** Lines held before they are written even without a `turn.end`. */
 const maxPendingLines = 256;
+
+/** Seqs marked as taken at a time, so the mark is written once in this many events. */
+const seqReserve = 1000;
 
 /**
  * Each chat's events as a JSONL file, `{chatId}.jsonl`. A block's deltas are held until its `block.end` and written as
@@ -30,6 +37,10 @@ const maxPendingLines = 256;
  * `tool.use` after them holds the whole input, and that input is written redacted. Lines are queued and written on
  * `turn.end`, on close and when many are waiting (a block still open at `turn.end` or close is written as it stands, at its last delta's seq), one write at a time per chat. A torn last line (ChatHost stopped
  * mid-write) is skipped when read and closed off before the next write.
+ *
+ * The queued lines and open blocks are lost if ChatHost crashes, while clients have already seen their seqs. So
+ * `{chatId}.seq` holds a mark no published seq is above, written before {@link append} returns; close sets it to the
+ * last seq.
  */
 export class TranscriptStore {
   readonly #dir: string;
@@ -47,6 +58,11 @@ export class TranscriptStore {
 
   append(event: ChatEvent): void {
     const chat = this.#transcript(event.chatId);
+    chat.lastSeq = event.seq;
+    if (event.seq > chat.reserved) {
+      chat.reserved = event.seq + seqReserve - 1;
+      this.#mark(event.chatId, chat.reserved);
+    }
     if (event.kind === "turn.end") this.#endBlocks(chat, event.chatId);
     const record = this.#record(chat, event);
     if (record !== null) chat.lines.push(`${JSON.stringify(record)}\n`);
@@ -71,7 +87,19 @@ export class TranscriptStore {
     if (chat === undefined) return;
     this.#endBlocks(chat, chatId);
     await this.flush(chatId);
-    if (this.#chats.get(chatId) === chat) this.#chats.delete(chatId);
+    if (this.#chats.get(chatId) !== chat) return;
+    this.#mark(chatId, chat.lastSeq);
+    this.#chats.delete(chatId);
+  }
+
+  /** The chat's mark: no seq above it has been published; 0 without one. */
+  markedSeq(chatId: string): number {
+    try {
+      return Number.parseInt(fs.readFileSync(this.#markFile(chatId), "utf8"), 10) || 0;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") this.#log.warn("A chat's seq mark could not be read", { chatId, error: err });
+      return 0;
+    }
   }
 
   /** The chat's transcript as written, in seq order; undefined when it has none. */
@@ -108,7 +136,7 @@ export class TranscriptStore {
   #transcript(chatId: string): Transcript {
     let chat = this.#chats.get(chatId);
     if (chat === undefined) {
-      chat = { blocks: new Map(), lines: [], writing: Promise.resolve(), checked: false };
+      chat = { blocks: new Map(), lines: [], writing: Promise.resolve(), checked: false, lastSeq: 0, reserved: 0 };
       this.#chats.set(chatId, chat);
     }
     return chat;
@@ -172,6 +200,20 @@ export class TranscriptStore {
       await fs.promises.appendFile(file, text, "utf8");
     } catch (err) {
       this.#log.warn("A chat's transcript could not be written", { chatId, error: err });
+    }
+  }
+
+  #markFile(chatId: string): string {
+    return path.join(this.#dir, `${chatId}.seq`);
+  }
+
+  /** Synchronous, so the mark is with the OS before the event it covers reaches a client. */
+  #mark(chatId: string, seq: number): void {
+    try {
+      fs.mkdirSync(this.#dir, { recursive: true });
+      fs.writeFileSync(this.#markFile(chatId), String(seq), "utf8");
+    } catch (err) {
+      this.#log.warn("A chat's seq mark could not be written", { chatId, error: err });
     }
   }
 

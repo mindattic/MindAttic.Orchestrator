@@ -158,7 +158,7 @@ export interface ChatQueuedMessage {
 
 export type ChatEventKind = ChatEventBody["kind"];
 
-/** `seq` starts at 1 and has no gaps within a chat; `at` is an ISO 8601 UTC time. */
+/** `seq` starts at 1 and only rises within a chat (a ChatHost crash leaves a gap); `at` is an ISO 8601 UTC time. */
 export type ChatEvent = { readonly chatId: string; readonly seq: number; readonly at: string } & ChatEventBody;
 
 /**
