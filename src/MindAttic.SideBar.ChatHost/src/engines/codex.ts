@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -34,6 +34,56 @@ export const codexExeEnvVar = "MINDATTIC_CODEX_EXE";
 
 /** Variables a Codex run never inherits: the Claude login's credentials UiHost's launch carries. */
 const claudeOnly = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
+
+/** What a Codex chat with no model picked used to report as its model; never a real one, so never passed to Codex. */
+export const codexPlaceholderModel = "codex";
+
+/** A model as picked, or undefined for none: blank and the old placeholder (kept in older chats' index rows) are none. */
+export const pickedModel = (model: string | undefined): string | undefined =>
+  model === undefined || model === "" || model === codexPlaceholderModel ? undefined : model;
+
+/** The Codex home: CODEX_HOME when set, else `.codex` under the user's home. */
+export function codexHome(env: NodeJS.ProcessEnv = process.env): string {
+  const set = env.CODEX_HOME;
+  return set !== undefined && set.trim() !== "" ? set : path.join(os.homedir(), ".codex");
+}
+
+/**
+ * The models Codex itself offers (M.ORCH-T5614): the ones its own picker lists, in its order, from the model cache the Codex
+ * CLI keeps in its home. No cache (Codex never run here), no list.
+ */
+export function codexModels(home: string): { value: string; displayName: string; description: string }[] {
+  try {
+    const cache = JSON.parse(readFileSync(path.join(home, "models_cache.json"), "utf8")) as {
+      models?: { slug?: unknown; display_name?: unknown; description?: unknown; visibility?: unknown; priority?: unknown }[];
+    };
+    return (cache.models ?? [])
+      .filter((m) => typeof m.slug === "string" && m.slug !== "" && (m.visibility === undefined || m.visibility === "list"))
+      .sort((a, b) => (typeof a.priority === "number" ? a.priority : Infinity) - (typeof b.priority === "number" ? b.priority : Infinity))
+      .map((m) => ({
+        value: m.slug as string,
+        displayName: typeof m.display_name === "string" && m.display_name !== "" ? m.display_name : (m.slug as string),
+        description: typeof m.description === "string" ? m.description : "",
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/** The model Codex runs when none is picked: the top-level `model = "..."` of its config.toml, if it names one. */
+export function codexDefaultModel(home: string): string | undefined {
+  try {
+    for (const line of readFileSync(path.join(home, "config.toml"), "utf8").split(/\r?\n/)) {
+      // The top-level keys end at the first table header.
+      if (/^\s*\[/.test(line)) return undefined;
+      const match = /^\s*model\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(line);
+      if (match) return pickedModel(match[1] ?? match[2]);
+    }
+  } catch {
+    // No config: Codex's built-in default, which it doesn't say here.
+  }
+  return undefined;
+}
 
 /** One Codex JSONL event, as much of it as the engine reads. */
 interface CodexEvent {
@@ -72,7 +122,8 @@ export function codexArgs(turn: { thread: string | null; cwd: string; model?: st
   // `resume` takes no -C or -s: the folder is the process's own cwd (-C names it too on a fresh thread) and the sandbox a
   // config override, which both forms take.
   if (turn.thread === null) args.push("-C", turn.cwd);
-  if (turn.model !== undefined && turn.model !== "") args.push("-m", turn.model);
+  const model = pickedModel(turn.model);
+  if (model !== undefined) args.push("-m", model);
   if (turn.mode === "bypassPermissions") args.push("--dangerously-bypass-approvals-and-sandbox");
   else args.push("-c", `sandbox_mode="${turn.mode === "plan" ? "read-only" : "workspace-write"}"`);
   for (const image of turn.images) args.push("-i", image);
@@ -207,6 +258,7 @@ class CodexQuery implements ChatQuery {
   readonly #prompt: AsyncIterable<SDKUserMessage>;
   readonly #cwd: string;
   readonly #env: NodeJS.ProcessEnv;
+  readonly #home: string;
   #model: string | undefined;
   #mode: string | undefined;
   #thread: string | null;
@@ -227,7 +279,8 @@ class CodexQuery implements ChatQuery {
     for (const key of claudeOnly) Reflect.deleteProperty(env, key);
     env.MINDATTIC_CLAUDE_BILLING = "codex";
     this.#env = env;
-    this.#model = options.model;
+    this.#home = codexHome(env);
+    this.#model = pickedModel(options.model);
     this.#mode = options.permissionMode;
     this.#thread = options.resume ?? null;
   }
@@ -277,7 +330,8 @@ class CodexQuery implements ChatQuery {
       });
       // Empty until Codex names its thread: ChatSession keeps any non-empty id and would resume a placeholder (M.ORCH-T5431).
       const session = () => this.#thread ?? "";
-      const model = this.#model ?? "codex";
+      // The model shown: the one picked, else the one Codex's own config runs; the placeholder only when neither says.
+      const model = this.#model ?? codexDefaultModel(this.#home) ?? codexPlaceholderModel;
       const started = new Set<string>();
       let usage: CodexEvent["usage"];
       let failure: string | null = null;
@@ -380,12 +434,12 @@ class CodexQuery implements ChatQuery {
   }
 
   setModel(model?: string): Promise<void> {
-    this.#model = model;
+    this.#model = pickedModel(model);
     return Promise.resolve();
   }
 
   supportedModels(): ReturnType<ChatQuery["supportedModels"]> {
-    return Promise.resolve([]);
+    return Promise.resolve(codexModels(this.#home));
   }
 
   supportedCommands(): ReturnType<ChatQuery["supportedCommands"]> {
