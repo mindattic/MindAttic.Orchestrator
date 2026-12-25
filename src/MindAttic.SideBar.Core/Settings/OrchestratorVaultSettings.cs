@@ -1642,6 +1642,21 @@ public sealed class OrchestratorVaultSettings
         Help = "Text the alert recipient through Psst each time a reminder that nags (orchestrator remind add) comes due on its backoff, until it's dismissed or its ticket closes. Off, it's still a dashboard toast and a phone push.")]
     public bool NagAlerts { get; set; } = true;
 
+    /// <summary>Local-time windows when messages to the owner that aren't urgent are held, like 22:00-07:00.</summary>
+    [Setting("Quiet hours for messages to you", Group = "Alerts", Order = 1,
+        Help = "Local-time windows, like 22:00-07:00, when pushes and texts to you that aren't urgent are held; they come as one message when the window ends. Urgent ones and reminders set for a time always come. Empty holds nothing. The Scheduler's Quiet hours only pause allocate.")]
+    public List<string> OwnerQuietHours { get; set; } = [];
+
+    /// <summary>Minutes in which the same message to the owner isn't sent again unless it's urgent; 0 sends every one.</summary>
+    [Setting("Don't repeat a message within (minutes)", Group = "Alerts", Order = 1,
+        Help = "Minutes in which the same push or text isn't sent to you again. Urgent ones always come. 0 sends every one.")]
+    public int OwnerDedupeMinutes { get; set; }
+
+    /// <summary>How many messages held over quiet hours are spelled out in the one sent when they end.</summary>
+    [Setting("Held messages listed", Group = "Alerts", Order = 1,
+        Help = "How many of the messages held over your quiet hours the one sent when they end spells out, the latest ones; the rest are counted.")]
+    public int OwnerDigestLines { get; set; } = OrchestratorSettings.DefaultOwnerDigestLines;
+
     /// <summary>A URL that takes a plain-text POST, like an ntfy.sh topic, for phone pushes.</summary>
     [Setting("Push alerts to", Group = "Alerts", Order = 2, Help = "A URL that takes a plain-text POST, like an ntfy.sh topic, for phone pushes. Empty sends nothing.")]
     [UrlSetting]
@@ -3486,6 +3501,9 @@ public sealed class OrchestratorVaultSettings
         OrphanQuietMinutes = s.OrphanQuietMinutes,
         InboxAlerts = s.InboxAlerts,
         NagAlerts = s.NagAlerts,
+        OwnerQuietHours = [.. s.OwnerQuietHours ?? []],
+        OwnerDedupeMinutes = s.OwnerDedupeMinutes,
+        OwnerDigestLines = s.OwnerDigestLines,
         EditClaims = s.EditClaims,
         EditClaimMinutes = s.EditClaimMinutes,
         AutoLogin = s.AutoLogin,
@@ -4061,6 +4079,9 @@ public sealed class OrchestratorVaultSettings
         OrphanQuietMinutes = OrphanQuietMinutes,
         InboxAlerts = InboxAlerts,
         NagAlerts = NagAlerts,
+        OwnerQuietHours = [.. OwnerQuietHours ?? []],
+        OwnerDedupeMinutes = Math.Max(0, OwnerDedupeMinutes),
+        OwnerDigestLines = Math.Max(1, OwnerDigestLines),
         EditClaims = string.IsNullOrWhiteSpace(EditClaims) ? s.EditClaims : EditClaims,
         EditClaimMinutes = EditClaimMinutes,
         AutoLogin = AutoLogin,

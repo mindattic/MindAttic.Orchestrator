@@ -906,6 +906,7 @@ public sealed class OrchestratorDb(string path)
          Sessions.MoveLocks.StateName, // the account moves in flight (M.ORCH-T637)
          Budget.AccountPacer.ProbeStateName, // each login's meter probe: its asks and what came of them (M.ORCH-T659)
          Budget.BorrowedLoginAlerts.StateName, // this machine's login folders already said to hold another account (M.ORCH-T5535)
+         Reminders.OwnerMessages.StateName, // what this machine last told the owner and holds over quiet hours (M.ORCH-T4998)
          "pace-plan", // the retired weekly-aware pace plan's row (M.ORCH-T669, retired by M.ORCH-T4546), kept out of the dump
          Sessions.ProcessReaper.SeenStore.StateName, // this machine's processes seen under an agent, rewritten as they come and go (M.ORCH-T1678)
          Health.DaemonTick.StateName, // the daemon's tick timing, written at each tick's start and end for the links probe (M.ORCH-T2032)

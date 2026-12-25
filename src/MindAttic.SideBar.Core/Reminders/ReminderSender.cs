@@ -9,7 +9,7 @@ namespace MindAttic.SideBar.Reminders;
 /// again next tick. When Psst isn't installed or can't send, or a reminder for the owner finds no owner's number, the
 /// reminders wait and you're alerted once, not every tick; sent ones are dropped after <see cref="ReminderBook.KeepSent"/>.
 /// </summary>
-public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogEventLevel, string> say, Action<string, string, bool> alert)
+public sealed class ReminderSender(JsonStore store, OwnerMessages owner, Action<LogEventLevel, string> say)
 {
     /// <summary>The lease one daemon holds to send them: two daemons would text each reminder twice.</summary>
     public const string LeaseName = "reminders.lock";
@@ -48,7 +48,7 @@ public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogE
         }
 
         if (nowUtc < heldUntilUtc) return;
-        var status = psst.Probe();
+        var status = owner.Probe();
         if (status.TimedOut) heldUntilUtc = nowUtc + AfterTimeout;
         if (!status.Installed || !status.Configured)
         {
@@ -61,7 +61,7 @@ public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogE
         foreach (var r in due)
         {
             if ((r.To ?? status.OwnerNumber) is not { } to) { ownerless++; continue; }
-            var (sent, detail, timedOut) = psst.Send(to, r.Message);
+            var (sent, detail, timedOut) = owner.SendTimed(to, r.Message);
             if (sent)
             {
                 done[r.Id] = r with { SentUtc = nowUtc, LastError = null };
@@ -77,7 +77,7 @@ public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogE
                 var again = timedOut ? $"in {AfterTimeout.TotalMinutes:0} minutes" : "next tick";
                 say(LogEventLevel.Warning, $"reminder {r.Id}: Psst couldn't text it to {r.ToLabel} ({detail}); trying again {again}");
                 if (alertedFailures.Add(r.Id))
-                    alert("Reminder not sent", $"Psst couldn't text your reminder to {r.ToLabel} ({detail}): {r.Text}. Trying again until it goes.", false);
+                    _ = owner.Alert("Reminder not sent", $"Psst couldn't text your reminder to {r.ToLabel} ({detail}): {r.Text}. Trying again until it goes.");
                 if (timedOut) break;
             }
         }
@@ -109,7 +109,7 @@ public sealed class ReminderSender(JsonStore store, PsstClient psst, Action<LogE
         problem = why;
         var line = $"{count} reminder{(count == 1 ? " is" : "s are")} due but can't be texted: {why}. {(count == 1 ? "It's" : "They're")} sent once that's fixed.";
         say(LogEventLevel.Warning, $"reminders: {line}");
-        alert("Reminder can't be sent", line, true);
+        _ = owner.Alert("Reminder can't be sent", line, true);
     }
 
     private void Clear()

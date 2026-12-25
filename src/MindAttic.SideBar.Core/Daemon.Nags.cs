@@ -34,10 +34,10 @@ public sealed partial class Daemon
             if (nagBook.MarkNagged(nag.Id, nowUtc) is not { } saved) continue;
             delivered.Add(saved);
             Say(LogEventLevel.Information, $"reminder {saved.Id} nagged (#{saved.Nags}, next {Formatting.ResetTime(saved.NextUtc, nowUtc)}): {saved.Message}");
-            Alert("Reminder", NagSchedule.Text(saved));
-            if (!s.NagAlerts || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) continue;
-            psstAlerts ??= new PsstAlerts(new PsstClient(Runner), (level, line) => Say(level, line));
-            psstAlerts.Send($"nag|{saved.Id}|{saved.Nags}", to, $"Reminder: {NagSchedule.Text(saved)}", $"reminder {saved.Id} is due");
+            // Keyed by its count: a nag repeats on purpose, so the repeat rule never takes one for the last.
+            var key = $"nag|{saved.Id}|{saved.Nags}";
+            Alert("Reminder", NagSchedule.Text(saved), key: key);
+            if (s.NagAlerts) Owner.Text(s, key, $"Reminder: {NagSchedule.Text(saved)}", $"reminder {saved.Id} is due");
         }
         return delivered;
     }

@@ -30,8 +30,7 @@ public sealed partial class Daemon
         if (fresh.Count == 0) return null;
         var what = fresh.Count == 1 ? $"{fresh[0].Id} waits on you in the inbox" : $"{fresh.Count} new items wait on you in the inbox";
         Say(LogEventLevel.Information, $"inbox: new, waiting on the owner: {string.Join(", ", fresh.Select(i => $"{i.Kind} {i.Id}"))}");
-        if (!s.InboxAlerts || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) return null;
-        psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-        return psstAlerts.Send($"inbox|{fresh[0].Key}|{fresh.Count}", to, OwnerInboxAlerts.Text(fresh), what);
+        if (!s.InboxAlerts) return null;
+        return Owner.Text(s, $"inbox|{fresh[0].Key}|{fresh.Count}", OwnerInboxAlerts.Text(fresh), what);
     }
 }

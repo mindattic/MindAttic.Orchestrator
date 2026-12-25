@@ -63,7 +63,8 @@ internal sealed class DiskCleanupCommand : Command<DiskCleanupCommand.Settings>
                     AnsiConsole.MarkupLine($"  {(settings.DryRun ? "[green]would go[/]" : "[green]deleted[/] ")}  {DiskWatch.Size(f.Bytes),9}  {Markup.Escape(f.Path)}{Environment.NewLine}             {Markup.Escape(f.Why)}");
                 foreach (var e in r.Errors) AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(e)}[/]");
             }
-            if (!settings.DryRun && r.FreedBytes > 0) new Notifier().SendAsync(s.NotifyUrl, "Disk self-cleanup", text).GetAwaiter().GetResult();
+            if (!settings.DryRun && r.FreedBytes > 0) new MindAttic.SideBar.Reminders.OwnerMessages(Ctx.Store(), ProcessRunner.Default, (level, line) => OrchestratorLog.For("Notify").Write(level, "{Line:l}", line))
+                .Alert("Disk self-cleanup", text).GetAwaiter().GetResult();
             return 0;
         }
         finally { mutex.ReleaseMutex(); }

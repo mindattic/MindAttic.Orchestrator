@@ -16,8 +16,6 @@ namespace MindAttic.SideBar;
 public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string>? echo = null)
 {
     private readonly Serilog.ILogger log = OrchestratorLog.For("Daemon");
-    private readonly Notifier notifier = new();
-    private string? notifyUrl;
 
     /// <summary>Runs the daemon on the calling thread, ticking every <paramref name="interval"/> until <paramref name="cancel"/> is signalled.</summary>
     public void Run(TimeSpan interval, CancellationToken cancel)
@@ -177,7 +175,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         };
         // And their merge into main once a local test run signs one off (M.ORCH-T1636), by the same lease holder.
         var branchMerges = new BranchMerges(store);
-        var reminders = new Reminders.ReminderSender(store, new Reminders.PsstClient(Runner), (level, line) => Say(level, line), (title, message, urgent) => Alert(title, message, urgent));
+        var reminders = new Reminders.ReminderSender(store, Owner, (level, line) => Say(level, line));
         string? lastPaused = null;
         cycler.Prune(DateTime.UtcNow);
         var prunedUtc = DateTime.UtcNow;
@@ -259,7 +257,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 }
                 var plan = Scheduler.Plan(snapshot, s, store.LoadAssignments());
                 foremanInput = new(snapshot, plan, s, options.WorkspaceRoot);
-                notifyUrl = s.NotifyUrl;
+                Owner.Settings = s;
+                Owner.Flush();
 
                 EnsureHooks(s);
                 // A /login that landed another account in a login's folder (M.ORCH-T5535), said as it happens.
@@ -973,7 +972,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     /// outage; its return is texted too once the outage was. True when it alerted.</summary>
     internal bool ReportMeshDown(OrchestratorSettings settings, DateTime? downSinceUtc, DateTime nowUtc)
     {
-        var to = settings.PsstAlertTo is { Length: > 0 } t && !string.IsNullOrWhiteSpace(t) ? t : null;
         if (downSinceUtc is not { } since)
         {
             if (meshDownAlerted is null) return false;
@@ -981,11 +979,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             const string back = "The shared mesh database answers again; claims are renewed and new tickets go out.";
             Say(LogEventLevel.Information, $"mesh: {back}");
             Alert("Shared database back", back);
-            if (to is not null)
-            {
-                psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-                psstAlerts.Send("mesh-down|back", to, $"SideBar: {back}", "the shared database is back");
-            }
+            Owner.Text(settings, "mesh-down|back", $"SideBar: {back}", "the shared database is back");
             return false;
         }
         if (meshDownAlerted == since || nowUtc - since < TimeSpan.FromMinutes(Math.Max(1, settings.MeshServerDownAlertMinutes))) return false;
@@ -994,11 +988,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
             "no machine claims or closes a ticket until it's back. See docs/MESH_OPERATIONS.md, \"SQL Server down on the shared server\".";
         Say(LogEventLevel.Warning, $"mesh: {text}");
         Alert("Shared database down", text, urgent: true);
-        if (to is not null)
-        {
-            psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-            psstAlerts.Send("mesh-down|down", to, $"SideBar: {text}", "the shared database is down");
-        }
+        Owner.Text(settings, "mesh-down|down", $"SideBar: {text}", "the shared database is down", urgent: true);
         return true;
     }
 
@@ -1088,7 +1078,11 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         }
     }
 
-    private Reminders.PsstAlerts? psstAlerts;
+    private Reminders.OwnerMessages? owner;
+
+    /// <summary>The one sender of messages to the owner (M.ORCH-T4998): every alert, text and reminder goes through it.</summary>
+    internal Reminders.OwnerMessages Owner => LazyInitializer.EnsureInitialized(ref owner,
+        () => new Reminders.OwnerMessages(store, Runner, (level, line) => Say(level, line), AlertSink));
 
     // Whether the last tick skipped its settings-driven work because the settings couldn't be read (M.ORCH-T720).
     private bool settingsUnreadable;
@@ -1101,9 +1095,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     internal Task? ReportCutoff(CutoffCrossing c)
     {
         Alert("Cutoff reached", c.Text, urgent: true);
-        if (!store.TryLoadSettings(out var s) || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) return null;
-        psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-        return psstAlerts.Send($"cutoff|{c.Email}|{c.Weekly}", to, $"SideBar: {c.Text}", $"{c.Name} reached its {(c.Weekly ? "weekly" : "5-hour")} cutoff");
+        if (!store.TryLoadSettings(out var s)) return null;
+        return Owner.Text(s, $"cutoff|{c.Email}|{c.Weekly}", $"SideBar: {c.Text}", $"{c.Name} reached its {(c.Weekly ? "weekly" : "5-hour")} cutoff", urgent: true);
     }
 
     private BorrowedLoginAlerts? borrowedLogins;
@@ -1117,9 +1110,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         {
             Say(LogEventLevel.Warning, $"logins: {b.Text}");
             Alert("Wrong account signed in", b.Text, urgent: true);
-            if (!store.TryLoadSettings(out var s) || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) continue;
-            psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-            psstAlerts.Send($"borrowed|{b.Email}|{b.SignedInAs}", to, $"SideBar: {b.Text}", $"{b.Email}'s login is signed in as {b.SignedInAs}");
+            if (!store.TryLoadSettings(out var s)) continue;
+            Owner.Text(s, $"borrowed|{b.Email}|{b.SignedInAs}", $"SideBar: {b.Text}", $"{b.Email}'s login is signed in as {b.SignedInAs}", urgent: true);
         }
         return found;
     }
@@ -1344,7 +1336,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
 
     private readonly TimeSpan? syncTimeout;
 
-    /// <summary>Where alerts go; null sends them through the <see cref="Notifier"/>. A test's records them.</summary>
+    /// <summary>Where alerts go; null sends them to <see cref="OrchestratorSettings.NotifyUrl"/>. A test's records them.</summary>
     internal Action<string, string, bool>? AlertSink { get; init; }
 
     private (int, bool, int, Setup.AgentGate.GateTunables)? gatePercent; // what the hooks were last written with
@@ -1756,16 +1748,10 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     private void TellHostStackChanged(string key, string message, string? to)
     {
         Alert("Host stack changed", message);
-        if (string.IsNullOrWhiteSpace(to)) return;
-        psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-        psstAlerts.Send(key, to, $"SideBar: {message}", "the host stack's dependencies changed");
+        Owner.Text(Owner.Settings with { PsstAlertTo = to }, key, $"SideBar: {message}", "the host stack's dependencies changed");
     }
 
-    private void Alert(string title, string message, bool urgent = false)
-    {
-        if (AlertSink is { } sink) sink(title, message, urgent);
-        else _ = notifier.SendAsync(notifyUrl, title, message, urgent);
-    }
+    private void Alert(string title, string message, bool urgent = false, string? key = null) => _ = Owner.Alert(title, message, urgent, key);
 
     private void Say(LogEventLevel level, string line, Exception? ex = null)
     {

@@ -56,7 +56,7 @@ public sealed class ReminderTests
         new(args => args[0] == "ping" ? Ok(ping) : (sms ?? (_ => Ok("✓ sent")))(args));
 
     private ReminderSender Sender(IProcessRunner runner) =>
-        new(Store, new PsstClient(runner), (level, line) => said.Add((level, line)), (title, message, urgent) => alerts.Add((title, message, urgent)));
+        new(Store, new OwnerMessages(Store, runner, (level, line) => said.Add((level, line)), (title, message, urgent) => alerts.Add((title, message, urgent))), (level, line) => said.Add((level, line)));
 
     // ---- --at ----
 

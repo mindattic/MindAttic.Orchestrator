@@ -1641,7 +1641,7 @@ internal sealed class SettingsCommand : Command<SettingsCommand.Settings>
         // Only once it's saved: a later option refused, or a settings.json that can't be written over, saves nothing.
         if (settings.Notify is not null && s.NotifyUrl is { } url)
         {
-            if (new Notifier().SendAsync(url, "MindAttic SideBar", "Alerts will arrive here.").GetAwaiter().GetResult())
+            if (new MindAttic.SideBar.Reminders.OwnerMessages(store, ProcessRunner.Default, (level, line) => OrchestratorLog.For("Notify").Write(level, "{Line:l}", line)).Test(url).GetAwaiter().GetResult())
                 AnsiConsole.MarkupLine("[green]Sent a test alert.[/]");
             else
                 AnsiConsole.MarkupLine($"[red]Couldn't send a test alert to {Markup.Escape(url)}: check the URL and the machine's network access.[/]");

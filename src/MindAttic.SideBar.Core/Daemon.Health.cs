@@ -163,10 +163,9 @@ public sealed partial class Daemon
         {
             Say(a.Unhealthy ? LogEventLevel.Warning : LogEventLevel.Information, a.Text);
             Alert(a.Unhealthy ? "Health: unhealthy" : "Health: recovered", a.Text, urgent: a.Unhealthy);
-            if (!s.HealthAlerts || s.PsstAlertTo is not { Length: > 0 } to || string.IsNullOrWhiteSpace(to)) continue;
-            psstAlerts ??= new Reminders.PsstAlerts(new Reminders.PsstClient(Runner), (level, line) => Say(level, line));
-            psstAlerts.Send($"health|{a.Instance}|{a.Unhealthy}", to, $"SideBar: {a.Text}",
-                $"{a.CheckId} {(a.Unhealthy ? "is unhealthy" : "recovered")}");
+            if (!s.HealthAlerts) continue;
+            Owner.Text(s, $"health|{a.Instance}|{a.Unhealthy}", $"SideBar: {a.Text}",
+                $"{a.CheckId} {(a.Unhealthy ? "is unhealthy" : "recovered")}", urgent: a.Unhealthy);
         }
         return found;
     }

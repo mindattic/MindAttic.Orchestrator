@@ -1365,6 +1365,24 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public bool NagAlerts { get; init; } = true;
 
+    /// <summary>Local-time windows, like "22:00-07:00", when a message to the owner that isn't urgent is held and sent as one when
+    /// they end (M.ORCH-T4998, <see cref="Reminders.OwnerMessages"/>). Empty (the default) holds nothing. Not
+    /// <see cref="QuietHours"/>, which pauses allocate.</summary>
+    [MeshShared]
+    public List<string> OwnerQuietHours { get; init; } = [];
+
+    /// <summary>Minutes in which the same message to the owner isn't sent again unless it's urgent (M.ORCH-T4998); 0 (the default)
+    /// sends every one.</summary>
+    [MeshShared]
+    public int OwnerDedupeMinutes { get; init; }
+
+    /// <summary>How many of the messages held over <see cref="OwnerQuietHours"/> the one sent when they end spells out.</summary>
+    [MeshShared]
+    public int OwnerDigestLines { get; init; } = DefaultOwnerDigestLines;
+
+    /// <summary>The default <see cref="OwnerDigestLines"/>.</summary>
+    public const int DefaultOwnerDigestLines = 5;
+
     /// <summary>The default <see cref="PsstAlertTo"/>.</summary>
     public const string DefaultPsstAlertTo = "ryan";
 
