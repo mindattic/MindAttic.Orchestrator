@@ -103,6 +103,9 @@ internal sealed class GatewayServices
     /// <see cref="GatewayHubActivity"/>). None by default, and then it answers 404.</summary>
     public Func<System.Text.Json.Nodes.JsonObject, CancellationToken, Task<System.Text.Json.Nodes.JsonNode?>>? HubActivity { get; init; }
 
+    /// <summary>The hub's store operations at <c>POST /mesh/hub/{op}</c> for a peer's token (M.ORCH-T5167). None by default: 404.</summary>
+    internal GatewayHubHttp? HubHttp { get; init; }
+
     /// <summary>Sends a file on this machine to a peer over its mesh link at <c>POST /mesh/send</c> (M.ORCH-T5189,
     /// <see cref="GatewayPeerFile"/>). None by default, and then it answers 404.</summary>
     public Func<MeshSendRequest, CancellationToken, Task<(bool Known, MindAttic.SideBar.Mesh.Transport.FileTransferResult? Result)>>? MeshSend { get; init; }
@@ -556,6 +559,22 @@ internal static partial class GatewayApp
             catch (Exception ex)
             {
                 g.Log.Error(ex, "a prompt-log append failed; contained");
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+        });
+
+        // M.ORCH-T5167: a spoke whose mesh link is down calls the hub's store here; only a peer's token, whose machine is the caller.
+        app.MapPost(GatewayHubHttp.Route, async (string op, HttpContext http) =>
+        {
+            try
+            {
+                if (Authenticate(http, g) is not { } who) { AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http)); return Results.Unauthorized(); }
+                if (PeerOf(who) is not { } peer) return Results.StatusCode(StatusCodes.Status403Forbidden);
+                return g.HubHttp is { } hub ? await hub.ServeAsync(op, peer, http.Request.Body, http.RequestAborted).ConfigureAwait(false) : Results.NotFound();
+            }
+            catch (Exception ex)
+            {
+                g.Log.Error(ex, "a hub store call failed; contained");
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
             }
         });

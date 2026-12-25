@@ -121,7 +121,10 @@ try
         () => flowSettings.TryLoadSettings(out var s) ? s : null, () => flowRoster.Roster, nodeId => meshLinks?.Manager.Link(nodeId) is not null, log: log.Write);
     flowTailscale.Start();
     // M.ORCH-T5165: a spoke's mesh store calls go to the hub over its link (docs/contracts/HUB_STORE.md).
-    if (meshLinks is not null) MindAttic.SideBar.Mesh.MeshConfig.HubCall = MindAttic.SideBar.Mesh.HubMeshStore.Over(meshLinks.Manager, () => flowRoster.Roster, options.MeshHub);
+    if (meshLinks is not null) MindAttic.SideBar.Mesh.MeshConfig.HubCall = MindAttic.SideBar.Mesh.HubUrlFallback.Wrap(
+        MindAttic.SideBar.Mesh.HubMeshStore.Over(meshLinks.Manager, () => flowRoster.Roster, options.MeshHub), options.MeshHub.HubMachine,
+        () => flowRoster.Roster?.Members.Any(m => options.MeshHub.IsHub(m.Machine) && meshLinks.Manager.Link(m.NodeId) is not null) == true,
+        () => flowSettings.TryLoadSettings(out var s) ? s : null, log.Write);
     // M.ORCH-T5166: on the hub, the shared mesh data for the spokes; any other node refuses them.
     var hubStore = meshLinks is null ? null
         : new GatewayHubStore(() => flowRoster.Roster, meshLinks.Manager.Self.NodeId, options.MeshHub, GatewayHubStore.Sql(options.MeshHub), log.Write);
@@ -196,6 +199,8 @@ try
         // M.ORCH-T5174: this machine's prompt-log rows go to the hub at POST /mesh/hub/activity.
         HubActivity = meshLinks is null || hubStore is null ? null : GatewayHubActivity.For(hubStore, meshLinks.Manager.Self.NodeId, () => flowRoster.Roster,
             MindAttic.SideBar.Mesh.MeshConfig.HubCall, options.MeshHub),
+        // M.ORCH-T5167: and the hub's store operations for a peer's token at POST /mesh/hub/{op}, while Tailscale is kept.
+        HubHttp = hubStore is null ? null : new GatewayHubHttp(hubStore, () => flowRoster.Roster, options.MeshHub.MaxRequestKb),
         // M.ORCH-T3880: this machine's dashboard attaches to a peer's session over that peer's link.
         PeerStream = meshLinks is null ? null : GatewayPeerStream.For(meshLinks.Manager),
         // M.ORCH-T4732: and opens a peer's chat over that peer's link.
