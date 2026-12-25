@@ -282,6 +282,10 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
     {
         if (MeshConfig.Load() is not { } config) { Console.Error.WriteLine("This machine isn't in a mesh."); return 2; }
         var peerKey = Console.In.ReadLine()?.Trim() ?? "";
+        // A peer key makes its holder the owner's own peer, so whois or a link never admits a kept node (M.ORCH-T5002).
+        var enrolled = new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile);
+        if (enrolled.Unreadable) { Console.Error.WriteLine("this machine's mesh roster can't be read, so it can't tell whose machine that is"); return 2; }
+        if (enrolled.Roster?.IsKept(settings.Machine, DateTimeOffset.UtcNow) == true) { Console.Error.WriteLine("a member's own machine isn't paired as the owner's"); return 2; }
         var store = Ctx.Store();
         var s = store.LoadSettingsToChange();
         string? refusal, key;
@@ -375,9 +379,11 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
             else
             {
                 members.Serve($"https://{ip}:{running.Port}", GatewayRemotes.NormalizePin(running.CertSha256));
+                var enrolled = new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile);
+                if (enrolled.Unreadable) { AnsiConsole.MarkupLine("[red]This machine's mesh roster can't be read, so it can't tell a member's own machine from yours; nothing was paired.[/]"); return 1; }
                 results = MeshJoin.PairAsync(members, s.Gateway.Remotes, settings.Again,
                     MeshJoin.Over(s.Gateway.MeshTransport, MeshJoin.Link(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds)), MeshJoin.Http(TimeSpan.FromSeconds(s.MeshJoinTimeoutSeconds))), Keep,
-                    null, CancellationToken.None).GetAwaiter().GetResult();
+                    null, CancellationToken.None, m => enrolled.Roster?.IsKept(m.Machine, DateTimeOffset.UtcNow) != true).GetAwaiter().GetResult();
                 if (held is not null)
                     results = [.. results, .. MeshJoin.KeepMembers(held, config.Machine, members.List(), s.Gateway.Remotes, linkOnly: false, settings.Again, Keep, DateTimeOffset.UtcNow)];
             }

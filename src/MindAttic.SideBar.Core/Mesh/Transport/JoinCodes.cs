@@ -30,7 +30,9 @@ public sealed class JoinCodes(string file)
     /// <summary>How long past its expiry a used code's mailbox is still asked after, so a join approved near the end is collected.</summary>
     public static readonly TimeSpan CollectGrace = TimeSpan.FromMinutes(2);
 
-    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures, bool Used = false, string? Mailbox = null);
+    /// <summary>Whose machine the code is for is always written: <c>Owners</c>, or the keeper. One saying neither lets nothing in.</summary>
+    private sealed record Entry(string Hash, DateTimeOffset Expires, int Failures, int MaxFailures, bool Used = false, string? Mailbox = null,
+        bool Owners = false, string? Keeper = null);
 
     /// <summary>A fresh code of <see cref="Words"/> words joined by hyphens.</summary>
     public static string Generate() =>
@@ -57,21 +59,24 @@ public sealed class JoinCodes(string file)
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("mindattic-mesh join mailbox secret v1\n" + normalized)));
 
     /// <summary>Makes a code live for <paramref name="lifetime"/> from <paramref name="now"/>, burned after
-    /// <paramref name="maxFailures"/> wrong tries.</summary>
-    public JoinCode Issue(DateTimeOffset now, TimeSpan lifetime, int maxFailures)
+    /// <paramref name="maxFailures"/> wrong tries. It is for a machine <paramref name="keeper"/> keeps (a member's email, M.ORCH-T5002),
+    /// or for one of the owner's own when that is null; the joiner is never asked and never told how to say otherwise.</summary>
+    public JoinCode Issue(DateTimeOffset now, TimeSpan lifetime, int maxFailures, string? keeper = null)
     {
+        if (keeper is not null && !NodeCertificate.IsKeeper(keeper)) throw new ArgumentException("a keeper is a member's email", nameof(keeper));
         var text = Generate();
         var expires = now + lifetime;
         Restrict();
-        Update(entries => { entries.Add(new Entry(Hash(text), expires, 0, Math.Max(1, maxFailures), Mailbox: MailboxSecret(text))); return 0; });
+        Update(entries => { entries.Add(new Entry(Hash(text), expires, 0, Math.Max(1, maxFailures), Mailbox: MailboxSecret(text), Owners: keeper is null, Keeper: keeper)); return 0; });
         return new JoinCode(text, expires);
     }
 
     /// <summary>Tries <paramref name="code"/> at <paramref name="now"/>: <see cref="JoinRedeem.Ok"/> uses it up (with when it
     /// would have expired, which bounds the approval prompt), <see cref="JoinRedeem.Expired"/> drops it, anything else counts as
     /// a wrong try against every live code. A used code stays on file, unredeemable, so its mailbox is still asked after
-    /// (<see cref="LiveMailboxes"/>) while the join it started waits on a person and is collected.</summary>
-    public (JoinRedeem Result, DateTimeOffset Expires) Redeem(string? code, DateTimeOffset now) => Update(entries =>
+    /// (<see cref="LiveMailboxes"/>) while the join it started waits on a person and is collected. An Ok code says whose machine it was
+    /// made for: the owner's own, or <c>Keeper</c>'s.</summary>
+    public (JoinRedeem Result, DateTimeOffset Expires, bool Owners, string? Keeper) Redeem(string? code, DateTimeOffset now) => Update<(JoinRedeem, DateTimeOffset, bool, string?)>(entries =>
     {
         entries.RemoveAll(e => e.Expires <= now - TimeSpan.FromDays(1));
         var hash = Normalize(code) is { } normalized ? Hash(normalized) : null;
@@ -83,10 +88,10 @@ public sealed class JoinCodes(string file)
             if (entry.Expires <= now)
             {
                 entries.RemoveAt(match);
-                return (JoinRedeem.Expired, entry.Expires);
+                return (JoinRedeem.Expired, entry.Expires, false, null);
             }
             entries[match] = entry with { Used = true };
-            return (JoinRedeem.Ok, entry.Expires);
+            return (JoinRedeem.Ok, entry.Expires, entry.Owners, entry.Keeper);
         }
         for (var i = entries.Count - 1; i >= 0; i--)
         {
@@ -95,7 +100,7 @@ public sealed class JoinCodes(string file)
             if (failed.Failures >= failed.MaxFailures || failed.Expires <= now) entries.RemoveAt(i);
             else entries[i] = failed;
         }
-        return (JoinRedeem.Wrong, default(DateTimeOffset));
+        return (JoinRedeem.Wrong, default, false, null);
     });
 
     /// <summary>How many codes are live at <paramref name="now"/>.</summary>

@@ -387,6 +387,10 @@ public static class MeshLeases
             return () => store.Roster;
         }
 
+        // A peer key makes its holder the owner's own peer, so a kept node, or any machine while the roster can't say, is never paired
+        // with (M.ORCH-T5002).
+        private readonly Func<bool> rosterUnreadable = roster is null ? () => new Transport.RosterStore(Transport.RosterStore.DefaultFile).Unreadable : () => false;
+
         private bool saidNoRoster;
         private readonly Dictionary<string, DateTime> repairedAt = new(StringComparer.OrdinalIgnoreCase);
         private readonly object gate = new();
@@ -469,6 +473,7 @@ public static class MeshLeases
                     var kept = remotes.Where(r => !repairing.Contains(r.Name)).ToList();
                     var results = await MeshJoin.PairAsync(members, kept, false, joinCall, keep, gatewayDirectory, CancellationToken.None,
                         m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds)
+                             && !(roster()?.IsKept(m.Machine, DateTimeOffset.UtcNow) ?? rosterUnreadable())
                              && (repairing.Contains(m.Machine) || Initiates(members.Machine, m.Machine, now, yieldSeconds))).ConfigureAwait(false);
                     Report(results, refusing, lines);
                 }

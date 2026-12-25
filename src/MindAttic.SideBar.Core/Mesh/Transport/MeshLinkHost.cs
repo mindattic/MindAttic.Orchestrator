@@ -123,6 +123,9 @@ public sealed class MeshLinkHost : IAsyncDisposable
         if (LoadSecurity(new RosterStore(rosterFile ?? RosterStore.DefaultFile)) is not var (security, store, enrolled)) return null;
         var counted = flow is null ? null : new Flow.MeshFlow(flow, security.NodeId);
         var manager = new PeerConnectionManager(security, options, log, channels is null ? null : new ChannelRegistry(channels, counted), counted);
+        // M.ORCH-T5002: a kept node, or one whose certificate doesn't say, is on neither end of a link served as the owner's.
+        var selfKept = NodeCertificate.ReadKeeper(enrolled.Certificate) is not (true, null);
+        manager.Channels.Limited = node => selfKept || security.Validator.SeenKept(node) || store.Roster?.Member(node)?.Keeper is not null;
         Term.MeshOverlayChoice.Register(TransportOverlay.For(manager, store));
         MeshLinkHost? started = null;
         MeshTraversal? paths = null;

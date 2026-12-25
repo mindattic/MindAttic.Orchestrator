@@ -16,11 +16,30 @@ public sealed record RosterMember(string NodeId, string Machine, IReadOnlyList<s
 {
     public const string Node = "node", Issuer = "issuer", Rendezvous = "rendezvous";
 
-    /// <summary>A member for <paramref name="cert"/>, named by its subject's common name.</summary>
+    /// <summary>A member for <paramref name="cert"/>, named by its subject's common name and kept by the keeper the certificate names.</summary>
     public static RosterMember For(X509Certificate2 cert, IReadOnlyList<string> roles, string addedBy, DateTimeOffset now) =>
-        new(NodeKeys.NodeId(cert), cert.GetNameInfo(X509NameType.SimpleName, false), roles, Convert.ToBase64String(cert.RawData), now, addedBy);
+        NodeCertificate.ReadKeeper(cert) is (true, var keeper)
+            ? new(NodeKeys.NodeId(cert), cert.GetNameInfo(X509NameType.SimpleName, false), roles, Convert.ToBase64String(cert.RawData), now, addedBy, Keeper: keeper)
+            : throw new CryptographicException("the certificate doesn't say whose machine it is");
 
-    public bool Has(string role) => Roles.Contains(role, StringComparer.Ordinal);
+    /// <summary>Whether it holds <paramref name="role"/>. A kept node is a node and nothing more (M.ORCH-T5002): the issuer and
+    /// rendezvous roles are never its, whatever its entry lists.</summary>
+    public bool Has(string role) => (Keeper is null || role == Node) && Roles.Contains(role, StringComparer.Ordinal);
+
+    /// <summary>Why the roster can't hold this entry, or null: a keeper has to be a member's email and the one its signed certificate
+    /// names (so an issuer from before keepers, which would drop it, can't make a kept node the owner's), and a kept node has only the
+    /// <see cref="Node"/> role.</summary>
+    internal string? KeeperProblem()
+    {
+        if (Keeper is not null && !NodeCertificate.IsKeeper(Keeper)) return $"{Machine}'s keeper isn't readable";
+        if (Keeper is not null && Roles.Any(r => r != Node)) return $"{Machine} is a kept node, which can't be an issuer or a rendezvous";
+        try
+        {
+            using var cert = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(Certificate));
+            return NodeCertificate.ReadKeeper(cert) is (true, var named) && named == Keeper ? null : $"{Machine}'s keeper isn't the one its certificate names";
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentNullException) { return $"{Machine}'s certificate isn't readable"; }
+    }
 }
 
 /// <summary>A revoked NodeId (a node or an issuer), why, when and by whom.</summary>
@@ -42,6 +61,22 @@ public sealed record RosterBody(string MeshId, long Version, IReadOnlyList<Roste
     /// never acts as a node, M.ORCH-T3912), or a rotated key past its grace.</summary>
     public bool Refuses(string nodeId, DateTimeOffset now) =>
         IsRevoked(nodeId) || this.Device(nodeId) is not null || Member(nodeId) is { RotatedUntil: { } until } && now >= until;
+
+    /// <summary>Whether a node still accepted at <paramref name="now"/> under the name <paramref name="machine"/> is a kept node (M.ORCH-T5002).</summary>
+    public bool IsKept(string machine, DateTimeOffset now) => Named(machine, now).Any(m => m.Keeper is not null);
+
+    /// <summary>Why <paramref name="machine"/> on the key <paramref name="nodeId"/> can't join as <paramref name="keeper"/>'s (null: the
+    /// owner's own), or null when it can: a machine name or key already here keeps the keeper it has until it is revoked, so no join
+    /// passes for another person's machine.</summary>
+    public string? KeeperConflict(string nodeId, string machine, string? keeper, DateTimeOffset now)
+    {
+        if (Named(machine, now).Concat(Members.Where(m => m.NodeId == nodeId)).FirstOrDefault(m => m.Keeper != keeper) is not { } other) return null;
+        return $"{other.Machine} (key {other.NodeId[..Math.Min(8, other.NodeId.Length)]}) is already in the mesh as {(other.Keeper is { } k ? $"{k}'s" : "the owner's own")}; "
+            + "revoke it first (orchestrator mesh revoke), or join under another name and key";
+    }
+
+    private IEnumerable<RosterMember> Named(string machine, DateTimeOffset now) =>
+        Members.Where(m => string.Equals(m.Machine.Trim(), machine.Trim(), StringComparison.OrdinalIgnoreCase) && !Refuses(m.NodeId, now));
 
     /// <summary>The next version with <paramref name="member"/> added, or put in place of the member with its NodeId.</summary>
     public RosterBody With(RosterMember member) =>
@@ -93,8 +128,12 @@ public sealed record RevocationList(string Body, string Signer, string Signature
     }
 
     /// <summary>Why this list must not replace <paramref name="current"/> (null when none is held) on a node trusting
-    /// <paramref name="root"/> at <paramref name="now"/>; null when it may.</summary>
-    public string? Check(X509Certificate2 root, RosterBody? current, DateTimeOffset now)
+    /// <paramref name="root"/> at <paramref name="now"/>; null when it may. Signed by whoever, it is refused when an entry's keeper
+    /// doesn't hold (<see cref="RosterMember.KeeperProblem"/>).</summary>
+    public string? Check(X509Certificate2 root, RosterBody? current, DateTimeOffset now) =>
+        CheckSigned(root, current, now) ?? Read()?.Members.Select(m => m.KeeperProblem()).FirstOrDefault(p => p is not null);
+
+    private string? CheckSigned(X509Certificate2 root, RosterBody? current, DateTimeOffset now)
     {
         if (Read() is not { Members: not null, Revoked: not null } body) return "the roster isn't readable";
         if (body.MeshId != MeshCa.MeshId(root)) return "the roster is for another mesh";
@@ -150,6 +189,10 @@ public sealed class RosterStore(string file)
 
     /// <summary>What the roster held says; null when there is none.</summary>
     public RosterBody? Roster => Current().Body;
+
+    /// <summary>Whether there is a roster here that can't be read, so nobody can tell a kept node from the owner's own. A refused first
+    /// <see cref="Offer"/> leaves an empty file, which is no roster.</summary>
+    public bool Unreadable => Roster is null && new FileInfo(file) is { Exists: true, Length: > 0 };
 
     /// <summary>Keeps <paramref name="incoming"/> when it is newer and properly signed for <paramref name="root"/>; null when
     /// kept, else why not. Two processes offering at once can't both write.</summary>

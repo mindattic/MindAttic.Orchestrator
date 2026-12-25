@@ -73,7 +73,9 @@ Losing an issuer node is handled by revoking its issuer certificate from another
 
 **Node certificate profile.** Subject `CN=<machine>`, SAN URI `mindattic-mesh://<meshId>/node/<NodeId>`, EKU server and
 client auth, key usage digital signature, basic constraints CA false, serial 16 random bytes. `meshId` is the first 16
-hex characters of SHA-256 over the root's SubjectPublicKeyInfo, so two meshes never accept each other's nodes.
+hex characters of SHA-256 over the root's SubjectPublicKeyInfo, so two meshes never accept each other's nodes. A member's own
+machine (M.ORCH-T5002, MESH_ARCHITECTURE.md l) has a second SAN URI, `mindattic-mesh://<meshId>/keeper/<email>`; a certificate
+with none is the owner's own machine, and one whose keeper can't be read is refused.
 
 **Renewal.** A node asks any issuer over an existing link for a new certificate on the same key when two thirds of its
 lifetime has passed. A node off longer than its certificate's life re-joins with a code. The key itself does not
@@ -116,7 +118,7 @@ of the certificate chain the issuer's gateway presents, as in step 4.
 
 | Command | Runs on | What it does |
 | --- | --- | --- |
-| `orchestrator mesh invite [--found]` | issuer | Makes a one-time code, live `MeshJoinCodeMinutes` and burned after `MeshJoinCodeAttempts` wrong tries, and shows it once. A node holding the mesh root but no issuer certificate makes its issuer first (its key DPAPI-sealed); `--found` founds a mesh here when there is neither. Exit 1 when the node can't issue. |
+| `orchestrator mesh invite [--found] [--member <who>]` | issuer | With `--member`, the code is for that member's own machine, which joins as kept by them and can never issue codes or be a rendezvous (M.ORCH-T5002); the approval prompt starts with whose machine it is. Makes a one-time code, live `MeshJoinCodeMinutes` and burned after `MeshJoinCodeAttempts` wrong tries, and shows it once. A node holding the mesh root but no issuer certificate makes its issuer first (its key DPAPI-sealed); `--found` founds a mesh here when there is neither. Exit 1 when the node can't issue. |
 | `orchestrator mesh join <code> [--via <host>\|rendezvous]` | joiner | Makes or loads the node key, submits its CSR with the joiner MAC, checks the issuer MAC, then asks every few seconds until a person answers. On approval it validates the certificate against the chain and root it was sent and keeps them with the peers. `--via rendezvous`, or no `--via` when `MeshRendezvous` is set, goes through the rendezvous's join mailbox (M.ORCH-T4498). With no `--via` and no `MeshRendezvous`, it finds the issuer on the LAN (M.ORCH-T5183). Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 no answer. |
 | `orchestrator mesh approve [<key>] [--refuse]` | issuer | With no key, lists the joins waiting: machine, Windows user, OS, source address and key (the first 8 characters of its NodeId). With a key, signs its node certificate for `MeshNodeCertDays` (or refuses it). Exit 1 when the node can't issue, 2 when the join isn't waiting. |
 

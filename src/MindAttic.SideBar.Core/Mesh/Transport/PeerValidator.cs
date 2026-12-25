@@ -49,8 +49,17 @@ public sealed class PeerValidator(X509Certificate2 root, Func<string, bool>? isR
             foreach (var issuer in elements.Skip(1).SkipLast(1))
                 if (isRevoked(NodeKeys.NodeId(issuer))) return Refuse(nodeId, "the node's issuer is revoked");
         }
+        var (readable, keeper) = NodeCertificate.ReadKeeper(leaf);
+        if (!readable) return Refuse(nodeId, "the certificate doesn't say whose machine it is");
+        if (keeper is not null) kept[nodeId] = keeper;
         return new PeerCheck(true, nodeId, "");
     }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> kept = new(StringComparer.Ordinal);
+
+    /// <summary>Whether <paramref name="nodeId"/> showed a kept node's certificate here (M.ORCH-T5002), which says so before the roster
+    /// naming its keeper has arrived.</summary>
+    public bool SeenKept(string nodeId) => kept.ContainsKey(nodeId);
 
     private static bool HasUsage(X509EnhancedKeyUsageExtension eku, string oid)
     {

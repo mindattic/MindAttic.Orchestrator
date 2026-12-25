@@ -93,6 +93,11 @@ public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow 
 
     public ChannelOptions Options { get; } = options;
 
+    /// <summary>Whether a peer's link is one to or from a kept node (M.ORCH-T5002). Every other channel serves its peer as the owner,
+    /// so until the <c>member-node</c> scope (M.ORCH-T5004) such a peer may open only the roster, and rpc for the health and the hub's
+    /// <c>store.*</c> (<see cref="PeerRpc.Register"/>).</summary>
+    public Func<string, bool> Limited { get; set; } = _ => false;
+
     /// <summary>Serves <paramref name="kind"/> with <paramref name="handler"/>, replacing any handler it had. The channel is
     /// disposed when the handler returns.</summary>
     public void Register(ChannelKind kind, Func<PeerChannel, CancellationToken, Task> handler, Func<string, bool>? allowed = null) =>
@@ -203,6 +208,7 @@ public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow 
         var kind = ChannelKinds.Find(name);
         if (kind is null) return $"unknown channel kind '{name}'";
         if (!handlers.TryGetValue(kind.Name, out var found)) return $"this node doesn't serve {kind.Name}";
+        if (kind != ChannelKinds.Roster && kind != ChannelKinds.Rpc && Limited(peer)) return $"{kind.Name} isn't open between a member's own machine and another";
         if (!found.Allowed(peer)) return $"this node is not allowed {kind.Name}";
         lock (state)
         {

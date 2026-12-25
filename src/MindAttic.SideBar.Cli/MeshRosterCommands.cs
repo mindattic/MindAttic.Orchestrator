@@ -197,9 +197,14 @@ internal sealed class MeshRendezvousIssueCommand : Command<MeshRendezvousIssueCo
         {
             using var issuer = MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile);
             if (issuer is null) { AnsiConsole.MarkupLine("[red]This machine isn't a mesh issuer; issue from an issuer node.[/]"); return 1; }
-            using var cert = NodeCertificate.Issue(issuer, csr.PublicKey, name, MeshCa.MeshId(root), now, TimeSpan.FromDays(Ctx.Settings.MeshNodeCertDays));
+            // M.ORCH-T5002: a kept node's key or name never gets the rendezvous role.
+            if (EnrolIssuer.KeptHere(EnrolWire.NodeCertFile) is { } keptHere) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(keptHere)}[/]"); return 1; }
             var store = new RosterStore(RosterStore.DefaultFile);
-            var roster = (store.Roster ?? MeshRosters.First(issuer, root, now)).With(RosterMember.For(cert, [RosterMember.Rendezvous], Environment.UserName, now));
+            if (store.Unreadable) { AnsiConsole.MarkupLine("[red]This machine's mesh roster can't be read, so it can't tell whether that key is a member's own machine.[/]"); return 1; }
+            var known = store.Roster ?? MeshRosters.First(issuer, root, now);
+            if (known.KeeperConflict(NodeKeys.NodeId(csr.PublicKey.ExportSubjectPublicKeyInfo()), name, null, now) is { } conflict) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(conflict)}[/]"); return 2; }
+            using var cert = NodeCertificate.Issue(issuer, csr.PublicKey, name, MeshCa.MeshId(root), now, TimeSpan.FromDays(Ctx.Settings.MeshNodeCertDays));
+            var roster = known.With(RosterMember.For(cert, [RosterMember.Rendezvous], Environment.UserName, now));
             if (MeshRosters.Publish(store, roster, issuer, root, now) is { } refused) { AnsiConsole.MarkupLine($"[red]The roster wasn't taken: {Markup.Escape(refused)}[/]"); return 2; }
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(settings.Out))!);
             File.WriteAllText(settings.Out, cert.ExportCertificatePem() + "\n" + issuer.ExportCertificatePem() + "\n");

@@ -23,9 +23,12 @@ public static class NodeCertificate
 
     /// <summary>The certificate <paramref name="issuer"/> (carrying its private key) signs for the node key
     /// <paramref name="nodePublicKey"/> on <paramref name="machine"/> in mesh <paramref name="meshId"/>, lasting
-    /// <paramref name="lifetime"/> (<see cref="DefaultLifetime"/> when null) but never past the issuer's own.</summary>
-    public static X509Certificate2 Issue(X509Certificate2 issuer, PublicKey nodePublicKey, string machine, string meshId, DateTimeOffset now, TimeSpan? lifetime = null)
+    /// <paramref name="lifetime"/> (<see cref="DefaultLifetime"/> when null) but never past the issuer's own. A kept node's names its
+    /// <paramref name="keeper"/> (M.ORCH-T5002) in a second SAN URI, <see cref="KeeperUri"/>; null is the owner's own machine.</summary>
+    public static X509Certificate2 Issue(X509Certificate2 issuer, PublicKey nodePublicKey, string machine, string meshId, DateTimeOffset now, TimeSpan? lifetime = null,
+        string? keeper = null)
     {
+        if (keeper is not null && !IsKeeper(keeper)) throw new ArgumentException("a keeper is a member's email", nameof(keeper));
         var subject = new X500DistinguishedNameBuilder();
         subject.AddCommonName(machine);
         var request = new CertificateRequest(subject.Build(), nodePublicKey, HashAlgorithmName.SHA256);
@@ -36,6 +39,7 @@ public static class NodeCertificate
         request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(issuer, includeKeyIdentifier: true, includeIssuerAndSerial: false));
         var san = new SubjectAlternativeNameBuilder();
         san.AddUri(SanUri(meshId, NodeKeys.NodeId(nodePublicKey.ExportSubjectPublicKeyInfo())));
+        if (keeper is not null) san.AddUri(KeeperUri(meshId, keeper));
         request.CertificateExtensions.Add(san.Build());
         var (notBefore, notAfter) = MeshCa.Within(issuer, now, lifetime ?? DefaultLifetime);
         return request.Create(issuer, notBefore, notAfter, MeshCa.Serial());
@@ -58,10 +62,45 @@ public static class NodeCertificate
     /// <summary>The SAN URI naming node <paramref name="nodeId"/> in mesh <paramref name="meshId"/>.</summary>
     public static Uri SanUri(string meshId, string nodeId) => new($"{Scheme}://{meshId}/node/{nodeId}");
 
+    /// <summary>The SAN URI naming the member who keeps a kept node of mesh <paramref name="meshId"/> (M.ORCH-T5002).</summary>
+    public static Uri KeeperUri(string meshId, string keeper) => new($"{Scheme}://{meshId}/keeper/{Uri.EscapeDataString(keeper)}");
+
+    /// <summary>Whether <paramref name="text"/> is a keeper as it's kept: a member's email, normalized.</summary>
+    public static bool IsKeeper(string? text) => text is { Length: > 0 and <= 254 } && text.All(char.IsAscii) && Sessions.AccountDirs.Normalize(text) == text;
+
     /// <summary>The mesh id and NodeId <paramref name="cert"/>'s SAN names; null when it names none.</summary>
     public static (string MeshId, string NodeId)? ReadSan(X509Certificate2 cert)
     {
-        if (cert.Extensions["2.5.29.17"] is not { } extension) return null;
+        foreach (var text in SanUris(cert).Uris)
+            if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Scheme
+                && uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["node", var nodeId])
+                return (uri.Host, nodeId);
+        return null;
+    }
+
+    /// <summary>The member <paramref name="cert"/> names as its node's keeper (M.ORCH-T5002): readable with null when it names none, the
+    /// owner's own machine; not readable when what it says isn't one keeper, which is never to be taken for the owner's own.</summary>
+    public static (bool Readable, string? Keeper) ReadKeeper(X509Certificate2 cert)
+    {
+        var (whole, uris) = SanUris(cert);
+        if (!whole) return (false, null);
+        string? keeper = null;
+        foreach (var text in uris.Where(u => u.StartsWith(Scheme + ":", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)) return (false, null);
+            var path = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (path is ["node", _]) continue;
+            if (keeper is not null || path is not ["keeper", var named] || Uri.UnescapeDataString(named) is var email && !IsKeeper(email)) return (false, null);
+            keeper = Uri.UnescapeDataString(named);
+        }
+        return (true, keeper);
+    }
+
+    /// <summary>The URIs in <paramref name="cert"/>'s SAN, and whether all of it was readable.</summary>
+    private static (bool Whole, IReadOnlyList<string> Uris) SanUris(X509Certificate2 cert)
+    {
+        var uris = new List<string>();
+        if (cert.Extensions["2.5.29.17"] is not { } extension) return (true, uris);
         try
         {
             var names = new AsnReader(extension.RawData, AsnEncodingRules.DER).ReadSequence();
@@ -69,14 +108,11 @@ public static class NodeCertificate
             while (names.HasData)
             {
                 if (!names.PeekTag().HasSameClassAndValue(uriTag)) { names.ReadEncodedValue(); continue; }
-                var text = names.ReadCharacterString(UniversalTagNumber.IA5String, uriTag);
-                if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Scheme
-                    && uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["node", var nodeId])
-                    return (uri.Host, nodeId);
+                uris.Add(names.ReadCharacterString(UniversalTagNumber.IA5String, uriTag));
             }
+            return (true, uris);
         }
-        catch (AsnContentException) { }
-        return null;
+        catch (AsnContentException) { return (false, uris); }
     }
 
     /// <summary>Whether two thirds of <paramref name="cert"/>'s life has passed at <paramref name="now"/>.</summary>

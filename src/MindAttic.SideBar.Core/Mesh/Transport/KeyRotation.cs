@@ -64,7 +64,9 @@ public static class KeyRotation
             if (roster.Member(newId) is not null || roster.IsRevoked(newId)) return (null, "the new key is already known to the mesh");
 
             var old = roster.Member(oldId) ?? RosterMember.For(oldCert, [RosterMember.Node], by, now);
-            var cert = NodeCertificate.Issue(issuer, newRequest.PublicKey, old.Machine, MeshCa.MeshId(root), now, lifetime);
+            // The keeper goes over from what the issuer already signed, never from the request (M.ORCH-T5002).
+            if (NodeCertificate.ReadKeeper(oldCert) is not (true, var keeper) || keeper != old.Keeper) return (null, "the current certificate doesn't name the keeper the roster does");
+            var cert = NodeCertificate.Issue(issuer, newRequest.PublicKey, old.Machine, MeshCa.MeshId(root), now, lifetime, old.Keeper);
             var next = roster.With(old with { RotatedTo = newId, RotatedUntil = now + grace });
             next = next.With(new RosterMember(newId, old.Machine, old.Roles, Convert.ToBase64String(cert.RawData), now, by, PreviousNodeId: oldId, Keeper: old.Keeper));
             return (new RotationGrant(cert, next with { Version = roster.Version + 1 }), null);

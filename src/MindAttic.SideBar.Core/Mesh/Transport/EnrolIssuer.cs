@@ -9,10 +9,12 @@ namespace MindAttic.SideBar.Mesh.Transport;
 public static class EnrolIssuer
 {
     /// <summary>This node's issuer certificate with its key: the one kept here, else one made from the mesh root on this machine,
-    /// else, with <paramref name="found"/>, a new mesh founded here. Null with why when it can't issue.</summary>
+    /// else, with <paramref name="found"/>, a new mesh founded here. Null with why when it can't issue; a kept node, or a node whose own
+    /// certificate doesn't say whose it is, never can (M.ORCH-T5002).</summary>
     public static X509Certificate2? Issuer(bool found, DateTimeOffset now, out string? problem)
     {
-        problem = null;
+        problem = KeptHere(EnrolWire.NodeCertFile);
+        if (problem is not null) return null;
         if (MeshCa.LoadIssuer(MeshCa.IssuerKeyFile, MeshCa.IssuerCertFile) is { } issuer) return issuer;
         var root = MeshCa.LoadRoot(MeshCa.RootKeyFile, MeshCa.RootCertFile);
         if (root is null && found && !File.Exists(MeshCa.RootKeyFile)) root = MeshCa.Found(MeshCa.RootKeyFile, MeshCa.RootCertFile, now);
@@ -30,6 +32,24 @@ public static class EnrolIssuer
         }
     }
 
+    /// <summary>Why the node whose certificate is <paramref name="nodeCertFile"/> can't take the issuer role: it is kept, or it can't say.
+    /// Null when it is the owner's own, or no node yet.</summary>
+    public static string? KeptHere(string nodeCertFile)
+    {
+        if (!File.Exists(nodeCertFile)) return null;
+        try
+        {
+            using var node = X509CertificateLoader.LoadCertificateFromFile(nodeCertFile);
+            var (readable, keeper) = NodeCertificate.ReadKeeper(node);
+            return !readable ? "This machine's mesh certificate doesn't say whose machine it is, so it can't issue join codes."
+                : keeper is null ? null : $"This machine is {keeper}'s own, kept in the mesh as theirs, so it can't issue join codes: invite from one of the owner's machines.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            return $"This machine's mesh certificate can't be read ({nodeCertFile}), so it can't issue join codes.";
+        }
+    }
+
     /// <summary>Approves (<paramref name="approve"/>, signing its node certificate with this node's issuer for
     /// <paramref name="lifetime"/>, which the joiner then collects) or refuses the waiting join <paramref name="key"/> as this
     /// Windows user. An approved node is added to the roster this node holds (<paramref name="rosters"/>, the default file when
@@ -44,12 +64,15 @@ public static class EnrolIssuer
         if (!File.Exists(MeshCa.RootCertFile)) return (1, $"No mesh root certificate at {MeshCa.RootCertFile}.");
         using var root = X509CertificateLoader.LoadCertificateFromFile(MeshCa.RootCertFile);
         rosters ??= new RosterStore(RosterStore.DefaultFile);
+        if (rosters.Unreadable) return (1, "This machine's mesh roster can't be read, so it can't tell whose machines are already in it.");
         var held = rosters.Roster;
-        var (grant, refused) = enrolment.Approve(key, issuer, [issuer], root, Peers(held, now), lifetime, Environment.UserName, now);
+        var known = held ?? FirstRoster(issuer, root, now);
+        var (grant, refused) = enrolment.Approve(key, issuer, [issuer], root, Peers(held, now), lifetime, Environment.UserName, now,
+            join => known.KeeperConflict(join.NodeId, join.Machine, join.Keeper, now));
         if (grant is null) return (2, refused ?? "refused");
-        var roster = (held ?? FirstRoster(issuer, root, now)).With(RosterMember.For(grant.Certificate, [RosterMember.Node], Environment.UserName, now));
-        var kept = rosters.Offer(RevocationList.Sign(roster, issuer), root, now);
-        return (0, $"Approved {grant.Certificate.GetNameInfo(X509NameType.SimpleName, false)} until {grant.Certificate.NotAfter:yyyy-MM-dd}; it collects its certificate on its next ask."
+        var member = RosterMember.For(grant.Certificate, [RosterMember.Node], Environment.UserName, now);
+        var kept = rosters.Offer(RevocationList.Sign(known.With(member), issuer), root, now);
+        return (0, $"Approved {member.Machine}{(member.Keeper is { } keeper ? $" as {keeper}'s own machine" : "")} until {grant.Certificate.NotAfter:yyyy-MM-dd}; it collects its certificate on its next ask."
             + (kept is null ? "" : $" It isn't in the roster: {kept}."));
     }
 

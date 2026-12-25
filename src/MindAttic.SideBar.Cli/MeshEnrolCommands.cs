@@ -7,12 +7,18 @@ using Spectre.Console.Cli;
 /// <c>orchestrator mesh invite [--found]</c> (M.ORCH-T3780, docs/electron/mesh-transport.md section 4): makes a one-time join code
 /// on this issuer node, live for <c>MeshJoinCodeMinutes</c> and burned after <c>MeshJoinCodeAttempts</c> wrong tries, and shows it
 /// once. A node holding the mesh root but no issuer certificate makes its own issuer first; <c>--found</c> founds a mesh here when
-/// there is neither. Exit 1 when this node can't issue.
+/// there is neither. <c>--member &lt;who&gt;</c> (M.ORCH-T5002, docs/MESH_ARCHITECTURE.md l) makes the code for that member's own
+/// machine, <c>&lt;who&gt;</c> named as <c>orchestrator org</c> names one: the machine that joins on it is kept by them. Exit 1 when
+/// this node can't issue or no one member is named.
 /// </summary>
 internal sealed class MeshInviteCommand : Command<MeshInviteCommand.Settings>
 {
-    public sealed class Settings : CommandSettings
+    public sealed class Settings : OrgSettings
     {
+        [CommandOption("--member <WHO>")]
+        [System.ComponentModel.Description("Make the code for this member's own machine, which joins as kept by them: email, the part before the @, name, first name, login alias or initials. Without it the code is for one of your own machines.")]
+        public string? Member { get; init; }
+
         [CommandOption("--found")]
         [System.ComponentModel.Description("Found a new mesh on this machine (its root key sealed here) when it holds no issuer or root yet.")]
         public bool Found { get; init; }
@@ -21,6 +27,18 @@ internal sealed class MeshInviteCommand : Command<MeshInviteCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         var now = DateTimeOffset.UtcNow;
+        // Settled before anything is made: a member that can't be named never falls back to a code for the owner's own machine.
+        string? keeper = null;
+        if (settings.Member is not null)
+        {
+            if (OrgChoice.Resolve(settings.Org) is not { } scope || OrgHelpCommand.Resolve(settings.Member, scope) is not { } member) return 1;
+            keeper = MindAttic.SideBar.Sessions.AccountDirs.Normalize(member.Email);
+            if (!NodeCertificate.IsKeeper(keeper))
+            {
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(member.Label)} has no email a machine can be kept under.[/]");
+                return 1;
+            }
+        }
         if (EnrolIssuer.Issuer(settings.Found, now, out var problem) is not { } issuer)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem!)}[/]");
@@ -31,8 +49,9 @@ internal sealed class MeshInviteCommand : Command<MeshInviteCommand.Settings>
         using (issuer)
             if (settings.Found && EnrolIssuer.BecomeNode(issuer, TimeSpan.FromDays(s.MeshNodeCertDays), now) is { } became)
                 AnsiConsole.MarkupLine($"[green]{Markup.Escape(became)}[/] [grey]Restart the Gateway for it to link up as this node.[/]");
-        var code = new JoinCodes(JoinCodes.DefaultFile).Issue(now, TimeSpan.FromMinutes(s.MeshJoinCodeMinutes), s.MeshJoinCodeAttempts);
-        AnsiConsole.MarkupLine("Join code (shown once, good for one machine):");
+        var code = new JoinCodes(JoinCodes.DefaultFile).Issue(now, TimeSpan.FromMinutes(s.MeshJoinCodeMinutes), s.MeshJoinCodeAttempts, keeper);
+        AnsiConsole.MarkupLine(keeper is null ? "Join code for one of your own machines (shown once, good for one machine):"
+            : $"Join code for a machine of [bold]{Markup.Escape(keeper)}[/]'s own (shown once, good for one machine):");
         AnsiConsole.MarkupLine($"  [bold]{Markup.Escape(code.Text)}[/]");
         AnsiConsole.MarkupLine($"[grey]Live until {code.Expires.ToLocalTime():HH:mm}. On the new machine run: orchestrator mesh join <code> --via {Markup.Escape(Environment.MachineName)}[/]");
         AnsiConsole.MarkupLine("[grey]Leave --via out when it's on this network or MeshRendezvous is set on both.[/]");
@@ -70,7 +89,7 @@ internal sealed class MeshApproveCommand : Command<MeshApproveCommand.Settings>
             if (waiting.Count == 0) { AnsiConsole.MarkupLine("[grey]No machine is waiting to join.[/]"); return 0; }
             foreach (var join in waiting)
                 AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(join.Id)}[/]  {Markup.Escape(join.Describe())}, until {join.Expires.ToLocalTime():HH:mm}  [grey]NodeId {Markup.Escape(join.NodeId)}[/]");
-            AnsiConsole.MarkupLine("[grey]Check each is yours, then: orchestrator mesh approve <key> (or --refuse).[/]");
+            AnsiConsole.MarkupLine("[grey]Check each is the machine and person you made a code for, then: orchestrator mesh approve <key> (or --refuse).[/]");
             return 0;
         }
         var key = settings.Key.Trim();

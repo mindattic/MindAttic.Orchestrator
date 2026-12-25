@@ -981,6 +981,13 @@ Legion panel between named options (2026-12-14); the owner signs it off by appro
   any owner node or from the kept node itself (its keeper leaving).
 - *Rejected:* Tailscale node sharing with whois accepted for a listed member's Tailscale user. It ties membership to an
   address-level product the mesh is moving off, and it makes the member hold a Tailscale account for the owner's sake.
+- *Built (M.ORCH-T5002).* The code carries the keeper from `mesh invite --member` to the approval prompt, the certificate (a
+  second SAN URI, `mindattic-mesh://<meshId>/keeper/<email>`) and the roster; nothing the joiner sends can say it. A code or
+  join that says neither "the owner's own" nor a member is refused. Every node refuses a roster whose `Keeper` isn't the one in
+  that member's signed certificate, or that gives a kept node another role, so an issuer from before keepers can't drop it. A
+  machine name or key already in the mesh keeps its keeper until it is revoked. Until M.ORCH-T5004 mints `member-node`, a link to
+  or from a kept node carries only the roster, the health and the hub's `store.*`, and no peer key is traded with one, because
+  every other channel serves its peer as the owner.
 
 **2. Which work it takes: its org's repos, enforced by the database.**
 - The kept node's SQL login `mesh_<machine>` goes in role `mesh_member_node`, not the data-rights role of b. A new schema
