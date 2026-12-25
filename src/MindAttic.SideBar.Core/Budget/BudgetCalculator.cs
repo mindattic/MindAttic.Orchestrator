@@ -245,7 +245,7 @@ public static class BudgetCalculator
         // (reportedLimit), else the learned one (unless this window disproved it), else (5%+) this window's tokens over its percent.
         // Just past the reset the size learned from the last window's reports still holds: the limit didn't change with it.
         var reportedLimit5h = reported5h is null ? lapsed5h is null ? null : reportedLimit
-            : reportedLimit ?? learned5h ?? (reported5h.Percent >= settings.ReportedMinPercent ? ImpliedLimit(events, reported5h, BlockLength, reported?.AtUtc, ledgerFromUtc) : null);
+            : reportedLimit ?? Raised(learned5h, reported5h.Percent >= settings.ReportedMinPercent ? ImpliedLimit(events, reported5h, BlockLength, reported?.AtUtc, ledgerFromUtc) : null);
 
         // Without a budget, compare against the heaviest earlier block: "how hard am I going vs usual".
         // It can pass 100%, and it isn't a limit, so it never warns or projects.
@@ -449,6 +449,12 @@ public static class BudgetCalculator
         held = new StopHold(block.EndUtc, top);
         return top > now ? b with { StopBlockPercent = top } : b;
     }
+
+    /// <summary>The larger of the learned limit and the one this window's own tokens over Claude's percent imply (M.ORCH-T5776): a
+    /// limit raised since it was learned (a 2x promotion) is paced at its real size at once, not at the old one until the spend
+    /// passes it. A smaller implied one proves nothing: spend this machine didn't record moves the percent too.</summary>
+    internal static long? Raised(long? learned, long? implied) =>
+        learned is { } l && implied is { } i ? Math.Max(l, i) : learned ?? implied;
 
     /// <summary>A window's limit in tokens from Claude's own percent: what the window had spent by the
     /// report, over the fraction it said that was. Claude reports whole percents, so the fraction is
