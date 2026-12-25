@@ -341,7 +341,7 @@ public sealed class ContextCycler(string? directory = null)
         CliMarks.Prune(IsClaude);
         SessionStates.ReadIn(Directory);
         if (!System.IO.Directory.Exists(Directory)) return;
-        foreach (var prefix in new[] { "unthrottled-", "crossrepo-", "allocate-", "noallocate-", "foreman-" })
+        foreach (var prefix in new[] { "unthrottled-", "crossrepo-", "allocate-", "noallocate-", "foreman-", "switch-" })
             foreach (var f in DirectoryFiles(prefix + "*"))
             {
                 // A read-in mark's .bak and a removal's .cleared go when their CLI does.
@@ -364,6 +364,14 @@ public sealed class ContextCycler(string? directory = null)
     public IReadOnlyList<string>? CrossRepoOf(int pid) =>
         CliMarks.Read(Directory, CliMarks.Crossrepo).TryGetValue(pid, out var v)
             && v.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } names ? names : null;
+
+    /// <summary>The one other repo the CLI <paramref name="pid"/> works while its own are dry (<see cref="CliMarks.Switch"/>,
+    /// M.ORCH-T5654); null while it works its own.</summary>
+    public string? SwitchOf(int pid) => SwitchClis().GetValueOrDefault(pid);
+
+    /// <summary>Every running CLI that works another repo while its own are dry (by process id), and that repo.</summary>
+    public IReadOnlyDictionary<int, string> SwitchClis() => CliMarks.Read(Directory, CliMarks.Switch)
+        .Where(x => x.Value.Trim().Length > 0 && IsClaude(x.Key)).ToDictionary(x => x.Key, x => x.Value.Trim());
 
     /// <summary>When /allocate turned on in each CLI that has it on (M.ORCH-T558: it warms up from then), by process id.</summary>
     public IReadOnlyDictionary<int, DateTime> AllocateSince() => CliMarks.Since(Directory, CliMarks.Allocate);
@@ -709,7 +717,8 @@ public sealed class ContextCycler(string? directory = null)
         foreach (var f in DirectoryFiles().Where(f => Path.GetFileName(f) is var n && n != AllocateFile &&
                      n != Billing.BillingModeFile.FileName && n != Setup.AgentGate.ApiKeySetAsideName &&
                      !n.StartsWith("unthrottled-", StringComparison.Ordinal) && !n.StartsWith("crossrepo-", StringComparison.Ordinal) &&
-                     !n.StartsWith("allocate-", StringComparison.Ordinal) && !n.StartsWith("noallocate-", StringComparison.Ordinal) && !n.StartsWith("foreman-", StringComparison.Ordinal)))
+                     !n.StartsWith("allocate-", StringComparison.Ordinal) && !n.StartsWith("noallocate-", StringComparison.Ordinal) && !n.StartsWith("foreman-", StringComparison.Ordinal) &&
+                     !n.StartsWith("switch-", StringComparison.Ordinal)))
             try { if (nowUtc - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(7)) File.Delete(f); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

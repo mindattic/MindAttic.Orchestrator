@@ -29,8 +29,11 @@ public static class CliMarks
     /// <summary>The Foreman's mark (M.ORCH-T5549): the CLI's /allocate was turned on by the Foreman, not typed by you, so a turn
     /// of its that ends on a question to you is let stop. Any other change of its /allocate clears it.</summary>
     public const string Foreman = "foreman";
+    /// <summary>The switch mark (M.ORCH-T5654): the one other repo an /allocate CLI whose own repos ran dry works for now.
+    /// <c>orchestrator next</c> writes it; the CLI's folder doesn't move.</summary>
+    public const string Switch = "switch";
     /// <summary>Every mark kind, as the <c>cli_marks</c> rows and the fallback files name them.</summary>
-    public static readonly string[] Kinds = [Allocate, NoAllocate, Crossrepo, Split, Forward, Foreman];
+    public static readonly string[] Kinds = [Allocate, NoAllocate, Crossrepo, Split, Forward, Foreman, Switch];
 
     /// <summary>What a hook appends to a fallback mark file's name to record the mark's removal.</summary>
     public const string ClearedSuffix = ".cleared";
@@ -362,11 +365,29 @@ public static class CliMarks
         if (pid <= 0 || names.Count == 0 || string.IsNullOrWhiteSpace(session)) return false;
         var forwards = new Dictionary<string, string>(Forwards(directory, pid), StringComparer.OrdinalIgnoreCase);
         foreach (var agent in names) forwards[agent] = session.Trim();
-        return WriteJsonMark(directory, Forward, pid, System.Text.Json.JsonSerializer.Serialize(forwards));
+        return WriteMark(directory, Forward, pid, System.Text.Json.JsonSerializer.Serialize(forwards));
     }
 
-    /// <summary>Writes a JSON mark's row and, when a file holds the mark, the file (its <c>.cleared</c> gone).</summary>
-    private static bool WriteJsonMark(string directory, string kind, int pid, string text)
+    /// <summary>Points CLI <paramref name="pid"/> at <paramref name="repo"/>, the one other repo it works while its own are dry
+    /// (its <see cref="Switch"/> mark, M.ORCH-T5654), or with null back at its own alone. False when the database or a file holding
+    /// the mark couldn't be written.</summary>
+    public static bool SetSwitch(string directory, int pid, string? repo)
+    {
+        if (pid <= 0) return false;
+        if (!string.IsNullOrWhiteSpace(repo)) return WriteMark(directory, Switch, pid, repo.Trim());
+        try
+        {
+            var db = Db();
+            if (db.Server is null && !File.Exists(db.Path)) return false;
+            db.WriteMachine((connection, tx) => Upsert(connection, tx, Switch, pid, null));
+            File.Delete(Path.Combine(directory, $"{Switch}-{pid}"));
+            return true;
+        }
+        catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException or AggregateException) { return false; }
+    }
+
+    /// <summary>Writes a mark's row and, when a file holds the mark, the file (its <c>.cleared</c> gone).</summary>
+    private static bool WriteMark(string directory, string kind, int pid, string text)
     {
         try
         {
