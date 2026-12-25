@@ -123,6 +123,26 @@ try { $sql = Open-Sql 'master' } catch { Log "FAIL local SQL Server: $(Get-Reaso
 
 # The full backups first, so nothing that fails or hangs in a later step keeps them from being taken.
 if ($Full) {
+    foreach ($pair in $databases) {
+        $short, $db = $pair
+        $file = Join-Path $BackupDir ('{0}-{1:yyyyMMdd-HHmmss}.bak' -f $short, (Get-Date))
+        $verified = $false
+        try {
+            Invoke-Sql "BACKUP DATABASE [$db] TO DISK = N'$file.tmp' WITH INIT, CHECKSUM, COPY_ONLY"
+            Invoke-Sql "RESTORE VERIFYONLY FROM DISK = N'$file.tmp' WITH CHECKSUM"
+            $verified = $true
+            Move-Item "$file.tmp" $file
+            Log ("OK   {0}: {1:N1} MB, verified" -f $short, ((Get-Item $file).Length / 1MB))
+        }
+        catch {
+            $failed++
+            # A verified backup that couldn't be renamed is kept under its .tmp name.
+            if (-not $verified) { Remove-Item "$file.tmp" -EA SilentlyContinue }
+            Log "FAIL $db full backup: $(Get-Reason $_)"
+        }
+    }
+
+    # After the backups: asking Windows about the disks has no time limit of its own.
     try {
         $dataDrive = (Invoke-Sql "SELECT TOP 1 LEFT(physical_name, 1) AS d FROM sys.master_files WHERE database_id = DB_ID(N'MindAttic.Tickets') AND type = 0" -Rows).Rows | Select-Object -First 1
         $backupDrive = (Resolve-Path $BackupDir).Path.Substring(0, 1)
@@ -132,22 +152,6 @@ if ($Full) {
         }
     }
     catch { }
-
-    foreach ($pair in $databases) {
-        $short, $db = $pair
-        $file = Join-Path $BackupDir ('{0}-{1:yyyyMMdd-HHmmss}.bak' -f $short, (Get-Date))
-        try {
-            Invoke-Sql "BACKUP DATABASE [$db] TO DISK = N'$file.tmp' WITH INIT, CHECKSUM, COPY_ONLY"
-            Invoke-Sql "RESTORE VERIFYONLY FROM DISK = N'$file.tmp' WITH CHECKSUM"
-            Move-Item "$file.tmp" $file
-            Log ("OK   {0}: {1:N1} MB, verified" -f $short, ((Get-Item $file).Length / 1MB))
-        }
-        catch {
-            $failed++
-            Remove-Item "$file.tmp" -EA SilentlyContinue
-            Log "FAIL $db full backup: $(Get-Reason $_)"
-        }
-    }
 }
 
 foreach ($pair in $databases) {
@@ -169,7 +173,10 @@ foreach ($pair in $databases) {
                 Invoke-Sql "BACKUP DATABASE [$db] TO DISK = N'$(Join-Path $logDir "$short-base-$stamp.bak")' WITH INIT, CHECKSUM"
                 Invoke-Sql "BACKUP LOG [$db] TO DISK = N'$tmp' WITH INIT, CHECKSUM"
             }
-            Move-Item $tmp (Join-Path $logDir "$short-$stamp.trn")
+            # The log chain has moved past these records: a file that can't be renamed stays as .tmp.
+            $written = $tmp
+            $tmp = $null
+            Move-Item $written (Join-Path $logDir "$short-$stamp.trn")
             $counts = foreach ($r in (Invoke-Sql ($countSql -f $db) -Rows).Rows) { "$($r.tbl)|$($r.n)" }
             [IO.File]::WriteAllLines((Join-Path $BackupDir "$short-counts.txt"), [string[]]$counts)
         }
@@ -224,7 +231,15 @@ if ($fromRoster) {
         }
         $sql.Close()
     }
-    catch { $failed++; Log "FAIL reading mesh_members for the push: $(Get-Reason $_)"; exit $failed }
+    catch {
+        $failed++; Log "FAIL reading mesh_members for the push: $(Get-Reason $_)"
+        # Nobody gets a copy; the next good read clears this as a name that is not in the roster.
+        $file = Join-Path $BackupDir 'copy-failed-every-member.txt'
+        $since = if (Test-Path $file) { Get-Content $file -TotalCount 1 }
+        if (-not $since) { $since = (Get-Date).ToUniversalTime().ToString('o') }
+        [IO.File]::WriteAllLines($file, [string[]]@($since, "the member list can't be read: $(Get-Reason $_)"))
+        exit $failed
+    }
 }
 
 function Get-SafeName($Name) { $Name -replace '[^A-Za-z0-9._-]', '_' }
@@ -281,7 +296,7 @@ function Send-OverLink([string]$Target) {
                 continue
             }
             # 2: a member the roster doesn't name takes no files (it isn't enrolled, or was removed); said once a night.
-            if ($r.Exit -eq 2) { if ($Full) { Log "WARN $Target gets no backups: $($r.Output)" }; break }
+            if ($r.Exit -eq 2) { $why = "it takes no files: $($r.Output)"; if ($Full) { Log "WARN $Target gets no backups: $($r.Output)" }; break }
             $why = "$($f.Name): $($r.Output)"
             Log "FAIL push of $($f.Name) to ${Target}: $($r.Output); sent again next run"
             $bad++

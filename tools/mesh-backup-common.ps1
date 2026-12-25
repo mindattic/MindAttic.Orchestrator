@@ -53,7 +53,8 @@ function Invoke-MeshOrchestrator([string]$Arguments, [int]$TimeoutSeconds) {
 # machine's (as setup-node.ps1 -ServerKind Windows decides, Test-ServerIsHere). On mesh.transport mindattic Tailscale isn't asked:
 # the address is looked for on this machine's network adapters. Never a loopback address, which is a tunnel to the server.
 function Test-MeshHostIsHere($Config = (Get-MeshDatabaseJson)) {
-    if (-not $Config -or -not $Config.Server) { return $false }
+    if (-not $Config) { return $false }
+    if (-not $Config.Server) { return Test-MeshSqlIsLocal $Config }
     if ($Config.Server -ieq $env:COMPUTERNAME) { return $true }
     if ((Get-MeshTransport) -eq 'mindattic') {
         $local = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
@@ -67,10 +68,22 @@ function Test-MeshHostIsHere($Config = (Get-MeshDatabaseJson)) {
     [bool]($here -and $address -and $address -eq $here)
 }
 
+# Whether database.json's connection is this machine's own SQL Server on its own port; setup-node.ps1 then drops the Server
+# and ServerAddress labels. Another port on 127.0.0.1 is a tunnel to another machine.
+function Test-MeshSqlIsLocal($Config) {
+    if (-not $Config.SqlServer) { return $false }
+    try { $source = (New-Object System.Data.SqlClient.SqlConnectionStringBuilder $Config.SqlServer).DataSource } catch { return $false }
+    $name, $port = ($source -replace '^tcp:', '') -split ','
+    if ($port -and $port.Trim() -ne '1433') { return $false }
+    @('localhost', '127.0.0.1', '::1', '.', '(local)', $env:COMPUTERNAME) -contains ($name -replace '\\.*$', '')
+}
+
 # Whether the shared databases are on a Windows node rather than the Linux server $LinuxServer: database.json names another
 # server. A node with no database.json is taken to use the Linux server.
 function Test-MeshWindowsSource([string]$LinuxServer, $Config = (Get-MeshDatabaseJson)) {
-    [bool]($Config -and $Config.Server -and $Config.Server -ine $LinuxServer)
+    if (-not $Config) { return $false }
+    if (-not $Config.Server) { return Test-MeshSqlIsLocal $Config }
+    $Config.Server -ine $LinuxServer
 }
 
 # The workspace's shared\paths.ps1: MindAttic.Agency's, else the older mindattic-agent-standard copy's (which may be missing too).

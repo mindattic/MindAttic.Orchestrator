@@ -21,14 +21,17 @@ public static class MeshBackupWatch
     private static readonly (string Short, string Database)[] Databases = [("tickets", "MindAttic.Tickets"), ("mesh", "MindAttic.Mesh")];
 
     /// <summary>Whether the shared databases are on this machine, as the backup scripts decide: the mesh database.json's
-    /// <c>Server</c> names it. False without a readable file.</summary>
+    /// <c>Server</c> names it, or, with that label dropped, its connection is this machine's own SQL Server. False without a
+    /// readable file.</summary>
     public static bool HostedHere(string? path = null)
     {
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path ?? MeshConfig.FilePath));
-            return doc.RootElement.TryGetProperty("Server", out var server) && server.ValueKind == JsonValueKind.String
-                && string.Equals(server.GetString(), Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+            if (doc.RootElement.TryGetProperty("Server", out var server) && server.ValueKind == JsonValueKind.String)
+                return string.Equals(server.GetString(), Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+            return doc.RootElement.TryGetProperty("SqlServer", out var sql) && sql.ValueKind == JsonValueKind.String
+                && MeshConfig.IsLocalConnection(sql.GetString());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return false; }
     }
