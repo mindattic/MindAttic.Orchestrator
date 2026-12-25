@@ -52,4 +52,41 @@ public sealed class AccountPacerLockTests
         var unlocked = pacer.Tick(sessions, map, new OrchestratorSettings(), now, now.AddHours(-1), write: true).Single();
         Assert.That(unlocked.Pace.Stop, Is.False, "unlocked: normal pacing again");
     }
+
+    [Test]
+    public void The_api_key_folder_runs_on_the_owners_own_login_but_never_on_another_members()
+    {
+        var key = dirs.For(Billing.ApiKeyPerson.Email);
+        Directory.CreateDirectory(key.Directory);
+        var now = DateTime.UtcNow;
+        Member[] members = [new() { Email = "sam@work.com", Name = "Sam", Role = "primary-owner" }, new() { Email = "sam@home.com", Name = "Sam" },
+            new() { Email = "amy@work.com", Name = "Amy" }];
+        LoginLock[] locks = [];
+        var readable = true;
+        var pacer = new AccountPacer { Dirs = dirs, Probe = false, ProjectsDir = Path.Combine(dir, "no-projects"), Locks = () => locks,
+            Members = () => readable ? members : throw new IOException("down") };
+        Pace On(string email)
+        {
+            File.WriteAllText(key.ConfigPath, JsonSerializer.Serialize(new { oauthAccount = new { accountUuid = "id-" + email, emailAddress = email } }));
+            return pacer.Tick([], new Dictionary<string, string>(), new OrchestratorSettings(), now, now.AddHours(-1), write: false).Single().Pace;
+        }
+
+        Assert.That(On("amy@work.com").StopKind, Is.EqualTo("borrowed"), "another member's allowance is never spent through it");
+        Assert.That(On("stranger@x.com").StopKind, Is.EqualTo("borrowed"), "nor an account nobody on the roster has");
+        readable = false;
+        Assert.That(On("sam@home.com").StopKind, Is.EqualTo("borrowed"), "members that can't be read vouch for nobody");
+        readable = true;
+        Assert.That(On("sam@home.com").Stop, Is.False, "the owner's other login: their choice, seen once the members can be read");
+        Assert.That(On("sam@work.com").Stop, Is.False, "and their own");
+        locks = [new LoginLock { Email = "sam@home.com", Name = "Sam", Reason = LoginLocks.ReasonManual, SinceUtc = now, By = "you" }];
+        Assert.That(On("sam@home.com").Note, Does.Contain("org unlock sam@home.com"), "that login's own lock still holds it");
+        Assert.That(On("amy@work.com").StopKind, Is.EqualTo("borrowed"), "and a later wrong login is caught again");
+    }
+
+    [Test]
+    public void A_members_own_folder_signed_in_as_the_owner_is_still_borrowed()
+    {
+        Member[] members = [new() { Email = "sam@work.com", Name = "Sam", Role = "primary-owner" }];
+        Assert.That(Billing.ApiKeyPerson.OwnerSignedIn("amy@work.com", "sam@work.com", members), Is.False);
+    }
 }

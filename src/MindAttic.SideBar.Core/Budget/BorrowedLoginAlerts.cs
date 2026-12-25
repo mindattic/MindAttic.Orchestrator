@@ -24,6 +24,9 @@ public sealed class BorrowedLoginAlerts(JsonStore? store)
     /// <summary>The <c>state</c> row the <see cref="BorrowedLoginBook"/> is kept in: this machine's own, as the folders are.</summary>
     public const string StateName = "borrowed-login-alerts";
 
+    /// <summary>The organization's members, which say whether a login is the owner's own; the store's unless set.</summary>
+    internal Func<IReadOnlyList<Member>>? Members { get; init; } = store is null ? null : () => MemberRoster.Load(store!.Db);
+
     private BorrowedLoginBook? book;
     private readonly Dictionary<string, (DateTime WrittenUtc, long Length, string? Email)> read = new(StringComparer.OrdinalIgnoreCase);
 
@@ -45,7 +48,9 @@ public sealed class BorrowedLoginAlerts(JsonStore? store)
         {
             // Signed out or unreadable just now: says nothing about whose it is, so what was reported stands.
             if (SignedInAs(dir) is not { } other) continue;
-            if (other.Equals(dir.Email, StringComparison.OrdinalIgnoreCase))
+            // The owner's own login on the API key's folder is their choice, not a mix-up (M.ORCH-T5720).
+            if (other.Equals(dir.Email, StringComparison.OrdinalIgnoreCase)
+                || Billing.ApiKeyPerson.Is(dir.Email) && Billing.ApiKeyPerson.OwnerSignedIn(dir.Email, other, Members?.Invoke() ?? []))
             {
                 if (known.Alerted.ContainsKey(dir.Email)) Save(b => b.Alerted.Remove(dir.Email));
                 continue;

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MindAttic.SideBar.Budget;
 using MindAttic.SideBar.Sessions;
 
 namespace MindAttic.SideBar.Billing;
@@ -35,6 +36,19 @@ public static class ApiKeyPerson
 
     /// <summary>Whether <paramref name="email"/> is the API key's.</summary>
     public static bool Is(string? email) => string.Equals(AccountDirs.Normalize(email), Email, StringComparison.Ordinal);
+
+    /// <summary>Whether <paramref name="folder"/> is the API key's and <paramref name="signedInAs"/>, the Claude login its folder
+    /// was signed in to, is one of the primary owner's own (M.ORCH-T5720): the primary owner's row in <paramref name="members"/>,
+    /// or another of the same name. The key's folder is no member's, so an owner who signs it in chose what its CLIs bill; anyone
+    /// else's login there is still a mistake that would spend their allowance.</summary>
+    public static bool OwnerSignedIn(string? folder, string? signedInAs, IEnumerable<Member> members)
+    {
+        if (!Is(folder) || AccountDirs.Normalize(signedInAs) is not { } email) return false;
+        var all = members.ToList();
+        if (all.FirstOrDefault(m => m.Role == MemberRoster.Roles[0]) is not { } owner || all.FirstOrDefault(m => m.Email == email) is not { } signed) return false;
+        return signed.Email == owner.Email
+            || !string.IsNullOrWhiteSpace(owner.Name) && string.Equals(signed.Name?.Trim(), owner.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Its login folder in <paramref name="dirs"/>: the one named for <see cref="Email"/>.</summary>
     public static AccountDir Dir(AccountDirs dirs) => dirs.For(Email);

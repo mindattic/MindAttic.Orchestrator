@@ -108,7 +108,7 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
     /// process writing the real rl-status.json writes theirs, and only for the real account folders.</summary>
     public AccountPacer Accounts
     {
-        get => accountPacer ??= new AccountPacer { ProjectsDir = options.ClaudeProjectsDir, Probe = ReportedUsagePath is null, Allowances = Allowances, Cutoffs = Cutoffs, Locks = Locks, CliOnLogin = CliOnOwnLogin, Db = ReportedUsagePath is null ? Db : null,
+        get => accountPacer ??= new AccountPacer { ProjectsDir = options.ClaudeProjectsDir, Probe = ReportedUsagePath is null, Allowances = Allowances, Cutoffs = Cutoffs, Locks = Locks, Members = () => MemberRoster.Load(Store.Db), CliOnLogin = CliOnOwnLogin, Db = ReportedUsagePath is null ? Db : null,
             UsageCreditStore = ReportedUsagePath is null ? Store : null,
             Mesh = ReportedUsagePath is null ? new Mesh.MeshBurn.Keeper() : null };
         init => accountPacer = value;

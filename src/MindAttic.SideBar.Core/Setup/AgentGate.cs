@@ -1043,6 +1043,9 @@ public static class AgentGate
                 own = bool(PROFILE_DIR) and PROFILE_DIR.name.strip().lower() == API_KEY_PERSON
                 if not api_mode and not own:
                     line += " Billing is set to Claude Team: close and reopen this CLI so it bills its login."
+                if own and claude_ai:
+                    # Whether the key was turned off since can't be seen from a hook (M.ORCH-T5720), so both are said.
+                    line += " Its folder is also signed in to " + login + ": with \"Use custom API key\" off in /config, it bills that login instead."
                 return "api-key", line, not api_mode and not own
             if started in ("token", "login"):
                 how = " (long-lived token)" if started == "token" else " (its login folder's sign-in)"

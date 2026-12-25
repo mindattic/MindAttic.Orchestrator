@@ -39,6 +39,16 @@ public sealed class BorrowedLoginAlertsTests
     }
 
     [Test]
+    public void The_owners_own_login_on_the_api_key_folder_is_no_mix_up_and_another_members_is()
+    {
+        var alerts = new BorrowedLoginAlerts(null) { Members = () => [new() { Email = "sam@work.com", Name = "Sam", Role = "primary-owner" },
+            new() { Email = "sam@home.com", Name = "Sam" }, new() { Email = "amy@work.com", Name = "Amy" }] };
+        Assert.That(alerts.Check([SignIn(Billing.ApiKeyPerson.Email, "amy@work.com")]), Has.Count.EqualTo(1));
+        Assert.That(alerts.Check([SignIn(Billing.ApiKeyPerson.Email, "sam@home.com")]), Is.Empty);
+        Assert.That(alerts.Check([SignIn(Billing.ApiKeyPerson.Email, "amy@work.com")]), Has.Count.EqualTo(1), "said again: the owner's login put it right in between");
+    }
+
+    [Test]
     public void Another_account_is_said_once_until_it_is_put_right()
     {
         var alerts = new BorrowedLoginAlerts(null);

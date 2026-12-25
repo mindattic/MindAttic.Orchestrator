@@ -59,6 +59,10 @@ public sealed class AccountPacer
     /// locked.</summary>
     public Func<IReadOnlyList<LoginLock>>? Locks { get; init; }
 
+    /// <summary>The organization's members (M.ORCH-T5720), which say whether the login on the API key's folder is the owner's own
+    /// (<see cref="Billing.ApiKeyPerson.OwnerSignedIn"/>); null knows none, so any login there is borrowed.</summary>
+    public Func<IReadOnlyList<Member>>? Members { get; init; }
+
     /// <summary>Where the logins the owner let run into the Team's usage credits are kept (M.ORCH-T5368, <see cref="UsageCreditOptIns"/>),
     /// and their credit spend counted; null: every login stays within its plan.</summary>
     public JsonStore? UsageCreditStore { get; init; }
@@ -118,6 +122,9 @@ public sealed class AccountPacer
         public string? PlanAccount;
         /// <summary>The other member the folder is signed in as (M.ORCH-T1896); null when it's its own.</summary>
         public string? BorrowedFrom;
+        /// <summary>The owner's own login the API key's folder is signed in to (M.ORCH-T5720), whose cutoffs, allowance and lock
+        /// it's paced by; null for any other folder.</summary>
+        public string? OwnerLogin;
         /// <summary>When the folder's signed-in account last changed (M.ORCH-T1976): its sessions' hits and spend from before
         /// are a previous account's, never this one's. Null: unknown, everything counts. Kept with its limit hits.</summary>
         public DateTime? SignedInSince;
@@ -254,17 +261,26 @@ public sealed class AccountPacer
                 state.Plan = profile?.Plan;
                 // Signed in as another member (M.ORCH-T1896), read with the plan: once per account signed in.
                 state.BorrowedFrom = profile?.Email is { } signed && !signed.Equals(dir.Email, StringComparison.OrdinalIgnoreCase) ? signed : null;
+                state.OwnerLogin = null;
                 state.PlanAccount = account;
             }
+            // The API key's folder signed in by the owner to one of their own logins isn't borrowed: they chose to bill it
+            // (M.ORCH-T5720). Asked until it's known, so members that can't be read just now don't leave it refused.
+            if (state.BorrowedFrom is { } chosen && Billing.ApiKeyPerson.Is(dir.Email) && Members is { } readMembers)
+            {
+                try { if (Billing.ApiKeyPerson.OwnerSignedIn(dir.Email, chosen, readMembers())) (state.BorrowedFrom, state.OwnerLogin) = (null, chosen); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException) { }
+            }
+            var payer = state.OwnerLogin ?? dir.Email;
             var ids =byEmail[dir.Email].ToHashSet(StringComparer.Ordinal);
             var mine = sessions.Where(s => ids.Contains(s.SessionId)).ToList();
             // Let past its weekly target by the user (M.ORCH-T694): its week stops at the wall until the allowance ends.
-            var (own, allowedWhy) = WeeklyAllowances.Apply(allowed, dir.Email, UsageCutoffs.Apply(cutoffs, dir.Email, settings), nowUtc);
+            var (own, allowedWhy) = WeeklyAllowances.Apply(allowed, payer, UsageCutoffs.Apply(cutoffs, payer, settings), nowUtc);
             // Let run into the usage credits by the owner (M.ORCH-T5368): past both cutoffs to the walls, and past them while it may.
             var optIn = UsageCreditOptIns.For(credits, dir.Email);
             var mayCredit = UsageCreditOptIns.May(optIn, credits, settings);
             if (mayCredit) own = UsageCreditOptIns.Apply(own);
-            result.Add(Pace(dir, state, mine, own, nowUtc, startOfTodayUtc, write, allowedWhy, LoginLocks.For(locks, dir.Email), global,
+            result.Add(Pace(dir, state, mine, own, nowUtc, startOfTodayUtc, write, allowedWhy, LoginLocks.For(locks, payer), global,
                 mayCredit ? optIn : null));
         }
         if (write) Mesh?.Tick(settings);
@@ -425,7 +441,7 @@ public sealed class AccountPacer
         // Signed in as another member (M.ORCH-T1896): every token its CLIs spend is that member's, so it gets no room at all.
         if (state.BorrowedFrom is { } other) pace = Borrowed(pace, dir.Email, other);
         // A locked login (M.ORCH-T2117): nothing new on it at all, until it's unlocked.
-        if (locked is not null) pace = LockedPace(pace, dir.Email, locked);
+        if (locked is not null) pace = LockedPace(pace, state.OwnerLogin ?? dir.Email, locked);
         if (write)
         {
             state.Writer.Write(budget, pace, settings, noFiveHour);
