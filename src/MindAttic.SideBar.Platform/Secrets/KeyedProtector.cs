@@ -86,19 +86,25 @@ public abstract class KeyedProtector : ISecretProtector
     }
 
     /// <summary>A new random key written to <paramref name="path"/> readable by this account only, or the key another process
-    /// wrote there first.</summary>
+    /// wrote there first. The key goes to a temp name and is then moved into place, so <paramref name="path"/> never exists
+    /// with less than the whole key in it.</summary>
     protected static byte[] CreateKeyFile(string path)
     {
         var key = NewKey();
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            using var stream = UserOnlyFile.Create(path);
-            stream.Write(key);
+            using (var stream = UserOnlyFile.Create(temp)) stream.Write(key);
+            File.Move(temp, path, overwrite: false);
             return key;
         }
         catch (IOException) when (File.Exists(path))
         {
             return ReadKeyFile(path);
+        }
+        finally
+        {
+            File.Delete(temp);
         }
     }
 
