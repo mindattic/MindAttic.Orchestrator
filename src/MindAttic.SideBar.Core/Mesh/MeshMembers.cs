@@ -8,7 +8,8 @@ namespace MindAttic.SideBar.Mesh;
 /// Each machine's row in <c>mesh_members</c> as a gateway the others pair with (docs/MESH_ARCHITECTURE.md b, M.ORCH-T2588): its
 /// Tailscale gateway URL and certificate pin, and the join nonce it presents to every peer's <c>/mesh/join</c>. A machine writes only
 /// its own row, with its own SQL login, so a peer that finds the nonce a caller presents in that caller's row knows the caller holds
-/// that login. The rest of the row (protocol, build, last seen) is <see cref="MeshClaims.Heartbeat"/>'s.
+/// that login. The URL and pin are optional (M.ORCH-T5188): a member with none is kept by its roster NodeId and reached over its
+/// link (<see cref="MeshJoin.KeepMembers"/>). The rest of the row (protocol, build, last seen) is <see cref="MeshClaims.Heartbeat"/>'s.
 /// </summary>
 public sealed class MeshMembers(MeshConfig config, int connectTimeoutSeconds = 0)
 {

@@ -1,4 +1,5 @@
 using MindAttic.SideBar.Sessions;
+using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Mesh;
 
@@ -12,11 +13,11 @@ public static class PeerStreams
 {
     private static readonly Serilog.ILogger log = OrchestratorLog.For("MeshStream");
 
-    /// <summary>Opens a session of <paramref name="client"/>'s machine as <paramref name="transport"/> chooses: (id, watch, ct).</summary>
+    /// <summary>Opens a session of <paramref name="client"/>'s machine as <paramref name="transport"/> chooses: (id, watch, ct). Over
+    /// the link the machine is what the roster calls the remote's NodeId now (M.ORCH-T5188).</summary>
     public static Func<string, bool, CancellationToken, Task<Stream>> For(GatewayClient client, string? transport)
     {
-        var machine = client.Remote.Name;
-        return (id, watch, ct) => ConnectAsync(transport, machine, id, watch, client.ConnectAsync, OverLinkAsync, ct);
+        return (id, watch, ct) => ConnectAsync(transport, GatewayRemotes.RosterMachine(client.Remote), id, watch, client.ConnectAsync, OverLinkAsync, ct);
     }
 
     /// <summary>The chooser itself, with both ways in as seams for tests.</summary>

@@ -1,4 +1,5 @@
 using MindAttic.SideBar.Mesh;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Settings;
 using MindAttic.SideBar.Term;
 using NUnit.Framework;
@@ -233,6 +234,85 @@ public sealed class MeshJoinTests
         var nonce = Alpha.NewJoinNonce();
         Assert.That(MeshJoin.Admit(Beta, "alpha", nonce, TermPeerKeys.Prefix + "x", 10, gateway.Path, DateTime.UtcNow, out _, out _),
             Does.StartWith("ALPHA needs update"), "M.ORCH-T2568");
+    }
+
+    private static RosterMember Node(string nodeId, string machine, int addedMinutes = 0) =>
+        new(nodeId, machine, [RosterMember.Node], "", DateTimeOffset.UtcNow.AddMinutes(addedMinutes), "issuer");
+
+    private static readonly RosterBody Roster = new("mesh", 1, [Node("node-alpha", "alpha"), Node("node-beta", "beta")], []);
+
+    private static readonly MeshJoin.JoinCall NeverAsked = (_, _, _, _, _) => throw new AssertionException("no /mesh/join is called");
+
+    private void NoUrls() => MeshTestDb.Exec(alpha!, "UPDATE dbo.mesh_members SET gateway_url = NULL, gateway_pin = NULL;");
+
+    [Test]
+    public async Task Under_mindattic_the_pairer_keeps_a_member_with_no_gateway_url_by_its_node()
+    {
+        NoUrls();
+        List<GatewayRemote> kept = [];
+        var pairer = new MeshLeases.Pairer(kept.Add, roster: () => Roster);
+        var lines = await pairer.Pass(Beta, kept, NeverAsked, 600, transport: MeshTransportChoice.MindAttic);
+        Assert.That(lines.Select(l => l.Line), Is.EqualTo(new[] { "mesh: paired with alpha; its CLIs show on the Team Wall" }));
+        Assert.That(kept.Single(), Is.EqualTo(new GatewayRemote { Name = "alpha", Link = GatewayRemotes.LinkAddress("mesh", "node-alpha") }));
+        Assert.That(kept[0].NodeId, Is.EqualTo("node-alpha"));
+        Assert.That(GatewayRemotes.IsMeshPeer(kept[0]), Is.True);
+        Assert.That(await pairer.Pass(Beta, kept, NeverAsked, 600, transport: MeshTransportChoice.MindAttic), Is.Empty, "it is kept already");
+    }
+
+    [Test]
+    public async Task Under_mindattic_the_pairer_leaves_alone_a_keyed_peer_and_a_node_that_is_no_member()
+    {
+        var keyed = new GatewayRemote { Name = "alpha", Url = "https://100.64.0.1:7443", SealedPeerKey = GatewayRemotes.Seal(TermPeerKeys.Prefix + "x") };
+        List<GatewayRemote> kept = [];
+        var roster = Roster with { Members = [.. Roster.Members, Node("node-gone", "gone")] };
+        var pairer = new MeshLeases.Pairer(kept.Add, roster: () => roster);
+        Assert.That(await pairer.Pass(Beta, [keyed], NeverAsked, 600, transport: MeshTransportChoice.MindAttic), Is.Empty);
+        Assert.That(kept, Is.Empty);
+    }
+
+    [Test]
+    public async Task Under_mindattic_without_a_roster_the_pairer_says_so_once()
+    {
+        var pairer = new MeshLeases.Pairer(_ => { }, roster: () => null);
+        Assert.That((await pairer.Pass(Beta, [], NeverAsked, 600, transport: MeshTransportChoice.MindAttic)).Single().Line, Does.Contain("no mesh roster"));
+        Assert.That(await pairer.Pass(Beta, [], NeverAsked, 600, transport: MeshTransportChoice.MindAttic), Is.Empty);
+    }
+
+    [Test]
+    public void A_joiner_with_no_gateway_url_is_admitted_only_when_the_roster_names_its_node()
+    {
+        using var gateway = new TempDir();
+        NoUrls();
+        var nonce = Beta.NewJoinNonce();
+        Assert.That(MeshJoin.Admit(Alpha, "beta", nonce, TermPeerKeys.Prefix + "x", 10, gateway.Path, DateTime.UtcNow, out _, out _), Does.Contain("no gateway URL"));
+        Assert.That(MeshJoin.Admit(Alpha, "beta", nonce, TermPeerKeys.Prefix + "x", 10, gateway.Path, DateTime.UtcNow, out var key, out var remote, roster: Roster), Is.Null);
+        Assert.That(key, Does.StartWith(TermPeerKeys.Prefix));
+        Assert.That(remote!.NodeId, Is.EqualTo("node-beta"));
+    }
+
+    [Test]
+    public void Of_two_keys_with_one_machine_name_the_one_added_last_is_kept()
+    {
+        var roster = Roster with { Members = [Node("node-new", "alpha", 5), .. Roster.Members] };
+        List<GatewayRemote> kept = [];
+        MeshJoin.KeepRoster(roster, "beta", [], false, kept.Add, DateTimeOffset.UtcNow);
+        Assert.That(kept.Single().NodeId, Is.EqualTo("node-new"));
+    }
+
+    [Test]
+    public void A_remote_is_resolved_by_its_node_whatever_the_machine_is_called_now()
+    {
+        var remote = new GatewayRemote { Name = "alpha", Link = GatewayRemotes.LinkAddress("mesh", "node-alpha") };
+        Assert.That(GatewayRemotes.RosterMachine(remote, Roster), Is.EqualTo("alpha"));
+        var renamed = Roster with { Members = [Node("node-alpha", "alpha-two")] };
+        Assert.That(GatewayRemotes.RosterMachine(remote, renamed), Is.EqualTo("alpha-two"));
+        var rotated = Roster with { Members = [Node("node-alpha", "alpha") with { RotatedTo = "node-next" }, Node("node-next", "alpha-three")] };
+        Assert.That(GatewayRemotes.RosterMachine(remote, rotated), Is.EqualTo("alpha-three"));
+        Assert.That(GatewayRemotes.RosterMachine(remote, null), Is.EqualTo("alpha"));
+        Assert.That(GatewayRemotes.RosterMachine(new GatewayRemote { Name = "beta", Url = "https://beta:7443" }, renamed), Is.EqualTo("beta"));
+
+        var settings = MeshJoin.WithRemote(MeshJoin.WithRemote(new GatewaySettings(), remote), remote with { Name = "alpha-two" });
+        Assert.That(settings.Remotes.Select(r => r.Name), Is.EqualTo(new[] { "alpha-two" }), "one node is kept once");
     }
 
     [Test]

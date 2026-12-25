@@ -189,7 +189,7 @@ public sealed class GatewayClient : IDisposable
         // A link-only peer's base is its route through this machine's own gateway (M.ORCH-T4558); LinkRoute sends each call there
         // with that gateway's token, wherever it runs by then.
         BaseUrl = linkOnly
-            ? Term.TermGateway.Running() is { } here ? $"https://127.0.0.1:{here.Port}/mesh/peers/{Uri.EscapeDataString(remote.Name)}/gw" : null
+            ? Term.TermGateway.Running() is { } here ? $"https://127.0.0.1:{here.Port}/mesh/peers/{Uri.EscapeDataString(GatewayRemotes.RosterMachine(remote))}/gw" : null
             : GatewayRemotes.NormalizeUrl(remote.Url);
         linkPeer = overLink && (linkOnly || peerKey is not null && BaseUrl is not null);
         // A Tailscale address or ts.net name is never dialled while this node forbids Tailscale (M.ORCH-T4441): no token is held or
@@ -1192,7 +1192,7 @@ public sealed class GatewayClient : IDisposable
                     var path = uri.PathAndQuery;
                     if (owner.linkOnly && owner.BaseUrl is { } linkBase && new Uri(linkBase).AbsolutePath is var prefix && path.StartsWith(prefix, StringComparison.Ordinal))
                         path = path[prefix.Length..];
-                    var response = await client.http.SendAsync(Copy(request, $"{here}/mesh/peers/{Uri.EscapeDataString(owner.Remote.Name)}/gw{path}", local), ct).ConfigureAwait(false);
+                    var response = await client.http.SendAsync(Copy(request, $"{here}/mesh/peers/{Uri.EscapeDataString(GatewayRemotes.RosterMachine(owner.Remote))}/gw{path}", local), ct).ConfigureAwait(false);
                     if (response.StatusCode is not (HttpStatusCode.BadGateway or HttpStatusCode.NotFound) || !owner.Route().Direct) return response;
                     response.Dispose();
                 }
@@ -1328,7 +1328,7 @@ public sealed class GatewayClient : IDisposable
         // A link-only peer's session stream opens on this machine's own gateway, which carries it over the link (M.ORCH-T4558).
         if (linkOnly)
             return Local() is { } here
-                ? await here.OpenStreamAsync("/mesh/peers/" + Uri.EscapeDataString(Remote.Name) + route, watch, refreshes: false, ct).ConfigureAwait(false)
+                ? await here.OpenStreamAsync("/mesh/peers/" + Uri.EscapeDataString(GatewayRemotes.RosterMachine(Remote)) + route, watch, refreshes: false, ct).ConfigureAwait(false)
                 : throw new InvalidOperationException("This machine's gateway isn't running, so there's no mesh link to open it over.");
         // A stream isn't an HTTP call the link route carries (M.ORCH-T4465): a peer's opens at its own URL, as before.
         if (linkPeer) return await Direct().OpenStreamAsync(route, watch, refreshes, ct).ConfigureAwait(false);

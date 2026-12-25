@@ -51,6 +51,11 @@ public sealed record GatewayRemote
     /// own gateway at <c>/mesh/peers/{name}/gw</c>.</summary>
     public string? Link { get; init; }
 
+    /// <summary>The roster NodeId <see cref="Link"/> names (M.ORCH-T5188): what a peer kept from the roster is known by, whatever
+    /// its machine is called. Null for a remote kept by its URL.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? NodeId => GatewayRemotes.ReadLinkAddress(Link)?.NodeId;
+
     /// <summary>Who the wall says these CLIs belong to.</summary>
     public string Who => string.IsNullOrWhiteSpace(Person) ? Name : Person.Trim();
 }
@@ -100,6 +105,27 @@ public static class GatewayRemotes
     /// <summary>Whether <paramref name="remote"/> is a mesh peer (M.ORCH-T4563): paired with a peer key, or kept by its link address
     /// (<see cref="IsLinkOnly"/>).</summary>
     public static bool IsMeshPeer(GatewayRemote remote) => remote.SealedPeerKey is not null || IsLinkOnly(remote);
+
+    /// <summary>Whether <paramref name="a"/> and <paramref name="b"/> are the same peer: one name, or one roster NodeId under two
+    /// names (M.ORCH-T5188).</summary>
+    public static bool IsSame(GatewayRemote a, GatewayRemote b) =>
+        string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase) || a.NodeId is { } node && node == b.NodeId;
+
+    /// <summary>The machine name <paramref name="remote"/>'s calls over the link are addressed to (M.ORCH-T5188): what
+    /// <paramref name="roster"/> calls its NodeId now, following a rotated key to its replacement; its own name when it has no
+    /// NodeId or the roster doesn't hold it.</summary>
+    public static string RosterMachine(GatewayRemote remote, Mesh.Transport.RosterBody? roster)
+    {
+        if (remote.NodeId is not { } nodeId || roster?.Member(nodeId) is not { } member) return remote.Name;
+        for (var hops = 0; hops < roster.Members.Count && member.RotatedTo is { } next && roster.Member(next) is { } replacement; hops++) member = replacement;
+        return member.Machine.Trim();
+    }
+
+    private static readonly Mesh.Transport.RosterStore Held = new(Mesh.Transport.RosterStore.DefaultFile);
+
+    /// <summary><see cref="RosterMachine(GatewayRemote, Mesh.Transport.RosterBody?)"/> by the roster this node holds, read only for
+    /// a remote with a NodeId.</summary>
+    public static string RosterMachine(GatewayRemote remote) => remote.NodeId is null ? remote.Name : RosterMachine(remote, Held.Roster);
 
     /// <summary>A certificate pin as 64 upper-case hex characters (colons and spaces dropped); null when it isn't one.</summary>
     public static string? NormalizePin(string? text)

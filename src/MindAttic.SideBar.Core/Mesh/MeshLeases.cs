@@ -333,11 +333,22 @@ public static class MeshLeases
     /// A peer that refused this machine's peer key (<paramref name="refusedPeers"/>, M.ORCH-T2602) is paired again with a fresh nonce,
     /// at most once every <c>MeshRepairMinutes</c>, and <paramref name="repairedPeer"/> is told once it is. A refusal is believed only
     /// when the key kept here now is refused too (<paramref name="keyWorks"/>, M.ORCH-T2821): a stale client presenting an older key
-    /// never makes this machine pair again, which would re-key the peer and strand every other client.</summary>
+    /// never makes this machine pair again, which would re-key the peer and strand every other client.
+    /// When <c>mesh.transport</c> includes the MindAttic transport (M.ORCH-T5188) live members are kept by their NodeId on
+    /// <paramref name="roster"/> (<see cref="MeshJoin.KeepMembers"/>), with no gateway URL on either row: all of them under
+    /// <c>mindattic</c>, where nothing is paired over a URL, and under <c>both</c> those with no URL.</summary>
     public sealed class Pairer(Action<GatewayRemote> keep, Func<OrchestratorSettings, MeshMembers?>? membersFor = null, MeshJoin.JoinCall? call = null,
         string? gatewayDirectory = null, Func<IReadOnlyList<string>>? refusedPeers = null, Action<string>? repairedPeer = null,
-        Func<GatewayRemote, Task<bool>>? keyWorks = null)
+        Func<GatewayRemote, Task<bool>>? keyWorks = null, Func<Transport.RosterBody?>? roster = null)
     {
+        private readonly Func<Transport.RosterBody?> roster = roster ?? HeldRoster();
+        private static Func<Transport.RosterBody?> HeldRoster()
+        {
+            var store = new Transport.RosterStore(Transport.RosterStore.DefaultFile);
+            return () => store.Roster;
+        }
+
+        private bool saidNoRoster;
         private readonly Dictionary<string, DateTime> repairedAt = new(StringComparer.OrdinalIgnoreCase);
         private readonly object gate = new();
         private readonly List<(bool, string)> pending = [];
@@ -355,8 +366,10 @@ public static class MeshLeases
             {
                 last = nowUtc;
                 var remotes = settings.Gateway.Remotes.ToList();
-                var joinCall = call ?? MeshJoin.Http(TimeSpan.FromSeconds(Math.Max(1, settings.MeshJoinTimeoutSeconds)));
-                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds, settings.MeshPairYieldSeconds, settings.MeshRepairMinutes));
+                var timeout = TimeSpan.FromSeconds(Math.Max(1, settings.MeshJoinTimeoutSeconds));
+                var transport = settings.Gateway.MeshTransport;
+                var joinCall = call ?? MeshJoin.Over(transport, MeshJoin.Link(timeout), MeshJoin.Http(timeout));
+                pass = Task.Run(() => Pass(members, remotes, joinCall, settings.MeshPeerStaleSeconds, settings.MeshPairYieldSeconds, settings.MeshRepairMinutes, transport));
             }
             lock (gate)
             {
@@ -371,7 +384,7 @@ public static class MeshLeases
 
         /// <summary>One pass; its lines are also queued for the next <see cref="Tick"/>.</summary>
         public async Task<IReadOnlyList<(bool Warn, string Line)>> Pass(MeshMembers members, IReadOnlyList<GatewayRemote> remotes, MeshJoin.JoinCall joinCall, int staleSeconds,
-            int yieldSeconds = 0, int repairMinutes = 30)
+            int yieldSeconds = 0, int repairMinutes = 30, string? transport = null)
         {
             var lines = new List<(bool, string)>();
             try
@@ -384,7 +397,19 @@ public static class MeshLeases
                     if (stale && lost.Add(r.Machine)) lines.Add((true, $"mesh: {MeshPeers.Unreachable(r.Machine, DateTime.SpecifyKind(r.LastSeen, DateTimeKind.Utc))}"));
                     else if (!stale && lost.Remove(r.Machine)) lines.Add((false, $"mesh: {r.Machine.ToUpperInvariant()} is back"));
                 }
-                if (rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)) is { GatewayUrl: { Length: > 0 } })
+                var (link, direct) = Transport.PeerRpc.HttpRoute(transport);
+                if (link && roster() is { } nodes)
+                {
+                    saidNoRoster = false;
+                    Report(MeshJoin.KeepMembers(nodes, members.Machine, rows, remotes, linkOnly: !direct, again: false, keep, DateTimeOffset.UtcNow,
+                        m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds)), [], lines);
+                }
+                else if (link && !direct && !saidNoRoster)
+                {
+                    saidNoRoster = true;
+                    lines.Add((true, "mesh: this machine holds no mesh roster, so it keeps no new peers; enrol it with a join code (orchestrator mesh join <CODE>)"));
+                }
+                if (direct && rows.FirstOrDefault(r => string.Equals(r.Machine, members.Machine, StringComparison.OrdinalIgnoreCase)) is { GatewayUrl: { Length: > 0 } })
                 {
                     // A peer that refused this machine's key leaves the remotes PairAsync sees, so it pairs again with a fresh nonce;
                     // the refusing side starts it whatever the names, as only it knows its key is dead.
@@ -406,26 +431,7 @@ public static class MeshLeases
                     var results = await MeshJoin.PairAsync(members, kept, false, joinCall, keep, gatewayDirectory, CancellationToken.None,
                         m => !MeshCompat.IsStale(m.LastSeen, now, staleSeconds)
                              && (repairing.Contains(m.Machine) || Initiates(members.Machine, m.Machine, now, yieldSeconds))).ConfigureAwait(false);
-                    foreach (var p in results.Where(p => p.Ok)) waiting.Remove(p.Machine);
-                    foreach (var p in results)
-                    {
-                        if (p.Ok && refusing.Contains(p.Machine, StringComparer.OrdinalIgnoreCase))
-                        {
-                            refused.Remove(p.Machine);
-                            repairedPeer?.Invoke(p.Machine);
-                            lines.Add((false, $"mesh: paired with {p.Machine} again; it had refused this machine's peer key"));
-                        }
-                        else if (p.Ok)
-                        {
-                            refused.Remove(p.Machine);
-                            lines.Add((false, $"mesh: paired with {p.Machine}; its CLIs show on the Team Wall"));
-                        }
-                        else if (!refused.TryGetValue(p.Machine, out var was) || was != p.Problem)
-                        {
-                            refused[p.Machine] = p.Problem ?? "";
-                            lines.Add((true, $"mesh: {p.Machine} refused pairing or didn't answer: {p.Problem}"));
-                        }
-                    }
+                    Report(results, refusing, lines);
                 }
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException)
@@ -438,6 +444,31 @@ public static class MeshLeases
             }
             lock (gate) pending.AddRange(lines);
             return lines;
+        }
+
+        /// <summary>Adds what <paramref name="results"/> say to <paramref name="lines"/>, a repeated problem once.</summary>
+        private void Report(IReadOnlyList<MeshJoin.Paired> results, IReadOnlyList<string> refusing, List<(bool, string)> lines)
+        {
+            foreach (var p in results)
+            {
+                if (p.Ok) waiting.Remove(p.Machine);
+                if (p.Ok && refusing.Contains(p.Machine, StringComparer.OrdinalIgnoreCase))
+                {
+                    refused.Remove(p.Machine);
+                    repairedPeer?.Invoke(p.Machine);
+                    lines.Add((false, $"mesh: paired with {p.Machine} again; it had refused this machine's peer key"));
+                }
+                else if (p.Ok)
+                {
+                    refused.Remove(p.Machine);
+                    lines.Add((false, $"mesh: paired with {p.Machine}; its CLIs show on the Team Wall"));
+                }
+                else if (!refused.TryGetValue(p.Machine, out var was) || was != p.Problem)
+                {
+                    refused[p.Machine] = p.Problem ?? "";
+                    lines.Add((true, $"mesh: {p.Machine} refused pairing or didn't answer: {p.Problem}"));
+                }
+            }
         }
 
         /// <summary>Whether this machine starts pairing with <paramref name="peer"/> (M.ORCH-T2600): of two unpaired machines only the

@@ -1153,6 +1153,8 @@ and migration come first. There is no authority machine and no failover to build
   unreachable since 14:02") and its return, and, once this machine's own row carries its gateway URL, runs the same
   `MeshJoin.PairAsync` as `orchestrator mesh join` for every live member not yet kept as a peer remote. A refusal is logged
   once per distinct problem; the next look tries again.
+  When `mesh.transport` includes the MindAttic transport, live members with no gateway URL (under `mindattic`, every live
+  member) are kept by their roster NodeId instead, with no `/mesh/join` call (M.ORCH-T5188, mesh-transport.md 12.1).
 - **Row ownership and single-use nonces (M.ORCH-T2600).** `Mesh/MeshOwners.cs` adds `dbo.mesh_caller()`
   (`ORIGINAL_LOGIN()`), `dbo.mesh_caller_is_admin()` (sysadmin or database owner) and the triggers `mesh_members_owner`,
   `mesh_burn_owner` and `mesh_logins_owner`, each made only when missing and run with every schema check. Another login
