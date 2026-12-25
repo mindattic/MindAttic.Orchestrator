@@ -57,7 +57,10 @@ if (options.Snapshot is not null) registry.Load(options.Snapshot);
 var relay = new RelayHub(new RelayLimits(options.RelayMbps, options.RelayGbPerDay, options.RelaySessions, TimeSpan.FromSeconds(options.RelayPairSeconds)));
 
 var builder = WebApplication.CreateBuilder();
+// Each does nothing outside its own service manager. Under systemd (M.ORCH-T5180) it says when it is ready (Type=notify), stops
+// on SIGTERM and logs in the journal's format.
 builder.Host.UseWindowsService(s => s.ServiceName = "MindAttic.Orchestrator.Rendezvous");
+builder.Host.UseSystemd();
 builder.Services.AddSingleton(registry);
 builder.Services.AddHostedService(sp => new ReflexiveEchoService(options.Bind, options.EchoPort, echoKey, sp.GetRequiredService<ILogger<ReflexiveEchoService>>()));
 if (options.Snapshot is not null) builder.Services.AddHostedService(_ => new RendezvousSnapshotService(registry, options.Snapshot));

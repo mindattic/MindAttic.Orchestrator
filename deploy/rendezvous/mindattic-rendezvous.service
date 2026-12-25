@@ -1,0 +1,45 @@
+# The mesh rendezvous on a Linux host (M.ORCH-T5180, docs/electron/rendezvous-runbook.md "Any Linux host").
+# The key and certificates stay in /etc/mindattic/rendezvous, which only root opens; systemd passes them to the service.
+[Unit]
+Description=MindAttic mesh rendezvous and relay
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/mindattic/rendezvous/rendezvous.cer
+
+[Service]
+Type=notify
+User=rendezvous
+Group=rendezvous
+StateDirectory=mindattic/rendezvous
+StateDirectoryMode=0700
+WorkingDirectory=%S/mindattic/rendezvous
+Environment=HOME=%S/mindattic/rendezvous DOTNET_NOLOGO=1
+# Optional: RENDEZVOUS_OPTIONS=--port ... --echo-port ... (see --help)
+EnvironmentFile=-/etc/mindattic/rendezvous/rendezvous.env
+LoadCredential=root.cer:/etc/mindattic/rendezvous/root.cer
+LoadCredential=rendezvous.cer:/etc/mindattic/rendezvous/rendezvous.cer
+LoadCredential=rendezvous.key:/etc/mindattic/rendezvous/rendezvous.key
+ExecStart=/opt/mindattic/rendezvous/MindAttic.Orchestrator.Rendezvous --root %d/root.cer --cert %d/rendezvous.cer --key %d/rendezvous.key --rosters %S/mindattic/rendezvous/rosters --snapshot %S/mindattic/rendezvous/presence.json $RENDEZVOUS_OPTIONS
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

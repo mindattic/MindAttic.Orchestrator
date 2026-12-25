@@ -1,2 +1,4 @@
 # run.ps1 stays LF on every checkout (DeployScriptTests asserts it), whatever core.autocrlf says.
 run.ps1 text eol=lf
+# A systemd unit is copied to Linux hosts as it is checked out.
+*.service text eol=lf

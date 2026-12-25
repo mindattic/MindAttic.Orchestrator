@@ -4,7 +4,7 @@
     M.ORCH-T3697: the mesh rendezvous (docs/electron/mesh-transport.md section 6, runbook docs/electron/rendezvous-runbook.md).
     Its own small process, not the MindAttic.Mesh coordinator: mutual-TLS presence, peer lookup and punch signals over HTTPS,
     and a signed UDP observed-address echo. State is in memory (an optional snapshot file); it runs as a console app, a Windows
-    service or a container. Its logic (RendezvousRegistry, RendezvousGate, ReflexiveEcho) lives in Core beside the mesh
+    service, a systemd service (deploy/rendezvous/mindattic-rendezvous.service, M.ORCH-T5180) or a container. Its logic (RendezvousRegistry, RendezvousGate, ReflexiveEcho) lives in Core beside the mesh
     certificates it checks, so nodes share the same types.
   -->
   <PropertyGroup>
@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MindAttic.SideBar.Core\MindAttic.SideBar.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
   </ItemGroup>
 

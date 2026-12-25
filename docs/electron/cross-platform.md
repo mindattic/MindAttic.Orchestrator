@@ -127,7 +127,7 @@ Hosts and CLI:
 | paths: TermTailscale | not needed (Tailscale is being retired, M.ORCH-T3710) |
 | paths: DbCutoverCommand, the help texts | M.ORCH-T3970 |
 | paths: NodeCommands folder check and invite file | M.ORCH-T4634 |
-| service install: Rendezvous `UseWindowsService` | M.ORCH-T3972 (`UseSystemd()` beside it) |
+| service install: Rendezvous `UseWindowsService` | done, M.ORCH-T5180 (`UseSystemd()` beside it) |
 
 The scripts and packaging audit (M.ORCH-T3881) adds its own section; its rows join this table when it lands.
 

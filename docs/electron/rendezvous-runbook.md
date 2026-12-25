@@ -113,6 +113,28 @@ replaces every rule, so send the existing ones with the new two. Until then the 
 Day to day: `systemctl status mindattic-rendezvous`, `journalctl -u mindattic-rendezvous -f`. Never touch `mssql-server` or
 `caddy` from here.
 
+### Any Linux host (M.ORCH-T5180)
+
+`tools/publish-rendezvous.ps1` publishes it self-contained for linux-x64 and win-x64 (`-Runtime` picks one, `-Out` the folder,
+`artifacts/rendezvous/<runtime>` by default), so the box needs no .NET, only OpenSSL 3 and ICU (`libssl3`, `libicu`).
+`deploy/rendezvous/mindattic-rendezvous.service` is its unit: its own `rendezvous` user, `Type=notify`, restart on failure,
+systemd 250 or later. mindattic-01 keeps the unit and paths `scripts/deploy-rendezvous.ps1` writes; don't install both.
+
+The key is a 0600 PEM owned by root in `/etc/mindattic/rendezvous`, a folder only root opens. The service's account can't read
+it there: systemd reads the key and both certificates as root and passes them in with `LoadCredential`. It isn't sealed under
+the Platform machine key, since that key is root-only too and the service couldn't open it.
+
+As root on the box:
+
+1. Copy `linux-x64` to `/opt/mindattic/rendezvous` (owned by root) and `chmod +x` the `MindAttic.Orchestrator.Rendezvous` in it.
+2. `useradd --system --user-group --no-create-home --shell /usr/sbin/nologin rendezvous`
+3. `/opt/mindattic/rendezvous/MindAttic.Orchestrator.Rendezvous keygen` writes `rendezvous.key` and `rendezvous.csr` to
+   `/etc/mindattic/rendezvous`. Issue the `.csr` as above, and copy `root.cer` and `rendezvous.cer` into that folder.
+4. Copy the unit to `/etc/systemd/system`, then `systemctl daemon-reload` and `systemctl enable --now mindattic-rendezvous`.
+
+Other options (ports, relay limits) go in `/etc/mindattic/rendezvous/rendezvous.env` as
+`RENDEZVOUS_OPTIONS=--port 7446 --echo-port 7446`. Rosters and the presence snapshot are in `/var/lib/mindattic/rendezvous`.
+
 ### Azure
 
 A small Windows VM set up exactly as for mindattic-01 (the project targets `net10.0-windows` because Core does). App Service

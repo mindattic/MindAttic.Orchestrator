@@ -64,6 +64,30 @@ public partial class SecretStoreTests
         Assert.That(SecretStore.Protector.Unprotect(sealedData, Entropy, SecretScope.Machine), Is.EqualTo(new byte[] { 4, 5, 6 }));
     }
 
+    /// <summary>M.ORCH-T5180. Only root may make the machine key, so the test puts one in place first and runs as any account.</summary>
+    [Test]
+    [Platform("Linux")]
+    [SupportedOSPlatform("linux")]
+    public void Machine_scope_round_trips_on_the_Linux_protector()
+    {
+        var dir = Directory.CreateTempSubdirectory("machine-key-").FullName;
+        try
+        {
+            var machineKey = Path.Combine(dir, "machine.key");
+            File.WriteAllBytes(machineKey, System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            File.SetUnixFileMode(machineKey, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            LinuxKeyFileProtector Protector() => new(Path.Combine(dir, "user.key"), machineKey);
+
+            var sealedData = Protector().Protect([4, 5, 6], Entropy, SecretScope.Machine);
+            Assert.That(Protector().Unprotect(sealedData, Entropy, SecretScope.Machine), Is.EqualTo(new byte[] { 4, 5, 6 }));
+            Assert.Throws<System.Security.Cryptography.AuthenticationTagMismatchException>(() => Protector().Unprotect(sealedData, Entropy));
+
+            File.SetUnixFileMode(machineKey, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+            Assert.Throws<System.Security.Cryptography.CryptographicException>(() => Protector().Unprotect(sealedData, Entropy, SecretScope.Machine));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     private static partial class OldDpapi
     {
         [StructLayout(LayoutKind.Sequential)]

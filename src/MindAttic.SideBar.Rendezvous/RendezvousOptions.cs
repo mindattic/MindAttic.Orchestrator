@@ -7,6 +7,10 @@ namespace MindAttic.SideBar.Rendezvous;
 /// <summary>The rendezvous's command line (M.ORCH-T3697). It is never given a secret: its key is a DPAPI-sealed file, or on Linux an owner-only PEM file (M.ORCH-T5157).</summary>
 internal sealed record RendezvousOptions
 {
+    /// <summary>Where a Linux box keeps the root, certificate and key when the command line doesn't say (M.ORCH-T5180): root's
+    /// own folder, whose files deploy/rendezvous/mindattic-rendezvous.service hands to the service.</summary>
+    public const string LinuxDir = "/etc/mindattic/rendezvous";
+
     public const string Usage = """
         MindAttic.Orchestrator.Rendezvous [options]   run the mesh rendezvous
         MindAttic.Orchestrator.Rendezvous keygen --key <file> --csr <file> [--key-scope user|machine]
@@ -14,11 +18,16 @@ internal sealed record RendezvousOptions
                                                       on Linux or for a .pem path) and a certificate request for an issuer's
                                                       orchestrator mesh rendezvous issue
 
+        On Linux --root, --cert, --key and --csr default to root.cer, rendezvous.cer, rendezvous.key and
+        rendezvous.csr in /etc/mindattic/rendezvous. Run keygen there as root: the key is readable by root alone,
+        and the systemd unit passes it to the service.
+
         Options:
           --root <file.cer>           a mesh root certificate it serves (repeatable; required)
           --cert <file.cer>           its own mesh certificate, then its issuer's when the file holds both (required)
           --key <file>                that certificate's private key: DPAPI-sealed, or PEM (required)
-          --key-scope user|machine    the DPAPI scope the key was sealed with (default machine, for a service)
+          --key-scope user|machine    the DPAPI scope the key was sealed with (default machine, for a service);
+                                      a PEM key has no scope, its file mode is what guards it
           --bind <address>            listen address (default 0.0.0.0)
           --port <n>                  HTTPS port, mutual TLS (default 7446)
           --echo-port <n>             UDP observed-address echo port (default 7446)
@@ -105,6 +114,9 @@ internal sealed record RendezvousOptions
             }
             catch (FormatException e) { error = e.Message; return null; }
         }
+        if (o.Roots.Count == 0 && LinuxDefault("root.cer") is { } root && File.Exists(root)) o.Roots.Add(root);
+        if (o.Cert is null && LinuxDefault("rendezvous.cer") is { } cert && File.Exists(cert)) o = o with { Cert = cert };
+        if (o.Key is null && LinuxDefault("rendezvous.key") is { } key && File.Exists(key)) o = o with { Key = key };
         if (o.Roots.Count == 0 || o.Cert is null || o.Key is null) { error = "--root, --cert and --key are required"; return null; }
         return o;
     }
@@ -133,9 +145,13 @@ internal sealed record RendezvousOptions
             }
             catch (FormatException e) { error = e.Message; return null; }
         }
+        o = o with { Key = o.Key ?? LinuxDefault("rendezvous.key"), Csr = o.Csr ?? LinuxDefault("rendezvous.csr") };
         if (o.Key is null || o.Csr is null) { error = "keygen needs --key and --csr"; return null; }
         return o;
     }
+
+    /// <summary><paramref name="name"/> in <see cref="LinuxDir"/>; null off Linux, where there is no default.</summary>
+    private static string? LinuxDefault(string name) => OperatingSystem.IsLinux() ? $"{LinuxDir}/{name}" : null;
 
     private static SecretScope Scope(string value) => value switch
     {
