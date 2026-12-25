@@ -149,6 +149,19 @@ function promptOf(message: SDKUserMessage, dir: string): { text: string; images:
   return { text: texts.join("\n\n"), images };
 }
 
+/**
+ * Follows the first message of a Codex thread (M.ORCH-T5642): how Codex puts a question to Claude. The thread keeps it, so no
+ * later turn repeats it. The command needs the network, which Codex's sandbox can block.
+ */
+export const askClaudeNote =
+  "(Note from the Orchestrator, not part of the request above: for a second opinion you can ask Claude, another coding agent, " +
+  'by running `orchestrator ask claude "<question>"`. Claude reads this folder but changes nothing, and sees none of this ' +
+  "conversation, so put everything it needs in the question. An answer can take several minutes. It needs the network: if your " +
+  "sandbox blocks it, carry on without it.)";
+
+/** The text a turn sends Codex: the message's own, with `askClaudeNote` after it on a thread's first turn. */
+export const turnText = (text: string, thread: string | null): string => (thread === null ? `${text}\n\n${askClaudeNote}` : text);
+
 /** The SDK message envelope every engine message shares. */
 const envelope = (sessionId: string) => ({ uuid: randomUUID(), session_id: sessionId, parent_tool_use_id: null });
 
@@ -315,7 +328,7 @@ class CodexQuery implements ChatQuery {
       this.#child = child;
       // A child gone before it read the prompt breaks the pipe (EPIPE); unheard, that would end ChatHost. Its exit says why.
       child.stdin.on("error", () => undefined);
-      child.stdin.end(text);
+      child.stdin.end(turnText(text, this.#thread));
       let stderr = "";
       child.stderr.on("data", (chunk: Buffer) => {
         stderr = (stderr + chunk.toString("utf8")).slice(-4000);

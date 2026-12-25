@@ -129,6 +129,14 @@ Codex's stderr) or an empty answer comes back as the tool's error result. The Cl
 environment and `MINDATTIC_CODEX_EXE` names the exe, as for a Codex chat. The tool is asked for like any other: `canUseTool`
 sends it to the chat's permission prompt, and a chat in bypassPermissions runs it unasked.
 
+## Asking Claude from a Codex chat
+
+The first message of a Codex thread carries a short note after it (`askClaudeNote` in `src/engines/codex.ts`, M.ORCH-T5642):
+`orchestrator ask claude "<question>"` puts a question to Claude, headless and in plan mode, in the chat's folder (M.ORCH-T5639).
+The thread keeps the note, so later turns and a resumed thread don't repeat it, and the chat shows only what the person typed. A
+Codex chat has no Claude login of its own, so the question runs on the signed-in login with the most room. The command needs the
+network, which Codex's sandbox can block; the note tells Codex to carry on without an answer then.
+
 ## Antigravity and Kimi chats
 
 The Gemini provider (which runs Google Antigravity, `agy`) and Kimi are chats too (M.ORCH-T4887, M.ORCH-T4888), on one engine for
