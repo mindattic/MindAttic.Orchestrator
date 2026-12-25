@@ -11,7 +11,8 @@ using DbRead = (string Path, System.DateTime WriteUtc, System.Linq.ILookup<strin
     System.Collections.Generic.IReadOnlyDictionary<string, MindAttic.SideBar.TicketMilestone> Milestones,
     System.Collections.Generic.IReadOnlyList<MindAttic.SideBar.Tickets.MilestoneScope> MilestoneScopes,
     System.Collections.Generic.IReadOnlySet<string> Containers, System.Collections.Generic.IReadOnlyDictionary<string, string> Levels,
-    System.Collections.Generic.IReadOnlyDictionary<string, string> Roles, System.Collections.Generic.IReadOnlySet<string> AutoFiled);
+    System.Collections.Generic.IReadOnlyDictionary<string, string> Roles, System.Collections.Generic.IReadOnlySet<string> AutoFiled,
+    System.Collections.Generic.IReadOnlyList<MindAttic.SideBar.Tickets.ReviewProposal> Proposals);
 
 namespace MindAttic.SideBar.Tickets;
 
@@ -150,6 +151,9 @@ public sealed class OpenTicketSource
 
     /// <summary>Tickets labelled <see cref="AutoFiledLabel"/>: filed by automation, so even a fix waits for approval (M.ORCH-T2349).</summary>
     public IReadOnlySet<string> AutoFiled => fromDb?.AutoFiled ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What the ticket review proposes about open tickets, waiting for the owner (M.ORCH-T5560).</summary>
+    public IReadOnlyList<ReviewProposal> Proposals => fromDb?.Proposals ?? [];
 
     /// <summary>Ticket → the tickets it requires (prerequisite links in the database: <c>tickets ticket block</c> writes them).</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Requires => fromDb?.Requires ?? new Dictionary<string, IReadOnlyList<string>>();
@@ -372,7 +376,8 @@ public sealed class OpenTicketSource
             Union(reads.Select(r => r.Containers)),
             First(reads.Select(r => r.Levels)),
             First(reads.Select(r => r.Roles)),
-            Union(reads.Select(r => r.AutoFiled)));
+            Union(reads.Select(r => r.AutoFiled)),
+            [.. reads.SelectMany(r => r.Proposals)]);
     }
 
     // Database path → each ticket's filed record (date, type, ref, which never change) and its place in its repo's log, so a
@@ -458,6 +463,7 @@ public sealed class OpenTicketSource
             MilestonesOf(db, openIds, prior?.Milestones, graph),
             MilestoneScope.ReadOr(db, prior?.MilestoneScopes, graph),
             containers, levels, PrefixedOf(labels, RoleLabelPrefix),
-            labels.Where(l => l.Value.Contains(AutoFiledLabel, StringComparer.OrdinalIgnoreCase)).Select(l => l.Key).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            labels.Where(l => l.Value.Contains(AutoFiledLabel, StringComparer.OrdinalIgnoreCase)).Select(l => l.Key).ToHashSet(StringComparer.OrdinalIgnoreCase),
+            ReviewProposal.Read(db, openIds, labels));
     }
 }

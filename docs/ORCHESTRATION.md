@@ -117,8 +117,10 @@ Desktop, where it is approved or edited; every row carries the command that answ
 | Approve | An open ticket that isn't a fix and isn't approved | `tickets ticket approve <ID>` |
 | Sign in | A login whose meter can't be read until its person signs in again | `orchestrator login --account <email>` |
 | Consent | On a member's PC, someone asking to type into one of their CLIs on the host | `orchestrator machine consent <id> allow\|deny` |
+| Proposal | An open ticket the ticket review labelled `proposed-obsolete` or `proposed-rank`, with its reason (M.ORCH-T5560); it stays workable meanwhile | `tickets ticket review accept\|decline <ID>` |
 
-A ticket two kinds name is listed once, by the first in that order. The list is built from what a tick already has (the
+A ticket two kinds name is listed once, by the first in that order; a proposal is a question of its own, so it is listed
+beside the ticket's other row. The list is built from what a tick already has (the
 snapshot, the plan, the `orphaned-tickets` and `meter-probe` state rows); it runs no query of its own. Each kind is one
 provider in `OwnerInbox.Providers` (`Core/Status/OwnerInbox.cs`): a later kind (an escalation, a quarantined unit, a
 milestone acceptance) is one more provider there.
@@ -128,7 +130,7 @@ state row) and texts the alert recipient through Psst about the new ones: one te
 counting the rest. An item is alerted once and never again, across restarts and daemons, and one that leaves the list
 and comes back within 90 days stays quiet. The first look only records what is already waiting, so a backlog isn't
 texted. The Vault's "Text new inbox items" setting (`InboxAlerts`, on by default) turns the texts off; items are still
-recorded as seen, so turning it back on texts no backlog. Consent requests are not texted (the daemon doesn't ask the
+recorded as seen, so turning it back on texts no backlog. Proposals are never texted or recorded, only listed. Consent requests are not texted (the daemon doesn't ask the
 host for them; the dashboard already shows a toast for each).
 
 ## Plans: ideas that aren't tickets yet (M.ORCH-T1826)

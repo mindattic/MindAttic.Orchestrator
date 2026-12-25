@@ -62,7 +62,8 @@ public sealed class SnapshotFile(string path)
         ("tickets", [nameof(Snapshot.LinkedRepos), nameof(Snapshot.Requires), nameof(Snapshot.Approved), nameof(Snapshot.Epics),
             nameof(Snapshot.Containers), nameof(Snapshot.Levels), nameof(Snapshot.Roles), nameof(Snapshot.OwnerWaiting), nameof(Snapshot.PartOf),
             nameof(Snapshot.Priorities), nameof(Snapshot.GraphWeights), nameof(Snapshot.Names), nameof(Snapshot.Milestones),
-            nameof(Snapshot.MilestoneScopes), nameof(Snapshot.Assignees), nameof(Snapshot.Reservations), nameof(Snapshot.AutoFiled)]),
+            nameof(Snapshot.MilestoneScopes), nameof(Snapshot.Assignees), nameof(Snapshot.Reservations), nameof(Snapshot.AutoFiled),
+            nameof(Snapshot.Proposals)]),
         ("costs", [nameof(Snapshot.Costs)]),
     ];
 

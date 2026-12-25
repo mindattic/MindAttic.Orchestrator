@@ -38,6 +38,10 @@ public sealed record OwnerInboxItem(string Kind, string Id, string Title, string
     /// alerted once per change and not again while it stands.</summary>
     public string? Revision { get; init; }
 
+    /// <summary>Listed but never texted, and it doesn't stand in for another row of its ticket: what the ticket review proposes
+    /// (M.ORCH-T5560).</summary>
+    public bool Quiet => Kind == OwnerInbox.Proposal;
+
     /// <summary>What names it across ticks: the alert is sent once per key (<see cref="OwnerInboxAlerts"/>).</summary>
     public string Key => Revision is null ? $"{Kind}|{Id}" : $"{Kind}|{Id}|{Revision}";
 }
@@ -107,14 +111,17 @@ public static class OwnerInbox
     /// <summary>A stale peer key a process on a mesh machine keeps presenting (M.ORCH-T2850).</summary>
     public const string StaleKey = "stale-key";
 
+    /// <summary>What the ticket review proposes about a ticket: closing it as obsolete, or another rank (M.ORCH-T5560).</summary>
+    public const string Proposal = "proposal";
+
     /// <summary>One source of owner-inbox items: what it raises from <paramref name="inputs"/>.</summary>
     public delegate IEnumerable<OwnerInboxItem> Provider(OwnerInboxInputs inputs);
 
     /// <summary>Every source, most pressing first: a ticket two of them name is listed once, by the first.</summary>
-    public static IReadOnlyList<Provider> Providers { get; } = [WrongAccounts, Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths];
+    public static IReadOnlyList<Provider> Providers { get; } = [WrongAccounts, Orphans, OwnerWaiting, StaleClaims, Approvals, MilestoneAdditions, SignIns, Consents, StaleKeys, MilestoneGrowths, Proposals];
 
     /// <summary>The items waiting on the owner, in <paramref name="providers"/>' order (<see cref="Providers"/> when null), each
-    /// provider's own order kept; a ticket is listed once and so is a key. A provider that throws adds nothing.</summary>
+    /// provider's own order kept; a ticket is listed once (beside its proposal, a question of its own) and so is a key. A provider that throws adds nothing.</summary>
     public static IReadOnlyList<OwnerInboxItem> Build(OwnerInboxInputs inputs, IEnumerable<Provider>? providers = null)
     {
         var items = new List<OwnerInboxItem>();
@@ -127,7 +134,7 @@ public static class OwnerInbox
             catch (Exception ex) when (ex is not OutOfMemoryException) { continue; }
             foreach (var item in found)
             {
-                if (item.TicketId is { } ticket && !tickets.Add(ticket)) continue;
+                if (!item.Quiet && item.TicketId is { } ticket && !tickets.Add(ticket)) continue;
                 // Every ticket item gets its current assignee (M.ORCH-T1732), so the Delegate picker starts from who has it
                 // instead of always "Unassigned": one lookup here, not one per provider.
                 var withAssignee = item.TicketId is { } tid ? item with { Assignee = inputs.Snapshot.Assignees.GetValueOrDefault(tid) } : item;
@@ -276,6 +283,17 @@ public static class OwnerInbox
                 null, k.LastUtc, "orchestrator mesh handshake");
     }
 
+    /// <summary>What the ticket review proposes about open tickets (<see cref="Snapshot.Proposals"/>, M.ORCH-T5560), oldest first:
+    /// each stays workable until the owner answers.</summary>
+    internal static IEnumerable<OwnerInboxItem> Proposals(OwnerInboxInputs i)
+    {
+        var open = OpenTickets(i.Snapshot);
+        foreach (var p in (i.Snapshot.Proposals ?? []).OrderBy(p => p.SinceUtc ?? DateTime.MaxValue))
+            if (open.TryGetValue(p.TicketId, out var t))
+                yield return new OwnerInboxItem(Proposal, t.Ticket.Id, $"{Title(i.Snapshot, open, p.TicketId)}: proposed {OneLine(p.Text)}", t.Repo, p.SinceUtc,
+                    $"tickets ticket review accept|decline {t.Ticket.Id}") { TicketId = t.Ticket.Id };
+    }
+
     /// <summary>What the kind reads as in a list.</summary>
     public static string KindLabel(string kind) => kind switch
     {
@@ -289,6 +307,7 @@ public static class OwnerInbox
         StaleKey => "Stale key",
         MilestoneAddition => "Milestone addition",
         MilestoneGrowth => "Milestone growth",
+        Proposal => "Proposal",
         _ => kind,
     };
 

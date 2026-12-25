@@ -304,6 +304,10 @@ public sealed record Snapshot(DateTime TakenUtc, IReadOnlyList<RepoStatus> Repos
     /// owner's approval and how much it has grown since activation. Null or empty with none, or a database without the lock.</summary>
     public IReadOnlyList<Tickets.MilestoneScope>? MilestoneScopes { get; init; }
 
+    /// <summary>What the ticket review proposes about open tickets, waiting for the owner (M.ORCH-T5560); null with a snapshot
+    /// written before it was read.</summary>
+    public IReadOnlyList<Tickets.ReviewProposal>? Proposals { get; init; }
+
     /// <summary>Ticket → the member it's assigned to, by login email (the ticket database's <c>ticket_work</c>, written by
     /// <c>tickets ticket assign</c> and Tickets Desktop, read through the engine, M.ORCH-T762); missing means unassigned.</summary>
     public IReadOnlyDictionary<string, string> Assignees { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
