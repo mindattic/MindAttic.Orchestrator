@@ -112,14 +112,21 @@ public static class MemberRoster
         var member = Check(email, name, role, tier, status ?? Statuses[0], alias) with { JoinedUtc = nowUtc, UpdatedUtc = nowUtc };
         db.WriteShared((connection, tx) =>
         {
-            var rows = Rows(connection, tx);
-            if (rows.Any(m => m.Email == member.Email))
-                throw new InvalidOperationException($"{member.Email} is already a member (orchestrator members set changes it).");
-            if (Clash(rows, member) is { } clash) throw new InvalidOperationException(clash);
-            Upsert(connection, tx, member);
+            if (AddRow(connection, tx, member) is { } problem) throw new InvalidOperationException(problem);
         });
         StoreChanges.Note(db, StoreChanges.Members);
         return member;
+    }
+
+    /// <summary><see cref="Add"/>'s checks and write in the caller's transaction, here or on the hub for a spoke
+    /// (<see cref="MeshOrgWrites"/>, M.ORCH-T5651): null once added, else why it can't be.</summary>
+    internal static string? AddRow(DbConnection connection, DbTransaction tx, Member member)
+    {
+        var rows = Rows(connection, tx);
+        if (rows.Any(m => m.Email == member.Email)) return $"{member.Email} is already a member (orchestrator members set changes it).";
+        if (Clash(rows, member) is { } clash) return clash;
+        Upsert(connection, tx, member);
+        return null;
     }
 
     /// <summary>Makes sure the Vault's API key (<see cref="Billing.ApiKeyPerson"/>, M.ORCH-T906) is a real member (M.ORCH-T956): a
@@ -152,21 +159,29 @@ public static class MemberRoster
         var changed = false;
         db.WriteSharedIf((connection, tx) =>
         {
-            var rows = Rows(connection, tx);
-            var was = rows.FirstOrDefault(m => m.Email == key)
-                ?? throw new InvalidOperationException($"{key} isn't a member (orchestrator members add adds one).");
-            var next = Check(key, name is null ? was.Name : name, role ?? was.Role, tier ?? was.Tier, status ?? was.Status, alias is null ? was.Alias : alias)
-                with { Seat = seat ?? was.Seat, JoinedUtc = was.JoinedUtc, UpdatedUtc = was.UpdatedUtc };
-            if (next == was) { result = was; return false; }
-            if (unique && (!string.Equals(next.Name, was.Name, StringComparison.OrdinalIgnoreCase) || !string.Equals(next.Alias, was.Alias, StringComparison.OrdinalIgnoreCase))
-                && Clash(rows, next, nameOnly: true) is { } clash)
-                throw new InvalidOperationException(clash);
-            result = next with { UpdatedUtc = nowUtc };
-            Upsert(connection, tx, result);
-            return changed = true;
+            (result, changed, var problem) = SetRow(connection, tx, key, name, role, tier, status, nowUtc, unique, alias, seat);
+            return problem is null ? changed : throw new InvalidOperationException(problem);
         });
         if (changed) StoreChanges.Note(db, StoreChanges.Members);
         return result!;
+    }
+
+    /// <summary><see cref="Set"/>'s checks and write in the caller's transaction, <paramref name="key"/> a normalized email, here or on
+    /// the hub for a spoke (<see cref="MeshOrgWrites"/>, M.ORCH-T5651): the member as it is now and whether that changed, or why not.</summary>
+    internal static (Member? Member, bool Changed, string? Problem) SetRow(DbConnection connection, DbTransaction tx, string key, string? name, string? role,
+        string? tier, string? status, DateTime nowUtc, bool unique, string? alias, bool? seat)
+    {
+        var rows = Rows(connection, tx);
+        if (rows.FirstOrDefault(m => m.Email == key) is not { } was) return (null, false, $"{key} isn't a member (orchestrator members add adds one).");
+        var next = Check(key, name is null ? was.Name : name, role ?? was.Role, tier ?? was.Tier, status ?? was.Status, alias is null ? was.Alias : alias)
+            with { Seat = seat ?? was.Seat, JoinedUtc = was.JoinedUtc, UpdatedUtc = was.UpdatedUtc };
+        if (next == was) return (was, false, null);
+        if (unique && (!string.Equals(next.Name, was.Name, StringComparison.OrdinalIgnoreCase) || !string.Equals(next.Alias, was.Alias, StringComparison.OrdinalIgnoreCase))
+            && Clash(rows, next, nameOnly: true) is { } clash)
+            return (null, false, clash);
+        next = next with { UpdatedUtc = nowUtc };
+        Upsert(connection, tx, next);
+        return (next, true, null);
     }
 
     /// <summary>Writes claude.ai's <paramref name="profile"/> over its member's row (M.ORCH-T701): its name and role, when
@@ -201,10 +216,14 @@ public static class MemberRoster
     {
         var key = Key(email);
         var removed = false;
-        db.WriteSharedIf((connection, tx) => removed = Sql.Run(connection, tx, "DELETE FROM members WHERE email = @email;", ("@email", key)) > 0);
+        db.WriteSharedIf((connection, tx) => removed = RemoveRow(connection, tx, key));
         if (removed) StoreChanges.Note(db, StoreChanges.Members);
         return removed;
     }
+
+    /// <summary><see cref="Remove"/>'s write in the caller's transaction, <paramref name="key"/> a normalized email.</summary>
+    internal static bool RemoveRow(DbConnection connection, DbTransaction tx, string key) =>
+        Sql.Run(connection, tx, "DELETE FROM members WHERE email = @email;", ("@email", key)) > 0;
 
     /// <summary>A member made of what was given, each value checked and made canonical.</summary>
     /// <exception cref="ArgumentException">An email, role, tier or status that isn't valid.</exception>
@@ -275,12 +294,14 @@ public static class MemberRoster
     /// <summary>The <c>/&lt;member&gt;</c> command a value makes: its ASCII letters and digits, lowercased (member-commands.ps1's Slug).</summary>
     private static string Slug(string s) => string.Concat(s.ToLowerInvariant().Where(c => c is >= 'a' and <= 'z' or >= '0' and <= '9'));
 
-    private static string Key(string email) =>
+    /// <summary>The email a member's row is keyed by.</summary>
+    /// <exception cref="ArgumentException">Not an email address.</exception>
+    internal static string Key(string email) =>
         AccountDirs.Normalize(email) ?? throw new ArgumentException($"\"{email}\" isn't an email address.");
 
     /// <summary>Whether <c>members</c> has its <c>seat</c> column (M.ORCH-T5366): always on SQLite, and on a SQL Server once the
     /// shared schema is at <see cref="Mesh.MeshSchema.Version"/> 18; a database behind that reads every member as a seat.</summary>
-    private static bool HasSeat(DbConnection connection, DbTransaction? tx) =>
+    internal static bool HasSeat(DbConnection connection, DbTransaction? tx) =>
         !Sql.IsServer(connection) || Sql.Scalar(connection, tx, "SELECT COL_LENGTH(N'members', N'seat');") is not (null or DBNull);
 
     private static List<Member> Rows(DbConnection connection, DbTransaction? tx) =>

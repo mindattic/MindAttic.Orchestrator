@@ -46,7 +46,8 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
         ops.Keys.ToDictionary(m => m, m => (Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>)((nodeId, args, cancel) => CallAsync(m, nodeId, args, cancel)));
 
     /// <summary>The operations over the hub's own SQL Server, each run as its caller (<see cref="MeshConfig.Caller"/>).
-    /// The ticket operations tell a kept node by <paramref name="roster"/> and its repos by <paramref name="orgs"/>, and refuse every call without them.</summary>
+    /// The ticket operations tell a kept node by <paramref name="roster"/> and its repos by <paramref name="orgs"/>, and refuse every call without them;
+    /// the organization write refuses a kept node by <paramref name="roster"/> too.</summary>
     public static IReadOnlyDictionary<string, HubStoreOp> Sql(MeshHubOptions options, Func<OrchestratorSettings?>? settings = null,
         Func<RosterBody?>? roster = null, Func<OrgDirectory>? orgs = null)
     {
@@ -57,7 +58,8 @@ internal sealed class GatewayHubStore(Func<RosterBody?> roster, string self, Mes
             ClaimSettings = settings?.Invoke() ?? throw new MeshStoreException(MeshStoreException.Unavailable, "the hub's settings can't be read"),
         };
 
-        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubOrg.Ops(For, options)).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Judged))
+        return new Dictionary<string, HubStoreOp>(GatewayHubUi.Ops(For, options).Concat(GatewayHubOrg.Ops(For, options))
+            .Concat(GatewayHubOrg.WriteOps(roster, (machine, verb, row) => MeshOrgWrites.Run(For(machine).Config, verb, row, DateTime.UtcNow))).Concat(GatewayHubDatabases.Ops(For)).Concat(GatewayHubNodeRows.Ops(For)).Concat(GatewayHubClaims.Ops(Judged))
             .Concat(GatewayHubMembers.Ops(machine => For(machine), Judged))
             .Concat(GatewayHubTickets.Ops(() => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(TicketsRunner.WorkspaceRoot), options,
                 GatewayHubTicketScope.ByRoster(roster, orgs, settings))))

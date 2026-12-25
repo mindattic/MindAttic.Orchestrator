@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using MindAttic.SideBar.Budget;
 using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Sessions;
@@ -65,6 +66,41 @@ public sealed class MeshOrgTablesTests
 
         MemberRoster.Remove(new OrchestratorDb(Machine("laptop")), "laptop@example.com");
         Assert.That(MemberRoster.Load(Joined("laptop")).Select(m => m.Email), Does.Contain("laptop@example.com"), "copied once, not again");
+    }
+
+    /// <summary>M.ORCH-T5651: another node's writes, run on the hub, are checked against the shared rows there.</summary>
+    [Test]
+    public void TheHubRunsEachWriteWithItsChecks()
+    {
+        MeshOrgWrites.Written Run(string verb, string row) => MeshOrgWrites.Run(config with { Machine = "omni", Caller = "mesh_omni" }, verb, (JsonObject)JsonNode.Parse(row)!, DateTime.UtcNow);
+        void Refused(string verb, string row, string why)
+        {
+            var e = Assert.Throws<MeshStoreException>(() => Run(verb, row))!;
+            Assert.That(e.Reason, Is.EqualTo(MeshStoreException.Refused));
+            Assert.That(e.Message, Does.Contain(why));
+        }
+
+        const string add = "{\"email\":\"hubbed@example.com\",\"name\":\"Hubbed One\",\"role\":\"member\",\"tier\":\"standard\"}";
+        Assert.That(Run(MeshOrgWrites.MemberAdd, add).Row!["name"]!.GetValue<string>(), Is.EqualTo("Hubbed One"));
+        Refused(MeshOrgWrites.MemberAdd, add, "already a member");
+        Refused(MeshOrgWrites.MemberAdd, add.Replace("hubbed@", "other@"), "clashes");
+        Assert.That(Run(MeshOrgWrites.MemberSet, "{\"email\":\"hubbed@example.com\",\"tier\":\"premium\"}").Changed, Is.True);
+        Assert.That(Run(MeshOrgWrites.MemberSet, "{\"email\":\"hubbed@example.com\",\"tier\":\"premium\"}").Changed, Is.False);
+        Refused(MeshOrgWrites.MemberSet, "{\"email\":\"nobody@example.com\"}", "isn't a member");
+
+        const string place = "{\"orgId\":\"hubbed\",\"person\":\"Hubbed One\",\"login\":\"hubbed@example.com\"}";
+        Refused(MeshOrgWrites.OrgMemberSet, place, "no org");
+        Run(MeshOrgWrites.OrgSet, "{\"id\":\"hubbed\",\"name\":\"Hubbed\",\"position\":3}");
+        Assert.That(Run(MeshOrgWrites.OrgMemberSet, place).Row!["org_id"]!.GetValue<string>(), Is.EqualTo("hubbed"));
+        Assert.That(Run(MeshOrgWrites.OrgRemove, "{\"id\":\"hubbed\"}").Changed, Is.True);
+        Assert.That(Run(MeshOrgWrites.OrgMemberRemove, "{\"login\":\"hubbed@example.com\"}").Changed, Is.True, "back in the default org, not deleted with its org");
+
+        var agent = Run(MeshOrgWrites.AgentSet, "{\"role\":\"reviewer\",\"owner\":\"hubbed@example.com\"}").Row!["id"]!.GetValue<string>();
+        Refused(MeshOrgWrites.AgentSet, $"{{\"id\":\"{agent}\",\"state\":\"idle\"}}", "isn't paused");
+        Assert.That(Run(MeshOrgWrites.AgentSet, $"{{\"id\":\"{agent}\",\"state\":\"paused\"}}").Row!["state"]!.GetValue<string>(), Is.EqualTo("paused"));
+
+        Assert.That(Run(MeshOrgWrites.MemberRemove, "{\"email\":\"hubbed@example.com\"}"), Is.EqualTo(new MeshOrgWrites.Written(true, null)));
+        Assert.That(Run(MeshOrgWrites.MemberRemove, "{\"email\":\"hubbed@example.com\"}").Changed, Is.False);
     }
 
     /// <summary>M.ORCH-T2586: in a mesh the dump holds the shared tables only, and a write to the machine's own tables leaves it.</summary>

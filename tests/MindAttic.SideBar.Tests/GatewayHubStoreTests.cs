@@ -159,7 +159,7 @@ public sealed class GatewayHubStoreTests
     [Test]
     public void The_sql_store_serves_the_members_read_the_heartbeat_the_activity_the_ui_rows_the_organization_tables_the_databases_the_node_rows_the_claims_and_the_tickets() =>
         Assert.That(GatewayHubStore.Sql(Hub).Keys, Is.EquivalentTo(new[] { HubMeshStore.MembersRead, HubMeshStore.Heartbeat, GatewayHubActivity.Append,
-            HubMeshStore.SchemaRead, HubMeshStore.UiFlush, HubMeshStore.UiSince, HubMeshStore.OrgSnapshot, HubMeshStore.DatabasesRead, HubMeshStore.DatabasesUpsert,
+            HubMeshStore.SchemaRead, HubMeshStore.UiFlush, HubMeshStore.UiSince, HubMeshStore.OrgSnapshot, HubMeshStore.OrgWrite, HubMeshStore.DatabasesRead, HubMeshStore.DatabasesUpsert,
             HubMeshStore.AccountsPublish, HubMeshStore.AccountsRead, HubMeshStore.BuildsReport, HubMeshStore.BuildsRead, HubMeshStore.BurnPublishAndRead, HubMeshStore.BurnRead,
             HubMeshStore.LoginsPublish, HubMeshStore.LoginsUsage, HubMeshStore.LoginsRead, HubMeshStore.AgentsPublish, HubMeshStore.AgentsRead,
             HubMeshStore.ResourcesPublish, HubMeshStore.ResourcesRead, HubMeshStore.StatsPublish, HubMeshStore.StatsRead,

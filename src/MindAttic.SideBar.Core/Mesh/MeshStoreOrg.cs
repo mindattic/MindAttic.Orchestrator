@@ -88,7 +88,7 @@ public sealed partial class SqlMeshStore
 
 public sealed partial class HubMeshStore
 {
-    public const string OrgSnapshot = "store.org.snapshot";
+    public const string OrgSnapshot = "store.org.snapshot", OrgWrite = "store.org.write";
 
     public async Task<MeshOrgSnapshot> OrgSnapshotAsync(CancellationToken cancel = default)
     {

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Settings;
 
@@ -197,24 +198,63 @@ public static class OrgStore
     /// <summary>Adds <paramref name="org"/> or renames and moves the one with its id.</summary>
     public static void SaveOrg(this OrchestratorDb db, Organization org)
     {
-        if (string.IsNullOrWhiteSpace(org.Id) || string.IsNullOrWhiteSpace(org.Name)) throw new ArgumentException("An org needs an id and a name.", nameof(org));
-        db.WriteShared((connection, tx) => Sql.Upsert(connection, tx, "organizations", ["id"],
-            ("id", org.Id), ("name", org.Name.Trim()), ("position", org.Position), ("created_utc", DateTime.UtcNow.ToString("O"))));
+        CheckOrg(org);
+        db.WriteShared((connection, tx) => SaveOrgRow(connection, tx, org));
         StoreChanges.Note(db, StoreChanges.Orgs);
     }
+
+    // Each write's checks and SQL in the caller's transaction, run here or on the hub for a spoke (MeshOrgWrites, M.ORCH-T5651).
+
+    /// <exception cref="ArgumentException">No id or no name.</exception>
+    internal static void CheckOrg(Organization org)
+    {
+        if (string.IsNullOrWhiteSpace(org.Id) || string.IsNullOrWhiteSpace(org.Name)) throw new ArgumentException("An org needs an id and a name.", nameof(org));
+    }
+
+    internal static void SaveOrgRow(DbConnection connection, DbTransaction tx, Organization org) => Sql.Upsert(connection, tx, "organizations", ["id"],
+        ("id", org.Id), ("name", org.Name.Trim()), ("position", org.Position), ("created_utc", DateTime.UtcNow.ToString("O")));
+
+    /// <exception cref="ArgumentException">The default org.</exception>
+    internal static void CheckRemovable(string id)
+    {
+        if (id.Equals(Organization.DefaultId, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("The default org can't be removed; rename it instead.", nameof(id));
+    }
+
+    internal static bool RemoveOrgRow(DbConnection connection, DbTransaction tx, string id)
+    {
+        // Its members go back to the default org, keeping their person and login (they were deleted, losing both).
+        Sql.Run(connection, tx, "UPDATE org_members SET org_id = @default WHERE org_id = @id;", ("@id", id), ("@default", Organization.DefaultId));
+        return Sql.Run(connection, tx, "DELETE FROM organizations WHERE id = @id;", ("@id", id)) > 0;
+    }
+
+    /// <summary><paramref name="member"/> as it's kept.</summary>
+    /// <exception cref="ArgumentException">No person's name.</exception>
+    internal static OrgMember CheckMember(OrgMember member)
+    {
+        var provider = OrgMember.NormalizeProvider(member.Provider);
+        var m = member with { Provider = provider, Login = OrgMember.NormalizeLogin(provider, member.Login), Person = member.Person.Trim() };
+        return m.Person.Length > 0 ? m : throw new ArgumentException("A member needs a person's name.", nameof(member));
+    }
+
+    /// <exception cref="ArgumentException">Its org isn't there.</exception>
+    internal static void SetMemberRow(DbConnection connection, DbTransaction tx, OrgMember member)
+    {
+        if (member.OrgId != Organization.DefaultId && Sql.Scalar(connection, tx, "SELECT COUNT(*) FROM organizations WHERE id = @id;", ("@id", member.OrgId)) is var n && Convert.ToInt64(n, System.Globalization.CultureInfo.InvariantCulture) == 0)
+            throw new ArgumentException($"There's no org \"{member.OrgId}\".", nameof(member));
+        Sql.Upsert(connection, tx, "org_members", ["provider", "login"],
+            ("org_id", member.OrgId), ("person", member.Person), ("login", member.Login), ("provider", member.Provider), ("added_utc", DateTime.UtcNow.ToString("O")));
+    }
+
+    internal static bool RemoveMemberRow(DbConnection connection, DbTransaction tx, string provider, string login) =>
+        Sql.Run(connection, tx, "DELETE FROM org_members WHERE provider = @p AND login = @l;", ("@p", provider), ("@l", login)) > 0;
 
     /// <summary>Removes the org <paramref name="id"/> (never the default one); its members go back to the default org.
     /// False when there's no such org.</summary>
     public static bool RemoveOrg(this OrchestratorDb db, string id)
     {
-        if (id.Equals(Organization.DefaultId, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("The default org can't be removed; rename it instead.", nameof(id));
+        CheckRemovable(id);
         var removed = false;
-        db.WriteShared((connection, tx) =>
-        {
-            // Its members go back to the default org, keeping their person and login (they were deleted, losing both).
-            Sql.Run(connection, tx, "UPDATE org_members SET org_id = @default WHERE org_id = @id;", ("@id", id), ("@default", Organization.DefaultId));
-            removed = Sql.Run(connection, tx, "DELETE FROM organizations WHERE id = @id;", ("@id", id)) > 0;
-        });
+        db.WriteShared((connection, tx) => removed = RemoveOrgRow(connection, tx, id));
         if (removed) StoreChanges.Note(db, StoreChanges.Orgs);
         return removed;
     }
@@ -222,16 +262,8 @@ public static class OrgStore
     /// <summary>Puts <paramref name="member"/>'s login in its org under its person (moving it from any other org).</summary>
     public static OrgMember SetMember(this OrchestratorDb db, OrgMember member)
     {
-        var provider = OrgMember.NormalizeProvider(member.Provider);
-        var m = member with { Provider = provider, Login = OrgMember.NormalizeLogin(provider, member.Login), Person = member.Person.Trim() };
-        if (m.Person.Length == 0) throw new ArgumentException("A member needs a person's name.", nameof(member));
-        db.WriteShared((connection, tx) =>
-        {
-            if (m.OrgId != Organization.DefaultId && Sql.Scalar(connection, tx, "SELECT COUNT(*) FROM organizations WHERE id = @id;", ("@id", m.OrgId)) is var n && Convert.ToInt64(n, System.Globalization.CultureInfo.InvariantCulture) == 0)
-                throw new ArgumentException($"There's no org \"{m.OrgId}\".", nameof(member));
-            Sql.Upsert(connection, tx, "org_members", ["provider", "login"],
-                ("org_id", m.OrgId), ("person", m.Person), ("login", m.Login), ("provider", m.Provider), ("added_utc", DateTime.UtcNow.ToString("O")));
-        });
+        var m = CheckMember(member);
+        db.WriteShared((connection, tx) => SetMemberRow(connection, tx, m));
         StoreChanges.Note(db, StoreChanges.Orgs);
         return m;
     }
@@ -241,8 +273,7 @@ public static class OrgStore
     {
         var p = OrgMember.NormalizeProvider(provider);
         var removed = false;
-        db.WriteShared((connection, tx) => removed = Sql.Run(connection, tx, "DELETE FROM org_members WHERE provider = @p AND login = @l;",
-            ("@p", p), ("@l", OrgMember.NormalizeLogin(p, login))) > 0);
+        db.WriteShared((connection, tx) => removed = RemoveMemberRow(connection, tx, p, OrgMember.NormalizeLogin(p, login)));
         if (removed) StoreChanges.Note(db, StoreChanges.Orgs);
         return removed;
     }

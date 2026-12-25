@@ -68,32 +68,46 @@ public sealed class AgentBook(OrchestratorDb db)
     /// </summary>
     public Agent New(string role, string owner, DateTime nowUtc, string? runtime = null, string? unit = null, string? id = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(role);
-        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
-        if (id is not null && AgentIds.Normalize(id) is null) throw new ArgumentException($"\"{id}\" isn't an agent id.");
-        nowUtc = Utc(nowUtc);
+        CheckNew(role, owner, id);
         Agent added = null!;
         db.WriteAgentsIf((connection, tx) =>
         {
-            var chosen = AgentIds.Normalize(id);
-            if (chosen is not null && Find(connection, tx, chosen) is not null) throw new ArgumentException($"{chosen} is already an agent.");
-            if (chosen is null)
-                do chosen = AgentIds.New();
-                while (Find(connection, tx, chosen) is not null);
-            added = new Agent
-            {
-                Id = chosen,
-                Role = role.Trim().ToLowerInvariant(),
-                Owner = owner.Trim().ToLowerInvariant(),
-                Runtime = string.IsNullOrWhiteSpace(runtime) ? DefaultRuntime : runtime.Trim().ToLowerInvariant(),
-                State = Idle,
-                Unit = string.IsNullOrWhiteSpace(unit) ? null : unit.Trim().ToUpperInvariant(),
-                CreatedUtc = nowUtc,
-                StateUtc = nowUtc,
-            };
-            Save(connection, tx, added);
+            added = NewRow(connection, tx, role, owner, nowUtc, runtime, unit, id);
             return true;
         });
+        return added;
+    }
+
+    /// <summary>What <see cref="New"/> checks before it opens anything.</summary>
+    internal static void CheckNew(string role, string owner, string? id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        if (id is not null && AgentIds.Normalize(id) is null) throw new ArgumentException($"\"{id}\" isn't an agent id.");
+    }
+
+    /// <summary><see cref="New"/>'s write in the caller's transaction, here or on the hub for a spoke (<see cref="MeshOrgWrites"/>,
+    /// M.ORCH-T5651). Throws <see cref="ArgumentException"/> for an id already taken.</summary>
+    internal static Agent NewRow(DbConnection connection, DbTransaction tx, string role, string owner, DateTime nowUtc, string? runtime, string? unit, string? id)
+    {
+        nowUtc = Utc(nowUtc);
+        var chosen = AgentIds.Normalize(id);
+        if (chosen is not null && Find(connection, tx, chosen) is not null) throw new ArgumentException($"{chosen} is already an agent.");
+        if (chosen is null)
+            do chosen = AgentIds.New();
+            while (Find(connection, tx, chosen) is not null);
+        var added = new Agent
+        {
+            Id = chosen,
+            Role = role.Trim().ToLowerInvariant(),
+            Owner = owner.Trim().ToLowerInvariant(),
+            Runtime = string.IsNullOrWhiteSpace(runtime) ? DefaultRuntime : runtime.Trim().ToLowerInvariant(),
+            State = Idle,
+            Unit = string.IsNullOrWhiteSpace(unit) ? null : unit.Trim().ToUpperInvariant(),
+            CreatedUtc = nowUtc,
+            StateUtc = nowUtc,
+        };
+        Save(connection, tx, added);
         return added;
     }
 
@@ -125,18 +139,24 @@ public sealed class AgentBook(OrchestratorDb db)
     /// </summary>
     public (Agent? Agent, string? Problem) SetState(string id, string state, DateTime nowUtc)
     {
-        nowUtc = Utc(nowUtc);
         Agent? saved = null;
         string? problem = null;
         db.WriteAgentsIf((connection, tx) =>
         {
-            if (Find(connection, tx, id) is not { } agent) { problem = $"There's no agent {id.Trim()}."; return false; }
-            if (Problem(agent.State, state) is { } why) { problem = $"{agent.Id} {why}."; return false; }
-            saved = agent with { State = state, StateUtc = nowUtc, Unit = state == Terminated ? null : agent.Unit };
-            Save(connection, tx, saved);
-            return true;
+            (saved, problem) = SetStateRow(connection, tx, id, state, nowUtc);
+            return saved is not null;
         });
         return (saved, problem);
+    }
+
+    /// <summary><see cref="SetState"/>'s check and write in the caller's transaction, here or on the hub for a spoke.</summary>
+    internal static (Agent? Agent, string? Problem) SetStateRow(DbConnection connection, DbTransaction tx, string id, string state, DateTime nowUtc)
+    {
+        if (Find(connection, tx, id) is not { } agent) return (null, $"There's no agent {id.Trim()}.");
+        if (Problem(agent.State, state) is { } why) return (null, $"{agent.Id} {why}.");
+        var saved = agent with { State = state, StateUtc = Utc(nowUtc), Unit = state == Terminated ? null : agent.Unit };
+        Save(connection, tx, saved);
+        return (saved, null);
     }
 
     /// <summary>Why an agent in <paramref name="from"/> can't move to <paramref name="to"/>; null when it can. Paused only from

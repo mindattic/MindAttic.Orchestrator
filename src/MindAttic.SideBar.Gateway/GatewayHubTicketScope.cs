@@ -79,11 +79,7 @@ internal sealed partial class GatewayHubTicketScope(TicketsDb db, string machine
     /// orgs or the settings can't be read the call is refused, never let through unfiltered.</summary>
     public static Func<string, Func<string, bool>?> ByRoster(Func<RosterBody?>? roster, Func<OrgDirectory>? orgs, Func<OrchestratorSettings?>? settings) => machine =>
     {
-        if (roster?.Invoke() is not { } body) throw Unknown();
-        var now = DateTimeOffset.UtcNow;
-        var members = body.Members.Where(m => string.Equals(m.Machine, machine, StringComparison.OrdinalIgnoreCase) && !body.Refuses(m.NodeId, now)).ToList();
-        if (members.Count == 0) throw Unknown();
-        var keepers = members.Where(m => m.Keeper is not null).Select(m => OrgMember.NormalizeLogin(Providers.Claude, m.Keeper)).Distinct().ToList();
+        if (Keepers(roster?.Invoke(), machine) is not { } keepers) throw Unknown();
         if (keepers.Count == 0) return null;
         // A blank keeper would read as the hub's own global login.
         if (keepers.Count > 1 || keepers[0].Length == 0) throw GatewayHubStore.Refused("the roster doesn't name this node's one keeper");
@@ -94,6 +90,16 @@ internal sealed partial class GatewayHubTicketScope(TicketsDb db, string machine
         var org = routing.OrgOfLogin(keepers[0]);
         return repo => routing.OrgOfRepo(repo) == org;
     };
+
+    /// <summary>The logins of the members who keep <paramref name="machine"/>: none for one of the owner's own, null when the roster can't
+    /// be read or doesn't name it, which is never to be taken for the owner's own.</summary>
+    public static IReadOnlyList<string>? Keepers(RosterBody? roster, string machine)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var members = roster?.Members.Where(m => string.Equals(m.Machine, machine, StringComparison.OrdinalIgnoreCase) && !roster.Refuses(m.NodeId, now)).ToList();
+        return members is not { Count: > 0 } ? null
+            : [.. members.Where(m => m.Keeper is not null).Select(m => OrgMember.NormalizeLogin(Providers.Claude, m.Keeper)).Distinct()];
+    }
 
     private static MeshStoreException Unknown() => new(MeshStoreException.Unavailable, "the hub can't tell which repos this node may see");
 
