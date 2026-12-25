@@ -307,7 +307,8 @@ internal sealed class MeshAdmitCommand : Command<MeshAdmitCommand.Settings>
 /// When <c>mesh.transport</c> selects the MindAttic transport the call goes over the member's mesh link, through this machine's own
 /// gateway, and to its <c>/mesh/join</c> only when the setting selects Tailscale too and the link didn't admit (M.ORCH-T4243).
 /// Exit 1: not ready (no mesh, or no gateway on Tailscale); 2: a peer refused or didn't answer; 3: the shared database didn't answer.
-/// With a join code, <c>mesh join &lt;code&gt; --via &lt;host&gt;</c> joins with a code instead (M.ORCH-T3780, <see cref="MeshEnrol.Join"/>).
+/// With a join code, <c>mesh join &lt;code&gt; --via &lt;host&gt;</c> joins with a code instead (M.ORCH-T3780, <see cref="MeshEnrol.Join"/>);
+/// with neither <c>--via</c> nor <c>MeshRendezvous</c> the issuer is found on this network (M.ORCH-T5183, <see cref="MeshEnrol.JoinOnLan"/>).
 /// </summary>
 internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
 {
@@ -318,7 +319,7 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         public string? Code { get; init; }
 
         [CommandOption("--via <HOST>")]
-        [System.ComponentModel.Description("With a code: the issuer's host name or address (its gateway), optionally with :port.")]
+        [System.ComponentModel.Description("With a code: the issuer's host name or address (its gateway), optionally with :port. Without it the join goes through MeshRendezvous, or with none set finds the issuer on this network.")]
         public string? Via { get; init; }
 
         [CommandOption("--again")]
@@ -332,7 +333,13 @@ internal sealed class MeshJoinCommand : Command<MeshJoinCommand.Settings>
         {
             var rendezvous = MindAttic.SideBar.Mesh.Transport.MeshTraversalOptions.From(Ctx.Settings).RendezvousUris;
             var via = string.IsNullOrWhiteSpace(settings.Via) && rendezvous.Count > 0 ? "rendezvous" : settings.Via;
-            if (string.IsNullOrWhiteSpace(via)) { AnsiConsole.MarkupLine("[red]A join code needs --via <the issuer's host name or address>, or MeshRendezvous set.[/]"); return 1; }
+            if (string.IsNullOrWhiteSpace(via))
+            {
+                if (Ctx.Settings.MeshLanDiscovery && string.IsNullOrWhiteSpace(Ctx.Settings.MeshRendezvous))
+                    return MeshEnrol.JoinOnLan(settings.Code, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds));
+                AnsiConsole.MarkupLine("[red]A join code needs --via <the issuer's host name or address>, a MeshRendezvous that is an address, or MeshLanDiscovery on and MeshRendezvous empty to find the issuer on this network.[/]");
+                return 1;
+            }
             return MeshEnrol.Join(settings.Code, via, TimeSpan.FromSeconds(Ctx.Settings.MeshJoinTimeoutSeconds), rendezvous,
                 TimeSpan.FromMinutes(Ctx.Settings.MeshJoinCodeMinutes));
         }

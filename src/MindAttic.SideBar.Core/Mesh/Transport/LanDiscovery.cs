@@ -202,7 +202,7 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
     }
 
-    private static UdpClient Open(IPAddress group)
+    internal static UdpClient Open(IPAddress group)
     {
         var family = group.AddressFamily;
         var client = new UdpClient(family);
@@ -234,8 +234,6 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
 
     private async Task Send(UdpClient client, IPAddress group, TimeSpan interval, int linkPort, Func<IReadOnlyList<IPAddress>> addresses, CancellationToken cancel)
     {
-        var to = new IPEndPoint(group, Port);
-        var v4 = group.AddressFamily == AddressFamily.InterNetwork;
         var joined = new HashSet<int>();
         using var changed = new SemaphoreSlim(0, 1);
         NetworkAddressChangedEventHandler wake = (_, _) =>
@@ -251,25 +249,35 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
                 var interfaces = Interfaces(group.AddressFamily);
                 Join(client, group, interfaces.Select(i => i.Index).ToList(), joined);
                 var packet = Announce(linkPort, addresses(), DateTimeOffset.UtcNow);
-                foreach (var (index, address) in interfaces)
-                {
-                    try
-                    {
-                        if (v4) client.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, BitConverter.ToInt32(address.GetAddressBytes()));
-                        else client.Client.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.MulticastInterface, index);
-                        await client.SendAsync(packet, to, cancel).ConfigureAwait(false);
-                    }
-                    catch (SocketException) { }
-                }
+                await MulticastAsync(client, group, interfaces, packet, cancel).ConfigureAwait(false);
                 await changed.WaitAsync(interval, cancel).ConfigureAwait(false);
             }
         }
         finally { NetworkChange.NetworkAddressChanged -= wake; }
     }
 
+    /// <summary>Sends <paramref name="packet"/> to <paramref name="group"/> once on each of <paramref name="interfaces"/>; one that
+    /// can't send is skipped.</summary>
+    internal static async Task MulticastAsync(UdpClient client, IPAddress group, IReadOnlyList<(int Index, IPAddress Address)> interfaces,
+        byte[] packet, CancellationToken cancel)
+    {
+        var to = new IPEndPoint(group, Port);
+        foreach (var (index, address) in interfaces)
+        {
+            try
+            {
+                if (group.AddressFamily == AddressFamily.InterNetwork)
+                    client.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, BitConverter.ToInt32(address.GetAddressBytes()));
+                else client.Client.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.MulticastInterface, index);
+                await client.SendAsync(packet, to, cancel).ConfigureAwait(false);
+            }
+            catch (SocketException) { }
+        }
+    }
+
     /// <summary>Joins <paramref name="group"/> on each interface in <paramref name="indexes"/> not yet in <paramref name="joined"/>,
     /// first forgetting the ones no longer listed, so an interface that went down and came back is joined again.</summary>
-    private static void Join(UdpClient client, IPAddress group, IReadOnlyList<int> indexes, HashSet<int> joined)
+    internal static void Join(UdpClient client, IPAddress group, IReadOnlyList<int> indexes, HashSet<int> joined)
     {
         joined.IntersectWith(indexes);
         foreach (var index in indexes)
@@ -290,7 +298,7 @@ public sealed class LanDiscovery(X509Certificate2 root, ECDsa nodeKey, X509Certi
 
     /// <summary>The up, multicast-capable, non-loopback interfaces with an address of <paramref name="family"/>: each one's index
     /// and that address (for IPv4, what IP_MULTICAST_IF names).</summary>
-    private static List<(int Index, IPAddress Address)> Interfaces(AddressFamily family)
+    internal static List<(int Index, IPAddress Address)> Interfaces(AddressFamily family)
     {
         var list = new List<(int, IPAddress)>();
         NetworkInterface[] all;

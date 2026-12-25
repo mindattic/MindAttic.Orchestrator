@@ -169,6 +169,49 @@ public static class EnrolWire
         File.Move(keyNext, keyFile, overwrite: true);
     }
 
+    /// <summary>The HTTP status and JSON that <c>orchestrator mesh enrol</c>'s exit code and output answer a joiner with off the
+    /// gateway: on the rendezvous's mailbox and on the LAN.</summary>
+    internal static (int Status, string Json) Reply(int exit, string output)
+    {
+        var json = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => l.StartsWith('{'));
+        return exit switch
+        {
+            Ok when json is not null => (200, json),
+            Waiting when json is not null => (202, json),
+            Refused => (403, json ?? """{"error":"refused"}"""),
+            _ => (403, """{"error":"the issuer couldn't run the enrol step"}"""),
+        };
+    }
+
+    /// <summary>The joiner's submit body for <paramref name="key"/>, its MAC bound to <paramref name="chainHash"/>, and the
+    /// certificate request in it.</summary>
+    internal static (EnrolSubmitBody Body, byte[] Csr) Request(string code, ECDsa key, string machine, string user, string os, byte[] chainHash)
+    {
+        var csr = Enrolment.CreateRequest(key, machine);
+        return (new EnrolSubmitBody(code, machine, user, os, Convert.ToBase64String(csr), Convert.ToBase64String(Enrolment.JoinerMac(code, csr, chainHash))), csr);
+    }
+
+    /// <summary>The issuer's answer to a submit once its MAC proves it made <paramref name="code"/>, or why not.</summary>
+    internal static (EnrolSubmitAnswer? Answer, string? Problem) Submitted(int status, string text, string code, byte[] csr, byte[] chainHash)
+    {
+        if (status != 200) return (null, EnrolClient.Problem(status, text));
+        if (Read<EnrolSubmitAnswer>(text) is not { } answer) return (null, "the issuer's answer wasn't readable");
+        byte[] issuerMac;
+        try { issuerMac = Convert.FromBase64String(answer.IssuerMac); }
+        catch (FormatException) { return (null, "the issuer's answer wasn't readable"); }
+        return Enrolment.IssuerIsGenuine(code, csr, chainHash, issuerMac)
+            ? (answer, null)
+            : (null, "the issuer couldn't prove it made this code; someone may be in the middle");
+    }
+
+    /// <summary>The issuer's answer to a collect: the join's state and, once approved, the grant; or why not.</summary>
+    internal static (string? State, JoinGrant? Grant, string? Problem) Collected(int status, string text)
+    {
+        if (Read<EnrolCollectAnswer>(text) is not { State.Length: > 0 } answer) return (null, null, EnrolClient.Problem(status, text));
+        if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
+        return Grant(answer) is { } grant ? (answer.State, grant, null) : (answer.State, null, "the issuer's certificates weren't readable");
+    }
+
     /// <summary>The rendezvous mailbox handle (M.ORCH-T4498) of the code whose <see cref="JoinCodes.MailboxSecret"/> is
     /// <paramref name="mailbox"/>: the joiner and the issuer each work it out, and it says nothing of the code.</summary>
     public static string Handle(string mailbox) =>
@@ -271,19 +314,10 @@ public sealed class EnrolClient : IEnrolClient
         using (await http.GetAsync("/health", ct).ConfigureAwait(false)) { }
         if (presented is null) return (null, "the issuer presented no certificate");
         var chainHash = SHA256.HashData(presented);
-        var csr = Enrolment.CreateRequest(key, machine);
-        var body = new EnrolSubmitBody(code, machine, user, os, Convert.ToBase64String(csr), Convert.ToBase64String(Enrolment.JoinerMac(code, csr, chainHash)));
+        var (body, csr) = EnrolWire.Request(code, key, machine, user, os, chainHash);
         var (status, text) = await PostAsync("/mesh/enrol", body, ct).ConfigureAwait(false);
         if (changed) return (null, "the issuer's certificate changed during the join; someone may be in the middle");
-        if (status != 200) return (null, Problem(status, text));
-        var answer = Read<EnrolSubmitAnswer>(text);
-        if (answer is null) return (null, "the issuer's answer wasn't readable");
-        byte[] issuerMac;
-        try { issuerMac = Convert.FromBase64String(answer.IssuerMac); }
-        catch (FormatException) { return (null, "the issuer's answer wasn't readable"); }
-        return Enrolment.IssuerIsGenuine(code, csr, chainHash, issuerMac)
-            ? (answer, null)
-            : (null, "the issuer couldn't prove it made this code; someone may be in the middle");
+        return EnrolWire.Submitted(status, text, code, csr, chainHash);
     }
 
     /// <summary>Asks after join <paramref name="id"/>: its state and, once approved, the grant; or why not.</summary>
@@ -291,9 +325,7 @@ public sealed class EnrolClient : IEnrolClient
     {
         var (status, text) = await PostAsync("/mesh/enrol/collect", new EnrolCollectBody(id, Convert.ToBase64String(Enrolment.CollectProof(key, id))), ct).ConfigureAwait(false);
         if (changed) return (null, null, "the issuer's certificate changed during the join; someone may be in the middle");
-        if (Read<EnrolCollectAnswer>(text) is not { State.Length: > 0 } answer) return (null, null, Problem(status, text));
-        if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
-        return EnrolWire.Grant(answer) is { } grant ? (answer.State, grant, null) : (answer.State, null, "the issuer's certificates weren't readable");
+        return EnrolWire.Collected(status, text);
     }
 
     /// <summary>Sends <paramref name="request"/>, signed by the node's current key, to the issuer's <c>/mesh/rotate</c>: its
@@ -334,7 +366,8 @@ public sealed class EnrolClient : IEnrolClient
     public void Dispose() => http.Dispose();
 }
 
-/// <summary>A joiner's way to the issuer: its gateway (<see cref="EnrolClient"/>) or the rendezvous's mailbox (<see cref="MailboxEnrolClient"/>).</summary>
+/// <summary>A joiner's way to the issuer: its gateway (<see cref="EnrolClient"/>), the rendezvous's mailbox (<see cref="MailboxEnrolClient"/>)
+/// or its join listener on the LAN (<see cref="LanEnrolClient"/>).</summary>
 public interface IEnrolClient : IDisposable
 {
     /// <summary>Sends <paramref name="code"/> with a request for <paramref name="key"/> and checks the issuer's MAC: the answer, or why not.</summary>
@@ -378,18 +411,9 @@ public sealed class MailboxEnrolClient : IEnrolClient
         mailbox = JoinCodes.MailboxSecret(normalized);
         var handle = EnrolWire.Handle(mailbox);
         var chainHash = EnrolWire.MailboxChainHash(handle);
-        var csr = Enrolment.CreateRequest(key, machine);
-        var body = new EnrolSubmitBody(normalized, machine, user, os, Convert.ToBase64String(csr), Convert.ToBase64String(Enrolment.JoinerMac(normalized, csr, chainHash)));
+        var (body, csr) = EnrolWire.Request(normalized, key, machine, user, os, chainHash);
         var (status, text, problem) = await PostAsync($"/join/{handle}", body, ct).ConfigureAwait(false);
-        if (problem is not null) return (null, problem);
-        if (status != 200) return (null, EnrolClient.Problem(status, text!));
-        if (Read<EnrolSubmitAnswer>(text!) is not { } answer) return (null, "the issuer's answer wasn't readable");
-        byte[] issuerMac;
-        try { issuerMac = Convert.FromBase64String(answer.IssuerMac); }
-        catch (FormatException) { return (null, "the issuer's answer wasn't readable"); }
-        return Enrolment.IssuerIsGenuine(normalized, csr, chainHash, issuerMac)
-            ? (answer, null)
-            : (null, "the issuer couldn't prove it made this code; someone may be in the middle");
+        return problem is not null ? (null, problem) : EnrolWire.Submitted(status, text!, normalized, csr, chainHash);
     }
 
     public async Task<(string? State, JoinGrant? Grant, string? Problem)> CollectAsync(string id, ECDsa key, CancellationToken ct)
@@ -397,10 +421,7 @@ public sealed class MailboxEnrolClient : IEnrolClient
         if (mailbox is null) return (null, null, "nothing was submitted");
         var body = new EnrolCollectBody(id, Convert.ToBase64String(Enrolment.CollectProof(key, id)));
         var (status, text, problem) = await PostAsync($"/join/{EnrolWire.Handle(mailbox)}/collect", body, ct).ConfigureAwait(false);
-        if (problem is not null) return (null, null, problem);
-        if (Read<EnrolCollectAnswer>(text!) is not { State.Length: > 0 } answer) return (null, null, EnrolClient.Problem(status, text!));
-        if (answer.State != PendingJoin.Approved) return (answer.State, null, null);
-        return EnrolWire.Grant(answer) is { } grant ? (answer.State, grant, null) : (answer.State, null, "the issuer's certificates weren't readable");
+        return problem is not null ? (null, null, problem) : EnrolWire.Collected(status, text!);
     }
 
     /// <summary>Posts <paramref name="body"/> sealed and waits for the issuer's answer: its status and opened text, or why there's none.</summary>
@@ -426,12 +447,6 @@ public sealed class MailboxEnrolClient : IEnrolClient
                 return (status, null, "the answer through the rendezvous wasn't sealed with this code; someone may be in the middle");
             return (status, Encoding.UTF8.GetString(plain), null);
         }
-    }
-
-    private static T? Read<T>(string text) where T : class
-    {
-        try { return string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<T>(text, EnrolWire.Json); }
-        catch (JsonException) { return null; }
     }
 
     public void Dispose() => http.Dispose();

@@ -35,6 +35,7 @@ internal sealed class MeshInviteCommand : Command<MeshInviteCommand.Settings>
         AnsiConsole.MarkupLine("Join code (shown once, good for one machine):");
         AnsiConsole.MarkupLine($"  [bold]{Markup.Escape(code.Text)}[/]");
         AnsiConsole.MarkupLine($"[grey]Live until {code.Expires.ToLocalTime():HH:mm}. On the new machine run: orchestrator mesh join <code> --via {Markup.Escape(Environment.MachineName)}[/]");
+        AnsiConsole.MarkupLine("[grey]Leave --via out when it's on this network or MeshRendezvous is set on both.[/]");
         AnsiConsole.MarkupLine("[grey]Then approve it here with orchestrator mesh approve; nothing joins until you do.[/]");
         return 0;
     }
@@ -147,24 +148,41 @@ internal static class MeshEnrol
         using var key = NodeKeys.LoadOrCreate(NodeKeys.NodeKeyFile);
         for (var i = 0; ; i++)
         {
-            var (exit, submitted) = JoinAt(uris[i], normalized, key, mailbox, timeout, patience);
+            var (exit, submitted) = JoinAt(mailbox ? new MailboxEnrolClient(uris[i], timeout, patience) : new EnrolClient(uris[i], timeout), uris[i].Host, normalized, key);
             if (exit != 3 || submitted || i == uris.Count - 1) return exit;
             AnsiConsole.MarkupLine($"Trying {Markup.Escape(uris[i + 1].Host)}.");
         }
     }
 
-    /// <summary>The join at one address: its exit, and whether the issuer had taken the submit there.</summary>
-    private static (int Exit, bool Submitted) JoinAt(Uri uri, string normalized, System.Security.Cryptography.ECDsa key, bool mailbox, TimeSpan timeout, TimeSpan patience)
+    /// <summary>Joins the mesh with <paramref name="code"/> through the issuer that announces it on this network (M.ORCH-T5183), looked
+    /// for up to <paramref name="timeout"/>. Exits as <see cref="Join"/> does, 3 when no issuer announced the code.</summary>
+    public static int JoinOnLan(string code, TimeSpan timeout)
+    {
+        if (JoinCodes.Normalize(code) is not { } normalized) { AnsiConsole.MarkupLine("[red]That isn't a join code: it's 8 words from orchestrator mesh invite.[/]"); return 1; }
+        if (!QuicPlatform.Available || !QuicPeerLink.IsSupported) { AnsiConsole.MarkupLine("[red]Joining over the local network needs QUIC, which this machine doesn't have: use --via <the issuer's host name or address>.[/]"); return 1; }
+        AnsiConsole.MarkupLine($"Looking for the code's issuer on this network (up to {timeout.TotalSeconds:0} s).");
+        if (LanJoinWire.FindAsync(JoinCodes.MailboxSecret(normalized), timeout).GetAwaiter().GetResult() is not { } offer)
+        {
+            AnsiConsole.MarkupLine($"[red]No issuer on this network announced this code.[/] Check the words and that the code is still live, that the issuer's Gateway is running, and that both PCs are on the same network, set to Private in Windows (inbound UDP {LanDiscovery.Port} allowed here; setup-node.ps1 -TransportFirewall adds the rule). Or use --via <the issuer's host name or address>.");
+            return 3;
+        }
+        using var key = NodeKeys.LoadOrCreate(NodeKeys.NodeKeyFile);
+        return JoinAt(new LanEnrolClient(offer, timeout), offer.EndPoints[0].Address.ToString(), normalized, key).Exit;
+    }
+
+    /// <summary>The join through <paramref name="made"/>, which reaches <paramref name="host"/>: its exit, and whether the issuer had
+    /// taken the submit there.</summary>
+    private static (int Exit, bool Submitted) JoinAt(IEnrolClient made, string host, string normalized, System.Security.Cryptography.ECDsa key)
     {
         var submitted = false;
-        using IEnrolClient client = mailbox ? new MailboxEnrolClient(uri, timeout, patience) : new EnrolClient(uri, timeout);
+        using var client = made;
         try
         {
             var (answer, problem) = client.SubmitAsync(normalized, key, Environment.MachineName, Environment.UserName,
                 Environment.OSVersion.VersionString, CancellationToken.None).GetAwaiter().GetResult();
             if (answer is null) { AnsiConsole.MarkupLine($"[red]The join was refused: {Markup.Escape(problem ?? "")}[/]"); return (2, submitted); }
             submitted = true;
-            AnsiConsole.MarkupLine($"Waiting for approval on {Markup.Escape(uri.Host)}: run [bold]orchestrator mesh approve {Markup.Escape(answer.Id)}[/] there (until {answer.Expires.ToLocalTime():HH:mm}).");
+            AnsiConsole.MarkupLine($"Waiting for approval on {Markup.Escape(host)}: run [bold]orchestrator mesh approve {Markup.Escape(answer.Id)}[/] there (until {answer.Expires.ToLocalTime():HH:mm}).");
             while (true)
             {
                 var (state, grant, trouble) = client.CollectAsync(answer.Id, key, CancellationToken.None).GetAwaiter().GetResult();
@@ -178,13 +196,13 @@ internal static class MeshEnrol
                     AnsiConsole.MarkupLine($"[green]Joined[/] mesh {Markup.Escape(MeshCa.MeshId(grant.Root))} as {Markup.Escape(NodeKeys.NodeId(key)[..8])}, certified until {grant.Certificate.NotAfter:yyyy-MM-dd}.");
                     return (0, submitted);
                 }
-                if (state != PendingJoin.Pending) { AnsiConsole.MarkupLine($"[red]The join was {Markup.Escape(state ?? "refused")} on {Markup.Escape(uri.Host)}.[/]"); return (2, submitted); }
+                if (state != PendingJoin.Pending) { AnsiConsole.MarkupLine($"[red]The join was {Markup.Escape(state ?? "refused")} on {Markup.Escape(host)}.[/]"); return (2, submitted); }
                 Thread.Sleep(TimeSpan.FromSeconds(3));
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
-            AnsiConsole.MarkupLine($"[red]{Markup.Escape(uri.Host)} didn't answer: {Markup.Escape(ex.Message)}[/]");
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(host)} didn't answer: {Markup.Escape(ex.Message)}[/]");
             return (3, submitted);
         }
     }

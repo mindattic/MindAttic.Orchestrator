@@ -246,8 +246,18 @@ try
     });
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
     var joining = Task.WhenAll(joinMailboxes.Select(m => m.RunAsync(app.Lifetime.ApplicationStopping)));
+    // M.ORCH-T5183: and a joiner on this network, with no rendezvous, reaches the same enrol step at a join listener on the mesh QUIC
+    // port that is there only while a code is live; its wrong tries count with /mesh/enrol's.
+    var joiningLan = Task.CompletedTask;
+    if (meshLinks is not null && options.MeshLanDiscovery && MindAttic.SideBar.Mesh.Transport.QuicPlatform.Available
+        && MindAttic.SideBar.Mesh.Transport.QuicPeerLink.IsSupported)
+        joiningLan = new MindAttic.SideBar.Mesh.Transport.LanJoinIssuer(meshLinks.Manager.Self.Certificate,
+            new(options.MeshLinks.QuicPort, options.MeshTraversal.LanAnnounce, TimeSpan.FromSeconds(3), options.MeshLinks.Handshake, options.MeshLinks.IdleTimeout),
+            MindAttic.SideBar.Mesh.Transport.JoinCodes.DefaultFile, TicketsRunner.RunMeshEnrolAsync,
+            from => services.Throttle.TryBegin(from, out var attempt) ? () => services.Throttle.Succeeded(from, attempt) : null,
+            log.Write).RunAsync(app.Lifetime.ApplicationStopping);
     await app.RunAsync().ConfigureAwait(false);
-    await Task.WhenAny(Task.WhenAll(feeding, joining), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+    await Task.WhenAny(Task.WhenAll(feeding, joining, joiningLan), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
     foreach (var client in joinRendezvous) client.Dispose();
     uiSync?.Dispose();
     if (meshLinks is not null) await meshLinks.DisposeAsync().ConfigureAwait(false);

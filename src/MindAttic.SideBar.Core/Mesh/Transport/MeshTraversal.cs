@@ -399,14 +399,7 @@ public sealed class JoinMailboxIssuer(RendezvousClient rendezvous, string codesF
             {
                 var (exit, output) = await enrol(step, "rendezvous", Convert.ToHexString(EnrolWire.MailboxChainHash(handle)),
                     System.Text.Encoding.UTF8.GetString(plain), stop).ConfigureAwait(false);
-                var json = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => l.StartsWith('{'));
-                (status, answer) = exit switch
-                {
-                    EnrolWire.Ok when json is not null => (200, json),
-                    EnrolWire.Waiting when json is not null => (202, json),
-                    EnrolWire.Refused => (403, json ?? """{"error":"refused"}"""),
-                    _ => (403, """{"error":"the issuer couldn't run the enrol step"}"""),
-                };
+                (status, answer) = EnrolWire.Reply(exit, output);
             }
             var delivered = await rendezvous.JoinAnswerAsync(handle, letter.Id, status,
                 EnrolWire.Seal(mailbox, EnrolWire.FromIssuer, System.Text.Encoding.UTF8.GetBytes(answer), body), stop).ConfigureAwait(false);

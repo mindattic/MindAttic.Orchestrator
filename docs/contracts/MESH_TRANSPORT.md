@@ -14,9 +14,11 @@ is a protocol change and bumps `mindattic-mesh/<n>`.
 | Peer link, WebSocket carrier | TCP, the Gateway's `wss://<node>:7443/mesh/link` | inner TLS: `mindattic-mesh/1` | Gateway port |
 | Rendezvous | UDP (QUIC) | `mindattic-rdv/1` | `MeshRendezvousPort` 7446 |
 | Rendezvous and relay, WebSocket fallback | TCP `wss://<rendezvous>:443/rdv` | inner TLS: `mindattic-rdv/1` | 443 |
-| LAN announcements | UDP multicast | none | `239.255.77.77:7447`, `[ff02::7747]:7447` |
+| Join listener, only while a join code is live | UDP (QUIC), on-link addresses only | `mindattic-join/1` | `MeshQuicPort` 7445 |
+| LAN announcements, join announcements | UDP multicast | none | `239.255.77.77:7447`, `[ff02::7747]:7447` |
 
-TLS 1.3 only, both certificates required, validated as in §3. QUIC 0-RTT off.
+TLS 1.3 only, both certificates required, validated as in §3, except on the join listener, where only the issuer presents
+one (§4.1). QUIC 0-RTT off.
 
 ## 2. Identifiers
 
@@ -54,6 +56,18 @@ Over TLS 1.3 server-auth to the issuer, JSON lines:
 
 `k = HKDF-SHA256(ikm = 60-bit code secret as 8 bytes big-endian, salt = UTF-8 handle, info = "mindattic-mesh join v1",
 L = 32)`. `chain` is the DER concatenation of the issuer certificates as presented in the TLS handshake.
+
+### 4.1 On the LAN (M.ORCH-T5183)
+
+Join announcement, multicast to the LAN announcement groups while a code is live, under 1200 bytes, integers big-endian:
+`"MAMJ" | version 1 (1 byte) | handle length (1) | handle (ASCII) | port (2) | SHA-256 of the issuer's certificate (32) |
+address count (1) | per address: length 4 or 16 (1), address | HMAC-SHA256 over all of it so far (32)`. The HMAC key is
+`HKDF-SHA256(ikm = the code's mailbox secret, salt = handle, info = "mindattic-mesh join lan v1", L = 32)`.
+
+Join listener: one bidirectional stream per request, one at a time. The request is a step byte (1 submit, 2 collect), then
+the JSON body of `POST /mesh/enrol` or `/mesh/enrol/collect` on one line, at most 16 KiB, then the end of the stream. The
+answer is the HTTP status that route would give (2 bytes), then its JSON, then the end of the stream; 429 when throttled,
+400 for a malformed request.
 
 ## 5. Rendezvous messages
 

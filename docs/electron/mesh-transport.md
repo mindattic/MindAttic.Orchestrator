@@ -110,14 +110,14 @@ holds handle and ciphertext only; it limits each source address to 10 join attem
 ### 4.1 As built: the gateway and the CLI (M.ORCH-T3780, M.ORCH-T3781)
 
 The joiner reaches the issuer's Gateway directly over HTTPS (`--via <host>`), or the rendezvous's join mailbox
-(`--via rendezvous`, below); LAN announcement doesn't carry joins yet. The code is 8 words from a fixed list rather than
+(`--via rendezvous`, below), or, with neither, the issuer's join listener on the LAN (below). The code is 8 words from a fixed list rather than
 base32, and the handle is worked out from it rather than shown beside it. Directly, the MACs bind the code to the SHA-256
 of the certificate chain the issuer's gateway presents, as in step 4.
 
 | Command | Runs on | What it does |
 | --- | --- | --- |
 | `orchestrator mesh invite [--found]` | issuer | Makes a one-time code, live `MeshJoinCodeMinutes` and burned after `MeshJoinCodeAttempts` wrong tries, and shows it once. A node holding the mesh root but no issuer certificate makes its issuer first (its key DPAPI-sealed); `--found` founds a mesh here when there is neither. Exit 1 when the node can't issue. |
-| `orchestrator mesh join <code> [--via <host>\|rendezvous]` | joiner | Makes or loads the node key, submits its CSR with the joiner MAC, checks the issuer MAC, then asks every few seconds until a person answers. On approval it validates the certificate against the chain and root it was sent and keeps them with the peers. `--via rendezvous`, or no `--via` when `MeshRendezvous` is set, goes through the rendezvous's join mailbox (M.ORCH-T4498). Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 no answer. |
+| `orchestrator mesh join <code> [--via <host>\|rendezvous]` | joiner | Makes or loads the node key, submits its CSR with the joiner MAC, checks the issuer MAC, then asks every few seconds until a person answers. On approval it validates the certificate against the chain and root it was sent and keeps them with the peers. `--via rendezvous`, or no `--via` when `MeshRendezvous` is set, goes through the rendezvous's join mailbox (M.ORCH-T4498). With no `--via` and no `MeshRendezvous`, it finds the issuer on the LAN (M.ORCH-T5183). Exit 0 joined, 1 bad input, 2 refused or the issuer couldn't be trusted, 3 no answer. |
 | `orchestrator mesh approve [<key>] [--refuse]` | issuer | With no key, lists the joins waiting: machine, Windows user, OS, source address and key (the first 8 characters of its NodeId). With a key, signs its node certificate for `MeshNodeCertDays` (or refuses it). Exit 1 when the node can't issue, 2 when the join isn't waiting. |
 
 The dashboard shows the same waiting joins as an orange notice in the notifications window ("1 machine is waiting to
@@ -178,6 +178,28 @@ under the code, runs it through the step `POST /mesh/enrol` runs (source `rendez
 (200, 202 while a person hasn't answered, 403 refused, or a letter that doesn't open). A submit only makes the join wait
 for `orchestrator mesh approve`, as directly. A node that never made a code asks nothing. Logs keep the handle's first
 characters, the step and the status, never a body or code.
+
+#### On the LAN, with no rendezvous (M.ORCH-T5183)
+
+Under `mesh.transport = mindattic` the Gateway binds loopback, so `--via <host>` doesn't reach it. While a code made on
+it is live, an enrolled issuer's Gateway (`LanJoinIssuer`, with `MeshLanDiscovery` on) does two things:
+
+- **Announces the code**, every `MeshLanAnnounceSeconds` on the groups and port of section 7: the code's handle, the QUIC
+  port, the SHA-256 of the certificate it will present and its addresses, with an HMAC under a key from HKDF over the code's
+  mailbox secret. The joiner has no roster to check a node's signature with, so the code itself proves the announcement.
+  It is a packet of its own (magic `MAMJ`), which every node's LAN discovery drops.
+- **Listens for joiners** on UDP `MeshQuicPort` beside the peer links, with its own ALPN `mindattic-join/1`, showing the node
+  certificate and asking for none. It answers only addresses on the subnets of this machine's own interfaces, at most 8 at
+  once, and counts wrong tries per address with the Gateway's `/mesh/enrol` throttle. The Gateway looks at its codes every
+  3 s; with none live the listener is closed and that ALPN isn't answered. A used code counts until 2 minutes past its
+  expiry, so its join can be collected.
+
+`orchestrator mesh join <code>` listens up to `MeshJoinTimeoutSeconds` for its own code's announcement, dials the addresses
+it lists that are on the joiner's subnets, and goes on only with the certificate it names. The bodies are `/mesh/enrol`'s
+and `/mesh/enrol/collect`'s, run through the same enrol step, with the MACs bound to that certificate as on the direct path;
+a wrong code counts against every live code. The joiner needs inbound UDP 7447 open (setup-node's LAN rule); the issuer's
+QUIC rule already covers its port, on Private and Domain networks. A Gateway started before its machine was enrolled takes
+no joins until it restarts.
 
 ## 5. Roster, revocation and rotation (M.ORCH-T3696)
 
@@ -569,6 +591,7 @@ CLIs directly) and a compromised owner who approves a join.
 | Roster and revocation | forged roster: signature by a non-revoked issuer, version must rise | rollback to an older roster: versions only go up | every roster records who signed and why | lists machine names and NodeIds only | a stolen issuer revoking everyone: root override, owner recovers | an issuer can mint nodes: issuers are owner nodes only; revoke a lost one |
 | Rendezvous | fake rendezvous: needs a mesh cert with the `rendezvous` role | altered candidates: worst case a failed or relayed link, mTLS still decides | registration and relay logs per NodeId | sees who talks to whom, addresses, sizes and timing; no content | down: LAN and existing links keep working, Tailscale fallback while configured | none: it can't open channels it isn't a party to |
 | Relay | n/a (end-to-end mTLS through it) | dropped or altered packets: TLS detects, link reconnects | byte counts per node | ciphertext only | quotas per node; one node can't starve others | none |
+| LAN join (section 4.1) | fake issuer: the announcement's HMAC needs the code and names the one certificate taken; a replay leads only to the real issuer's addresses | bodies inside TLS 1.3, CSR and certificate in the MACs | step, address and status logged | reveals that a code is live, its handle and the issuer's addresses | wrong codes burn the live ones, as on the direct path: per-address throttle, 8 connections, on-link addresses only | joining without a person: every join needs an approval |
 | LAN discovery | fake announcement: signed by a member key, 120 s window, monotonic per NodeId | n/a | n/a | reveals that a mesh node is on this LAN and its addresses | announcement flood: rate limit per source, ignore non-members | none: only a hint, link still mTLS |
 | Peer link | impersonating a peer: mutual TLS 1.3 to the mesh root, NodeId in roster, expected NodeId | TLS record integrity | link open and close logged with NodeId and path | TLS 1.3 encryption; 0-RTT off | UDP blocked: WebSocket carrier; reconnect backoff | old protocol peer: `MeshTransportMinProtocol` |
 | Channels | n/a (identity from the link) | replayed rpc: request ids remembered 10 minutes; ui-sync idempotent by `op_id` | the Gateway's existing session and interact logs, now with NodeId | channel access by kind and ACL; file-transfer writes only to the inbox | per-stream flow control and priorities | deploy only from issuer nodes and only through the busy gate; db-tunnel only to the rendezvous node |
@@ -587,6 +610,7 @@ on the Private and Domain profiles only, so a node on a network Windows calls Pu
 | Process | Port and protocol | Bind address | What authenticates it | When it is open | Firewall rule |
 |---|---|---|---|---|---|
 | Gateway (`MeshLinkHost`) | UDP `MeshQuicPort` (7445), QUIC | `::` (every interface, IPv4 and IPv6) | mutual TLS 1.3 to the mesh root, NodeId in the roster and not refused (`PeerValidator`); ALPN `mindattic-mesh/1` | while the Gateway runs on a node that is enrolled (has its key, certificate and roster) and MsQuic is present | `MindAttic mesh transport QUIC (UDP 7445)` |
+| Gateway (`LanJoinIssuer`) | UDP `MeshQuicPort` (7445), QUIC, shared with the row above | `::`, but only addresses on this machine's own subnets are answered | server TLS 1.3 only, ALPN `mindattic-join/1`; then the join code, both MACs and a person's approval | only while a join code made here is live, or used and still to be collected, on an enrolled node with `MeshLanDiscovery` on | the QUIC rule above |
 | Gateway (`LanDiscovery`) | UDP 7447, multicast `239.255.77.77` and `ff02::7747` | `0.0.0.0` and `::`, joined to the groups | nothing at the socket; each announcement is signed with a member's node key and checked against the roster, 120 s window, newer than the last; it is only a hint and the link is still mutual TLS | while the node is enrolled and `MeshLanDiscovery` is on (until M.ORCH-T4475 lands, only when a rendezvous is set too) | `MindAttic mesh transport LAN (UDP 7447)`, remote address LocalSubnet only |
 | Gateway (`HolePunch`, then QUIC on the same port) | UDP `MeshPunchPort` (7448) | `0.0.0.0` | nothing at the socket for the probes (they carry the rendezvous's session id only); the QUIC connection that takes the port over is mutual TLS as on 7445 | only during a punch: from the rendezvous's start time until the peer is heard or `MeshPunchTimeoutSeconds` (8) pass, then for the one punched link | `MindAttic mesh transport punch (UDP 7448)` |
 | Rendezvous (`MindAttic.Orchestrator.Rendezvous`) | TCP `--port` (7446), HTTPS with the relay's WebSockets; UDP `--echo-port` (7446), the reflexive echo | `--bind` (`0.0.0.0` by default) on its public box | HTTPS: mutual TLS 1.3, a mesh certificate under a root it was given, not refused by that mesh's roster (re-read on every request). With `--db-tunnel-target`, `GET /mesh/link` takes no outer certificate; the link's inner mutual TLS checks the member as on 7445 (M.ORCH-T4647). Echo: answers anyone, signed with the rendezvous key so a node can't be fooled about its own address | always, as a Windows service on the public box only; never on SnowCrash or Omni | the public box's own (see [rendezvous-runbook.md](rendezvous-runbook.md)); not added by setup-node |
