@@ -30,7 +30,7 @@ public sealed record LoginCardsRead(Snapshot Snapshot, IReadOnlyList<LoginTab> T
 public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCardsRead?> read) : IDisposable
 {
     private BackgroundPoll? poll;
-    private readonly object passing = new();
+    private readonly object ticking = new(), passing = new();
     private readonly LiveReadings readings = new();
     private LoginCardsRead? lastRead;
 
@@ -63,21 +63,25 @@ public sealed class LoginCardsFeed(DashboardModel model, Func<DateTime, LoginCar
         }
     }
 
-    /// <summary>One pass: reads, works out the cards and charts and puts them into the model. Never throws.</summary>
+    /// <summary>One pass: reads, works out the cards and charts and puts them into the model. Never throws. One pass runs at a time,
+    /// read and <see cref="Passed"/> included, so a slow read never lands after a newer one.</summary>
     public void Tick()
     {
-        try
+        lock (ticking)
         {
-            var now = DateTime.UtcNow;
-            if (read(now) is { } r)
+            try
             {
-                Update(r, now);
-                Passed?.Invoke(r, now);
+                var now = DateTime.UtcNow;
+                if (read(now) is { } r)
+                {
+                    Update(r, now);
+                    Passed?.Invoke(r, now);
+                }
             }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            OrchestratorLog.For("Dashboard").Warning(ex, "The login cards couldn't be read");
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                OrchestratorLog.For("Dashboard").Warning(ex, "The login cards couldn't be read");
+            }
         }
     }
 
