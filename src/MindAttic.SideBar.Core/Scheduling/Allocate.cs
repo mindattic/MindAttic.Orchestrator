@@ -663,23 +663,48 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null,
         Func<IReadOnlyList<Mesh.NodeCapacity>>? meshCapacity = null)
     {
-        // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
-        orgs ??= OrgRouting.Load(store, settings);
-        openPrerequisites ??= OpenPrerequisites;
-        var (handed, why, _) = NextHere(plan, settings, store, repos, count, claim, nowUtc, mainlineOf, unthrottled, self,
-            pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
-            openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers, meshCapacity);
+        var (handed, why, _) = NextOrSwitch(plan, settings, store, repos, count, claim, nowUtc, switching: null, mainlineOf, unthrottled, self, pilotRunning,
+            stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology, scratchFor, openPrerequisites, meshClaim, meshPinnedElsewhere,
+            meshPeers, meshCapacity);
         return (handed, why);
     }
 
+    /// <summary><see cref="Next"/>, and while <paramref name="repos"/> have nothing for the CLI, the other repo it may switch to
+    /// (M.ORCH-T5656, <see cref="RepoSwitch"/>; <paramref name="switching"/> null: never). <c>SwitchedTo</c> names that repo when
+    /// the tickets are from it.</summary>
+    public static (IReadOnlyList<Handout> Handed, string? Why, string? SwitchedTo) NextOrSwitch(SchedulePlan plan, OrchestratorSettings settings, JsonStore store,
+        IReadOnlyList<string> repos, int? count, bool claim, DateTime nowUtc, RepoSwitch.Cli? switching,
+        Func<string, string>? mainlineOf = null, bool unthrottled = false,
+        string? self = null, Func<Assignment, bool>? pilotRunning = null, Func<string, string, bool>? stillOpen = null,
+        int? cli = null, IReadOnlyDictionary<int, IReadOnlyList<string>>? pilots = null, Func<int, bool>? cliRunning = null,
+        IReadOnlyDictionary<int, DateTime>? onSince = null, Func<int, string?>? loginOf = null,
+        string? login = null, OrgRouting? orgs = null, MachineTopology? topology = null, Func<QueueItem, string?>? scratchFor = null,
+        Func<string, string, IReadOnlyList<string>>? openPrerequisites = null, Func<QueueItem, string?>? meshClaim = null,
+        Func<QueueItem, bool>? meshPinnedElsewhere = null, Func<IReadOnlyList<Mesh.MeshResources.Row>>? meshPeers = null,
+        Func<IReadOnlyList<Mesh.NodeCapacity>>? meshCapacity = null)
+    {
+        // Org dispatch (M.ORCH-T753): an org's tickets go only to its own members' logins; with one org, nothing changes.
+        orgs ??= OrgRouting.Load(store, settings);
+        openPrerequisites ??= OpenPrerequisites;
+        var answer = RepoSwitch.Ask((from, claiming) => NextHere(plan, settings, store, from, count, claiming, nowUtc, mainlineOf, unthrottled, self,
+            pilotRunning, stillOpen, cli, pilots, cliRunning, onSince, loginOf, login, orgs, topology ?? MachineTopology.Current, scratchFor,
+            openPrerequisites, meshClaim, meshPinnedElsewhere, meshPeers, meshCapacity), repos, claim, plan, settings, switching);
+        return (answer.Handed, answer.Why, answer.Repo);
+    }
+
     /// <summary><see cref="Next"/> with nothing claimed, for the CLI <paramref name="cli"/> (M.ORCH-T5552): what its own
-    /// <c>orchestrator next</c> would hand it, and when that's nothing, why as a <see cref="NextHold"/> beside the text.</summary>
+    /// <c>orchestrator next</c> would hand it, from another repo while its own is dry and <paramref name="switching"/> lets it, and
+    /// when that's nothing, why as a <see cref="NextHold"/> beside the text.</summary>
     internal static (IReadOnlyList<Handout> Handed, string? Why, NextHold? Hold) DryRun(SchedulePlan plan, OrchestratorSettings settings, JsonStore store,
         IReadOnlyList<string> repos, DateTime nowUtc, int cli, string? self, bool unthrottled, IReadOnlyDictionary<int, IReadOnlyList<string>> pilots,
-        IReadOnlyDictionary<int, DateTime> onSince, Func<int, string?> loginOf, string? login, OrgRouting orgs, Func<QueueItem, bool>? meshPinnedElsewhere) =>
-        NextHere(plan, settings, store, repos, count: null, claim: false, nowUtc, mainlineOf: null, unthrottled, self, pilotRunning: null, stillOpen: null,
-            cli, pilots, cliRunning: null, onSince, loginOf, login, orgs, MachineTopology.Current, scratchFor: null, OpenPrerequisites, meshClaim: null,
-            meshPinnedElsewhere);
+        IReadOnlyDictionary<int, DateTime> onSince, Func<int, string?> loginOf, string? login, OrgRouting orgs, Func<QueueItem, bool>? meshPinnedElsewhere,
+        RepoSwitch.Cli? switching = null)
+    {
+        var answer = RepoSwitch.Ask((from, _) => NextHere(plan, settings, store, from, count: null, claim: false, nowUtc, mainlineOf: null, unthrottled, self,
+            pilotRunning: null, stillOpen: null, cli, pilots, cliRunning: null, onSince, loginOf, login, orgs, MachineTopology.Current, scratchFor: null,
+            OpenPrerequisites, meshClaim: null, meshPinnedElsewhere), repos, claim: false, plan, settings, switching);
+        return (answer.Handed, answer.Why, answer.Hold);
+    }
 
     /// <summary>The mesh peers with room for more subagents, roomiest first (M.ORCH-T3142): "Omni fits 6, Kepler fits 2". Only a
     /// row measured within <paramref name="freshSeconds"/> whose admission admits counts; null when none does.</summary>
