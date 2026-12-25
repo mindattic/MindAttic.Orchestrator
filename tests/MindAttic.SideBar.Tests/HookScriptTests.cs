@@ -1771,6 +1771,34 @@ public sealed class HookScriptTests
         Assert.That(Stopped("g3"), Does.Contain("\"block\""), "the goal ended, so its stops are kept going again");
     }
 
+    /// <summary>The pace gate's answer to a Codex tool call while the daemon says Codex's <paramref name="window"/> is at
+    /// <paramref name="used"/> percent, with holds cut to a second.</summary>
+    private string CodexCall(double used, string window = "5h", int cap = 90, DateTime? resets = null, DateTime? at = null)
+    {
+        static string Utc(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm:ss") + "Z";
+        OrchDb.SaveState(MindAttic.SideBar.Budget.ProviderLimitsState.StateName, JsonSerializer.Serialize(new
+        {
+            cap_percent = cap,
+            timestamp = Utc(at ?? DateTime.UtcNow),
+            providers = new { codex = new[] { new { window, used_percent = used, resets = Utc(resets ?? DateTime.UtcNow.AddHours(1)) } } },
+        }));
+        return Gate(new { tool_name = "shell", session_id = "x1", cwd = Uss }, MaxHold(1), AgentGate.ScriptName, "codex").Output;
+    }
+
+    [Test]
+    public void A_codex_call_is_held_on_codexs_own_limits_only()
+    {
+        Status(new { stop = true, pace_delay_seconds = 300 });
+        Assert.That(Gate(new { tool_name = "shell", session_id = "x1", cwd = Uss }, MaxHold(1), AgentGate.ScriptName, "codex").Output,
+            Is.Empty, "no limits published: open, whatever Claude's stop says");
+        Assert.That(CodexCall(89), Is.Empty, "under the cap");
+        Assert.That(CodexCall(90), Does.Contain("\"deny\"").And.Contain("5-hour"), "at the cap");
+        Assert.That(CodexCall(95, "week"), Does.Contain("\"deny\"").And.Contain("weekly"));
+        Assert.That(CodexCall(95, resets: DateTime.UtcNow.AddMinutes(-1)), Is.Empty, "already reset");
+        Assert.That(CodexCall(95, at: DateTime.UtcNow.AddMinutes(-10)), Is.Empty, "a row nobody refreshes");
+        Assert.That(CodexCall(95, cap: 0), Is.Empty, "the cap is off");
+    }
+
     [Test]
     public void A_codex_stop_or_gemini_after_agent_is_never_pushed_onto_tickets()
     {

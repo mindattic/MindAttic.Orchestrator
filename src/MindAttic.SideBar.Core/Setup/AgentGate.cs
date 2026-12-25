@@ -2907,6 +2907,38 @@ public static class AgentGate
         if heavy_refusal_note:
             refuse(heavy_refusal_note)
 
+        # Under Codex (its hook runs this with "codex") the call answers to Codex's own limits alone (M.ORCH-T5624), never to
+        # Claude's status, meter, latch or subagent allowance below: those are another provider's windows. It's held while
+        # Codex's 5-hour or weekly percent, as the daemon last published it, is at ProviderCapPercent and that window hasn't
+        # reset, then refused if the hold runs out first. Fails open: no row, an old one, or one that can't be read holds
+        # nothing. Nothing goes to the gate log, which is the Claude login's pace ledger.
+        def codex_limit():
+            # (window name, used percent, cap, reset time) of the capped window that resets last, or None.
+            try:
+                rows = orch_rows("SELECT value FROM state WHERE name = ?", ("{{Budget.ProviderLimitsState.StateName}}",), timeout=1, path=ORCH_LOCAL_DB)
+                s = json.loads(rows[0][0])
+                when = lambda v: datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+                cap = float(s["cap_percent"])
+                if cap <= 0 or time.time() - when(s["timestamp"]) > STALE:
+                    return None
+                names = {"5h": "5-hour", "week": "weekly"}
+                capped = [(names[w["window"]], float(w["used_percent"]), cap, when(w["resets"]))
+                          for w in s["providers"].get("codex") or [] if w.get("window") in names]
+                return max((c for c in capped if c[1] >= cap and c[3] > time.time()), key=lambda c: c[3], default=None)
+            except Exception:
+                return None
+        if sys.argv[1:2] == ["codex"]:
+            began = time.monotonic()
+            limit = codex_limit()
+            while limit and time.monotonic() - began < MAX_HOLD:
+                time.sleep(max(0.1, min(5, limit[3] - time.time(), MAX_HOLD - (time.monotonic() - began))))
+                limit = codex_limit()
+            if limit:
+                refuse(f"Codex is at {limit[1]:.0f}% of its own {limit[0]} limit (cap {limit[2]:g}%), so tool calls are held until it resets at "
+                       + datetime.fromtimestamp(limit[3]).strftime("%Y-%m-%d %H:%M") + ". End your turn now with one short line saying where "
+                       "you stopped; your uncommitted work stays where it is.")
+            raise SystemExit(0)
+
         # The quicksave of a CLI /allocate off is winding down always goes through, at the window's stop too: winding down is often
         # for the account that's run out, and the CLI's work would be lost to the switch (M.ORCH-T572).
         if tool in ("Bash", "PowerShell") and QUICKSAVE.search(cmd) and winding_down(os.environ.get("MINDATTIC_CLI_PID") or cli_pid()):
@@ -5825,8 +5857,9 @@ public static class AgentGate
     /// pacer's hold slows their tool calls too, not just Claude's: Codex's <c>PreToolUse</c> in
     /// <c>~/.codex/hooks.json</c>, Gemini's <c>BeforeTool</c> in <c>~/.gemini/settings.json</c>, Kimi's
     /// <c>PreToolUse</c> in <c>~/.kimi-code/config.toml</c>. The script's own CLI-walk and /pacing off check
-    /// only ever match a <c>claude.exe</c> parent, so under these three it just falls through to the plain
-    /// wait on <c>pace_delay_seconds</c>, same as it gives Claude. Codex still shows its own one-time "hooks
+    /// only ever match a <c>claude.exe</c> parent, so under Gemini and Kimi it just falls through to the plain
+    /// wait on <c>pace_delay_seconds</c>, same as it gives Claude. Codex's runs with <c>codex</c> as its argument and is held
+    /// on Codex's own limits instead (<see cref="Budget.ProviderLimitsState"/>, M.ORCH-T5624). Codex still shows its own one-time "hooks
     /// need review" prompt in its TUI before a freshly added hook runs the first time; nothing types through
     /// that for you, since a mis-keyed approval there is worse than leaving it for a click. Returns null
     /// until <see cref="Ensure"/> has written <paramref name="claudeDir"/>'s <c>pace-gate.py</c>.
@@ -5840,7 +5873,7 @@ public static class AgentGate
 
         var codexHooks = Path.Combine(codexDir ?? CodexDir, "hooks.json");
         var geminiSettings = Path.Combine(geminiDir ?? GeminiDir, "settings.json");
-        if (MergeJsonHook(codexHooks, "PreToolUse", ScriptName, command, HookTimeoutSeconds) is { } c) did.Add("Codex: " + c);
+        if (MergeJsonHook(codexHooks, "PreToolUse", ScriptName, command + " codex", HookTimeoutSeconds) is { } c) did.Add("Codex: " + c);
         if (MergeJsonHook(geminiSettings, "BeforeTool", ScriptName, command, HookTimeoutSeconds * 1000) is { } g) did.Add("Gemini: " + g);
         if (AppendKimiHook(kimiConfigPath ?? KimiConfigPath, command, HookTimeoutSeconds)) did.Add("Kimi: wired PreToolUse into config.toml");
         // Codex's Stop and Gemini's AfterAgent run the context gate too, but it leaves them be: only a Claude CLI that typed

@@ -224,6 +224,8 @@ public sealed class AgentGateTests
         var codex = Json(Path.Combine(Codex, "hooks.json"))["hooks"]!;
         Assert.That(codex["PreToolUse"]!.AsArray().Count, Is.EqualTo(2));
         Assert.That(codex["PreToolUse"]!.ToJsonString(), Does.Contain("codex-own.sh").And.Contain(AgentGate.ScriptName));
+        Assert.That((string)codex["PreToolUse"]![1]!["hooks"]![0]!["command"]!,
+            Is.EqualTo(AgentGate.Command(Path.Combine(Claude, AgentGate.ScriptName)) + " codex"), "the pace gate is told it runs under Codex (M.ORCH-T5624)");
         Assert.That((string)codex["Stop"]![0]!["hooks"]![0]!["command"]!,
             Is.EqualTo(AgentGate.Command(Path.Combine(Claude, AgentGate.ContextScriptName)) + " codex"), "the context gate is told it runs under Codex");
 
