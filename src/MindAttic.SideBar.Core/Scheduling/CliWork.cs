@@ -48,6 +48,7 @@ public sealed class CliWork(ContextCycler cycler, JsonStore store, SchedulePlan 
     private readonly Dictionary<string, SchedulePlan> plans = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Func<QueueItem, bool>?> pins = new(StringComparer.OrdinalIgnoreCase);
     private OrgRouting? orgs;
+    private IReadOnlyDictionary<int, string>? switched;
     private IReadOnlyDictionary<string, string>? own;
 
     /// <summary>Each CLI's newest session, by process id (<see cref="NewestSessions"/>).</summary>
@@ -80,7 +81,8 @@ public sealed class CliWork(ContextCycler cycler, JsonStore store, SchedulePlan 
     /// <summary>What CLI <paramref name="cli"/> would be handed from <see cref="ReposOf"/> it.</summary>
     public Answer For(int cli) => For(cli, ReposOf(cli));
 
-    /// <summary>What CLI <paramref name="cli"/> would be handed from <paramref name="repos"/>. <paramref name="configDir"/>: the login
+    /// <summary>What CLI <paramref name="cli"/> would be handed from <paramref name="repos"/> or, while they are
+    /// dry, from the repo it would switch to (M.ORCH-T5658, <see cref="RepoSwitch"/>). <paramref name="configDir"/>: the login
     /// folder it was started on, for a CLI that has recorded no session yet (M.ORCH-T5553).</summary>
     public Answer For(int cli, IReadOnlyList<string> repos, string? configDir = null)
     {
@@ -90,9 +92,15 @@ public sealed class CliWork(ContextCycler cycler, JsonStore store, SchedulePlan 
         // Offered only its own org's tickets (M.ORCH-T753), as its next --claim would hand them out.
         orgs ??= Orgs?.Invoke() ?? OrgRouting.Load(store, settings, snapshot?.GlobalEmail);
         if (!pins.TryGetValue(email ?? "", out var pinned)) pins[email ?? ""] = pinned = PinnedElsewhere(settings, email);
-        var (handed, why, hold) = Allocate.DryRun(cliPlan, settings, store, repos, nowUtc, cli, session, cycler.IsUnthrottled(cli), Pilots, Since, LoginOf, email, orgs, pinned);
+        var (handed, why, hold) = Allocate.DryRun(cliPlan, settings, store, repos, nowUtc, cli, session, cycler.IsUnthrottled(cli), Pilots, Since, LoginOf, email, orgs, pinned,
+            snapshot is null ? null : RepoSwitch.For(cli, repos, AsPilot(cli, repos), cycler, settings, snapshot, Newest, switched ??= cycler.SwitchClis()));
         return new([.. handed.Select(h => h.Item.Id)], hold, why);
     }
+
+    /// <summary>The pilots with <paramref name="cli"/> among them: one with /allocate off is only asked about here by the Foreman,
+    /// which turns it on for <paramref name="repos"/> before it prompts it.</summary>
+    private IReadOnlyDictionary<int, IReadOnlyList<string>> AsPilot(int cli, IReadOnlyList<string> repos) =>
+        Pilots.ContainsKey(cli) ? Pilots : new Dictionary<int, IReadOnlyList<string>>(Pilots) { [cli] = repos };
 
     /// <summary>The plan CLI <paramref name="cli"/> is held to, its own login's, and that login's email.</summary>
     public (SchedulePlan Plan, string? Email) PlanOf(int cli, string? configDir = null)
