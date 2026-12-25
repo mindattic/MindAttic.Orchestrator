@@ -540,11 +540,12 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
             if (noFiveHour)
                 pace = Pacer.WeeklyPace(pace, weeklyUtilization, rateLimitFile?.AgentDelay(now) ?? 0, settings.MaxSubagents, paceSettings);
             pace = Pacer.WeeklySessions(pace, weeklyUtilization, active);
-            pace = Pacer.WeeklyWindDown(pace, weeklyUtilization, active, paceSettings);
+            // A login that may spend the usage credits (M.ORCH-T5368) has no cutoff to wind down short of, week or 5-hour.
+            if (creditOptIn is null) pace = Pacer.WeeklyWindDown(pace, weeklyUtilization, active, paceSettings);
             // From the pace guards' start line the login works single-threaded: no new subagents (M.ORCH-T5420).
             pace = Pacer.SingleThread(pace, paceBudget, paceSettings);
             // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
-            pace = Pacer.CapByStopHeadroom(pace, noFiveHour ? null : ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(paceSettings), paceSettings);
+            if (creditOptIn is null) pace = Pacer.CapByStopHeadroom(pace, noFiveHour ? null : ReportedUsage.Usable(reported?.FiveHour, now)?.Percent, Pacer.StopPercent(paceSettings), paceSettings);
             // No window's stop holds it while it may spend the usage credits (M.ORCH-T5368); a lock still does, just below.
             if (creditOptIn is not null) pace = AccountPacer.LiftForUsageCredits(pace, creditOptIn);
             // The global login's own lock (M.ORCH-T2117), scoped exactly as its own weekly cutoff just above: never the API key's.

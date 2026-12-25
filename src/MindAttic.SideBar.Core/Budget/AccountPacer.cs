@@ -400,11 +400,12 @@ public sealed class AccountPacer
         // Above the week's line no more sessions start than its rate pays for (M.ORCH-T4543); just under its weekly cutoff a
         // login starts nothing new while the work in flight finishes (M.ORCH-T4542).
         pace = Pacer.WeeklySessions(pace, weekly, active);
-        pace = Pacer.WeeklyWindDown(pace, weekly, active, settings);
+        // A login that may spend the usage credits (M.ORCH-T5368) has no cutoff to wind down short of, week or 5-hour.
+        if (credit is null) pace = Pacer.WeeklyWindDown(pace, weekly, active, settings);
         // From the pace guards' start line the login works single-threaded: no new subagents (M.ORCH-T5420).
         pace = Pacer.SingleThread(pace, paceBudget, settings);
         // The room under the stop limits a burst of new subagents (M.ORCH-T959): they spend past the stop while it waits for a tool call.
-        pace = Pacer.CapByStopHeadroom(pace, fiveHourPercent, Pacer.StopPercent(settings), settings);
+        if (credit is null) pace = Pacer.CapByStopHeadroom(pace, fiveHourPercent, Pacer.StopPercent(settings), settings);
         // The cluster's allowance split between the machines running this login by demand, the same on every peer; or, with the
         // shared database unreadable, this machine's slice of it and a stop short of each cutoff (M.ORCH-T2571).
         var demand = subagents + active;
