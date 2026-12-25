@@ -24,9 +24,10 @@ public static class TermSessions
     public static string DirectoryFor(Platform.Paths.IPlatformPaths paths) =>
         paths.Os == Platform.OsKind.Windows ? Path.Combine(paths.LocalFolder, "terms") : paths.DataFolder.TrimEnd('/') + "/terms";
 
-    /// <summary>How far a process's start time may differ from <see cref="TermSessionRecord.HostStartUtc"/> and still be that host
-    /// (both come from the same FILETIME; this only absorbs rounding).</summary>
-    internal static readonly TimeSpan StartTolerance = TimeSpan.FromMilliseconds(2);
+    /// <summary>How far a process's start time may differ from <see cref="TermSessionRecord.HostStartUtc"/> and still be that host.
+    /// On Windows both come from the same FILETIME, so this only absorbs rounding. Elsewhere each process adds the start to a
+    /// boot time it worked out from its own clock, so two readings drift apart as the clock is corrected (M.ORCH-T5441).</summary>
+    public static readonly TimeSpan StartTolerance = OperatingSystem.IsWindows() ? TimeSpan.FromMilliseconds(2) : TimeSpan.FromSeconds(1);
 
     /// <summary>How old an unreadable record or a leftover temporary file must be before a reader deletes it.</summary>
     internal static readonly TimeSpan LeftoverAge = TimeSpan.FromMinutes(1);
