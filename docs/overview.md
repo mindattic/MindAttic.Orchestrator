@@ -32,7 +32,7 @@ MindAttic.Orchestrator (this repo, the successor of the archived MindAttic.Orche
 
 - Reads Claude Code's own 5-hour and weekly percent every 15 seconds (sooner when a turn ends) and works out the sustainable rate to the reset.
 - A subagent allowance (up to 16 at once, across every CLI) grows while the draw fits and shrinks when it runs ahead.
-- A hold on every tool call in every Claude CLI (and Codex, Gemini and Kimi through their own hooks) slows a draw that runs ahead, and drops to 0 the moment it fits.
+- A hold on every tool call in every Claude CLI (and Gemini and Kimi through their own hooks; Codex is held on its own limits alone) slows a draw that runs ahead, and drops to 0 the moment it fits.
 - A stop at the target that refuses tool calls and answers typed prompts unsent, with a fallback that still refuses at 99% if the daemon is down.
 - A pace ledger that grades every finished 5-hour window `ok`, `under`, `blind` or `over`, and files a fix ticket the moment a limit is hit.
 
@@ -149,6 +149,18 @@ The goal is to keep agents working all day and night, spending the target (98% b
 | Full suite on main | a subagent builds and runs only the tests its change touches, then lands and closes its ticket, so its slot goes to the next ticket without waiting on the whole suite. The daemon runs each repo's full suite (`dotnet test` on the solution at its root) itself, with no LLM, once something lands on its main line: in a detached worktree (`<worktree root>\<Repo>\main-tests`), one run per repo at a time, landings made meanwhile covered together by the next run; a landing of only `data/`, `docs/` or markdown isn't run. Each failing test (or a build that fails) is filed as one `fix` ticket ("Fails on main: <test> — <message> (landed on main since the last green run: ...)"); a test with an open ticket isn't filed again, and one that passes again closes it | the daemon (`MainlineTests`) |
 
 The hooks are written into your global `~/.claude/settings.json` by the daemon and dashboard, and rewritten if they go missing (a failed write, say while Claude Code has the file open, is retried on the next refresh). Both gates take the workspace from `MINDATTIC_WORKSPACE` (default `D:/Projects/MindAttic`) and treat `<workspace>.worktrees\<Repo>\...` as belonging to that repo (its old ticket worktrees from before M.ORCH-T1122, and the tools' own `main-tests`, `deploy` and `verify-main` worktrees).
+
+## Claude and Codex
+
+OpenAI Codex works beside Claude, on the machine's own Codex sign-in (`CODEX_HOME`, else `~/.codex`; a Vault OpenAI key is handed to it when there is one). Who owns each part is in [SERVICES.md](SERVICES.md) section 1c.
+
+- **Chats and models.** A Codex chat runs one `codex exec --json` turn per message. The model pickers list the models Codex itself offers, and the chat's sidebar row and header name its engine.
+- **Its own meter.** The daemon reads Codex's 5-hour and weekly percentages from its session logs. Codex's pre-tool-call hook holds, then refuses, a tool call only while either window is at `ProviderCapPercent` (90 by default, `0` never; "Other providers hold at (%)" in the Vault) and hasn't reset. Claude's limits never hold Codex, and missing or old figures hold nothing.
+- **Pacing pane.** SideBar shows a Codex line with its 5-hour and weekly bars and resets.
+- **Dispatch.** `orchestrator dispatch <ID> --provider Codex` starts a Codex chat on the ticket, and the claim is Codex's.
+- **Spillover.** `orchestrator settings --spillover codex` (off by default): while every Claude login that may take a ticket is at its cutoff and Codex is under its cap, automatic dispatch starts it on Codex, and on Claude again once a login has room. A ticket assigned to a person is always Claude's.
+- **Asking each other.** A Claude chat has an `ask_codex` tool: a read-only Codex run in the chat's folder, ended after 10 minutes, three at once, its answer cut at 40,000 characters. A Codex chat is told to run `orchestrator ask claude "<question>"` (its sandbox can block the network that needs). Any shell can run `orchestrator ask <codex|claude>` (see [Commands](#commands)).
+- **Not yet.** `orchestrator review` doesn't send a commit to the other vendor, and nothing reviews a ticket's commits when it closes: Core can run that review (M.ORCH-T5635), and the verb and setting are M.ORCH-T5636.
 
 ## Per-CLI logins
 
@@ -487,7 +499,7 @@ Near a reset with budget left, the sustainable rate climbs and the cap opens bac
 
 **Holding running agents.** M.ORCH-T706 hard-coded this off; M.ORCH-T1750 restored it (2026-11-17) after a lone CLI with no subagents to cap ran a window from ~20% to 91.6% while its pace line sat at 34%. `--throttle-agents` is on by default again: while the forecast says the burn won't last until the reset, the pace gate holds each tool call (up to `--max-delay`, 300s by default; none while the login's 5-hour window is on course under `DragCeilingPercent`, 100% by default, at its reset, and from there just enough to land it on the ceiling, M.ORCH-T5422) so running agents slow down instead of coasting straight through the curve to the hard cutoff, which still refuses calls outright once reached. The front-loaded curve, weekly-aware pacing and automatic API-key failover stay retired: only the per-call hold came back, and API billing is still only ever switched on by the owner.
 
-The same `pace-gate.py` is wired into Codex's, Gemini's and Kimi's own pre-tool-call hook too (Codex's `PreToolUse` in `~/.codex/hooks.json`, Gemini's `BeforeTool` in `~/.gemini/settings.json`, Kimi's `PreToolUse` in `~/.kimi-code/config.toml`), so a Launcher tab on any of the four providers slows down the same way. Codex shows its own one-time "hooks need review" prompt in its TUI before a freshly added hook runs there; nothing types through that for you.
+The same `pace-gate.py` is wired into Codex's, Gemini's and Kimi's own pre-tool-call hook too (Codex's `PreToolUse` in `~/.codex/hooks.json`, Gemini's `BeforeTool` in `~/.gemini/settings.json`, Kimi's `PreToolUse` in `~/.kimi-code/config.toml`), so a Gemini or Kimi tab slows down the same way. Codex is the exception (M.ORCH-T5624): its hook holds it on its own limits alone, at `ProviderCapPercent` (see [Claude and Codex](#claude-and-codex)). Codex shows its own one-time "hooks need review" prompt in its TUI before a freshly added hook runs there; nothing types through that for you.
 
 **Context.** The statusline saves each session's context fill to `~/.claude/session-context/<session>.json`, and `context-gate.py` records whether its turn is running; that's all. Nothing types into a session and no turn is told to stop for its context: a full one is left to Claude's own compaction.
 
@@ -596,7 +608,7 @@ Don't run `dotnet test` by hand or from a subagent. Under the workspace's agent 
 
 ## Limitations
 
-- Budgets and pacing are Claude's (from Claude Code's own count, else learned from its limit hits). Codex (`~/.codex/sessions`) and Gemini CLI (`~/.gemini/tmp/*/chats`) usage counts toward repo activity and per-repo totals and is shown per provider, with Codex's own 5-hour and weekly percentages; Kimi writes no local session log, so its sessions show as Launcher tabs but aren't counted.
+- Budgets and the pace forecast are Claude's (from Claude Code's own count, else learned from its limit hits). Codex (`~/.codex/sessions`) and Gemini CLI (`~/.gemini/tmp/*/chats`) usage counts toward repo activity and per-repo totals and is shown per provider, with Codex's own 5-hour and weekly percentages, which alone hold Codex's tool calls; Kimi writes no local session log, so its sessions show as Launcher tabs but aren't counted.
 - A session started outside the Launcher is tracked, counted and held, but `send` and the dashboard's reply box only reach Launcher tabs.
 - The owner's rules are still hard-coded for weekly-aware pacing, the pace profile and automatic failover to the Vault API key (M.ORCH-T706): `--weekly-aware`, `--failover` and `--pace-profile` are refused, and each login's week runs to its cutoff and stops. `--throttle-agents` is a real setting again (M.ORCH-T1750): on by default, it holds each tool call (`--max-delay`) once the burn won't last until the reset; the 5-hour and weekly cutoffs still refuse calls outright once reached either way.
 - Claude Code prunes transcripts after about 30 days; the budget history window is 7 days, which always covers the current week.

@@ -119,11 +119,13 @@ sign-in (`CODEX_HOME`, else `~/.codex`), which Codex owns.
 |---|---|---|
 | Codex's models | Codex (`models_cache.json` in its home) | read by ChatHost's Codex engine (the chat's picker) and by Core's `CodexModels` (New CLI, Settings) |
 | Codex chats | ChatHost (`engines/codex.ts`), one `codex exec --json` turn per message | `chat.create` with `provider` `Codex` ([electron/chathost.md](electron/chathost.md)) |
-| Codex's OpenAI key | Vault; UiHost hands it to a Codex chat only | `chat.launchEnv` with the chat's provider |
+| Codex's OpenAI key | Vault; UiHost hands it out for a Codex chat, and for a Claude chat's `ask_codex` question | `chat.launchEnv` with provider `Codex` |
 | Codex's use (its 5-hour and weekly meter) | daemon: `ProviderLogReader` reads Codex's session logs, and whichever process keeps the pace status publishes the limits and the cap | the machine-local `provider-limits` state row (`Budget/ProviderLimitsState.cs`), read by `pace-gate.py codex`, Codex's `PreToolUse` hook: it holds, then refuses, a tool call while either window is at `ProviderCapPercent` (90) and hasn't reset, and a missing or old row holds nothing. UiHost's `providerUsage` slice draws the same use in SideBar's Pacing pane |
 | Dispatch to Codex | Core's `Dispatcher` | `orchestrator dispatch <ID> --provider Codex`; the claim and assignment say Codex, and a live Codex session or open Codex chat counts as working the ticket |
 | Which vendor automatic dispatch starts on | daemon (`Scheduling/ProviderChoice.cs`) | the `ProviderSpillover` setting (`orchestrator settings --spillover off\|codex`, off by default): Claude while any login that may take the ticket has room, else Codex under its cap; a ticket assigned to a person is always Claude's |
-| Asking Codex from a Claude chat | ChatHost (`engines/askCodex.ts`) | the `mcp__orchestrator__ask_codex` tool |
+| Asking Codex from a Claude chat | ChatHost (`engines/askCodex.ts`) | the `mcp__orchestrator__ask_codex` tool: a read-only `codex exec` in the chat's folder, 10 minutes, three at once, the answer capped |
+| Asking either vendor from a shell | CLI `ask` over Core's `VendorAsk` | `orchestrator ask <codex\|claude> "<question>"`, headless and read-only; a Codex thread's first message tells it how to ask Claude |
+| Cross-vendor review | Core (`Scheduling/CrossReview.cs`) | the other vendor reads a commit's diff read-only and returns findings (file, line, summary); no verb or setting runs it yet (M.ORCH-T5636) |
 
 ## 1b. Who starts each process
 
