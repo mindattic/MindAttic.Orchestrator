@@ -167,12 +167,21 @@ public static class AppLogins
     /// answer (<paramref name="reachable"/>; no secret is ever queued), then provisions as <see cref="Provision"/> does, records each
     /// entry in <c>mesh_databases</c> (<paramref name="record"/>: name, database) and hands the credential to every peer. When the
     /// record or any peer fails, the login is dropped and this machine's entries and sealed file removed. Never shows the password.
+    /// Once <paramref name="hub"/> names a hub (M.ORCH-T5176), only that machine provisions (<paramref name="machine"/> is this one)
+    /// and no peer is asked or handed anything: a spoke never gets a login.
     /// </summary>
     public static (bool Ok, List<string> Lines) ProvisionEverywhere(string app, IReadOnlyList<string> databases,
         IReadOnlyList<(string Name, string Database)> entries, string? createPrefix, string host, int port, int passwordChars,
         IReadOnlyList<string> peers, Func<string, string?> reachable, Action<string, string> record, MeshDbShare.Deliver deliver,
-        MeshDbShare.LocalSql sql, VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null)
+        MeshDbShare.LocalSql sql, VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null,
+        MeshHubOptions? hub = null, string? machine = null)
     {
+        IReadOnlyList<string> refused = [];
+        if (hub?.HubMachine is not null)
+        {
+            if (SpokeLogins.ProvisionRefusal(hub, machine ?? "") is { } refusal) return (false, [refusal]);
+            (refused, peers) = (peers, []);
+        }
         var down = peers.Select(p => (Peer: p, Why: reachable(p))).Where(d => d.Why is not null).ToList();
         if (down.Count > 0)
             return (false, [.. down.Select(d => $"{d.Peer} isn't reachable ({d.Why})."),
@@ -203,7 +212,8 @@ public static class AppLogins
         if (failure is null)
         {
             lines.Add("Recorded in mesh_databases (remote): " + string.Join(", ", named.Select(e => e.Name)));
-            lines.Add(peers.Count == 0 ? "Handed to: no paired mesh peers." : "Handed to: " + string.Join(", ", peers));
+            lines.Add(refused.Count > 0 ? $"Refused to hand it to {string.Join(", ", refused)}: only the hub holds database logins."
+                : peers.Count == 0 ? "Handed to: no paired mesh peers." : "Handed to: " + string.Join(", ", peers));
             return (true, lines);
         }
 

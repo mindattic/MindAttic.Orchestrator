@@ -60,7 +60,9 @@ Made 2026-12-06 with `orchestrator db provision` (M.ORCH-T3225/T3226) as `mindat
 Omni online: each login is `db_owner` in only its own databases, its password was made in memory, sealed on SnowCrash
 in `%APPDATA%\MindAttic\Mesh\db-app-<app>.json` and handed to Omni over the gateway; each entry is a Vault `Databases`
 entry (host 100.78.183.37, port 1433) recorded in `mesh_databases` as kind `remote`. `orchestrator db logins` audits
-them and opens every entry; all 24 opened from SnowCrash.
+them and opens every entry; all 24 opened from SnowCrash. Once a hub is named, a spoke keeps none of these:
+"With a hub" below has the steps that take Omni's back (M.ORCH-T5176).
+How each app below gets its data on Omni after that is the owner's decision.
 
 | App | Login | Databases (db_owner) | Vault Databases entries (ConnectionStrings name -> database) |
 |---|---|---|---|
@@ -78,6 +80,23 @@ them and opens every entry; all 24 opened from SnowCrash.
 
 The Gadfly server on mindattic-01 still connects as before (`/etc/gadfly/env`). MindAttic.Orchestrator, MindAttic.Mesh
 and MindAttic.Tickets keep each node's own `mesh_<machine>` login.
+
+### With a hub (M.ORCH-T5176)
+
+Once `MeshHubMachine` names a hub, provisioning no longer asks or hands anything to other nodes: only the hub
+provisions, and it keeps the login to itself. On any other machine `db provision` is refused, and a spoke's
+`mesh db receive` refuses an app login. On a spoke `orchestrator db logins` reads no server; it flags every Vault Databases entry that points
+at another machine and exits 1.
+
+To take back the logins handed out before the hub (Omni's, M.ORCH-T3228):
+
+1. On the hub, run `orchestrator db logins --revoke-spoke omni`. It changes nothing: it prints the T-SQL that drops each app
+   login and the `db provision` commands that make the hub's own again.
+2. On Omni, with `MeshStoreAccess` set to `hub`, run the same command. It removes the app entries and their `db-app-*.json`
+   files there. Apps on Omni that open those databases (Prose and the rest of the table above) stop working.
+3. Stop the hub's apps, run the T-SQL as a sysadmin, then run the printed `db provision` commands. Both machines share one
+   login per app, so the hub's apps have no database between the two.
+4. Run `orchestrator db logins` on each machine.
 
 ## Unreferenced: delete candidates, owner to approve
 

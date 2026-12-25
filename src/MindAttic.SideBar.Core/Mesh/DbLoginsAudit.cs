@@ -121,14 +121,16 @@ public static class DbLoginsAudit
         c.Open();
     }
 
-    /// <summary>Opens each Vault Databases entry on this node and says ok or failed with the latency; never a password.</summary>
-    public static (bool Ok, List<string> Lines) Probe(VaultDatabasesFile registry, Opener open, MeshSqlLogin.Protector? protector = null, int connectTimeoutSeconds = 15)
+    /// <summary>Opens each Vault Databases entry on this node (only those <paramref name="include"/> takes, when given) and says ok or
+    /// failed with the latency; never a password.</summary>
+    public static (bool Ok, List<string> Lines) Probe(VaultDatabasesFile registry, Opener open, MeshSqlLogin.Protector? protector = null, int connectTimeoutSeconds = 15,
+        Func<VaultDatabasesFile.Entry, bool>? include = null)
     {
         var lines = new List<string>();
         var ok = true;
         foreach (var (name, _) in registry.Hosts())
         {
-            if (registry.Get(name) is not { } e) continue;
+            if (registry.Get(name) is not { } e || include?.Invoke(e) == false) continue;
             var b = new SqlConnectionStringBuilder
             {
                 DataSource = e.Host, InitialCatalog = e.Database, Encrypt = true, TrustServerCertificate = e.TrustServerCertificate,
@@ -161,7 +163,7 @@ public static class DbLoginsAudit
                 ok = false;
             }
         }
-        if (lines.Count == 0) lines.Add("No Vault Databases entries on this node.");
+        if (lines.Count == 0) lines.Add(include is null ? "No Vault Databases entries on this node." : "No Vault Databases entries to open on this node.");
         return (ok, lines);
     }
 }

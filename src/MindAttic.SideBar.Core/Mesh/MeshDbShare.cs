@@ -183,11 +183,13 @@ public static class MeshDbShare
     /// <paramref name="rows"/> name <paramref name="sender"/> as its host and the login is the one that host makes for this
     /// machine, or, for a <see cref="AppLogins.RemoteKind"/> row (an app's database on mindattic-01, M.ORCH-T3226), from any
     /// paired node when the login is an app's <c>app_&lt;app&gt;</c>. The registry entry holds no password; it names the sealed
-    /// file beside it. Returns the refusal, or null when kept.
+    /// file beside it. A <paramref name="spoke"/> keeps no app login, whoever hands it (M.ORCH-T5176). Returns the refusal, or null
+    /// when kept.
     /// </summary>
     public static string? Accept(Credential credential, string sender, string machine, IReadOnlyList<MeshDatabases.Row> rows,
-        VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null)
+        VaultDatabasesFile registry, string sealedFile, MeshSqlLogin.Protector? protector = null, bool spoke = false)
     {
+        if (spoke && AppLogins.IsLogin(credential.Login)) return $"{machine} is a spoke of the hub and keeps no app database login";
         var row = rows.FirstOrDefault(r => string.Equals(r.Name, credential.Name, StringComparison.OrdinalIgnoreCase));
         if (row is null) return $"no database named {credential.Name} is in mesh_databases";
         var remote = string.Equals(row.Kind, AppLogins.RemoteKind, StringComparison.OrdinalIgnoreCase);

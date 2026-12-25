@@ -150,4 +150,41 @@ public sealed class AppLoginsDeliveryTests
         Assert.That(server.Calls.Count(c => c.Sql == MeshDbShare.RevokeSql), Is.EqualTo(1));
         Assert.That(registry.Get("Gadfly"), Is.Null);
     }
+
+    private static MeshHubOptions Hub(string access = "sql") => MeshHubOptions.Default with { Access = access, HubMachine = "snowcrash" };
+
+    [Test]
+    public void Provision_to_a_node_that_isnt_the_hub_is_refused_and_the_hub_keeps_the_login()
+    {
+        var server = new FakeServer();
+        var (ok, lines) = AppLogins.ProvisionEverywhere("gadfly", ["Gadfly"], [], null, "100.78.183.37", 1433, 40, ["omni"],
+            _ => "offline", (_, _) => { }, (_, _) => { Assert.Fail("handed over"); return (0, ""); },
+            server.Sql, registry, sealedFile, Fake, Hub(), "SnowCrash");
+
+        Assert.That(ok, Is.True, string.Join("\n", lines));
+        Assert.That(string.Join("\n", lines), Does.Contain("Refused to hand it to omni"));
+        Assert.That(MeshSqlLogin.Read(sealedFile, Fake)?.Login, Is.EqualTo("app_gadfly"));
+    }
+
+    [Test]
+    public void Provision_on_a_node_that_isnt_the_hub_makes_nothing()
+    {
+        var server = new FakeServer();
+        var (ok, lines) = AppLogins.ProvisionEverywhere("gadfly", ["Gadfly"], [], null, "100.78.183.37", 1433, 40, ["snowcrash"],
+            _ => null, (_, _) => Assert.Fail("recorded"), (_, _) => { Assert.Fail("handed over"); return (0, ""); },
+            server.Sql, registry, sealedFile, Fake, Hub("hub"), "omni");
+
+        Assert.That(ok, Is.False);
+        Assert.That(lines, Has.One.Contains("omni isn't the hub"));
+        Assert.That(server.Calls, Is.Empty);
+        Assert.That(File.Exists(sealedFile), Is.False);
+    }
+
+    [Test]
+    public void A_spoke_keeps_no_app_login()
+    {
+        Assert.That(MeshDbShare.Accept(Credential(), "snowcrash", "omni", [Gadfly], registry, sealedFile, Fake, spoke: true), Does.Contain("spoke"));
+        Assert.That(registry.Get("Gadfly"), Is.Null);
+        Assert.That(File.Exists(sealedFile), Is.False);
+    }
 }

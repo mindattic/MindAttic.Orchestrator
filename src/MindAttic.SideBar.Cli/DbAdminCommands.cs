@@ -97,7 +97,8 @@ internal sealed class DbAdminCheckCommand : Command<DbAdminCheckCommand.Settings
 /// <summary><c>orchestrator db provision &lt;app&gt;</c> (M.ORCH-T3225): makes or resets the app's login on mindattic-01 as the
 /// provisioner, db_owner in only the named databases, and keeps its password sealed here behind one Vault Databases entry per
 /// ConnectionStrings name; the password is never shown. On a mesh node (M.ORCH-T3226) every paired peer must answer first, the
-/// entries are recorded in mesh_databases as kind remote on mindattic-01 and each peer is handed the credential, or it is all undone.</summary>
+/// entries are recorded in mesh_databases as kind remote on mindattic-01 and each peer is handed the credential, or it is all undone.
+/// Once <c>MeshHubMachine</c> names a hub (M.ORCH-T5176), only the hub provisions and it hands the login to no one.</summary>
 internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
 {
     public sealed class Settings : CommandSettings
@@ -138,10 +139,13 @@ internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
             if (AppLogins.ParseEntry(value) is not { } e) { AnsiConsole.MarkupLine($"[red]--entry {Markup.Escape(value)} isn't NAME=DATABASE.[/]"); return 2; }
             entries.Add(e);
         }
+        var mesh = MeshConfig.Load();
+        var hub = MeshHubOptions.From(Ctx.Settings);
+        if (SpokeLogins.ProvisionRefusal(hub, mesh?.Machine ?? Environment.MachineName) is { } refusal) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(refusal)}[/]"); return 1; }
         var (sql, problem) = RemoteSqlAdmin.Sql(connectTimeoutSeconds: Ctx.Settings.MeshConnectTimeoutSeconds);
         if (sql is null) { AnsiConsole.MarkupLine($"[red]{Markup.Escape(problem ?? "")}[/]"); return 1; }
         var app = settings.App.Trim();
-        if (MeshConfig.Load() is not { } config)
+        if (mesh is not { } config)
         {
             var (made, said) = AppLogins.Provision(app, settings.Databases, entries, settings.CreateDatabases, settings.Host, settings.Port,
                 Ctx.Settings.MeshDbCredentialChars, sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app));
@@ -169,7 +173,7 @@ internal sealed class DbProvisionCommand : Command<DbProvisionCommand.Settings>
                 },
                 (name, db) => new MeshDatabases(config, Ctx.Settings.MeshConnectTimeoutSeconds).Upsert(name, db, AppLogins.RemoteKind, RemoteSqlAdmin.DefaultServer),
                 (peer, credential) => clients[peer].DeliverDbCredentialAsync(credential, CancellationToken.None).GetAwaiter().GetResult(),
-                sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app));
+                sql, VaultDatabasesFile.Default, AppLogins.SealedFile(app), hub: hub, machine: config.Machine);
             foreach (var line in lines) AnsiConsole.MarkupLine(ok ? Markup.Escape(line) : $"[red]{Markup.Escape(line)}[/]");
             return ok ? 0 : 1;
         }
