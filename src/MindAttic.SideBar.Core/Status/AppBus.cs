@@ -83,6 +83,11 @@ public static class AppBus
     /// <summary>The version of the <see cref="Clis"/> payload.</summary>
     public const int ClisVersion = 1;
 
+    /// <summary>A topic changed, read it again (<see cref="ChangeNotice"/>, M.ORCH-T5725). Any process says one
+    /// (<see cref="ChangeBus.Say"/>); the daemon numbers it, keeps the latest per topic and machine and hands them to each subscriber
+    /// as it connects. Version <see cref="ChangeBus.Version"/>.</summary>
+    public const string Changed = "changed";
+
     /// <summary>The version of the <see cref="Health"/> payload.</summary>
     public const int HealthVersion = 1;
 
@@ -102,7 +107,7 @@ public static class AppBus
     public const string MediaViewer = "viewer";
 
     /// <summary>Whether <paramref name="kind"/> is one of this bus's message kinds.</summary>
-    public static bool IsAppKind(string? kind) => kind is Ticket or OpenTicket or ShowWorker or Presence or Activity or AgentState or Health or ShowPreview or Logins or Clis;
+    public static bool IsAppKind(string? kind) => kind is Ticket or OpenTicket or ShowWorker or Presence or Activity or AgentState or Health or ShowPreview or Logins or Clis or Changed;
 }
 
 /// <summary>A session's state in an <see cref="AppBus.Activity"/> message: <see cref="ActivityPayload.State"/>'s values.</summary>

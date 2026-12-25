@@ -143,9 +143,20 @@ public sealed class AppPresences
 /// sent twice) and brings the next snapshot forward (<see cref="TicketChanged"/>); a presence is kept per app and handed to each
 /// subscriber as it connects. Never throws.
 /// </summary>
-public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed)
+public sealed class AppBusHub
 {
     private static readonly Serilog.ILogger log = OrchestratorLog.For("TicketBus");
+    private readonly StatusStreamServer stream;
+    private readonly TicketActivityFeed feed;
+
+    /// <summary>The hub of <paramref name="stream"/>, noting ticket changes against <paramref name="feed"/>; it numbers the topics the
+    /// stream itself sends (<see cref="ChangeBus.Usage"/>, <see cref="ChangeBus.Snapshot"/>) from now on.</summary>
+    public AppBusHub(StatusStreamServer stream, TicketActivityFeed feed)
+    {
+        this.stream = stream;
+        this.feed = feed;
+        stream.TopicSent = topic => Number(topic);
+    }
 
     /// <summary>Called after a ticket change went out: the daemon refreshes its plan so the queue follows within seconds.</summary>
     public Action? TicketChanged { get; init; }
@@ -181,6 +192,59 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
 
     /// <summary>The presences this hub has taken (M.ORCH-T2031), for the links probe run in the daemon.</summary>
     public AppPresences Presences { get; init; } = new();
+
+    /// <summary>The machine this hub's change notices name (M.ORCH-T5725).</summary>
+    public string Machine { get; init; } = Environment.MachineName;
+
+    /// <summary>This hub's run, new each time the daemon starts, as its change notices carry it (M.ORCH-T5725).</summary>
+    public string Epoch { get; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>The key a topic's latest change notice is kept under on the stream (M.ORCH-T5725): one per topic of each machine.</summary>
+    public static string ChangedKey(string machine, string topic) => AppBus.Changed + ":" + machine.Trim().ToLowerInvariant() + ":" + topic;
+
+    // The latest notice kept under each ChangedKey, this machine's and its peers'. Numbered, checked and published under its one
+    // lock, so of two notices said at once the later number is the one sent last and kept.
+    private readonly Dictionary<string, ChangeNotice> changes = new(StringComparer.Ordinal);
+
+    /// <summary>Gives <paramref name="topic"/> its next number and sends the notice, from <paramref name="said"/>'s writer when a
+    /// process said it and from this one when a kind that carries the topic went out.</summary>
+    private void Number(string topic, string? key = null, StatusEnvelope? said = null)
+    {
+        var at = ChangedKey(Machine, topic);
+        lock (changes)
+        {
+            var notice = new ChangeNotice
+            {
+                Topic = topic, Key = key, Machine = Machine, Epoch = Epoch, Seq = (changes.GetValueOrDefault(at)?.Seq ?? 0) + 1,
+            };
+            changes[at] = notice;
+            var envelope = StatusEnvelope.Of(AppBus.Changed, notice, ChangeBus.Version);
+            stream.Publish(said is null ? envelope : envelope with { AtUtc = said.AtUtc, Pid = said.Pid }, at);
+        }
+    }
+
+    /// <summary>A <c>changed</c> message (M.ORCH-T5725): one a process here said is numbered; a peer's keeps the numbers its own hub
+    /// gave it, and one no newer than that peer's latest in the same epoch is dropped, as is this hub's own come back from a peer.</summary>
+    private void TakeChanged(StatusEnvelope envelope)
+    {
+        if (envelope.V > ChangeBus.Version)
+        {
+            stream.Publish(envelope);
+            return;
+        }
+        if (envelope.PayloadAs<ChangeNotice>() is not { } notice || ChangeBus.TopicOf(notice.Topic) is not { Length: > 0 } topic) return;
+        var here = string.IsNullOrWhiteSpace(notice.Machine) || string.Equals(notice.Machine.Trim(), Machine, StringComparison.OrdinalIgnoreCase);
+        var numbered = !string.IsNullOrEmpty(notice.Epoch);
+        if (here && !numbered) Number(topic, ChangeBus.KeyOf(notice.Key), envelope);
+        if (here || !numbered) return;
+        var at = ChangedKey(notice.Machine, topic);
+        lock (changes)
+        {
+            if (changes.TryGetValue(at, out var held) && held.Epoch == notice.Epoch && notice.Seq <= held.Seq) return;
+            changes[at] = notice;
+            stream.Publish(envelope, at);
+        }
+    }
 
     /// <summary>The key a presence is kept under on the stream: one per app.</summary>
     public static string PresenceKey(string app) => AppBus.Presence + ":" + app.Trim().ToLowerInvariant();
@@ -449,7 +513,11 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                         WakeFeed();
                     }
                     stream.Publish(envelope);
+                    Number(ChangeBus.Ticket, change.Id);
                     TicketChanged?.Invoke();
+                    return;
+                case AppBus.Changed:
+                    TakeChanged(envelope);
                     return;
                 case AppBus.Presence:
                     if (envelope.PayloadAs<AppPresence>() is not { App.Length: > 0 } presence) return;
@@ -476,10 +544,12 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                 case AppBus.Logins:
                     // The whole list each time (M.ORCH-T4978): the latest is kept, so an app connecting gets it after the state.
                     stream.Publish(envelope, AppBus.Logins);
+                    Number(ChangeBus.Logins);
                     return;
                 case AppBus.Clis:
                     // The whole list each time (M.ORCH-T4979): the latest is kept, so an app connecting gets every running CLI.
                     stream.Publish(envelope, AppBus.Clis);
+                    Number(ChangeBus.Clis);
                     return;
                 case Ui.Dashboard.Flow.DaemonFlow.AskKind:
                     // UiHost watches the Flow slices (M.ORCH-T4487): this daemon's counters, sampled now, to every subscriber, not kept.
@@ -521,6 +591,7 @@ public sealed class AppBusHub(StatusStreamServer stream, TicketActivityFeed feed
                         }
                         stream.Publish(envelope, envelope.Kind);
                     }
+                    Number(envelope.Kind);
                     StateChanged?.Invoke();
                     return;
                 default:

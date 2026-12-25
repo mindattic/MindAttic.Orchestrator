@@ -260,6 +260,10 @@ public sealed class StatusStreamServer : IDisposable
     /// forward, so the pace and budget built from the reading follow it within seconds.</summary>
     public Action? ReadingsChanged { get; init; }
 
+    /// <summary>Called (off the lock) with <see cref="ChangeBus.Usage"/> or <see cref="ChangeBus.Snapshot"/> after one went out:
+    /// the hub numbers the topic (M.ORCH-T5725).</summary>
+    internal Action<string>? TopicSent { get; set; }
+
     /// <summary>How often the list of watched files is read again (a login signed in or out).</summary>
     internal TimeSpan FilesEvery { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -306,6 +310,7 @@ public sealed class StatusStreamServer : IDisposable
                 if (changed.Count == 0) return;
                 BroadcastLocked(new StatusMessage { Kind = StatusMessage.Usage, AtUtc = DateTime.UtcNow, Pid = Environment.ProcessId, Readings = changed, SnapshotTakenUtc = snapshotTakenUtc });
             }
+            TopicSent?.Invoke(ChangeBus.Usage);
             ReadingsChanged?.Invoke();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -326,6 +331,7 @@ public sealed class StatusStreamServer : IDisposable
                 snapshotTakenUtc = takenUtc;
                 BroadcastLocked(new StatusMessage { Kind = StatusMessage.Snapshot, AtUtc = DateTime.UtcNow, Pid = Environment.ProcessId, SnapshotTakenUtc = takenUtc });
             }
+            TopicSent?.Invoke(ChangeBus.Snapshot);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -353,6 +359,7 @@ public sealed class StatusStreamServer : IDisposable
                 retained[SnapshotFigures.Kind] = line;
                 BroadcastLocked(line);
             }
+            TopicSent?.Invoke(ChangeBus.Snapshot);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

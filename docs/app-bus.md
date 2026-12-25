@@ -27,7 +27,7 @@ can carry a copy of it.
 
 - When an app connects, the daemon first sends the full status state (`state`), then the messages it keeps: the last
   snapshot's figures, every app's latest `app-present`, every live CLI session's latest `activity` (the activity
-  snapshot), the latest `logins`, and the latest `members`, `orgs`, `settings`, `pause` and `reminders` of its own store. After that it sends each message as it happens. A heartbeat
+  snapshot), the latest `logins`, and the latest `members`, `orgs`, `settings`, `pause` and `reminders` of its own store, and every topic's latest `changed`. After that it sends each message as it happens. A heartbeat
   arrives every 20 seconds. If the stream is silent for 65 seconds, treat it as dead and reconnect.
 - When the daemon is down, the pipe doesn't exist. Keep working without it and retry the connection with a backoff
   (1 second, doubling up to 10 seconds). Send `app-present` again after every connect, because the daemon forgets
@@ -302,6 +302,46 @@ sent. So a CLI appearing, its window opening or closing, its turn starting or en
 second. A window's pid is searched for (by the session id on its command line) only while its slot is held, at most once per
 10 seconds while it isn't found. The daemon keeps the latest for apps that connect later. The contract is `CliList` in
 `src/MindAttic.SideBar.Core/Status/AppBus.cs`. In .NET, read it with `bus.On<CliList>(AppBus.Clis, handler, AppBus.ClisVersion)`.
+
+### `changed` (v1): a topic changed, read it again (M.ORCH-T5725)
+
+A notice that something others show has changed. It never carries the new value: read that from its owner.
+
+```json
+{"kind":"changed","v":1,"at":"2026-12-25T12:00:00Z","pid":1234,"payload":{
+  "topic":"ticket","key":"M.ORCH-T5725","machine":"DESKTOP-1","epoch":"5f0c...","seq":42}}
+```
+
+| Field | Meaning |
+|---|---|
+| `topic` | What changed, in lower case (below). |
+| `key` | Which one of the topic, e.g. a ticket's id. Left out when it's the topic as a whole. |
+| `machine` | The machine whose daemon numbered the notice. |
+| `epoch` | That daemon's run. It is new at each start; compare it for equality only. |
+| `seq` | The topic's number in that run: 1, 2, 3... |
+
+Sending: any process writes `topic`, and `key` when it has one, to the inbox. In .NET that is `ChangeBus.Say(topic, key)`,
+which drops the notice when no daemon runs and never throws. The daemon fills in the rest and sends the notice to every
+subscriber. A writer never numbers its own.
+
+The daemon also says a topic itself, straight after a kind that already carries it, so don't say these when you publish the kind:
+
+| Topic | Said after |
+|---|---|
+| `ticket` | each `ticket`; `key` is the ticket's id |
+| `snapshot` | each `figures` or `snapshot` |
+| `usage` | each `usage` |
+| `clis`, `logins` | each message of that kind |
+| `members`, `orgs`, `settings`, `reminders`, `usage-cutoffs`, `weekly-allowances`, `login-locks` | each message of that kind from the daemon's own store |
+
+Reading: keep the last `epoch` and `seq` you saw per `machine` and `topic`. When the epoch is the same and `seq` is one
+higher, reading `key` alone is enough. When a number was skipped, the epoch is another, or you have just connected, you may
+have missed changes, so read the whole topic.
+
+The daemon keeps the latest notice per topic, and per machine for a peer's, and hands them all to each subscriber as it
+connects. A peer's notice (its `machine` is another one) keeps the numbers its own daemon gave it. One that is no newer than
+that peer's latest in the same epoch is dropped. The contract is `src/MindAttic.SideBar.Core/Status/ChangeBus.cs`. In .NET,
+read it with `bus.On<ChangeNotice>(AppBus.Changed, handler, ChangeBus.Version)`.
 
 ## Fallback viewers (M.ORCH-T960)
 
