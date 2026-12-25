@@ -5,7 +5,6 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using MindAttic.SideBar.Settings;
 using MindAttic.SideBar.Term;
@@ -491,74 +490,37 @@ public sealed partial class MachineSetup(Action<string> say, string? workspaceRo
             // either) or this machine has never successfully copied before (e.g. local writes made in Standalone mode,
             // about to be overwritten for the first time as a client) - back it up in that case too, not just a confirmed
             // change, so those writes are never silently lost.
-            // Writes still only in the WAL haven't moved the main file's mtime (M.ORCH-T2297), so it is checkpointed first. SQLite
-            // keeps the WAL file while anything holds the mirror open, so its length says nothing about what is left in it.
-            var pending = HasPendingWal(mirror);
-            if (File.Exists(mirror) && (!File.Exists(stamp) || pending || File.GetLastWriteTimeUtc(mirror).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) != File.ReadAllText(stamp).Trim()))
+            // A non-empty WAL holds writes not yet checkpointed into the main file, whose mtime then hasn't moved (M.ORCH-T2297).
+            // While a ticket tool holds the mirror open the WAL stays and the copy below fails, so what was already kept is
+            // remembered: the same writes aren't kept again on every pull. No SQLite here: the engine opens no SQLite file
+            // (tools/check-no-sqlite.ps1).
+            var wal = new FileInfo(mirror + "-wal");
+            var keptMark = mirror + ".kept";
+            var state = MirrorState(mirror);
+            var changed = File.Exists(mirror) && (!File.Exists(stamp) || (wal.Exists && wal.Length > 0) || File.GetLastWriteTimeUtc(mirror).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) != File.ReadAllText(stamp).Trim());
+            if (changed && !(File.Exists(keptMark) && File.ReadAllText(keptMark).Trim() == state))
             {
                 var kept = Path.ChangeExtension(mirror, $".local-{DateTime.Now:yyyyMMdd-HHmmss}.db");
                 File.Copy(mirror, kept, overwrite: true);
                 if (File.Exists(mirror + "-wal")) File.Copy(mirror + "-wal", kept + "-wal", overwrite: true);
+                File.WriteAllText(keptMark, state);
                 say($"Tickets written on this machine since the last pull were kept in {kept}; the host's tickets replace them. File them on the host.");
             }
             // Copied beside it first, so a copy that fails partway leaves the old mirror and its WAL whole.
             var fresh = mirror + ".tmp";
             File.Copy(source, fresh, overwrite: true);
             // The old mirror's WAL and shared-memory index would otherwise be replayed over the fresh copy and corrupt it.
-            try
-            {
-                foreach (var sidecar in new[] { "-wal", "-shm", "-journal" })
-                    if (File.Exists(mirror + sidecar)) File.Delete(mirror + sidecar);
-                File.Move(fresh, mirror, overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && IsSqlite(mirror) && IsSqlite(fresh))
-            {
-                // Held open by a ticket tool: SQLite writes the new content through its own locks instead.
-                using (var from = OpenMirror(fresh))
-                using (var to = OpenMirror(mirror))
-                    from.BackupDatabase(to);
-                HasPendingWal(mirror);
-                File.Delete(fresh);
-            }
+            foreach (var sidecar in new[] { "-wal", "-shm", "-journal" })
+                if (File.Exists(mirror + sidecar)) File.Delete(mirror + sidecar);
+            File.Move(fresh, mirror, overwrite: true);
             File.WriteAllText(stamp, File.GetLastWriteTimeUtc(mirror).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException) { say($"The ticket mirror couldn't be refreshed (in use?): {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { say($"The ticket mirror couldn't be refreshed (in use?); the next pull tries again: {ex.Message}"); }
     }
 
-    /// <summary>Checkpoints the mirror's WAL into its main file and says whether writes are left that only the WAL holds.
-    /// A WAL that can't be checkpointed counts as holding them.</summary>
-    private static bool HasPendingWal(string mirror)
-    {
-        var wal = new FileInfo(mirror + "-wal");
-        if (!wal.Exists || wal.Length == 0) return false;
-        if (!IsSqlite(mirror)) return true;
-        try
-        {
-            using var connection = OpenMirror(mirror);
-            using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
-            using var row = command.ExecuteReader();
-            // busy, frames in the WAL, frames moved into the main file
-            return !row.Read() || row.GetInt64(1) > row.GetInt64(2) || (row.GetInt64(0) != 0 && row.GetInt64(1) < 0);
-        }
-        catch (SqliteException) { return true; }
-    }
-
-    private static SqliteConnection OpenMirror(string path)
-    {
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
-        connection.Open();
-        return connection;
-    }
-
-    /// <summary>Whether the file starts with SQLite's header; opening anything else could discard the sidecars beside it.</summary>
-    private static bool IsSqlite(string path)
-    {
-        if (!File.Exists(path)) return false;
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var header = new byte[15];
-        return file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length && header.AsSpan().SequenceEqual("SQLite format 3"u8);
-    }
+    /// <summary>The mirror and its WAL as they are now (write time and size of each), to tell writes already kept from new ones.</summary>
+    private static string MirrorState(string mirror) => string.Join(' ', new[] { mirror, mirror + "-wal" }.Select(p =>
+        new FileInfo(p) is { Exists: true } f ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{f.LastWriteTimeUtc.Ticks}:{f.Length}") : "-"));
 
     private static int CopyNewer(string from, string to, string pattern)
     {
