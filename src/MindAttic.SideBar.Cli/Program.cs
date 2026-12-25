@@ -833,8 +833,9 @@ internal sealed class BudgetCommand : Command<BudgetCommand.Settings>
             var marked = MindAttic.SideBar.Sessions.PacingSwitch.Set(new MindAttic.SideBar.Sessions.ContextCycler(), paceOn);
             AnsiConsole.MarkupLine(paceOn ? "Pacing: on (the open CLIs' /pacing off marks cleared)." : $"Pacing: /pacing off in the {marked.Count} CLI(s) open now; CLIs opened later are paced.");
         }
-        if (settings.Block is not null || settings.Weekly is not null || settings.Warn is not null || settings.WeeklyReset is not null ||
-            settings.Pace is not null || settings.Target is not null)
+        var changed = settings.Block is not null || settings.Weekly is not null || settings.Warn is not null || settings.WeeklyReset is not null ||
+            settings.Pace is not null || settings.Target is not null;
+        if (changed)
         {
             store.UpdateSettings(s => s with
             {
@@ -847,8 +848,10 @@ internal sealed class BudgetCommand : Command<BudgetCommand.Settings>
             });
         }
 
-        // Built here (not the daemon's published copy) so a budget just changed above shows at once.
-        var snapshot = new StatusAggregator(OrchestratorOptions.Load(), store, new RateLimitStatusWriter(), Ctx.Lease(store)).Refresh(DateTime.UtcNow);
+        // The daemon's published copy where there's a fresh one: building here took 40-50s (M.ORCH-T5681). Built when a budget was
+        // just changed above, so it shows at once.
+        var aggregator = new StatusAggregator(OrchestratorOptions.Load(), store, new RateLimitStatusWriter(), Ctx.Lease(store));
+        var snapshot = (changed ? null : aggregator.LatestPublished(DateTime.UtcNow)) ?? aggregator.Refresh(DateTime.UtcNow);
         var b = snapshot.Budget!;
         AnsiConsole.MarkupLine(Line(b, snapshot.TakenUtc));
         if (b.CurrentBlock is { } block) AnsiConsole.MarkupLine(BlockLine(b, block, snapshot.TakenUtc));

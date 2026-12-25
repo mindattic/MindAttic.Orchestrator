@@ -248,6 +248,11 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
         return KnownRepos(snapshot);
     }
 
+    /// <summary>The lease holder's latest published snapshot, with none of <see cref="Refresh"/>'s reread of the ticket queue: for
+    /// a reader of the budget and pace alone (M.ORCH-T5681). Null when there's none fresh, or a window reset since it.</summary>
+    public Snapshot? LatestPublished(DateTime nowUtc) =>
+        Published.Read(nowUtc) is { } shared && !ResetSince(shared, nowUtc) ? KnownRepos(WithLiveBilling(shared, nowUtc)) : null;
+
     /// <summary>How long the lease holder's published snapshot may go unwritten before it counts as wedged and another process
     /// takes the lease over (M.ORCH-T2310). Past <see cref="SnapshotFile.MaxAge"/> a reader only built its own snapshot, which
     /// never asks Claude's meter: a hung dashboard holding the lease left every login unread for 19 hours (Nov 23 18:25Z to

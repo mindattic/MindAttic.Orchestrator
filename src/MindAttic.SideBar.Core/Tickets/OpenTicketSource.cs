@@ -63,7 +63,7 @@ public sealed class OpenTicketSource
         public long? Version;
         public DateTime FullReadUtc;
         // The read in flight (M.ORCH-T1937): its task, and when a refresh stops waiting on it.
-        public (Task<(DbRead? Read, long? Version, bool Kept)> Read, DateTime WaitUntilUtc)? Reading;
+        public (Task<(DbRead? Read, long? Version, bool Kept)> Read, DateTime StartedUtc, DateTime WaitUntilUtc)? Reading;
     }
 
     // By database path, in the order first read: an earlier root's entry wins a ticket both name.
@@ -99,6 +99,10 @@ public sealed class OpenTicketSource
     /// none other starts while it runs, so a slow database isn't handed a pile of the same query.
     /// </summary>
     public TimeSpan ReadWait { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The same wait once a good read stands to go on with (M.ORCH-T5681): each refresh with a read due spent all of
+    /// <see cref="ReadWait"/> on a busy database, inside the daemon's tick. Never longer than <see cref="ReadWait"/>.</summary>
+    public TimeSpan StandingWait { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Runs at the start of each background database read; a test's blocks it to stand in for a slow database.</summary>
     internal Action? BeforeRead { get; init; }
@@ -276,6 +280,7 @@ public sealed class OpenTicketSource
                 var before = BeforeRead;
                 var versionOf = VersionOf;
                 var (priorVersion, priorFullUtc) = (state.Version, state.FullReadUtc);
+                var started = DateTime.UtcNow;
                 state.Reading = r = (Task.Run(() =>
                 {
                     before?.Invoke();
@@ -287,17 +292,19 @@ public sealed class OpenTicketSource
                         return ((DbRead?)kept, version, true);
                     }
                     return (Read(root, path, written, prior), version, false);
-                }), DateTime.UtcNow + ReadWait);
+                }), started, started + (prior is null || ReadWait < StandingWait ? ReadWait : StandingWait));
             }
             var left = r.WaitUntilUtc - DateTime.UtcNow;
             try { r.Read.Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero); }
             catch (AggregateException) { } // thrown again below, by GetResult, as the read's own exception
             if (!r.Read.IsCompleted)
             {
+                // Said only of a read past ReadWait: one still within it after a shorter StandingWait isn't slow yet.
+                var overdue = r.WaitUntilUtc - r.StartedUtc >= ReadWait || DateTime.UtcNow - r.StartedUtc >= ReadWait;
                 var slow = prior is null
                     ? $"ticket database: a read is still running after {ReadWait.TotalSeconds:0}s, with no earlier read to stand on (M.ORCH-T1937)"
                     : $"ticket database: a read is still running after {ReadWait.TotalSeconds:0}s; using the read from {state.ReadUtc.ToLocalTime():T} until it lands (M.ORCH-T1937)";
-                if (!warnings.Contains(slow)) warnings.Add(slow);
+                if (overdue && !warnings.Contains(slow)) warnings.Add(slow);
                 if (prior is not { } stands)
                 {
                     unknown.Add(repo.Name); // unknown, not none, as for a first read that fails (M.ORCH-T1538)
