@@ -28,11 +28,13 @@ public sealed partial class HostSessionScanner(OrchestratorOptions options)
     /// <summary>The live CliHost registry (tests set their own).</summary>
     internal Func<IReadOnlyList<Term.TermSessionRecord>> TermRecords { get; init; } = () => Term.TermSessions.Enumerate();
 
-    /// <summary>The registry records that run claude.exe directly (command line's program is claude.exe), as host sessions:
+    /// <summary>The registry records that run claude.exe directly, as host sessions: the command line's program is claude.exe, or
+    /// the session's tab (<see cref="TermPaneFile"/>, <paramref name="paneOf"/>) says <see cref="PaneRequest.DirectClaude"/>, since a
+    /// pane the daemon starts runs claude.exe inside an encoded PowerShell (<see cref="PaneRequest.ProcessCommandLine"/>):
     /// provider Claude, <see cref="HostSession.ProcessId"/> the CliHost's pid, <see cref="HostSession.PipeName"/> the CliHost
     /// pipe. A menu, an exited CLI, and a Launcher-hosted one (its own pipe lists it) are left out.</summary>
-    internal static IEnumerable<HostSession> DirectClaudeSessions(IEnumerable<Term.TermSessionRecord> records) =>
-        records.Where(r => !r.IsMenu && !r.Exited && IsClaudeExe(r.CommandLine))
+    internal static IEnumerable<HostSession> DirectClaudeSessions(IEnumerable<Term.TermSessionRecord> records, Func<string, PaneRequest?>? paneOf = null) =>
+        records.Where(r => !r.IsMenu && !r.Exited && (IsClaudeExe(r.CommandLine) || (paneOf ?? (id => TermPaneFile.Read(id)))(r.Id) is { DirectClaude: true }))
             .Select(r => new HostSession("Claude", r.HostPid,
                 string.IsNullOrWhiteSpace(r.Pipe) ? Term.TermProtocol.PipeName(r.Id) : r.Pipe, r.Cwd)
             {

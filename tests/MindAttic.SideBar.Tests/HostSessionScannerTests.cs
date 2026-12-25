@@ -110,12 +110,26 @@ public sealed class HostSessionScannerTests
         var launcher = new Term.TermSessionRecord { Id = "def", HostPid = 43, CommandLine = @"MindAttic.Launcher.exe host --path D:\r" };
         var menu = new Term.TermSessionRecord { Id = "ghi", HostPid = 44, IsMenu = true, CommandLine = "claude.exe" };
 
-        var found = HostSessionScanner.DirectClaudeSessions([claude, launcher, menu]).ToList();
+        var found = HostSessionScanner.DirectClaudeSessions([claude, launcher, menu], _ => null).ToList();
 
         Assert.That(found, Has.Count.EqualTo(1));
         Assert.That((found[0].Provider, found[0].ProcessId, found[0].PipeName), Is.EqualTo(("Claude", 42, "mindattic-term-u-abc")));
         Assert.That(SessionControl.IsTermPipe(found[0].PipeName), Is.True);
         Assert.That(SessionControl.IsTermPipe("mindattic-host-claude-1"), Is.False);
+    }
+
+    [Test]
+    public void A_pane_the_daemon_started_in_an_encoded_powershell_is_a_host_session_by_its_pane_file()
+    {
+        const string wrapped = "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand AAAA";
+        var claude = new Term.TermSessionRecord { Id = "abc", HostPid = 42, Pipe = "mindattic-term-u-abc", CommandLine = wrapped };
+        var codex = new Term.TermSessionRecord { Id = "def", HostPid = 43, Pipe = "mindattic-term-u-def", CommandLine = wrapped };
+
+        var found = HostSessionScanner.DirectClaudeSessions([claude, codex],
+            id => new PaneRequest("Repo", @"D:\r") { DirectClaude = id == "abc" }).ToList();
+
+        Assert.That(found.Select(h => h.ProcessId), Is.EqualTo(new[] { 42 }));
+        Assert.That(TermRelaunch.Hosts(found[0]), Is.True, "its restart goes to TermRelaunch, never a control pipe");
     }
 
     [Test]

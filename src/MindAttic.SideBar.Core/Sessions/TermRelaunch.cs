@@ -288,16 +288,18 @@ public sealed class TermRelaunch
         }
         // 5. The session the CLI is in now: a /clear since the request started a new one, which is the one to resume.
         var session = SessionOf(request.CliPid) is { Length: > 0 } current ? current : request.Session;
-        var billing = request.Billing ?? mode;
+        var oldPane = TermPaneFile.Read(record.Id, Directory) ?? TermPaneFile.FromRecord(record);
+        var configDir = request.ConfigDir is null ? oldPane.ConfigDir ?? record.ConfigDir : request.ConfigDir.Length == 0 ? null : request.ConfigDir;
+        var login = request.ConfigDir is null ? oldPane.Login ?? record.Login : LoginOf(request.ConfigDir);
+        // The mode in force is the global login's (M.ORCH-T677): a per-CLI login bills itself, and the API key's person the key,
+        // as ClaudeLaunchEnv starts them.
+        var billing = request.Billing ?? (ClaudeLaunchEnv.BillsApiKey(login, null) ? BillingModes.Api : configDir is null ? mode : BillingModes.Team);
         string? key = null;
         if (billing == BillingModes.Api && (key = VaultKey()?.Trim()) is not { Length: > 0 })
         {
             Drop(path, text);
             return [$"couldn't restart the CLI in {Where(record)} (pid {request.CliPid}) onto the API key: there's no Claude key in the MindAttic Vault"];
         }
-        var oldPane = TermPaneFile.Read(record.Id, Directory) ?? TermPaneFile.FromRecord(record);
-        var configDir = request.ConfigDir is null ? oldPane.ConfigDir ?? record.ConfigDir : request.ConfigDir.Length == 0 ? null : request.ConfigDir;
-        var login = request.ConfigDir is null ? oldPane.Email ?? record.Login : LoginOf(request.ConfigDir);
         var cwd = oldPane.Directory is { Length: > 0 } d && System.IO.Directory.Exists(d) ? d : request.Cwd ?? record.Cwd ?? "";
         var repo = oldPane.Repo ?? record.Repo ?? Path.GetFileName(cwd.TrimEnd('\\', '/'));
         var exe = ClaudeExePath();

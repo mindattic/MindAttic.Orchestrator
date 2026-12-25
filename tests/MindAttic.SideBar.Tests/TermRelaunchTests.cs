@@ -159,6 +159,20 @@ public sealed class TermRelaunchTests
             "the script only reads the key, for the billing record (M.ORCH-T3553)");
     }
 
+    [TestCase("someone@example.com", null)]
+    [TestCase(ApiKeyPerson.Email, "test-key")]
+    public void A_restart_on_a_per_CLI_login_bills_that_login_whatever_the_mode(string email, string? expected)
+    {
+        TermPaneFile.Write(Id, new PaneRequest("Repo [Claude]", cwd) { Command = ["claude.exe"], Repo = "Repo", DirectClaude = true, ConfigDir = Path.Combine(dir, email), Email = email }, dir);
+        var calls = new Calls();
+        var relaunch = Make(calls, mode: () => expected is null ? BillingModes.Api : BillingModes.Team, key: "test-key");
+
+        relaunch.RequestAsync(Host, Message("restart")).Wait();
+        relaunch.Tick(Now);
+
+        Assert.That(calls.Started.Single().Environment["ANTHROPIC_API_KEY"], Is.EqualTo(expected));
+    }
+
     // ── 3. A billing switch inherited across reasons ─────────────
 
     [Test]
