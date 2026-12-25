@@ -39,7 +39,8 @@ public sealed record HostInstruction(
 
 public sealed record CmdTicketsAppParams();
 
-public sealed record CmdRoadmapShowParams();
+public sealed record CmdRoadmapShowParams(
+    [property: JsonPropertyName("repo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Repo = null);
 
 /// <param name="Id">A repo name or a ticket id.</param>
 public sealed record CmdTicketsExpandParams(
@@ -1046,6 +1047,32 @@ public sealed record ForemanSlice(
     [property: JsonPropertyName("overLimit")] long OverLimit,
     [property: JsonPropertyName("clis")] IReadOnlyList<ForemanCliRow> Clis);
 
+/// <param name="MilestoneDone">The milestone's tickets closed.</param>
+/// <param name="Milestones">Every milestone of the repo that was not dropped.</param>
+public sealed record StoriesRepo(
+    [property: JsonPropertyName("repo")] string Repo,
+    [property: JsonPropertyName("done")] long Done,
+    [property: JsonPropertyName("total")] long Total,
+    [property: JsonPropertyName("openTickets")] long OpenTickets,
+    [property: JsonPropertyName("milestone")] string? Milestone,
+    [property: JsonPropertyName("milestoneState")] string? MilestoneState,
+    [property: JsonPropertyName("milestoneDone")] long MilestoneDone,
+    [property: JsonPropertyName("milestoneTotal")] long MilestoneTotal,
+    [property: JsonPropertyName("milestonesReached")] long MilestonesReached,
+    [property: JsonPropertyName("milestones")] long Milestones);
+
+/// <summary>How much of every repo's stories is done and where each unfinished repo stands on its milestone, by name (Core's StoriesFeed).</summary>
+/// <param name="Read">Whether the tickets have been read; false holds no counts.</param>
+/// <param name="Done">Stories closed, over every repo.</param>
+/// <param name="Total">Every story that isn't wont-do.</param>
+/// <param name="OpenTickets">Open tickets of every level.</param>
+public sealed record StoriesSlice(
+    [property: JsonPropertyName("read")] bool Read,
+    [property: JsonPropertyName("done")] long Done,
+    [property: JsonPropertyName("total")] long Total,
+    [property: JsonPropertyName("openTickets")] long OpenTickets,
+    [property: JsonPropertyName("repos")] IReadOnlyList<StoriesRepo> Repos);
+
 /// <param name="Id">What its dismissal is kept under; empty when it can't be dismissed.</param>
 public sealed record StatusNotice(
     [property: JsonPropertyName("isError")] bool IsError,
@@ -2040,6 +2067,7 @@ public static class OrchestratorStatePaths
     public const string Plans = "plans";
     public const string MeshJoins = "meshJoins";
     public const string Foreman = "foreman";
+    public const string Stories = "stories";
     public const string Notices = "notices";
     public const string Notifications = "notifications";
     public const string Inbox = "inbox";

@@ -553,6 +553,11 @@ built yet.
   Given parity verified and the owner's sign-off, when a node starts, then Electron opens by default (or the
   frontend the stress test picks, M.ORCH-T3944), and WPF is archived and removed from the build (M.ORCH-T3829).
 
+#### F24.16 Portfolio progress in SideBar — M.ORCH-T5589 — built
+Given the sidebar, when it shows, then under the Foreman it says what share of every repo's stories is done and how many
+tickets are open; unfolded, it lists each unfinished repo with its milestone and how far along that is; a click opens the
+Roadmap in Tickets, at that repo (M.ORCH-T5591).
+
 #### E26. The WPF shell, a fourth frontend — M.ORCH-T4333 — planned (1600)
 Owner request 2026-12-08: rebuild the WPF app the way Electron, Tauri and MAUI are built, a thin shell over the shared
 backend (Core, Daemon, Gateway, UiHost, CliHost, ChatHost) and mesh, so four identical applications in four
@@ -795,3 +800,4 @@ Outside that sequence and ahead of it in the queue: **E22, the mesh as one synch
 | 2026-12-07 | Electron desktop UI epic E24 (M.ORCH-T3575) added with its fifteen features and every story with acceptance, all unbuilt; design in docs/electron | M.ORCH-T3642 |
 | 2026-12-09 | Mesh without Tailscale epic E25 (M.ORCH-T4343) added with its eight features and acceptance; mesh-transport.md section 12 now ends with Tailscale forbidden, not kept as a fallback | M.ORCH-T4447 |
 | 2026-12-10 | WPF shell epic E26 (M.ORCH-T4333; E25 was taken by the mesh without Tailscale) added with its nine features and stories, done ones marked; the window is the shared renderer since M.ORCH-T4578 | M.ORCH-T4365 |
+| 2026-12-23 | F24.16 Portfolio progress in SideBar added to E24 at the owner's request | M.ORCH-T5591 |

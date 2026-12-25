@@ -122,10 +122,15 @@
       }
     },
     "cmd.roadmap.show": {
-      "description": "Dashboard menu > Roadmap: openRoadmap.",
+      "description": "Dashboard menu > Roadmap, and the sidebar's Stories strip: openRoadmap.",
       "params": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "The repo to open it at; none: where it was left."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -4873,6 +4878,105 @@
       ],
       "additionalProperties": false,
       "description": "What the Foreman of this machine last decided about each CLI it hosts, the longest idle first (Core's ForemanFeed, M.ORCH-T5555)."
+    },
+    "stories": {
+      "type": "object",
+      "properties": {
+        "read": {
+          "type": "boolean",
+          "description": "Whether the tickets have been read; false holds no counts."
+        },
+        "done": {
+          "type": "integer",
+          "description": "Stories closed, over every repo."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Every story that isn't wont-do."
+        },
+        "openTickets": {
+          "type": "integer",
+          "description": "Open tickets of every level."
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "done": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "openTickets": {
+                "type": "integer"
+              },
+              "milestone": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Its active milestone, else the one in acceptance, the next planned or the last reached; null without one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneState": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "planned, active, accepting or reached."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneDone": {
+                "type": "integer",
+                "description": "The milestone's tickets closed."
+              },
+              "milestoneTotal": {
+                "type": "integer"
+              },
+              "milestonesReached": {
+                "type": "integer"
+              },
+              "milestones": {
+                "type": "integer",
+                "description": "Every milestone of the repo that was not dropped."
+              }
+            },
+            "required": [
+              "repo",
+              "done",
+              "total",
+              "openTickets",
+              "milestone",
+              "milestoneState",
+              "milestoneDone",
+              "milestoneTotal",
+              "milestonesReached",
+              "milestones"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "read",
+        "done",
+        "total",
+        "openTickets",
+        "repos"
+      ],
+      "additionalProperties": false,
+      "description": "How much of every repo's stories is done and where each unfinished repo stands on its milestone, by name (Core's StoriesFeed)."
     },
     "notices": {
       "type": "object",

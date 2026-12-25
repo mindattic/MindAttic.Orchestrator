@@ -19,6 +19,7 @@ import { UserSettingsHost } from "./LoginMenu";
 import { OrgStrip } from "./OrgStrip";
 import { usePanelGroup } from "./panelLayout";
 import { SidebarPanel } from "./SidebarPanel";
+import { StoriesStrip } from "./StoriesStrip";
 import { SidebarTree } from "./SidebarTree";
 
 /** The group's panel keys and titles, in their default order; WPF's "orgs" and "machine" PanelKeys (M.ORCH-T4921). */
@@ -88,6 +89,7 @@ export function CodeSidebar() {
         <WrongAccountBanner />
         <HotkeyBanner />
         <ForemanStrip />
+        <StoriesStrip />
         {order.map((key) => panel(key))}
       </div>
       <CliPreview />

@@ -54,9 +54,11 @@ public sealed record OpenTicketsAppCommand
     public const string Name = "cmd.tickets.app";
 }
 
-/// <summary>The Dashboard menu's Roadmap item.</summary>
+/// <summary>The Dashboard menu's Roadmap item, and the sidebar's Stories strip, which opens it at <see cref="Repo"/> (null: where it was left).</summary>
 public sealed record ShowRoadmapCommand
 {
+    public string? Repo { get; init; }
+
     public const string Name = "cmd.roadmap.show";
 }
 
@@ -181,8 +183,9 @@ public sealed class DashboardCommands
             TicketsDesktop.OpenLaunch(p.Id, model.Aggregator.Options)));
         commands.Declare<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, "the Tickets button (OpenTicketsAppCommand)");
         commands.Handle<OpenTicketsAppCommand, HostInstruction>(OpenTicketsAppCommand.Name, _ => new(HostInstruction.OpenTicketsApp, "", TicketsDesktop.AppLaunch(model.Aggregator.Options)));
-        commands.Declare<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, "Dashboard menu > Roadmap (ShowRoadmapCommand)");
-        commands.Handle<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, _ => new(HostInstruction.OpenRoadmap, "", TicketsDesktop.RoadmapLaunch(model.Aggregator.Options)));
+        commands.Declare<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, "Dashboard menu > Roadmap (ShowRoadmapCommand)",
+            p => TicketsDesktop.IsRoadmapTarget(p.Repo) ? [] : [$"Not a repo: {p.Repo}"]);
+        commands.Handle<ShowRoadmapCommand, HostInstruction>(ShowRoadmapCommand.Name, p => new(HostInstruction.OpenRoadmap, "", TicketsDesktop.RoadmapLaunch(p.Repo, model.Aggregator.Options)));
 
         commands.Declare<TogglePlansCommand, bool>(TogglePlansCommand.Name, "the menu bar's Plans button (TogglePlansCommand)");
         commands.Declare<ClosePlansCommand, bool>(ClosePlansCommand.Name, "the Plans list's close button, Esc (ClosePlansCommand)");

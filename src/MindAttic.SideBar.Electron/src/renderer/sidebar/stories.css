@@ -1,0 +1,67 @@
+/* The stories done over every repo, under the Foreman's strip (M.ORCH-T5591). */
+.orch-stories {
+  padding: 6px var(--ma-space-2);
+  border-bottom: 1px solid var(--ma-chrome-border);
+}
+
+.orch-stories__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.orch-stories__link,
+.orch-stories__repo {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.orch-stories__link {
+  padding: 2px 0;
+  font-weight: 600;
+}
+
+.orch-stories__link:hover,
+.orch-stories__repo:hover .orch-stories__name {
+  text-decoration: underline;
+}
+
+.orch-stories__line {
+  margin-top: 4px;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}
+
+.orch-stories__repos {
+  max-height: 40vh;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.orch-stories__repo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--ma-space-2);
+  width: 100%;
+  padding: 4px 2px;
+}
+
+.orch-stories__name,
+.orch-stories__milestone {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-stories__milestone {
+  grid-column: 1 / -1;
+  color: var(--ma-muted);
+  font-size: var(--ma-text-sm);
+}

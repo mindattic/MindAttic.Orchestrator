@@ -119,7 +119,11 @@ export default defineContract({
   methods: {
     'cmd.tickets.open': command(t.object({ id: t.string() }), hostInstruction, 'Any ticket link: openTicket.'),
     'cmd.tickets.app': command(none(), hostInstruction, 'The Tickets button: openTicketsApp.'),
-    'cmd.roadmap.show': command(none(), hostInstruction, 'Dashboard menu > Roadmap: openRoadmap.'),
+    'cmd.roadmap.show': command(
+      t.object({ repo: t.optional(t.string().describe('The repo to open it at; none: where it was left.')) }),
+      hostInstruction,
+      "Dashboard menu > Roadmap, and the sidebar's Stories strip: openRoadmap.",
+    ),
     'cmd.tickets.expand': command(
       t.object({ id: t.string().describe('A repo name or a ticket id.'), login: t.optional(t.string().describe('None: the global login.')) }),
       done,
@@ -1095,6 +1099,29 @@ export default defineContract({
       })
       .describe("What the Foreman of this machine last decided about each CLI it hosts, the longest idle first (Core's ForemanFeed, M.ORCH-T5555).")
       .named('ForemanSlice'),
+    stories: t
+      .object({
+        read: t.boolean().describe('Whether the tickets have been read; false holds no counts.'),
+        done: t.integer().describe('Stories closed, over every repo.'),
+        total: t.integer().describe("Every story that isn't wont-do."),
+        openTickets: t.integer().describe('Open tickets of every level.'),
+        repos: t.array(
+          t.object({
+            repo: t.string(),
+            done: t.integer(),
+            total: t.integer(),
+            openTickets: t.integer(),
+            milestone: t.nullable(t.string().describe('Its active milestone, else the one in acceptance, the next planned or the last reached; null without one.')),
+            milestoneState: t.nullable(t.string().describe('planned, active, accepting or reached.')),
+            milestoneDone: t.integer().describe("The milestone's tickets closed."),
+            milestoneTotal: t.integer(),
+            milestonesReached: t.integer(),
+            milestones: t.integer().describe('Every milestone of the repo that was not dropped.'),
+          }).named('StoriesRepo'),
+        ),
+      })
+      .describe("How much of every repo's stories is done and where each unfinished repo stands on its milestone, by name (Core's StoriesFeed).")
+      .named('StoriesSlice'),
     notices: t
       .object({
         notices: t.array(

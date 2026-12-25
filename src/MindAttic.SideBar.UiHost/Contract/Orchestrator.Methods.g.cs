@@ -23,7 +23,7 @@ public interface IOrchestratorMethods
     [HostMethod(OrchestratorMethodNames.CmdTicketsApp)]
     Task<HostInstruction> CmdTicketsAppAsync(CmdTicketsAppParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Dashboard menu &gt; Roadmap: openRoadmap.</summary>
+    /// <summary>Dashboard menu &gt; Roadmap, and the sidebar's Stories strip: openRoadmap.</summary>
     [HostMethod(OrchestratorMethodNames.CmdRoadmapShow)]
     Task<HostInstruction> CmdRoadmapShowAsync(CmdRoadmapShowParams parameters, CancellationToken cancellationToken);
 

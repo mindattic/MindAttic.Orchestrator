@@ -249,6 +249,7 @@ every `HubConsentPollSeconds` (5), since one lapses after 30 seconds.
 | `dashboard` | Core: the shared UI replica's offline state | - |
 | `unattended`, `guard` | Core: `UnattendedModel` and `GuardModel` read as `BackgroundPoll`s while UiHost listens | - |
 | `foreman` | Core: `ForemanFeed` reads the daemon's `foreman` state row (`Foreman/ForemanLoop.cs`), the `ForemanMode` setting and whether the daemon runs as a `BackgroundPoll`, and again at once when `cmd.settings.set` saves `ForemanMode` | M.ORCH-T5555 |
+| `stories` | Core: `StoriesFeed` reads the ticket database as a `BackgroundPoll`, only when its change version moved: stories done of all, open tickets, and each unfinished repo's milestone | M.ORCH-T5591 |
 | `logins`, `charts` | Core: `DashboardModel.LoginsFeed` (`LoginCardsFeed`) every `SideBarPollSeconds` (or `DashboardPollSeconds` when longer), with the status stream's pushed meter readings (`LiveReadings`, followed by `DashboardModel.FollowStatusAsync`) laid over the cards as they land; WPF no longer feeds them | - |
 | `sidebar` | Core: `SidebarFeed` builds this machine's section from the cards and tabs, and every other machine's from `DashboardModel.MeshFeed`'s mesh read every `MeshDashboardReadSeconds` (none outside a mesh); the same read gives `LoginsFeed` the other nodes' roster readings, and while WPF isn't running (`DashboardPresence`) it publishes this machine's logins' usage from the cards, as WPF's mesh read does when it is. A remote start's or stop's answer stays under its login (`MeshFeed.Said`, set by `cmd.mesh.startOnPeer`, `cmd.mesh.stopOnPeer` and a peer `cmd.cli.new`) | M.ORCH-T4061 |
 | `assigned`, `agents`, `repos` | Core: `DashboardModel.WorkFeed` after each `LoginsFeed` pass, from its snapshot and logins plus the plan, the agents, the closed tickets and the names; WPF still sets its own model | M.ORCH-T4024 |
@@ -284,7 +285,7 @@ every `HubConsentPollSeconds` (5), since one lapses after 30 seconds.
   |---|---|---|---|---|
   | `cmd.tickets.open` | `OpenTicketCommand { id }` | `HostInstruction openTicket` | any ticket link (OpenInTicketsCommand) | Core |
   | `cmd.tickets.app` | none | `HostInstruction openTicketsApp` | the Tickets button (OpenTicketsAppCommand) | Core |
-  | `cmd.roadmap.show` | none | `HostInstruction openRoadmap` | Dashboard menu > Roadmap (ShowRoadmapCommand) | Core |
+  | `cmd.roadmap.show` | `repo?` | `HostInstruction openRoadmap` | Dashboard menu > Roadmap (ShowRoadmapCommand); the sidebar's Stories strip, at a repo | Core |
   | `cmd.tickets.expand` | `ExpandTicketCommand { id, login? }` (a repo or a ticket; no login: the global login) | bool (newly expanded) | the ticket tree's chevron (Electron) | Core |
   | `cmd.tickets.collapse` | `CollapseTicketCommand { id, login? }` | bool (was expanded) | the ticket tree's chevron (Electron) | Core |
   | `cmd.tickets.reveal` | `RevealTicketCommand { id, login? }` | `TicketReveal { repo, ancestors }` or null (no such ticket) | tickets/{id} and find by ID for a ticket the slice hasn't loaded (Electron) | Core (TicketTreeModel.Reveal, M.ORCH-T4062): its repo and every ancestor expanded for the login, so the slice loads it |

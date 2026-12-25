@@ -62,17 +62,21 @@ public static partial class TicketsDesktop
     /// <summary>Opens the Roadmap, which lives in Tickets Desktop, at the repo or ticket <paramref name="target"/> (null: where it
     /// was left); returns why it couldn't, or null once it's started. A running Tickets Desktop is handed the target.</summary>
     public static string? OpenRoadmap(string? target, OrchestratorOptions options) =>
-        target is not null && (target.Length > 64 || !target.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_'))
-            ? $"Not a repo or ticket id: {target}"
-            : Start(RoadmapArguments(target, options.WorkspaceRoot), options);
+        !IsRoadmapTarget(target) ? $"Not a repo or ticket id: {target}" : Start(RoadmapArguments(target, options.WorkspaceRoot), options);
+
+    /// <summary>Whether <paramref name="target"/> may go on Tickets Desktop's command line as the Roadmap's: a repo or ticket id, or
+    /// null for where it was left.</summary>
+    public static bool IsRoadmapTarget(string? target) =>
+        target is null || (target.Length is > 0 and <= 64 && target[0] != '-' && target.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_'));
 
     /// <summary>What the window process starts to open <paramref name="ticketId"/> (M.ORCH-T4031).</summary>
     public static Ui.Dashboard.HostLaunch OpenLaunch(string ticketId, OrchestratorOptions options) =>
         new(options.TicketsDesktopExe, Arguments(ticketId, options.WorkspaceRoot));
 
-    /// <summary>What the window process starts to open the Roadmap where it was left (M.ORCH-T4031).</summary>
-    public static Ui.Dashboard.HostLaunch RoadmapLaunch(OrchestratorOptions options) =>
-        new(options.TicketsDesktopExe, RoadmapArguments(null, options.WorkspaceRoot));
+    /// <summary>What the window process starts to open the Roadmap at <paramref name="target"/>, or where it was left when null
+    /// (M.ORCH-T4031).</summary>
+    public static Ui.Dashboard.HostLaunch RoadmapLaunch(string? target, OrchestratorOptions options) =>
+        new(options.TicketsDesktopExe, RoadmapArguments(target, options.WorkspaceRoot));
 
     /// <summary>What the window process starts to open Tickets Desktop, which brings a running one forward (M.ORCH-T4031).</summary>
     public static Ui.Dashboard.HostLaunch AppLaunch(OrchestratorOptions options) =>
