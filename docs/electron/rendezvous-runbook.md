@@ -32,6 +32,30 @@ key (ECDSA P-256, SHA-256, P1363); the node checks it with `ReflexiveEcho.ReadAn
 handshake. Answers are never larger than requests, so the port can't be used to amplify a spoofed flood; anything malformed
 gets no answer.
 
+**Limits (M.ORCH-T5193).** Options, the same on every host; `--help` gives their ranges. Set them in `rendezvous.env` on
+[any Linux host](#any-linux-host-morch-t5180), on the service's command line on [Windows](#windows-service), or after the
+image name in [Docker](#docker). A source is an IPv4 address or an IPv6 /64, so whatever is in front must keep the caller's
+address: where it is rewritten, every caller counts as one source.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--max-connections` | 1000 | open connections in all, and as many WebSockets (relay sessions, db tunnel links) again |
+| `--connections-per-source` | 64 | open connections from one source, WebSockets included; one more is dropped before its handshake |
+| `--max-header-kb`, `--max-body-kb` | 16, 1024 | the largest headers (431) and body (413) on any route; a join mailbox letter stays at 16 KB |
+| `--header-timeout-seconds` | 10 | the longest a TLS handshake, then a request's headers, may take |
+| `--request-timeout-seconds` | 30 | the longest a request may run beyond `--signal-wait-seconds`; the relay and `/mesh/link` have no end |
+| `--backoff-failures`, `--backoff-window-seconds`, `--backoff-seconds` | 10, 60, 300 | a source with that many failed handshakes or refused (401) requests within the window has its connections dropped for the back-off |
+| `--echo-per-minute` | 300 | echo answers one source gets a minute; the rest get none |
+| `--tracked-sources` | 10000 | sources the back-off and the echo each keep count of; past that, new ones aren't counted |
+
+A request from an admitted member clears its source's failures and back-off, so a revoked or broken machine doesn't shut out the
+members behind the same address while one of them is still connected. A source that starts backing off is logged once, as a warning.
+
+**Audit.** Every request writes one line when it ends, a refused one too:
+`audit <NodeId or none> from <source> <method> <route> <status> in <bytes> out <bytes>`. The route is its pattern
+(`/join/{handle}`), so no handle, session or query is in it, and never anything of a body. The bytes are HTTP bodies; what a
+relay carried is in the relay metrics. A connection dropped before its handshake is done has no request, so no line.
+
 State is in memory. A registration lapses `--presence-seconds` (75) after its last refresh, taking its waiting signals with
 it. `--snapshot <file>` writes live registrations every 30 s and on stop and reads them back at start.
 
@@ -173,7 +197,7 @@ As root on the box:
    Repeat with `ip6tables` for IPv6, and keep the rules across reboots with the distribution's own means
    (`iptables-persistent`, firewalld's `--add-forward-port=port=443:proto=tcp:toport=7446`, and the same for `udp`).
 
-Other options (ports, relay limits) go in `/etc/mindattic/rendezvous/rendezvous.env` as
+Other options (ports, limits) go in `/etc/mindattic/rendezvous/rendezvous.env` as
 `RENDEZVOUS_OPTIONS=--port 7446 --echo-port 7446`. Rosters and the presence snapshot are in `/var/lib/mindattic/rendezvous`.
 
 ## Windows service
@@ -269,5 +293,6 @@ first that answers ([mesh-transport.md](mesh-transport.md) section 6). A gateway
 - The log line `rendezvous serving N mesh(es) on <bind>:<port>, echo on UDP <port>` at start.
 - A certificate from a mesh not in `--root` fails the TLS handshake. A caller with no certificate completes it (so a joiner
   reaches the join mailbox, M.ORCH-T4493) and gets 401 on every other route: `curl -k https://<host>:7446/peers` answers 401.
+  With `--db-tunnel-target`, `/mesh/link` is the other exception: it checks the member inside its WebSocket.
 - The UDP echo answers a `ReflexiveEcho.Request` with the caller's address, signed by the rendezvous certificate's key.
 - Logs name NodeIds and counts, never keys, certificates' private halves or candidate payloads beyond their count.
