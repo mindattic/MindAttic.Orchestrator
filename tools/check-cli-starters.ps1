@@ -26,6 +26,7 @@ $allowed = @(
     'MindAttic.SideBar.Core\Sessions\CliHostKill.cs'          # the one stop, called by EngineCliOwner
     'MindAttic.SideBar.Core\Ui\Dashboard\NewCli.cs'            # StartHere and StartPane, called by EngineCliOwner only
     'MindAttic.SideBar.Core\Scheduling\Dispatcher.cs'          # /allocate dispatch, in the daemon
+    'MindAttic.SideBar.Core\Foreman\ForemanParking.cs'         # a parked CLI's resume (M.ORCH-T5558), in the daemon
     'MindAttic.SideBar.Core\Chats\ChatRafts.cs'                # the life rafts after a UiHost crash, in the daemon
     'MindAttic.SideBar.Core\Sessions\TermRelaunch.cs'          # relaunches, in the daemon
     'MindAttic.SideBar.Core\Sessions\CliLaunchSpec.cs'         # builds a spec, starts nothing
