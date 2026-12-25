@@ -65,7 +65,7 @@ Both ends refuse, so an older or altered peer changes nothing.
 | rpc `store.agents.read`, `store.ui.since` | yes | refused: they list every machine's CLIs, whatever their org |
 | rpc `store.ui.flush` | yes | refused: it can write a `queue/` row, a prompt another machine's CLI is sent. So nothing of a kept node's shared UI state reaches the hub until the hub limits its keys |
 | rpc `store.*`, the others the hub has today | yes | yes, each named in `MemberNodeScope`; the hub's own checks apply ([HUB_STORE.md](HUB_STORE.md)) |
-| mesh mail | through the shared store's SQL, not the Gateway | none: there is no `store.*` for it and a kept node holds no SQL login, so it neither sends nor collects any |
+| rpc `store.mail.*` | yes | refused, by the hub's handlers as well: a message can't be tied to a repo of the keeper's org. Nor can mail be sent to a kept node |
 | `GET /sessions` | yes | filtered by the rules above |
 | `GET /sessions/{id}/stream` | yes | refused; the `term-stream` channel carries it |
 | `POST /sessions`, `DELETE /sessions/{id}`, `/restart`, `/move`, `PUT /sessions/{id}/tab` | yes | refused |

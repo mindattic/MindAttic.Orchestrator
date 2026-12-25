@@ -43,7 +43,8 @@ answer, and a spoke refuses a hub whose major version differs from its own.
    The Gateway keeps every answer in memory, and those of a durable operation (tickets `new`, `note` and `close`, and `store.org.write`) in the
    table too, so they outlive its restart. Rows older than
    `MeshHubRequestKeepMinutes` are pruned. Claims also pass the id as today's `request_id`. Mail uses it as the message
-   id, so a retried insert lands once. Tickets `new` and `close` use the table. Upserts that are already idempotent (the
+   id, so a retried insert lands once, and refuses a repeated id whose params differ with `conflict`
+   (`HubStoreOp.SameParams`). Tickets `new` and `close` use the table. Upserts that are already idempotent (the
    keepers' publishes, `ui.set` by `op_id`) still take an id, but the hub need not store their answers.
 5. **Caps and rate limits** are Vault settings. Each node checks them on its own side (ORCH-LAW-5):
 
@@ -85,7 +86,9 @@ answer, and a spoke refuses a hub whose major version differs from its own.
      act on a lease another node may take.
    - `may-close` refuses.
    - The keepers skip their publish and retry on their next pass.
-   - Mail and UI writes stay in their local outbox or replica and flush later by request id or `op_id`.
+   - UI writes stay in their local replica and flush later by `op_id`.
+   - Mail has no outbox. It is sent again under its id `MeshClaimRetries` times, then `orchestrator tell` says "Not sent", or "Not
+     confirmed" when the hub was asked and never answered. Receipts wait for the relay's next pass.
    - The tickets CLI reads from its SQLite mirror and refuses writes, naming the hub.
    - The prompt log spools to `spool.jsonl` and drains on the next call that reaches the hub.
    - `mesh doctor` reports `hub unreachable` with the path it tried.
@@ -195,13 +198,24 @@ there); on a spoke the command says so and changes nothing. This closes the gap 
 
 | op | params | answer | who | replaces |
 |---|---|---|---|---|
-| `store.mail.send` | `{ requestId, to, ... }` | `{ id = requestId }` | sender = caller | `MeshMail.Send`. The id is the request id, so a retry lands once. |
-| `store.mail.undelivered` | `{ max }` | messages to the caller | recipient | `Undelivered`, `MeshMailRelay.Pass`'s reads |
-| `store.mail.find` | `{ id }` | the message | its sender or recipient | `Find` |
-| `store.mail.delivered` / `.read` | `{ requestId, id }` | `{ ok }` | the recipient; only while unset | `MarkDelivered`, `MarkRead` |
+| `store.mail.send` | `{ requestId, to, toAgent?, toSession?, toFolder?, fromAgent, fromSession?, unit?, body }` | `{ id = requestId }` | sender = caller | `MeshMail.Send`. The id is the message's primary key, so a retry lands once, after a Gateway restart too. |
+| `store.mail.undelivered` | `{ max, after?: { createdUtc, id } }` | `{ messages, more }`, the caller's own, oldest first | recipient | `Undelivered`, `MeshMailRelay.Pass`'s reads |
+| `store.mail.find` | `{ id }` | `{ message }`, null when there is none or the caller is neither end | its sender or recipient | `Find` |
+| `store.mail.delivered` / `.read` | `{ requestId, id, to }` / `{ requestId, id }` | `{ ok }`, false when it isn't the caller's or is already set | the recipient; only while unset | `MarkDelivered`, `MarkRead` |
 | `store.pins.set` / `.clear` | `{ requestId, target, machine, login, hard, forMin }` / `{ requestId, target }` | Pin / `{ ok }` | any of the owner's own nodes; a kept node only for its org's repos | `MeshPins.Set`, `Clear` |
 | `store.pins.read` | `{ what: all \| present \| pinOf \| elsewhereFor, key? }` | as today | any member | `All`, `Present`, `PinOf`, `ElsewhereFor` |
 | `store.pushes.record` / `.latest` | `{ requestId, event }` / `{}` | `{ ok }` / events | own rows; idempotent on `event_id` / any member | `MeshRepoPushes` |
+
+**Mail** is served by `GatewayHubMail` (M.ORCH-T5711):
+
+- The same id with other content, or another sender's id, is `conflict`.
+- `to` is one machine the signed roster names as the owner's own. There is no send to every machine, and any other name is
+  `refused`.
+- A kept node is refused every `store.mail.*` op, and so is mail to one: a message names an agent, a session or a folder, and
+  nothing ties those to a keeper's org. When the hub can't tell whose the caller is, the call is `unavailable`. The node refuses
+  itself too (`NodeOwnership`).
+- One `undelivered` answer holds at most `MeshHubMaxBatchRows` messages and half of `MeshHubMaxRequestKb`, one message at least. The
+  spoke asks on from the last one while `more`. A body holds 8000 characters.
 
 ### UI state, org tables, databases (M.ORCH-T5171)
 
