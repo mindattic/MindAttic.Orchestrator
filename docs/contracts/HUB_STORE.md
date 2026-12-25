@@ -233,9 +233,18 @@ Core gets `IMeshStore`, with one method per operation above. It has two implemen
 
 - `SqlMeshStore` wraps today's classes unchanged. The hub uses it, and so does every node under `MeshStoreAccess=sql`.
 - `HubMeshStore` calls `store.*` over `PeerConnectionManager.Link(hubNodeId)`, with a `MeshHubCallTimeoutSeconds` timeout.
-  `MeshConfig.HubCall` holds that call: the Gateway sets it once its links are up, and a process without a link gets
-  `unavailable`. Under `mesh.transport=both` it falls back to the HTTPS route. It turns the error codes into the hub-down behaviour of
+  `MeshConfig.HubCall` holds that call: the Gateway sets it once its links are up. A process without a link (the daemon,
+  UiHost, the CLI) goes through `POST /mesh/hub-call` below, and gets `unavailable` when its gateway can't be asked. Under `mesh.transport=both` it falls back to the HTTPS route. It turns the error codes into the hub-down behaviour of
   decision 7.
+
+**The local route, `POST /mesh/hub-call`** (M.ORCH-T5603, `GatewayHubCall`, client `HubGatewayCall`). Every enrolled node's
+Gateway serves it to that machine's own processes. The body is `{ method, params }` as `application/json`, for `store.*`
+methods only. The Gateway forwards the call over its link, or on the hub runs the handler itself. The caller the hub sees is
+always this node. It answers the method's result, or `{ code, error, retryAfterMs }` with the activity route's statuses, which
+the client throws as the same `MeshStoreException`; 404 on a node with no mesh links. Since it can write, loopback alone is
+not enough: it takes only the owner's own interact token, never a peer's, as `POST /mesh/send` does. It is the one route for
+every `store.*` operation, so a new operation needs no route of its own. The activity route stays because the prompt hook
+holds no token.
 
 `MeshConfig.Store(settings)` picks between them. `MeshStoreAccess=hub` with no `MeshHubMachine` is `unavailable`, not SQL.
 `MeshStoreAccess` and `MeshHubMachine` are local to each machine, since a spoke needs them before it can read anything
