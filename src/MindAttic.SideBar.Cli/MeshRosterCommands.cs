@@ -126,7 +126,7 @@ internal sealed class MeshRotateKeyCommand : Command<MeshRotateKeyCommand.Settin
         {
             var (answer, problem) = client.RotateAsync(KeyRotation.Create(oldKey, oldCert, newKey), CancellationToken.None).GetAwaiter().GetResult();
             if (answer is null) { AnsiConsole.MarkupLine($"[red]The rotation was refused: {Markup.Escape(problem ?? "")}[/]"); return 2; }
-            var (cert, chain, bad) = EnrolWire.CheckRotation(answer, newKey, root, now);
+            var (cert, chain, bad) = EnrolWire.CheckRotation(answer, newKey, root, now, oldCert);
             if (cert is null) { AnsiConsole.MarkupLine($"[red]The certificate the issuer sent doesn't check out: {Markup.Escape(bad ?? "")}[/]"); return 2; }
             using (cert)
             {

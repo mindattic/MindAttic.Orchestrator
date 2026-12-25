@@ -151,4 +151,46 @@ public class MeshKeptNodeTests
         File.WriteAllText(file, "not a certificate");
         Assert.That(EnrolIssuer.KeptHere(file), Does.Contain("can't be read"));
     }
+
+    [Test]
+    public void ANodesOwnCertificate_SaysWhoseMachineItIs()
+    {
+        string file = Path.Combine(dir, "node.cer"), rosterFile = Path.Combine(dir, "roster.json");
+        NodeOwnership Read(string machine = "ERIN-PC") => NodeOwnership.Read(file, rosterFile, machine);
+
+        Assert.That(Read().OwnersOwn, Is.True, "not in a mesh by join code: the owner's, as before keepers");
+        File.WriteAllBytes(file, Node(NodeKeys.Create(), "ERIN-PC").RawData);
+        Assert.That(Read().OwnersOwn, Is.True, "a certificate naming no keeper is the owner's");
+        Assert.That(Read().Refusal("deploys"), Is.Null);
+
+        var kept = Node(NodeKeys.Create(), "ERIN-PC", Keeper);
+        File.WriteAllBytes(file, kept.RawData);
+        Assert.That(Read(), Is.EqualTo(new NodeOwnership(true, Keeper)));
+        Assert.That(Read().Refusal("deploys"), Does.Contain(Keeper));
+
+        File.WriteAllText(file, "not a certificate");
+        Assert.That(Read(), Is.EqualTo(new NodeOwnership(false, null)));
+        Assert.That(Read().OwnersOwn, Is.False, "one that can't say is never taken for the owner's");
+        Assert.That(Read().Refusal("deploys"), Is.Not.Null);
+
+        File.Delete(file);
+        Assert.That(new RosterStore(rosterFile).Offer(RevocationList.Sign(Roster(Member(kept, RosterMember.Node)), issuer), root, Now), Is.Null);
+        Assert.That(Read().Keeper, Is.EqualTo(Keeper), "its certificate gone, the signed roster still says");
+        Assert.That(Read("OMNI").OwnersOwn, Is.True);
+        File.WriteAllText(rosterFile, "not a roster");
+        Assert.That(Read().OwnersOwn, Is.False);
+    }
+
+    [Test]
+    public void ARotation_ThatNamesAnotherKeeper_IsRefusedByTheNode()
+    {
+        var newKey = NodeKeys.Create();
+        X509Certificate2 kept = Node(NodeKeys.Create(), "ERIN-PC", Keeper), dropped = Node(newKey, "ERIN-PC"), same = Node(newKey, "ERIN-PC", Keeper);
+        (X509Certificate2? Certificate, IReadOnlyList<X509Certificate2> Chain, string? Problem) Rotate(X509Certificate2 cert) => EnrolWire.CheckRotation(
+            new EnrolRotateAnswer(Convert.ToBase64String(cert.RawData), [Convert.ToBase64String(issuer.RawData)], RevocationList.Sign(Roster(), issuer)), newKey, root, Now, kept);
+
+        Assert.That(Rotate(same).Problem, Is.Null);
+        Assert.That(Rotate(dropped).Certificate, Is.Null);
+        Assert.That(Rotate(dropped).Problem, Does.Contain("keeper"));
+    }
 }

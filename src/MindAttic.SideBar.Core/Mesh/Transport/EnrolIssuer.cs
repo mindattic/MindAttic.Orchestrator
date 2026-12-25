@@ -34,21 +34,12 @@ public static class EnrolIssuer
 
     /// <summary>Why the node whose certificate is <paramref name="nodeCertFile"/> can't take the issuer role: it is kept, or it can't say.
     /// Null when it is the owner's own, or no node yet.</summary>
-    public static string? KeptHere(string nodeCertFile)
+    public static string? KeptHere(string nodeCertFile) => NodeOwnership.Read(nodeCertFile) switch
     {
-        if (!File.Exists(nodeCertFile)) return null;
-        try
-        {
-            using var node = X509CertificateLoader.LoadCertificateFromFile(nodeCertFile);
-            var (readable, keeper) = NodeCertificate.ReadKeeper(node);
-            return !readable ? "This machine's mesh certificate doesn't say whose machine it is, so it can't issue join codes."
-                : keeper is null ? null : $"This machine is {keeper}'s own, kept in the mesh as theirs, so it can't issue join codes: invite from one of the owner's machines.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
-        {
-            return $"This machine's mesh certificate can't be read ({nodeCertFile}), so it can't issue join codes.";
-        }
-    }
+        { OwnersOwn: true } => null,
+        { Known: true, Keeper: var keeper } => $"This machine is {keeper}'s own, kept in the mesh as theirs, so it can't issue join codes: invite from one of the owner's machines.",
+        _ => $"This machine's mesh certificate can't be read or doesn't say whose machine it is ({nodeCertFile}), so it can't issue join codes.",
+    };
 
     /// <summary>Approves (<paramref name="approve"/>, signing its node certificate with this node's issuer for
     /// <paramref name="lifetime"/>, which the joiner then collects) or refuses the waiting join <paramref name="key"/> as this

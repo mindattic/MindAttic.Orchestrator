@@ -136,9 +136,11 @@ public static class EnrolWire
     }
 
     /// <summary>The certificate and chain in <paramref name="answer"/> once they prove a certificate for <paramref name="newKey"/>
-    /// under <paramref name="root"/>; null with why otherwise.</summary>
+    /// under <paramref name="root"/>; null with why otherwise. One that names another keeper than <paramref name="replaces"/>, the
+    /// certificate it takes the place of, is refused: no issuer makes a member's own machine the owner's, or the owner's a member's,
+    /// by rotating its key (M.ORCH-T5007).</summary>
     public static (X509Certificate2? Certificate, IReadOnlyList<X509Certificate2> Chain, string? Problem) CheckRotation(EnrolRotateAnswer answer, ECDsa newKey,
-        X509Certificate2 root, DateTimeOffset now)
+        X509Certificate2 root, DateTimeOffset now, X509Certificate2? replaces = null)
     {
         X509Certificate2 cert;
         List<X509Certificate2> chain;
@@ -149,10 +151,12 @@ public static class EnrolWire
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException) { return (null, [], "the issuer's certificates weren't readable"); }
         var check = new PeerValidator(root).Validate(cert, chain, NodeKeys.NodeId(newKey), now);
-        if (check.Ok) return (cert, chain, null);
+        var problem = !check.Ok ? check.Reason
+            : replaces is not null && NodeCertificate.ReadKeeper(cert) != NodeCertificate.ReadKeeper(replaces) ? "it names another keeper than the certificate it replaces" : null;
+        if (problem is null) return (cert, chain, null);
         cert.Dispose();
         foreach (var c in chain) c.Dispose();
-        return (null, [], check.Reason);
+        return (null, [], problem);
     }
 
     /// <summary>Puts a rotated identity in place: <paramref name="newKey"/> (sealed with DPAPI) in <paramref name="keyFile"/>,
