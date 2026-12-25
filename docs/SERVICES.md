@@ -126,7 +126,6 @@ sign-in (`CODEX_HOME`, else `~/.codex`), which Codex owns.
 | Reviewing the other vendor's commits | Core's `CrossReview`, over `VendorAsk`; `CrossReviews` notes it on the ticket and files the findings | `orchestrator review <ticket\|commit> [--by codex\|claude]`, or the daemon's gate runner (section 3b) as each ticket closes while `CrossReviewOnClose` is on; what it has still to review is the machine-local `cross-review` state row |
 | Asking Codex from a Claude chat | ChatHost (`engines/askCodex.ts`) | the `mcp__orchestrator__ask_codex` tool: a read-only `codex exec` in the chat's folder, 10 minutes, three at once, the answer capped |
 | Asking either vendor from a shell | CLI `ask` over Core's `VendorAsk` | `orchestrator ask <codex\|claude> "<question>"`, headless and read-only; a Codex thread's first message tells it how to ask Claude |
-| Cross-vendor review | Core (`Scheduling/CrossReview.cs`) | the other vendor reads a commit's diff read-only and returns findings (file, line, summary); run by `orchestrator review <ticket\|commit> --by codex\|claude`, and by the daemon as a ticket closes while `CrossReviewOnClose` is on (off by default) |
 
 ## 1b. Who starts each process
 
