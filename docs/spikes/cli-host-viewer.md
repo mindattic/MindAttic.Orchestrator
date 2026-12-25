@@ -1187,6 +1187,12 @@ nothing (M.ORCH-T5566). A `send-keys-*` viewer isn't a person. The protocol
 stays 3: a protocol 3 host from before it answers with its Screen and a protocol 2 one with its Hello, and both read as unknown
 (null), never as nothing typed.
 
+**Watching the screen (M.ORCH-T5749).** The screen text Hello with `TermHelloFlags.WatchScreen` (`16`) as well, and the most screens a
+second in its columns (`TermScreenText.WatchHello`, `TermScreenText.WatchAsync`), keeps the pipe open: the host answers a Hello with
+one more byte, that flag, then a Screen at once and another whenever its payload differs, until either side closes. The protocol
+stays 3: a protocol 3 host from before it answers a Hello without the byte, one Screen, and closes; a protocol 2 one its Hello. Both
+read as refused (false). The gateway clears the flag, so a remote viewer can't watch past the pause and the masking.
+
 ## Sources
 
 - Decompiled: `CI.Microsoft.Terminal.Wpf` 1.25.260303002 (`ITerminalConnection`, `TerminalControl`, `TerminalContainer`) and `EasyWindowsTerminalControl` 1.0.38 (`EasyTerminalControl`, `TermPTY`), from `%USERPROFILE%\.nuget\packages`.

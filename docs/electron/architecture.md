@@ -232,6 +232,12 @@ Summary; the full wire is [protocol.md](protocol.md).
 - **`/term` (UiHost).** Binary WebSocket per terminal page: attach to one CliHost session through the same relay the
   WPF TerminalView uses, scrollback replay on attach, then output bytes one way and input and resize the other
   (M.ORCH-T3692). CliHost itself is unchanged.
+- **Screen text (CliHost's pipe).** A session's visible rows as plain text, for what shows a CLI without attaching to it.
+  Asked once (`TermScreenText.RequestAsync`, M.ORCH-T4071) or watched (`TermScreenText.WatchAsync`, M.ORCH-T5749): the host
+  sends the text at the start and then when it differs, at most as many times a second as the watcher asks
+  (`WallReadsPerSecond`, 4 by default). A watcher is not a viewer: no replay, no size, no keyboard. A host does nothing for it
+  while no one watches. A CliHost started before M.ORCH-T5749 can't be watched, and `WatchAsync` says so by returning false; ask
+  that session once at a time instead.
 - **`/chat` (ChatHost).** JSON-RPC 2.0. `chat.create|list|send|subscribe|history|respond|interrupt|setMode|setModel|
   searchFiles|dequeue|close` and `chat.event` notifications carrying one sequenced `ChatEvent` union (M.ORCH-T3654).
 

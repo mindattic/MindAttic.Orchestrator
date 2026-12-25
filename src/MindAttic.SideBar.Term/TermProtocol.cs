@@ -45,7 +45,8 @@ public enum TermFrameKind : byte
     Paused = 9,
 
     /// <summary>The session's visible screen as text (protocol 3, M.ORCH-T4071, <see cref="TermScreenText"/>): the answer to a
-    /// <see cref="TermHelloFlags.ScreenText"/> Hello, sent after the host's Hello; the host then closes the pipe.</summary>
+    /// <see cref="TermHelloFlags.ScreenText"/> Hello, sent after the host's Hello; the host then closes the pipe, or with
+    /// <see cref="TermHelloFlags.WatchScreen"/> sends another each time the text differs.</summary>
     Screen = 10,
 
     /// <summary>What a person has typed (M.ORCH-T5550, <see cref="TermTyped"/>): the answer to a
@@ -99,10 +100,15 @@ public enum TermHelloFlags : byte
     /// Hello and a <see cref="TermFrameKind.Typed"/> frame and closes. A protocol 3 host from before it answers with its screen
     /// instead, so asking never attaches to one.</summary>
     Typed = 8,
+    /// <summary>Set with <see cref="ScreenText"/> (M.ORCH-T5749): the viewer watches the screen as text, at most the Hello's columns
+    /// times a second. The host's Hello carries this flag back, then come <see cref="TermFrameKind.Screen"/> frames until either
+    /// side closes, without attaching the viewer or giving it the size. A protocol 3 host from before it answers a Hello without
+    /// the flag and one screen, so a watch never attaches to one.</summary>
+    WatchScreen = 16,
 }
 
 /// <summary>A viewer's Hello. A protocol 1 Hello, which has no flags, is interactive with no id and not the owner's.</summary>
-public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false, bool ScreenText = false, bool Typed = false);
+public sealed record TermHello(ushort Protocol, ushort Cols, ushort Rows, bool Interactive, string ViewerId, bool Owner = false, bool ScreenText = false, bool Typed = false, bool WatchScreen = false);
 
 /// <summary>The sticky terminal modes the host tracks from the CLI's output, as the bits of a Modes or Replay frame.</summary>
 [Flags]
@@ -343,7 +349,8 @@ public static class TermProtocol
         var id = payload.Length > 7 ? Encoding.UTF8.GetString(payload[7..]) : "";
         var screenText = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.ScreenText) != 0;
         var typed = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.Typed) != 0;
-        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner, screenText, typed);
+        var watchScreen = payload.Length >= 7 && ((TermHelloFlags)payload[6] & TermHelloFlags.WatchScreen) != 0;
+        return new TermHello(h.Protocol, h.Cols, h.Rows, interactive, id, owner, screenText, typed, watchScreen);
     }
 
     /// <summary>A Hello payload; null when it is too short to be one.</summary>

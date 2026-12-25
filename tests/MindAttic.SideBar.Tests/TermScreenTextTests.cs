@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Channels;
 using MindAttic.SideBar.Term;
 using MindAttic.SideBar.CliHost;
 using MindAttic.SideBar.CliHost.Replay;
@@ -112,6 +113,74 @@ public sealed class TermScreenTextTests
         var (viewer, _) = Host(TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello(3, 120, 30)));
 
         Assert.That(await TermScreenText.RequestAsync(viewer, "PC/wall"), Is.Null);
+    }
+
+    [Test]
+    public void The_watch_hello_is_a_read_only_screen_request_with_its_rate_and_the_gateway_never_passes_it_on()
+    {
+        var payload = TermScreenText.WatchHello("PC/wall", 4);
+        var hello = TermProtocol.ReadViewerHello(payload)!;
+
+        Assert.That((hello.WatchScreen, hello.ScreenText, hello.Interactive, hello.Owner), Is.EqualTo((true, true, false, false)));
+        Assert.That((hello.Protocol, hello.Cols, hello.Rows, hello.ViewerId), Is.EqualTo((TermProtocol.ScreenTextVersion, (ushort)4, (ushort)0, "PC/wall")));
+        Assert.That(TermProtocol.ReadViewerHello(TermScreenText.Hello("PC/wall"))!.WatchScreen, Is.False);
+        Assert.That(MindAttic.SideBar.Gateway.TermBridge.OwnerFlags(payload[6], owner: false), Is.EqualTo((byte)TermHelloFlags.ScreenText));
+    }
+
+    [Test]
+    public async Task A_watch_gets_every_screen_until_the_host_closes()
+    {
+        var (viewer, _) = Host(TermProtocol.Frame(TermFrameKind.Hello, TermScreenText.WatchReply(3, 80, 24)),
+            TermProtocol.Frame(TermFrameKind.Screen, new TermScreenText(false, 80, 24, ["one"]).Payload()),
+            TermProtocol.Frame(TermFrameKind.Screen, new TermScreenText(true, 80, 24, ["two"]).Payload()));
+        var got = new List<string>();
+
+        Assert.That(await TermScreenText.WatchAsync(viewer, "PC/wall", 4, s => got.Add(s.Lines[0])), Is.True);
+        Assert.That(got, Is.EqualTo(new[] { "one", "two" }));
+    }
+
+    [TestCase(3)]
+    [TestCase(2)]
+    public async Task A_host_from_before_the_watch_refuses_it(int protocol)
+    {
+        var hello = TermProtocol.Frame(TermFrameKind.Hello, TermProtocol.Hello((ushort)protocol, 80, 24));
+        var screen = TermProtocol.Frame(TermFrameKind.Screen, new TermScreenText(false, 80, 24, ["once"]).Payload());
+        var (viewer, _) = protocol == 3 ? Host(hello, screen) : Host(hello);
+
+        Assert.That(await TermScreenText.WatchAsync(viewer, "PC/wall", 4, _ => Assert.Fail("no screen from a refused watch")), Is.False);
+    }
+
+    [Test]
+    public async Task A_watch_sends_only_text_that_differs_and_no_faster_than_its_rate()
+    {
+        const int perSecond = 10;
+        var watch = new ScreenWatch(perSecond);
+        var text = "start";
+        var reads = 0;
+        var sent = Channel.CreateUnbounded<(string Text, long At)>();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var running = watch.RunAsync(() => { var now = Volatile.Read(ref text); Interlocked.Increment(ref reads); return new(false, 80, 24, [now]); },
+            p => { sent.Writer.TryWrite((TermScreenText.Read(p)!.Lines[0], Environment.TickCount64)); return Task.CompletedTask; }, stop.Token);
+
+        var first = await sent.Reader.ReadAsync(stop.Token);
+        Assert.That(first.Text, Is.EqualTo("start"));
+        await Task.Delay(300);
+        Assert.That(Volatile.Read(ref reads), Is.EqualTo(1), "nothing is read while nothing changes");
+
+        watch.Changed();
+        while (Volatile.Read(ref reads) < 2) await Task.Delay(5, stop.Token);
+        Assert.That(sent.Reader.TryRead(out _), Is.False, "the same text isn't sent again");
+
+        Volatile.Write(ref text, "a");
+        watch.Changed();
+        var a = await sent.Reader.ReadAsync(stop.Token);
+        foreach (var next in new[] { "b", "c", "d" }) { Volatile.Write(ref text, next); watch.Changed(); }
+        var d = await sent.Reader.ReadAsync(stop.Token);
+        Assert.That((a.Text, d.Text), Is.EqualTo(("a", "d")), "changes within one gap go as the newest");
+        Assert.That(d.At - a.At, Is.GreaterThanOrEqualTo(1000 / perSecond - 20));
+
+        await stop.CancelAsync();
+        Assert.That(async () => await running, Throws.InstanceOf<OperationCanceledException>());
     }
 
     private sealed class Duplex(Stream input, Stream output) : Stream

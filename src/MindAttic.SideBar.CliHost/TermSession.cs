@@ -62,6 +62,8 @@ internal sealed class TermSession
     // M.ORCH-T930: every attached viewer, and who types and owns the size. Both under gate.
     private readonly List<ViewerLink> viewers = [];
     private readonly ViewerPolicy policy = new();
+    // M.ORCH-T5749: who watches the screen as text. They aren't viewers. Under gate.
+    private readonly List<ScreenWatch> screenWatches = [];
     private long nextViewerId;
     private bool exited;
     private int exitCode;
@@ -224,6 +226,7 @@ internal sealed class TermSession
             var cliTitle = modes.Title;
             lock (gate)
             {
+                foreach (var watch in screenWatches) watch.Changed();
                 Broadcast(TermFrameKind.Output, chunk);
                 if (flags != lastModes)
                 {
@@ -384,6 +387,11 @@ internal sealed class TermSession
                 await AnswerTypedAsync(pipe, id, agreed.Value).ConfigureAwait(false);
                 return;
             }
+            if (h.ScreenText && h.WatchScreen && agreed >= TermProtocol.ScreenTextVersion)
+            {
+                await ServeScreenWatchAsync(pipe, id, agreed.Value, h.Cols).ConfigureAwait(false);
+                return;
+            }
             if (h.ScreenText && agreed >= TermProtocol.ScreenTextVersion)
             {
                 await AnswerScreenTextAsync(pipe, id, agreed.Value).ConfigureAwait(false);
@@ -497,14 +505,63 @@ internal sealed class TermSession
         using var link = new ViewerLink(pipe, log, flow) { Id = id, Protocol = protocol };
         ushort c, r;
         lock (gate) { c = cols; r = rows; }
-        var asking = TermActivity.Read(DateTime.UtcNow).TryGetValue(options.Id, out var badge) && badge.Activity == TermActivity.Asking;
-        TermScreenText? text;
-        lock (screenGate) text = ScreenText(screen, asking, ex => StopScreen(ex, "the emulator's screen text failed"));
+        var text = ScreenTextNow();
         link.Post(TermFrameKind.Hello, TermProtocol.Hello(protocol, c, r));
         if (text is not null) link.Post(TermFrameKind.Screen, text.Payload());
         link.Complete();
         await link.Writer.ConfigureAwait(false);
         log.Write($"viewer {id}: screen text {(text is null ? "not available (no emulator)" : $"{text.Lines.Count} row(s)")}");
+    }
+
+    /// <summary>Serves a screen watch (M.ORCH-T5749): the Hello that says so, then the screen text at once and whenever it differs, at
+    /// most <paramref name="perSecond"/> times a second, until the watcher or this host goes. Like a screen text request it never
+    /// joins the viewers, and seeing the exit isn't its to do.</summary>
+    private async Task ServeScreenWatchAsync(NamedPipeServerStream pipe, long id, ushort protocol, int perSecond)
+    {
+        async Task Send(TermFrameKind kind, byte[] payload, CancellationToken ct)
+        {
+            var frame = TermProtocol.Frame(kind, payload);
+            await pipe.WriteAsync(frame, ct).ConfigureAwait(false);
+            await pipe.FlushAsync(ct).ConfigureAwait(false);
+            flow.ViewerSent(frame.Length);
+        }
+
+        using var gone = new CancellationTokenSource();
+        var watch = new ScreenWatch(perSecond);
+        ushort c, r;
+        lock (gate) { c = cols; r = rows; screenWatches.Add(watch); }
+        log.Write($"viewer {id}: watching the screen text, at most {perSecond} a second");
+        var reading = Task.CompletedTask;
+        try
+        {
+            await Send(TermFrameKind.Hello, TermScreenText.WatchReply(protocol, c, r), gone.Token).ConfigureAwait(false);
+            reading = UntilGoneAsync(pipe, gone);
+            // The CLI's badge can turn to asking after the output that asks, so a rewritten badge file counts as a change too.
+            using var badges = ScreenWatch.OnRewrite(TermActivity.DefaultPath, watch.Changed);
+            await watch.RunAsync(ScreenTextNow, text => Send(TermFrameKind.Screen, text, gone.Token), gone.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (gate) screenWatches.Remove(watch);
+            await gone.CancelAsync().ConfigureAwait(false);
+            await reading.ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Reads <paramref name="pipe"/>, dropping what comes, until its other end closes; then cancels <paramref name="gone"/>. Never throws.</summary>
+    private static async Task UntilGoneAsync(Stream pipe, CancellationTokenSource gone)
+    {
+        var dropped = new byte[256];
+        try { while (await pipe.ReadAsync(dropped, gone.Token).ConfigureAwait(false) > 0) { } }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException) { }
+        await gone.CancelAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>The emulator's visible rows now, and whether the CLI is asking; null when no emulator runs.</summary>
+    private TermScreenText? ScreenTextNow()
+    {
+        var asking = TermActivity.Read(DateTime.UtcNow).TryGetValue(options.Id, out var badge) && badge.Activity == TermActivity.Asking;
+        lock (screenGate) return ScreenText(screen, asking, ex => StopScreen(ex, "the emulator's screen text failed"));
     }
 
     /// <summary>Answers what a person has typed (M.ORCH-T5550): the Hello, then <see cref="ViewerPolicy.Typed"/>, then the pipe
@@ -712,6 +769,7 @@ internal sealed class TermSession
                     catch (Exception ex) { StopScreen(ex, "the emulator failed to resize"); }
                 }
             }
+            if (resize) foreach (var watch in screenWatches) watch.Changed();
             if (resize || ownerChanged) BroadcastSize();
         }
         // Outside gate, as the prototype did: the output pump must stay free to drain the repaint the resize causes. Through the

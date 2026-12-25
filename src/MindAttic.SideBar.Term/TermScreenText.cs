@@ -20,6 +20,20 @@ public sealed record TermScreenText(bool Asking, ushort Cols, ushort Rows, IRead
         return payload;
     }
 
+    /// <summary>The Hello that watches a host's screen (M.ORCH-T5749): <see cref="Hello"/> with
+    /// <see cref="TermHelloFlags.WatchScreen"/>, and in its columns the most screens a second to send.</summary>
+    public static byte[] WatchHello(string viewerId, int perSecond)
+    {
+        var payload = Hello(viewerId);
+        BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(2), (ushort)Math.Clamp(perSecond, 1, ushort.MaxValue));
+        payload[6] |= (byte)TermHelloFlags.WatchScreen;
+        return payload;
+    }
+
+    /// <summary>A host's Hello to a viewer it lets watch: its usual one, then the flag that says so.</summary>
+    public static byte[] WatchReply(ushort protocol, ushort cols, ushort rows) =>
+        [.. TermProtocol.Hello(protocol, cols, rows), (byte)TermHelloFlags.WatchScreen];
+
     /// <summary>The rows as a screen shows them: each row's trailing blanks trimmed, then the blank rows at the end dropped.</summary>
     public static IReadOnlyList<string> Trim(IEnumerable<string> rows)
     {
@@ -64,5 +78,29 @@ public sealed record TermScreenText(bool Asking, ushort Cols, ushort Rows, IRead
             return kind == TermFrameKind.Screen ? Read(payload) : null;
         }
         catch (EndOfStreamException) { return null; }
+    }
+
+    /// <summary>Watches the screen of the host at the other end of <paramref name="stream"/> (a host's pipe, freshly connected)
+    /// until the host closes it or <paramref name="ct"/> cancels (M.ORCH-T5749): <paramref name="onScreen"/> gets the screen at once,
+    /// then each one that differs, at most <paramref name="perSecond"/> a second. False, with no screen, when the host can't be
+    /// watched because it is from before this (CLIs outlive a deploy): ask it with <see cref="RequestAsync"/> on a new pipe
+    /// instead. True when the watch ended; a host whose emulator isn't running ends it without a screen.</summary>
+    public static async Task<bool> WatchAsync(Stream stream, string viewerId, int perSecond, Action<TermScreenText> onScreen, CancellationToken ct = default)
+    {
+        await stream.WriteAsync(TermProtocol.Frame(TermFrameKind.Hello, WatchHello(viewerId, perSecond)), ct).ConfigureAwait(false);
+        var watching = false;
+        try
+        {
+            var (kind, payload) = await TermProtocol.ReadFrameAsync(stream, ct).ConfigureAwait(false);
+            // A host's usual Hello has no flags byte: one without it is a host that doesn't know the flag.
+            if (kind != TermFrameKind.Hello || payload.Length < 7 || ((TermHelloFlags)payload[6] & TermHelloFlags.WatchScreen) == 0) return false;
+            watching = true;
+            while (true)
+            {
+                (kind, payload) = await TermProtocol.ReadFrameAsync(stream, ct).ConfigureAwait(false);
+                if (kind == TermFrameKind.Screen && Read(payload) is { } screen) onScreen(screen);
+            }
+        }
+        catch (EndOfStreamException) { return watching; }
     }
 }
