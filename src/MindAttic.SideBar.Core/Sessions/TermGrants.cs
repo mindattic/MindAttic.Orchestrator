@@ -49,7 +49,10 @@ public static class TermGrants
     {
         var lv = level.Trim().ToLowerInvariant();
         if (lv is not (Watch or Interact)) throw new ArgumentException("The level is watch or interact.", nameof(level));
-        if (AccountDirs.Normalize(viewer) is not { } who) throw new ArgumentException($"\"{viewer}\" isn't an email.", nameof(viewer));
+        // M.ORCH-T5004: node:<machine> is one of the owner's machines, given the keyboard by the member whose machine this is.
+        var node = viewer.Trim().ToLowerInvariant() is { Length: > 5 } n && n.StartsWith(TermGatewayTokens.NodeViewer, StringComparison.Ordinal) ? n : null;
+        if ((node ?? AccountDirs.Normalize(viewer)) is not { } who) throw new ArgumentException($"\"{viewer}\" isn't an email.", nameof(viewer));
+        if (node is not null && lv != Interact) throw new ArgumentException("A machine is granted interact: the owner's machines already watch.", nameof(level));
         if (lv == Interact && expiresUtc is null) throw new ArgumentException("An interact grant needs an expiry.", nameof(expiresUtc));
         if (expiresUtc is { } e && (e <= nowUtc || e - nowUtc > MaxFor + TimeSpan.FromMinutes(1)))
             throw new ArgumentException($"A grant lasts from a minute to {MaxFor.TotalDays:0} days.", nameof(expiresUtc));

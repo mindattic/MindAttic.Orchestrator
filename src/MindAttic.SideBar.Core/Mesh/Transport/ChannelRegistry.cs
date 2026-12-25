@@ -93,10 +93,13 @@ public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow 
 
     public ChannelOptions Options { get; } = options;
 
-    /// <summary>Whether a peer's link is one to or from a kept node (M.ORCH-T5002). Every other channel serves its peer as the owner,
-    /// so until the <c>member-node</c> scope (M.ORCH-T5004) such a peer may open only the roster, and rpc for the health and the hub's
-    /// <c>store.*</c> (<see cref="PeerRpc.Register"/>).</summary>
+    /// <summary>Whether a peer's link is one to or from a kept node (M.ORCH-T5002): its scope is <c>member-node</c>, and it carries only
+    /// what <see cref="MemberNodeScope"/> lists, whichever end opens the channel (M.ORCH-T5004).</summary>
     public Func<string, bool> Limited { get; set; } = _ => false;
+
+    /// <summary>Whether a peer's certificate names a keeper the roster doesn't name for it (M.ORCH-T5004), as before the roster with its
+    /// join arrives: nobody can say whose it is yet, so no CLI is shown to it.</summary>
+    public Func<string, bool> KeeperUnsettled { get; set; } = _ => false;
 
     /// <summary>Serves <paramref name="kind"/> with <paramref name="handler"/>, replacing any handler it had. The channel is
     /// disposed when the handler returns.</summary>
@@ -108,9 +111,11 @@ public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow 
     public bool Serves(ChannelKind kind) => handlers.ContainsKey(kind.Name);
 
     /// <summary>Opens a <paramref name="kind"/> channel to the link's peer; throws <see cref="ChannelRefusedException"/> when the
-    /// peer refuses it or doesn't answer within <see cref="ChannelOptions.OpenTimeout"/>.</summary>
+    /// peer refuses it or doesn't answer within <see cref="ChannelOptions.OpenTimeout"/>, and at once for a kind a kept node's link
+    /// doesn't carry.</summary>
     public async Task<PeerChannel> OpenAsync(IPeerLink link, ChannelKind kind, IReadOnlyDictionary<string, string>? meta = null, CancellationToken cancel = default)
     {
+        if (!MemberNodeScope.AllowsChannel(kind) && Limited(link.PeerNodeId)) throw new ChannelRefusedException(kind.Name, NotOnAKeptLink(kind));
         meta ??= new Dictionary<string, string>();
         var counter = flow?.ChannelTo(link.PeerNodeId, kind.Name);
         var stream = await link.OpenStreamAsync(cancel);
@@ -208,7 +213,7 @@ public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow 
         var kind = ChannelKinds.Find(name);
         if (kind is null) return $"unknown channel kind '{name}'";
         if (!handlers.TryGetValue(kind.Name, out var found)) return $"this node doesn't serve {kind.Name}";
-        if (kind != ChannelKinds.Roster && kind != ChannelKinds.Rpc && Limited(peer)) return $"{kind.Name} isn't open between a member's own machine and another";
+        if (!MemberNodeScope.AllowsChannel(kind) && Limited(peer)) return NotOnAKeptLink(kind);
         if (!found.Allowed(peer)) return $"this node is not allowed {kind.Name}";
         lock (state)
         {
@@ -219,6 +224,8 @@ public sealed class ChannelRegistry(ChannelOptions options, Flow.MeshFlow? flow 
         handler = found;
         return null;
     }
+
+    private static string NotOnAKeptLink(ChannelKind kind) => $"{kind.Name} isn't open between a member's own machine and another";
 
     private static void Release(ChannelKind kind, LinkState state)
     {

@@ -55,13 +55,22 @@ internal static class GatewayPeerCli
 
     /// <summary>This node's answer to peer <paramref name="machine"/>'s <paramref name="method"/>: <c>{ lines }</c>, <c>{ sent }</c>,
     /// <c>{ error }</c> saying why nothing was typed, or <c>{ unknown }</c> why it can't tell. What was typed is audited by its length, never logged.</summary>
-    public static async Task<JsonNode?> AnswerAsync(GatewayServices g, string machine, string method, JsonNode? args, CancellationToken cancel)
+    public static Task<JsonNode?> AnswerAsync(GatewayServices g, string machine, string method, JsonNode? args, CancellationToken cancel) =>
+        AnswerAsync(g, new GatewayPrincipal(g.Options.Owner, GatewayScopes.Peer, DateTime.MaxValue, machine), machine, method, args, cancel);
+
+    /// <summary>This node's answer over a link with a kept node on it (M.ORCH-T5004): a peek at a CLI its <c>member-node</c> scope may
+    /// watch. An answer or a reply is typed as this machine's own viewer, past the keyboard gap, so those are refused.</summary>
+    public static Task<JsonNode?> MemberAsync(GatewayServices g, string machine, string method, JsonNode? args, CancellationToken cancel) =>
+        method == PeerRpc.CliPeek && g.MemberNodes?.Principal(machine) is { } who ? AnswerAsync(g, who, machine, method, args, cancel)
+            : Task.FromResult<JsonNode?>(Failed("it doesn't take that from this machine"));
+
+    private static async Task<JsonNode?> AnswerAsync(GatewayServices g, GatewayPrincipal who, string machine, string method, JsonNode? args, CancellationToken cancel)
     {
         var id = Text(args, "id");
         var session = string.IsNullOrWhiteSpace(id) ? null : g.Sessions.Get(id);
         var broadcast = g.Broadcast.Current;
-        var access = session is null || !broadcast.IsSharedWith(session.Id, true) ? GatewayAccess.None
-            : GatewayApp.Access(g, g.Options.Owner, GatewayScopes.Peer, session, null).Access;
+        var access = session is null || !broadcast.IsSharedWith(session.Id, who.Scope == GatewayScopes.Peer) ? GatewayAccess.None
+            : GatewayApp.AccessOf(g, who, session, null).Access;
         // Not found, not shared and not allowed look the same, as for a stream.
         if (session is null || access == GatewayAccess.None || session.Exited) return Failed("it has no such CLI");
         if (broadcast.IsPaused(session.Id)) return Failed("sharing it is paused there");

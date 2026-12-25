@@ -50,7 +50,8 @@ orchestrator gateway token <who> [--scope watch|interact] [--minutes N]
 ```
 
 - `<who>` is a member by email, the part before the @, name, first name, login alias or initials. They must already be in
-  the members table (`orchestrator members add <email>`).
+  the members table (`orchestrator members add <email>`). On a member's own machine its keeper may also name `node:<machine>`,
+  one of the owner's machines, for `interact` (docs/contracts/GATEWAY_SCOPES.md).
 - Members of the same org may watch by default. Interacting needs a grant. `--for` takes `30m`, `2h`, `1d`, up to `30d`;
   interact defaults to 1 hour, watch never expires unless `--for` is given.
 - A grant or revoke is written to the gateway's snapshot at once. A stream that lost its access closes within seconds

@@ -45,7 +45,9 @@ internal static class GatewayPeerHttp
         PeerHttp.Register(channels, (node, request, cancel) =>
             {
                 var machine = machineOf(node);
-                return ServeAsync(client, g, machine, refuses(node), () => machineOf(node) == machine && !refuses(node), request, cancel);
+                var kept = channels.Limited(node);
+                return ServeAsync(client, g, machine, refuses(node) || (kept && channels.KeeperUnsettled(node)), kept,
+                    () => machineOf(node) == machine && !refuses(node) && channels.Limited(node) == kept, request, cancel);
             },
             node => machineOf(node) is { Length: > 0 } && !refuses(node));
     }
@@ -63,16 +65,21 @@ internal static class GatewayPeerHttp
         return Prefixes.Any(p => path == p || path.StartsWith(p + "/", StringComparison.Ordinal));
     }
 
+    /// <summary>Whether a link with a kept node on it carries <paramref name="request"/> (M.ORCH-T5004).</summary>
+    private static bool AllowsKept(PeerHttpRequest request) => MemberNodeScope.AllowsRoute(request.Method, request.PathAndQuery.Split('?', 2)[0]);
+
     private static async Task<PeerHttpResponse> ServeAsync(HttpClient client, GatewayServices g, string? machine, bool refused,
-        Func<bool> onRoster, PeerHttpRequest request, CancellationToken cancel)
+        bool kept, Func<bool> onRoster, PeerHttpRequest request, CancellationToken cancel)
     {
         if (machine is not { Length: > 0 } || refused) return new PeerHttpResponse(StatusCodes.Status403Forbidden);
-        if (!Allows(request.PathAndQuery))
+        var who = kept ? g.MemberNodes?.Principal(machine) : new GatewayPrincipal(g.Options.Owner, GatewayScopes.Peer, DateTime.MaxValue, machine);
+        if (who is null) return new PeerHttpResponse(StatusCodes.Status403Forbidden);
+        if (!Allows(request.PathAndQuery) || (kept && !AllowsKept(request)))
         {
             g.Log.Write($"gateway call from peer {machine} over its link refused: {TermProtocol.Sanitize(request.Method)} {TermProtocol.Sanitize(request.PathAndQuery.Split('?', 2)[0])} isn't a route a peer calls");
             return new PeerHttpResponse(StatusCodes.Status404NotFound);
         }
-        var (token, _) = g.Tokens.Issue(g.Options.Owner, GatewayScopes.Peer, TokenLifetime, machine);
+        var (token, _) = g.Tokens.Issue(who.Subject, who.Scope, TokenLifetime, machine);
         using var held = g.LinkTokens.Hold(token, onRoster);
         using var message = new HttpRequestMessage(new HttpMethod(request.Method), request.PathAndQuery);
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -114,6 +121,8 @@ internal static class GatewayPeerHttp
             var now = DateTimeOffset.UtcNow;
             if (body?.Members.FirstOrDefault(m => string.Equals(m.Machine, machine, StringComparison.OrdinalIgnoreCase) && !body.Refuses(m.NodeId, now)) is not { } member)
                 return null;
+            // M.ORCH-T5004: this end refuses it too, so nothing of the call reaches a member's own machine, nor leaves one.
+            if (manager?.Channels.Limited(member.NodeId) == true && !AllowsKept(request)) return new PeerHttpResponse(StatusCodes.Status403Forbidden);
             if (manager?.Link(member.NodeId) is not { } link) throw new NoPeerLinkException(machine);
             return await PeerHttp.CallAsync(manager.Channels, link, request, SessionTimings.GatewayTicketsTimeout, cancel).ConfigureAwait(false);
         };

@@ -77,7 +77,7 @@ public static class PeerRpc
 
     /// <summary>Serves the rpc channel on <paramref name="registry"/>: each of <paramref name="methods"/> takes the calling peer's
     /// NodeId and the call's params, and its result is the answer. A <see cref="ChannelRegistry.Limited"/> peer has only
-    /// <see cref="Health"/> and the hub's <c>store.*</c>, which keep a kept node to its keeper's org themselves.</summary>
+    /// the methods <see cref="MemberNodeScope.AllowsRpc"/> names.</summary>
     public static void Register(ChannelRegistry registry, IReadOnlyDictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>> methods,
         Func<string, bool>? allowed = null) =>
         registry.Register(ChannelKinds.Rpc, async (channel, cancel) =>
@@ -86,7 +86,7 @@ public static class PeerRpc
             {
                 while (await channel.ReceiveAsync(cancel) is { } message)
                     await channel.SendAsync(JsonSerializer.SerializeToUtf8Bytes(await AnswerAsync(registry.Limited(channel.PeerNodeId)
-                        ? methods.Where(m => m.Key == Health || m.Key.StartsWith(HubGatewayCall.Prefix, StringComparison.Ordinal)).ToDictionary()
+                        ? methods.Where(m => MemberNodeScope.AllowsRpc(m.Key)).ToDictionary()
                         : methods, channel.PeerNodeId, message, cancel)), cancel);
             }
             catch (Exception e) when (e is IOException or InvalidDataException or ObjectDisposedException) { }

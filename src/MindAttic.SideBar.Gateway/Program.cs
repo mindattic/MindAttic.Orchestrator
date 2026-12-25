@@ -159,6 +159,8 @@ try
         // Hub phase 1 (M.ORCH-T1640): org members' own keys (orchestrator machine invite|revoke), reread as members.json changes.
         MemberKeys = new MemberKeysFile(options.DataDir),
         PeerKeys = new PeerKeysFile(options.DataDir),
+        // M.ORCH-T5004: a link with a member's own machine on it has scope member-node, never peer.
+        MemberNodes = MemberNodes.Live(flowSettings),
         // M.ORCH-T2589: a new mesh machine pairs at POST /mesh/join (Tailscale whois, then orchestrator mesh admit).
         MeshJoin = new TailscaleMeshJoin(options.DataDir),
         // M.ORCH-T3780: join-code enrolment at POST /mesh/enrol, bound to the certificate this gateway presents.
@@ -225,7 +227,8 @@ try
         GatewayPeerRpc.Register(meshLinks.Manager.Channels, () => rpcRoster.Roster, log.Write, services.MeshJoin, services.Throttle,
             (from, why) => GatewayApp.AuditRefusal(services, "", from, why),
             cli: (machine, method, args, cancel) => GatewayPeerCli.AnswerAsync(services, machine, method, args, cancel),
-            store: hubStore?.Methods);
+            store: hubStore?.Methods,
+            memberCli: (machine, method, args, cancel) => GatewayPeerCli.MemberAsync(services, machine, method, args, cancel));
     }
     // M.ORCH-T3705: enrolled peers attach to this node's sessions over their links' term-stream channels, as the peer they proved.
     if (meshLinks is not null)

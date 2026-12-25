@@ -40,6 +40,10 @@ internal interface IGatewayGrants
     /// <paramref name="sessionAccount"/>, and whether that rests on a grant its owner must consent to (hub phase 2). Without a hub
     /// policy it is <see cref="AccessTo"/>, with no consent.</summary>
     GatewayDecision Decide(string viewer, TermSessionRecord session, string? sessionAccount) => new(AccessTo(viewer, session));
+
+    /// <summary>Whether an interact grant to <paramref name="machine"/> itself (<see cref="TermGatewayTokens.NodeViewer"/>), one of the
+    /// owner's, covers <paramref name="session"/> on this member's own machine now (M.ORCH-T5004). No default gives one.</summary>
+    bool NodeMayType(string machine, TermSessionRecord session) => false;
 }
 
 /// <summary>Only the machine owner's own identity gets in, with full access; everyone else gets nothing (M.ORCH-T933's grants,
@@ -91,6 +95,15 @@ internal sealed class AclGrants(string owner, string directory, Func<DateTime>? 
 
     public GatewayDecision Decide(string viewer, TermSessionRecord session, string? sessionAccount) =>
         Decide(Current(), owner, viewer, session, now(), sessionAccount);
+
+    public bool NodeMayType(string machine, TermSessionRecord session) => NodeMayType(Current(), owner, machine, session, now());
+
+    /// <summary>Whether <paramref name="acl"/> holds an interact grant of <paramref name="owner"/>'s to <paramref name="machine"/>, for
+    /// <paramref name="session"/> or for all of them, that has an expiry and hasn't reached it at <paramref name="nowUtc"/>.</summary>
+    internal static bool NodeMayType(TermGatewayAclSnapshot? acl, string owner, string machine, TermSessionRecord session, DateTime nowUtc) =>
+        (acl?.Grants ?? []).Any(g => g is not null && Normalize(g.Owner) == Normalize(owner) && Normalize(g.Viewer) == TermGatewayTokens.NodeViewer + Normalize(machine)
+            && (string.IsNullOrEmpty(g.Session) || string.Equals(g.Session, session.Id, StringComparison.OrdinalIgnoreCase))
+            && string.Equals(g.Level, GatewayScopes.Interact, StringComparison.OrdinalIgnoreCase) && g.ExpiresUtc is { } expires && expires > nowUtc);
 
     /// <summary>
     /// The hub phase 2 decision (M.ORCH-T1641; <see cref="TermHubPolicy"/>). Without a hub policy in <paramref name="acl"/> it is

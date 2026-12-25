@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using MindAttic.SideBar;
 using MindAttic.SideBar.Budget;
+using MindAttic.SideBar.Mesh.Transport;
 using MindAttic.SideBar.Reminders;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
@@ -40,6 +41,27 @@ internal static class GatewayAcl
         return found[0].Email;
     }
 
+    /// <summary>The grant viewer of <paramref name="who"/> written <c>node:&lt;machine&gt;</c> (M.ORCH-T5004): one of the owner's machines,
+    /// given the keyboard on this member's own machine by its keeper. Null with why said in red.</summary>
+    internal static string? Node(string who)
+    {
+        var machine = who.Trim()[TermGatewayTokens.NodeViewer.Length..].Trim();
+        var here = NodeOwnership.Here();
+        var roster = new RosterStore(RosterStore.DefaultFile).Roster;
+        var now = DateTimeOffset.UtcNow;
+        string? why = here is not { Known: true, Keeper: { } keeper } ? "node: grants are a member's to make, on their own machine; this one isn't known to be one."
+            : !string.Equals(keeper, Owner(), StringComparison.OrdinalIgnoreCase) ? $"This machine is {keeper}'s own, but its gateway's owner is {Owner()}: only its keeper's grant counts."
+            : roster is null ? "This machine's mesh roster can't be read."
+            : !roster.Members.Any(m => string.Equals(m.Machine.Trim(), machine, StringComparison.OrdinalIgnoreCase) && !roster.Refuses(m.NodeId, now)) ? $"No machine in the mesh is \"{machine}\"."
+            : roster.IsKept(machine, now) ? $"{machine} is a member's own machine: grant that member by email."
+            : null;
+        if (why is null) return TermGatewayTokens.NodeViewer + machine.ToLowerInvariant();
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(why)}[/]");
+        return null;
+    }
+
+    internal static bool IsNode(string who) => who.Trim().StartsWith(TermGatewayTokens.NodeViewer, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Rewrites the gateway's snapshot now, so a grant or revoke applies at once (the daemon would within a tick).</summary>
     internal static void Publish()
     {
@@ -59,7 +81,7 @@ internal sealed class GatewayGrantCommand : Command<GatewayGrantCommand.Settings
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<WHO>")]
-        [Description("A member: email, the part before the @, name, first name, login alias or initials.")]
+        [Description("A member: email, the part before the @, name, first name, login alias or initials. On a member's own machine also node:<machine>, one of the owner's.")]
         public string Who { get; init; } = "";
 
         [CommandArgument(1, "<LEVEL>")]
@@ -83,7 +105,8 @@ internal sealed class GatewayGrantCommand : Command<GatewayGrantCommand.Settings
         if (settings.For is { } f && (span = TermGrants.ParseDuration(f)) is null) { AnsiConsole.MarkupLine("[red]--for takes a length of time: 30m, 2h, 1d.[/]"); return 1; }
         if (span is null && level == TermGrants.Interact) span = TermGrants.DefaultInteract;
         if (span > TermGrants.MaxFor) { AnsiConsole.MarkupLine($"[red]A grant lasts at most {TermGrants.MaxFor.TotalDays:0} days.[/]"); return 1; }
-        if (GatewayAcl.Member(settings.Who) is not { } email) return 1;
+        var node = GatewayAcl.IsNode(settings.Who);
+        if ((node ? GatewayAcl.Node(settings.Who) : GatewayAcl.Member(settings.Who)) is not { } email) return 1;
         var now = DateTime.UtcNow;
         TermGrant grant;
         try
@@ -94,7 +117,9 @@ internal sealed class GatewayGrantCommand : Command<GatewayGrantCommand.Settings
         GatewayAcl.Publish();
         AnsiConsole.MarkupLine($"[green]Granted.[/] {Markup.Escape(grant.Viewer)} may [bold]{grant.Level}[/] " +
             $"{(grant.Session.Length == 0 ? "all your sessions" : "session " + Markup.Escape(grant.Session))} until {GatewayAcl.When(grant.ExpiresUtc)}.");
-        if (grant.Level == TermGrants.Interact)
+        if (node)
+            AnsiConsole.MarkupLine("[grey]Only on your shared CLIs in your org's repos; it watches those already.[/]");
+        else if (grant.Level == TermGrants.Interact)
             AnsiConsole.MarkupLine($"[grey]Their token: orchestrator gateway token {Markup.Escape(grant.Viewer)} --scope interact[/]");
         return 0;
     }

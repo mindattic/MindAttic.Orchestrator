@@ -12,12 +12,21 @@ internal static class GatewayScopes
     public const string Interact = TermGatewayTokens.Interact;
     public const string Peer = TermGatewayTokens.Peer;
 
+    /// <summary>A link's with a member's own machine on it (M.ORCH-T5004): what it reaches is <see cref="MemberNodes"/>'.</summary>
+    public const string MemberNode = TermGatewayTokens.MemberNode;
+
     public static bool IsValid(string? scope) => TermGatewayTokens.IsScope(scope);
+
+    /// <summary>Whether someone may ask for a <paramref name="scope"/> token: any but <see cref="MemberNode"/>, which only a link gives.</summary>
+    public static bool MayAskFor(string? scope) => IsValid(scope) && !string.Equals(scope, MemberNode, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a <paramref name="scope"/> token may type and start CLIs: interact, or a mesh peer's (M.ORCH-T2556).</summary>
     public static bool CanInteract(string? scope) => scope is Interact or Peer;
 
-    public static GatewayAccess ToAccess(string scope) => CanInteract(scope) ? GatewayAccess.Interact : GatewayAccess.Watch;
+    /// <summary>The most a <paramref name="scope"/> token gives by itself: nothing for <see cref="MemberNode"/>, which only
+    /// <c>GatewayApp.AccessOf</c> judges.</summary>
+    public static GatewayAccess ToAccess(string scope) =>
+        scope == MemberNode ? GatewayAccess.None : CanInteract(scope) ? GatewayAccess.Interact : GatewayAccess.Watch;
 }
 
 /// <summary>A validated token's holder.</summary>
@@ -58,6 +67,7 @@ internal sealed class GatewayTokens(Func<byte[]> signingKeyNow, Func<DateTime>? 
             if (FromBase64Url(body[TermGatewayTokens.Prefix.Length..]) is not { } json) return null;
             var p = JsonSerializer.Deserialize<TermGatewayTokenPayload>(json);
             if (p is null || string.IsNullOrWhiteSpace(p.Sub) || !GatewayScopes.IsValid(p.Scope)) return null;
+            if (p.Scope == GatewayScopes.MemberNode && string.IsNullOrWhiteSpace(p.Peer)) return null;
             var at = now();
             var issued = DateTimeOffset.FromUnixTimeSeconds(p.Iat).UtcDateTime;
             var expires = DateTimeOffset.FromUnixTimeSeconds(p.Exp).UtcDateTime;

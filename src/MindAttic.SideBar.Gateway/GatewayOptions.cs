@@ -336,7 +336,7 @@ internal sealed record GatewayOptions
                 case "--mesh-direct-retry-seconds" when int.TryParse(value, out var dr) && dr is >= 5 and <= 3600: o = o with { MeshDirectRetrySeconds = dr }; break;
                 case "--mesh-punch-port" when int.TryParse(value, out var pp) && pp is >= 1024 and <= 65535: o = o with { MeshPunchPort = pp }; break;
                 case "--mesh-punch-probe-ms" when int.TryParse(value, out var pb) && pb is >= 20 and <= 5000: o = o with { MeshPunchProbeMs = pb }; break;
-                case "--scope" when GatewayScopes.IsValid(value): o = o with { Scope = value.ToLowerInvariant() }; break;
+                case "--scope" when GatewayScopes.MayAskFor(value): o = o with { Scope = value.ToLowerInvariant() }; break;
                 case "--minutes" when int.TryParse(value, out var m) && m is >= 1 and <= MaxTokenMinutes: o = o with { Minutes = m }; break;
                 default: error = $"Bad option or value: {name} {value}"; return null;
             }

@@ -34,11 +34,13 @@ internal static class GatewayPeerRpc
     /// <paramref name="flow"/> (M.ORCH-T4704), a caller that says it watches marked there (M.ORCH-T4706). <paramref name="log"/> takes each capture, naming the peer as
     /// <paramref name="roster"/> does. <paramref name="throttle"/> and <paramref name="refused"/> are <see cref="JoinAsync"/>'s. <paramref name="cli"/>
     /// answers a peer's peek, answer or reply to one of this node's CLIs: the peer's machine, the method and its params (M.ORCH-T5480).
-    /// <paramref name="store"/> is <see cref="GatewayHubStore.Methods"/>, the hub's <c>store.*</c> (M.ORCH-T5166).</summary>
+    /// <paramref name="store"/> is <see cref="GatewayHubStore.Methods"/>, the hub's <c>store.*</c> (M.ORCH-T5166). <paramref name="memberCli"/>
+    /// answers a peek instead of <paramref name="cli"/> over a link with a kept node on it (M.ORCH-T5004).</summary>
     public static void Register(ChannelRegistry channels, Func<RosterBody?>? roster = null, Action<string>? log = null, IMeshJoin? join = null,
         LoginThrottle? throttle = null, Action<string, string>? refused = null, FlowBook? flow = null,
         Func<string, string, JsonNode?, CancellationToken, Task<JsonNode?>>? cli = null,
-        IReadOnlyDictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>? store = null) =>
+        IReadOnlyDictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>? store = null,
+        Func<string, string, JsonNode?, CancellationToken, Task<JsonNode?>>? memberCli = null) =>
         PeerRpc.Register(channels, new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>(store ?? new Dictionary<string, Func<string, JsonNode?, CancellationToken, Task<JsonNode?>>>())
         {
             [PeerRpc.Health] = (_, _, _) => Task.FromResult(JsonSerializer.SerializeToNode(GatewayApp.Health())),
@@ -60,7 +62,7 @@ internal static class GatewayPeerRpc
             [PeerRpc.UiDump] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiDumpAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.UiLive] = async (_, _, cancel) => TextAnswer(await TicketsRunner.RunUiReplicaAsync(cancel).ConfigureAwait(false), channels.Options.MaxMessage),
             [PeerRpc.Flow] = (_, args, _) => Task.FromResult(FlowExchange.Answer(flow ?? FlowBook.Default, DateTime.UtcNow, FlowExchange.Watches(args))),
-            [PeerRpc.CliPeek] = (nodeId, args, cancel) => CliAsync(cli, roster?.Invoke(), nodeId, PeerRpc.CliPeek, args, cancel),
+            [PeerRpc.CliPeek] = (nodeId, args, cancel) => CliAsync(!channels.Limited(nodeId) ? cli : channels.KeeperUnsettled(nodeId) ? null : memberCli,roster?.Invoke(), nodeId, PeerRpc.CliPeek, args, cancel),
             [PeerRpc.CliAnswer] = (nodeId, args, cancel) => CliAsync(cli, roster?.Invoke(), nodeId, PeerRpc.CliAnswer, args, cancel),
             [PeerRpc.CliReply] = (nodeId, args, cancel) => CliAsync(cli, roster?.Invoke(), nodeId, PeerRpc.CliReply, args, cancel),
         });

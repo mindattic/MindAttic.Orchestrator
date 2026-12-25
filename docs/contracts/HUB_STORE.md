@@ -64,7 +64,8 @@ answer, and a spoke refuses a hub whose major version differs from its own.
    `store.members.read` is `POST /mesh/hub/members.read`. The body is the params object. The roster node of the token's
    machine stands in for the link NodeId, and the call then runs through the same `GatewayHubStore.CallAsync`, so every
    check and the audit line are the same. A machine the roster names no node or several for is `refused` before that,
-   with no audit line.
+   with no audit line. A member's own machine has no peer-scope token ([GATEWAY_SCOPES.md](GATEWAY_SCOPES.md), M.ORCH-T5004), so it
+   reaches the hub over its mesh link only.
 
    The answer is 200 with the method's result, or `{ code, error, retryAfterMs }`: 403 `refused`, 413 `too-large`,
    429 `busy`, 503 `unavailable`, 409 for the rest. These have no `code`: 401 with no valid token, 403 for a token that

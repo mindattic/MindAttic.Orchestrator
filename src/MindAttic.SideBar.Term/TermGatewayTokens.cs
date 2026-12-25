@@ -21,6 +21,15 @@ public static class TermGatewayTokens
     /// <summary>A mesh peer's scope (M.ORCH-T2556): the owner's own other machine, which may list, watch, type into and start CLIs
     /// like an interact token, but not run <c>/branches</c>, <c>/tickets</c> or the owner-key administration.</summary>
     public const string Peer = "peer";
+
+    /// <summary>The scope of a link to or from a member's own machine (M.ORCH-T5004, docs/contracts/GATEWAY_SCOPES.md): its subject is
+    /// the member who keeps it, never the owner. Minted only by the gateway itself, for one call off such a link, and never handed out.</summary>
+    public const string MemberNode = "member-node";
+
+    /// <summary>What a grant to one of the owner's machines rather than to a person starts its viewer with (M.ORCH-T5004), followed by
+    /// the machine's name in lower case: a kept node knows an owner's machine by its certificate, not who sits at it.</summary>
+    public const string NodeViewer = "node:";
+
     /// <summary>The file names, in the gateway's folder, of the token signing key and the owner key.</summary>
     public const string SigningKeyFile = "signing.key", OwnerKeyFile = "owner.key";
 
@@ -35,9 +44,9 @@ public static class TermGatewayTokens
     /// <summary>The payload kind of a member token.</summary>
     public const string MemberKind = "member";
 
-    /// <summary>Whether <paramref name="scope"/> is a known scope (<see cref="Watch"/>, <see cref="Interact"/> or <see cref="Peer"/>,
-    /// any case).</summary>
-    public static bool IsScope(string? scope) => scope?.ToLowerInvariant() is Watch or Interact or Peer;
+    /// <summary>Whether <paramref name="scope"/> is a known scope (<see cref="Watch"/>, <see cref="Interact"/>, <see cref="Peer"/>
+    /// or <see cref="MemberNode"/>, any case).</summary>
+    public static bool IsScope(string? scope) => scope?.ToLowerInvariant() is Watch or Interact or Peer or MemberNode;
 
     /// <summary>The longest <paramref name="kind"/> of token may live.</summary>
     public static TimeSpan MaxLifetime(string? kind) => kind == MemberKind ? TimeSpan.FromDays(MemberDays) : TimeSpan.FromMinutes(MaxMinutes);
@@ -49,6 +58,8 @@ public static class TermGatewayTokens
     {
         if (string.IsNullOrWhiteSpace(subject)) throw new ArgumentException("A token needs a subject.", nameof(subject));
         if (!IsScope(scope)) throw new ArgumentException($"Unknown scope {scope}.", nameof(scope));
+        if (string.Equals(scope, MemberNode, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(peer))
+            throw new ArgumentException("A member-node token names the machine at the link's other end.", nameof(peer));
         var kind = member ? MemberKind : null;
         var max = MaxLifetime(kind);
         if (lifetime <= TimeSpan.Zero || lifetime > max) lifetime = max;

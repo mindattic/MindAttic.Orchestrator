@@ -197,6 +197,9 @@ internal sealed class GatewayServices
     /// <summary>Runs bare <c>orchestrator db</c> here for <c>GET /mesh/store-status</c> (M.ORCH-T3299): its exit code and output.</summary>
     public Func<CancellationToken, Task<(int ExitCode, string Output)>> StoreStatus { get; init; } = TicketsRunner.RunStoreStatusAsync;
 
+    /// <summary>Whose machines a mesh link joins and what scope <c>member-node</c> may see (M.ORCH-T5004); null serves no such link.</summary>
+    public MemberNodes? MemberNodes { get; init; }
+
     /// <summary>Where the hosted sessions' tab files are (M.ORCH-T2795, <see cref="TermTab"/>): the sessions folder when null.</summary>
     public string? TabDirectory { get; init; }
 
@@ -436,6 +439,13 @@ internal static partial class GatewayApp
                         return TypedResults.Unauthorized();
                     }
                     var peer = found.Peer;
+                    // M.ORCH-T5004: never as the owner's peer to or from a member's own machine, whenever its key was made.
+                    if (g.MemberNodes?.PeerRefusal(peer) is { } notOurs)
+                    {
+                        g.Log.Write($"token refused: peer key of {peer} from {from}: {notOurs}");
+                        AuditRefusal(g, "", from.ToString(), $"peer key of {peer}: {notOurs}");
+                        return TypedResults.Unauthorized();
+                    }
                     superseded = found.Superseded;
                     g.Log.Write($"peer key of {peer}{(superseded ? " (superseded, in its grace)" : "")} presented from {from}");
                     subject = g.Options.Owner;
@@ -470,7 +480,7 @@ internal static partial class GatewayApp
                 g.Throttle.Succeeded(throttleId, attempt);
                 if (perKey) g.PeerAddressThrottle.Succeeded(addrId, addrAttempt);
                 var scope = forcedScope ?? (request.Scope is null ? GatewayScopes.Interact : request.Scope.ToLowerInvariant());
-                if (!GatewayScopes.IsValid(scope)) return TypedResults.BadRequest();
+                if (!GatewayScopes.MayAskFor(scope)) return TypedResults.BadRequest();
                 var minutes = Math.Clamp(request.Minutes ?? g.Options.TokenMinutes, 1, GatewayOptions.MaxTokenMinutes);
                 var (token, expires) = g.Tokens.Issue(subject, scope, TimeSpan.FromMinutes(minutes), peerName);
                 g.Log.Write($"token issued to {subject} ({scope}, {minutes} min) for {from}");
@@ -1114,7 +1124,7 @@ internal static partial class GatewayApp
                     AuditRefusal(g, "", RemoteOf(http), TokenRefusal(http));
                     return Results.Unauthorized();
                 }
-                if (!string.Equals(who.Subject.Trim(), g.Options.Owner.Trim(), StringComparison.OrdinalIgnoreCase)) g.MemberKeys.Seen(who.Subject);
+                if (!string.Equals(who.Subject.Trim(), g.Options.Owner.Trim(), StringComparison.OrdinalIgnoreCase) && who.Scope != GatewayScopes.MemberNode) g.MemberKeys.Seen(who.Subject);
                 var list = new List<GatewaySession>();
                 var broadcast = g.Broadcast.Current;
                 var sessions = g.Sessions.Enumerate();
@@ -1125,12 +1135,12 @@ internal static partial class GatewayApp
                     // Only what the owner shares (M.ORCH-T935): remote watching is opt-in, per session or for all of them; a paired
                     // mesh peer sees every session the owner didn't unshare by itself (M.ORCH-T3547).
                     if (!broadcast.IsSharedWith(s.Id, meshPeer)) continue;
-                    var (access, decision, consent) = Access(g, who.Subject, who.Scope, s, null);
+                    var (access, decision, consent) = AccessOf(g, who, s, null);
                     if (access == GatewayAccess.None) continue;
                     var paused = broadcast.IsPaused(s.Id);
                     var badge = paused || s.IsMenu || s.Exited ? null : activity.GetValueOrDefault(s.Id);
                     var tab = TermTab.Read(s.Id, g.TabDirectory);
-                    list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
+                    list.Add(new GatewaySession(s.Id, ListedTitle(g, s, broadcast), g.MemberNodes is { } nodes ? nodes.ListedLogin(who, s) : s.Login, s.Repo, s.Cols, s.Rows, s.State, s.ExitCode, s.StartedUtc, s.Protocol,
                         access == GatewayAccess.Interact ? GatewayScopes.Interact : GatewayScopes.Watch, paused, s.IsMenu,
                         decision.SessionOwner, ConsentText(decision, consent), TermActivity.OnWire(badge?.Activity), badge?.Subagents,
                         badge?.Agent, badge?.CliPid, badge?.Model, ListedText(g, s, broadcast, badge?.Ticket), badge?.ContextPercent,
@@ -1484,9 +1494,23 @@ internal static partial class GatewayApp
     /// request. Without a hub policy this is exactly the grant, scope and request as before.
     /// </summary>
     internal static (GatewayAccess Access, GatewayDecision Decision, ConsentState Consent) Access(GatewayServices g, string subject, string scope,
+        TermSessionRecord s, string? requestedMode) => Access(g, g.Grants.Decide(subject, s, g.SessionAccounts.AccountOf(s)), scope, requestedMode);
+
+    /// <summary>What <paramref name="who"/> may do with <paramref name="s"/> as asked: by their token's scope, or for scope
+    /// <c>member-node</c> (M.ORCH-T5004) what <see cref="MemberNodes.Decide"/> gives the link it came over, asked again each time and
+    /// held at watch by a consent like any member's.</summary>
+    internal static (GatewayAccess Access, GatewayDecision Decision, ConsentState Consent) AccessOf(GatewayServices g, GatewayPrincipal who,
         TermSessionRecord s, string? requestedMode)
     {
-        var decision = g.Grants.Decide(subject, s, g.SessionAccounts.AccountOf(s));
+        if (who.Scope != GatewayScopes.MemberNode) return Access(g, who.Subject, who.Scope, s, requestedMode);
+        if (g.MemberNodes is not { } nodes || IsRevokedMember(g, who.Subject)) return (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None);
+        // The scope gives nothing by itself (GatewayScopes.ToAccess), so Decide's answer is held to interact, the most there is.
+        return Access(g, nodes.Decide(g.Grants, g.Options.Owner, who, s, g.SessionAccounts.AccountOf(s)), GatewayScopes.Interact, requestedMode);
+    }
+
+    private static (GatewayAccess Access, GatewayDecision Decision, ConsentState Consent) Access(GatewayServices g, GatewayDecision decision, string scope,
+        string? requestedMode)
+    {
         var granted = decision.Access;
         var consent = ConsentState.None;
         if (granted == GatewayAccess.Interact && decision.ConsentKey is { } key)
@@ -1605,11 +1629,13 @@ internal static partial class GatewayApp
                 ? OwnerOnlyGrants.Effective(GatewayAccess.Interact, scope, requestedMode) : GatewayAccess.None;
         var (access, decision, consent) = probe is not null ? (ProbeAccess(who.Subject, who.Scope), new GatewayDecision(GatewayAccess.Interact), ConsentState.None)
             : session is null || !shared ? (GatewayAccess.None, new GatewayDecision(GatewayAccess.None), ConsentState.None)
-            : Access(g, who.Subject, who.Scope, session, requestedMode);
+            : AccessOf(g, who, session, requestedMode);
+        // On a member's own machine the member is this gateway's owner, but one of the owner's machines calling isn't them (M.ORCH-T5004).
+        var asOwner = who.Scope != GatewayScopes.MemberNode && IsOwner(g, who.Subject);
         // Hub phase 2 (M.ORCH-T1641): another member's interact grant on a member's CLI, first used: its owner is asked, and the
         // viewer watches meanwhile; once they allow it, the viewer's next attach types.
         if (session is not null && access == GatewayAccess.Watch && decision is { ConsentKey: { } key, SessionOwner: { } sessionOwner }
-            && consent == ConsentState.None && who.Scope == GatewayScopes.Interact
+            && consent == ConsentState.None && who.Scope is GatewayScopes.Interact or GatewayScopes.MemberNode
             && !string.Equals(requestedMode, GatewayScopes.Watch, StringComparison.OrdinalIgnoreCase)
             && g.Consents.Ask(key, sessionOwner, TermMemberKeys.Normalize(who.Subject), session.Id, g.Grants.Hub?.ConsentWindow ?? TimeSpan.FromSeconds(TermHubPolicy.DefaultConsentSeconds)) is { } asked)
         {
@@ -1626,7 +1652,7 @@ internal static partial class GatewayApp
         }
         // A protocol 1 host serves one viewer at a time: attaching would take the session from its owner's own tab
         // (M.ORCH-T985). Only the owner may do that to themselves; the wall's client-side check is not the guard.
-        if (session.Protocol < TermProtocol.MultiViewer && !string.Equals(who.Subject.Trim(), g.Options.Owner.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (session.Protocol < TermProtocol.MultiViewer && !asOwner)
         {
             g.Audit.Write(Record(g, TermGatewayAudit.Refused, who.Subject, session.Id, "none", from, detail: "single-viewer host (protocol 1)"));
             await refuse(StatusCodes.Status409Conflict).ConfigureAwait(false);
@@ -1678,7 +1704,7 @@ internal static partial class GatewayApp
                 : !string.Equals(p.Subject.Trim(), who.Subject.Trim(), StringComparison.OrdinalIgnoreCase) ? "another member's token"
                 : IsRevokedMember(g, p.Subject) ? "their member key was revoked"
                 : IsRevokedPeer(g, p) ? "its mesh peer key was revoked"
-                : (probe is not null ? ProbeAccess(p.Subject, p.Scope) : Access(g, p.Subject, p.Scope, session, requestedMode).Access) < access ? "less access than the stream has"
+                : (probe is not null ? ProbeAccess(p.Subject, p.Scope) : AccessOf(g, p, session, requestedMode).Access) < access ? "less access than the stream has"
                 : null;
             if (refused is not null)
             {
@@ -1733,7 +1759,7 @@ internal static partial class GatewayApp
                     }
                     else
                     {
-                        var now = probe is not null ? ProbeAccess(who.Subject, holder.Scope) : Access(g, who.Subject, holder.Scope, session, requestedMode).Access;
+                        var now = probe is not null ? ProbeAccess(who.Subject, holder.Scope) : AccessOf(g, who with { Scope = holder.Scope }, session, requestedMode).Access;
                         if (now < access) why = $"dropped to {now}";
                     }
                     failures = 0;
@@ -1758,7 +1784,7 @@ internal static partial class GatewayApp
             result = await TermBridge.RunAsync(socket, pipe, access, g.Log, cancel, input, revoke.Token,
                 // A probe's echo shell holds no secrets and no broadcast setting: its frames pass as they are.
                 probe is not null ? null : new BroadcastStream(session.Id, session.StartedUtc, g.Broadcast, g.Secrets, meshPeer), credential is null ? null : Refresh, () => endedWhy,
-                owner: IsOwner(g, who.Subject)).ConfigureAwait(false);
+                owner: asOwner).ConfigureAwait(false);
         }
         finally { g.Watchers.Detach(watcher); }
         await stopWatch.CancelAsync().ConfigureAwait(false);
@@ -1924,16 +1950,22 @@ internal static partial class GatewayApp
 
     /// <summary>The bearer token's holder, or null. Only the Authorization header is read: a token in a URL would land in logs. A
     /// member whose key was revoked (hub phase 1, M.ORCH-T1640) is refused, whatever token they hold.</summary>
-    internal static GatewayPrincipal? Authenticate(HttpContext http, GatewayServices g) =>
-        BearerToken(http) is { } token && g.Tokens.Validate(token) is { } p && !IsRevokedMember(g, p.Subject)
-            && !IsRevokedPeer(g, p, http.Connection.RemoteIpAddress is { } from && IPAddress.IsLoopback(from) ? g.LinkTokens.OnRoster(token) : null) ? p : null;
+    internal static GatewayPrincipal? Authenticate(HttpContext http, GatewayServices g)
+    {
+        if (BearerToken(http) is not { } token || g.Tokens.Validate(token) is not { } p || IsRevokedMember(g, p.Subject)) return null;
+        var onRoster = http.Connection.RemoteIpAddress is { } from && IPAddress.IsLoopback(from) ? g.LinkTokens.OnRoster(token) : null;
+        // M.ORCH-T5004: good for the one call its link is making, and only on a route such a link may call; a route added later isn't one.
+        if (p.Scope == GatewayScopes.MemberNode)
+            return onRoster == true && Mesh.Transport.MemberNodeScope.AllowsRoute(http.Request.Method, http.Request.Path.Value ?? "") ? p : null;
+        return IsRevokedPeer(g, p, onRoster) ? null : p;
+    }
 
     /// <summary>Whether <paramref name="principal"/> is a mesh peer's token whose key was revoked (<c>orchestrator mesh remove</c>,
     /// M.ORCH-T2591): cut off at once, not when its 60-minute token runs out. A token minted for a call over a mesh link and still
     /// held (<see cref="LinkPeerTokens"/>, only on loopback) is decided by <paramref name="onRoster"/>, the roster, instead of
-    /// <c>peers.json</c> (M.ORCH-T4462).</summary>
+    /// <c>peers.json</c> (M.ORCH-T4462). To or from a member's own machine it is none at all (M.ORCH-T5004), whenever it was minted.</summary>
     private static bool IsRevokedPeer(GatewayServices g, GatewayPrincipal principal, bool? onRoster = null) =>
-        principal.Peer is { } peer && !(onRoster ?? g.PeerKeys.IsLive(peer));
+        principal.Peer is { } peer && (!(onRoster ?? g.PeerKeys.IsLive(peer)) || g.MemberNodes?.PeerRefusal(peer) is not null);
 
     /// <summary>Whether <paramref name="subject"/> is a member <c>orchestrator machine revoke</c> cut off; never the owner.</summary>
     private static bool IsRevokedMember(GatewayServices g, string subject) =>

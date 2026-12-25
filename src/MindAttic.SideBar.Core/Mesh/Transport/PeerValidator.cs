@@ -61,6 +61,9 @@ public sealed class PeerValidator(X509Certificate2 root, Func<string, bool>? isR
     /// naming its keeper has arrived.</summary>
     public bool SeenKept(string nodeId) => kept.ContainsKey(nodeId);
 
+    /// <summary>The keeper that certificate named; null when it named none, or none was shown here.</summary>
+    public string? SeenKeeper(string nodeId) => kept.GetValueOrDefault(nodeId);
+
     private static bool HasUsage(X509EnhancedKeyUsageExtension eku, string oid)
     {
         foreach (var usage in eku.EnhancedKeyUsages)

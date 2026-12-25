@@ -357,6 +357,10 @@ kind and metadata; the receiver checks the peer is allowed that kind and either 
 | `deploy` | one per deploy | a build manifest (files, sizes, hashes, vN) then its files over file-transfer chunks; applied only through `run.ps1` and its busy gate | issuer nodes only | low |
 | `db-tunnel` | one per SQL connection | TCP bytes to SQL Server's loopback port on mindattic-01 | the rendezvous node only accepts it; every member may open it | normal |
 
+"Every member" and "peer scope" above mean the owner's machines. A link with a member's own (kept) machine on either end has scope
+`member-node` and carries only `roster`, `rpc`, `term-stream` and `gateway`, each cut down to what `MemberNodeScope` lists;
+both ends refuse the rest (M.ORCH-T5004, [GATEWAY_SCOPES.md](../contracts/GATEWAY_SCOPES.md)).
+
 Every handler is the existing Gateway or Core logic with the authenticated NodeId (and its machine name from the roster)
 in place of the peer token, so the ACL and sharing rules do not fork. Flow control is per stream (QUIC's own, or the mux's
 credit window of 256 KB), so a big file never stalls a keystroke. Non-idempotent rpc calls carry a request id that the

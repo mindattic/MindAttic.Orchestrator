@@ -126,6 +126,7 @@ public sealed class MeshLinkHost : IAsyncDisposable
         // M.ORCH-T5002: a kept node, or one whose certificate doesn't say, is on neither end of a link served as the owner's.
         var selfKept = NodeCertificate.ReadKeeper(enrolled.Certificate) is not (true, null);
         manager.Channels.Limited = node => selfKept || security.Validator.SeenKept(node) || store.Roster?.Member(node)?.Keeper is not null;
+        manager.Channels.KeeperUnsettled = node => security.Validator.SeenKeeper(node) is { } seen && seen != store.Roster?.Member(node)?.Keeper;
         Term.MeshOverlayChoice.Register(TransportOverlay.For(manager, store));
         MeshLinkHost? started = null;
         MeshTraversal? paths = null;
