@@ -121,13 +121,21 @@ alone ([SERVICES.md](../SERVICES.md) section 1c).
 Every Claude chat has a tool that puts a question to Codex (M.ORCH-T5641): `mcp__orchestrator__ask_codex`, input
 `{ question }`, on an in-process MCP server named `orchestrator` that `ChatSession` sets as the query's `mcpServers`
 (`src/engines/askCodex.ts`). Codex, Antigravity and Kimi chats don't get it. Each call runs `codex exec -s read-only
---skip-git-repo-check -C <the chat's folder> --output-last-message <temp file> -` with the question on stdin, and the tool's result
-is the text of that file: Codex's last message. The run is read-only, so Codex reads and searches the folder but changes nothing,
-and it has no thread, so it knows only the question; the tool's description tells Claude to put the context in it. A question
-gets 10 minutes (`askCodexTimeoutMs`), after which Codex's process tree is ended; a timeout, a non-zero exit (with the tail of
-Codex's stderr) or an empty answer comes back as the tool's error result. The Claude login's credentials are removed from Codex's
-environment and `MINDATTIC_CODEX_EXE` names the exe, as for a Codex chat. The tool is asked for like any other: `canUseTool`
-sends it to the chat's permission prompt, and a chat in bypassPermissions runs it unasked.
+-c approval_policy=never --skip-git-repo-check --output-last-message <temp file> -` in the chat's folder with the question on stdin,
+and the tool's result is the text of that file: Codex's last message, cut at 40,000 characters (`askCodexAnswerChars`). The run is
+read-only, so Codex reads and searches the folder but changes nothing; Codex's plugins, its apps and the MCP servers in its
+`config.toml` run outside its sandbox, so each is turned off for the run. It has no thread, so it knows only the question; the
+tool's description tells Claude to put the context in it.
+
+Three questions run at once over all of ChatHost's chats (`askCodexAtOnce`), and the ones after wait. A question gets 10 minutes
+(`askCodexTimeoutMs`) from when it starts; at the timeout, an interrupt of the turn, or the end of the chat's query (closed,
+parked, ChatHost stopping), Codex's process tree is ended. A timeout, a non-zero exit (with the end of Codex's stderr, secrets
+masked) or an empty answer comes back as the tool's error result.
+
+Codex gets the Vault's `OPENAI_API_KEY` in its environment, from a `chat.launchEnv` for provider `Codex` made for each question; the
+key is masked in the answer, and with no key in the Vault Codex uses its own sign-in. The Claude login's credentials are removed
+from its environment and `MINDATTIC_CODEX_EXE` names the exe, as for a Codex chat. The tool is marked read-only, and is asked for
+like any other: `canUseTool` sends it to the chat's permission prompt, and a chat in bypassPermissions runs it unasked.
 
 ## Asking Claude from a Codex chat
 

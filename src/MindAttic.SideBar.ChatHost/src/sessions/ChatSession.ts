@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
-import { chatTools, chatToolsServer } from "../engines/askCodex.js";
+import { chatTools, chatToolsServer, codexKeyEnvVar } from "../engines/askCodex.js";
+import { codexProvider } from "../engines/codex.js";
 import { ChatEventLog } from "../events/ChatEvent.js";
 import { Normalizer } from "../events/normalize.js";
 import type { Logger } from "../log.js";
@@ -63,6 +64,8 @@ interface Run {
   started: boolean;
   /** The messages put on it before it started, sent again to a fresh query when it cannot resume. */
   readonly unstarted: SDKUserMessage[];
+  /** Aborted when its turn is interrupted or it ends, so a question its ask_codex tool is putting to Codex ends too. */
+  asks: AbortController;
 }
 
 /** A message for `chat.send`: what goes to Claude, and what the person sees of it while it is held. */
@@ -243,6 +246,10 @@ export class ChatSession {
   async interrupt(): Promise<void> {
     this.#denyAll("The person interrupted the chat, so the tool was not run.");
     const current = await this.#current();
+    if (current !== undefined) {
+      current.run.asks.abort();
+      current.run.asks = new AbortController();
+    }
     await current?.run.query.interrupt();
   }
 
@@ -320,6 +327,7 @@ export class ChatSession {
   }
 
   #end(run: Run): void {
+    run.asks.abort();
     run.input.close();
     run.query.close();
   }
@@ -449,7 +457,11 @@ export class ChatSession {
       canUseTool: this.#canUseTool,
     };
     // Only a Claude chat takes tools from ChatHost: the other engines run their own CLI, which reads no mcpServers.
-    if ((this.#options.provider ?? "") === "") options.mcpServers = { [chatToolsServer]: chatTools(options.cwd ?? cwd) };
+    // The servers in the login's and the folder's own settings stay: mcpServers adds to them.
+    if ((this.#options.provider ?? "") === "") {
+      const key = async (): Promise<string | undefined> => (await launchEnv(login, cwd, codexProvider)).env[codexKeyEnvVar] ?? undefined;
+      options.mcpServers = { [chatToolsServer]: chatTools(options.cwd ?? cwd, { key, stopped: () => run.asks.signal }) };
+    }
     if (this.#options.elevated === true) options.spawnClaudeCodeProcess = elevatedSpawn;
     if (model !== undefined) options.model = model;
     if (permissionMode !== undefined) {
@@ -464,7 +476,7 @@ export class ChatSession {
     }
     this.#resumeAt = null;
     const input = new InputQueue<SDKUserMessage>();
-    return {
+    const run: Run = {
       input,
       query: queryFn({ prompt: input, options }),
       allowsBypass: options.allowDangerouslySkipPermissions === true,
@@ -472,7 +484,9 @@ export class ChatSession {
       resumes,
       started: false,
       unstarted: [],
+      asks: new AbortController(),
     };
+    return run;
   }
 
   #ended(message: string): void {
