@@ -220,7 +220,7 @@ internal sealed class MachineInviteCommand : Command<MachineInviteCommand.Settin
             return 1;
         }
         if (GatewayAcl.Member(settings.Who) is not { } email) return 1;
-        if (MemberRoster.Find(GatewayAcl.Db(), email) is { } member && member.Status != MemberRoster.Statuses[0])
+        if (MembersCommand.Read(() => MemberRoster.Find(GatewayAcl.Db(), email)) is { } member && member.Status != MemberRoster.Statuses[0])
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(email)} is {Markup.Escape(member.Status)}, not an active member: orchestrator members set {Markup.Escape(email)} --status active first.[/]");
             return 1;

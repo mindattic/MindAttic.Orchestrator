@@ -28,13 +28,27 @@ internal sealed class MembersCommand : Command<MembersCommand.Settings>
 
     internal static OrchestratorDb Db() => new(OrchestratorDb.LivePath);
 
+    /// <summary>What <paramref name="read"/> reads of the organization's tables. On a spoke whose hub doesn't answer (M.ORCH-T5667)
+    /// it throws <see cref="InvalidDataException"/>, which Program says in one line with exit code 1, not as a crash.</summary>
+    internal static T Read<T>(Func<T> read)
+    {
+        try { return read(); }
+        catch (MindAttic.SideBar.Mesh.MeshStoreException ex)
+        {
+            throw new InvalidDataException($"The organization's tables couldn't be read from the mesh's hub: {ex.Message}", ex);
+        }
+    }
+
     public override int Execute(CommandContext context, Settings settings)
     {
         if (OrgChoice.Resolve(settings.Org) is not { } scope) return 1;
         var db = Db();
         // The API key is a member of its own (M.ORCH-T956), in the default org: a real row, so it shows below and in --json.
-        MemberRoster.EnsureApiKey(db, DateTime.UtcNow);
-        var members = scope.Keep(MemberRoster.Load(db), m => m.Email);
+        var members = scope.Keep(Read(() =>
+        {
+            MemberRoster.EnsureApiKey(db, DateTime.UtcNow);
+            return MemberRoster.Load(db);
+        }), m => m.Email);
         var accounts = AccountRoster.Load(db).Where(a => a.Email is not null)
             .GroupBy(a => AccountDirs.Normalize(a.Email) ?? a.Email!, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Max(a => a.SignedInUtc), StringComparer.Ordinal);

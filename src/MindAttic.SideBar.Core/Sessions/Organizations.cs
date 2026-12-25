@@ -1,3 +1,4 @@
+using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Sessions;
@@ -170,9 +171,14 @@ public static class OrgSelection
 /// </summary>
 public static class OrgStore
 {
-    /// <summary>Reads the orgs and their members from the orchestrator database.</summary>
+    /// <summary>Reads the orgs and their members from the orchestrator database; on a spoke from the hub's rows
+    /// (<see cref="OrchestratorDb.SharedSnapshot"/>, M.ORCH-T5667).</summary>
     public static OrgDirectory LoadOrgs(this OrchestratorDb db)
     {
+        if (db.SharedSnapshot() is { } snapshot)
+            return new OrgDirectory(
+                [.. snapshot.Organizations.Select(r => new Organization(MeshOrgSnapshot.Text(r, "id"), MeshOrgSnapshot.Text(r, "name"), (int)MeshOrgSnapshot.Real(r, "position")))],
+                [.. snapshot.OrgMembers.Select(r => new OrgMember(MeshOrgSnapshot.Text(r, "org_id"), MeshOrgSnapshot.Text(r, "person"), MeshOrgSnapshot.Text(r, "login"), MeshOrgSnapshot.Text(r, "provider")))]);
         using var connection = db.OpenShared();
         var orgs = Sql.Read(connection, null, "SELECT id, name, position FROM organizations;",
             r => new Organization(r.GetString(0), r.GetString(1), Sql.Int(r, 2)));

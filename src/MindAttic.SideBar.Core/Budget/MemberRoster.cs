@@ -1,4 +1,6 @@
 using System.Data.Common;
+using System.Text.Json.Nodes;
+using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
 
@@ -85,9 +87,10 @@ public static class MemberRoster
         return allowed.FirstOrDefault(a => a == v);
     }
 
-    /// <summary>Every member, by email.</summary>
+    /// <summary>Every member, by email; on a spoke the hub's rows (<see cref="OrchestratorDb.SharedSnapshot"/>, M.ORCH-T5667).</summary>
     public static IReadOnlyList<Member> Load(OrchestratorDb db)
     {
+        if (db.SharedSnapshot() is { } snapshot) return [.. snapshot.Members.Select(Row)];
         using var connection = db.OpenShared();
         return Rows(connection, null);
     }
@@ -293,6 +296,20 @@ public static class MemberRoster
             Alias = Sql.OptionalText(r, 7),
             Seat = Sql.Int(r, 8) != 0,
         });
+
+    /// <summary><see cref="Rows"/>' member from a row the hub answered; one from a database behind <c>seat</c> is a seat.</summary>
+    private static Member Row(JsonObject r) => new()
+    {
+        Email = MeshOrgSnapshot.Text(r, "email"),
+        Name = MeshOrgSnapshot.OptionalText(r, "name"),
+        Role = MeshOrgSnapshot.Text(r, "role"),
+        Tier = MeshOrgSnapshot.Text(r, "tier"),
+        Status = MeshOrgSnapshot.Text(r, "status"),
+        JoinedUtc = At(MeshOrgSnapshot.Real(r, "joined_at")),
+        UpdatedUtc = At(MeshOrgSnapshot.Real(r, "updated_at")),
+        Alias = MeshOrgSnapshot.OptionalText(r, "alias"),
+        Seat = MeshOrgSnapshot.OptionalReal(r, "seat") is not 0d,
+    };
 
     private static void Upsert(DbConnection connection, DbTransaction tx, Member m)
     {

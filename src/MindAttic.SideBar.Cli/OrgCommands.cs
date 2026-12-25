@@ -47,7 +47,7 @@ internal sealed class OrgHelpCommand : Command
 
     /// <summary>Everyone <c>&lt;who&gt;</c> can name, in every org.</summary>
     internal static IReadOnlyList<OrgPerson> People() =>
-        PeopleOverride?.Invoke() ?? MemberLookup.People(MembersCommand.Db(), LoginCommand.DirsOverride?.Invoke() ?? new AccountDirs());
+        PeopleOverride?.Invoke() ?? MembersCommand.Read(() => MemberLookup.People(MembersCommand.Db(), LoginCommand.DirsOverride?.Invoke() ?? new AccountDirs()));
 
     /// <summary>The one member of <paramref name="scope"/>'s org <paramref name="who"/> names, or null with why said in red:
     /// nobody (or only someone in another org, named), or several (each listed).</summary>

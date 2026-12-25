@@ -15,7 +15,7 @@ internal sealed class OrgsListCommand : Command<OrgsListCommand.Settings>
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        var orgs = Ctx.Store().Db.LoadOrgs();
+        var orgs = MembersCommand.Read(() => Ctx.Store().Db.LoadOrgs());
         var table = new Table().Border(TableBorder.Rounded).AddColumn("Org").AddColumn("Id").AddColumn("Person").AddColumn("Login").AddColumn("Provider");
         foreach (var org in orgs.Orgs)
         {
@@ -59,7 +59,7 @@ internal sealed class OrgsAddCommand : Command<OrgsAddCommand.Settings>
             AnsiConsole.MarkupLine("[red]An org needs a name.[/]");
             return 1;
         }
-        var orgs = db.LoadOrgs();
+        var orgs = MembersCommand.Read(() => db.LoadOrgs());
         if (orgs.Named(id) is { } there)
         {
             AnsiConsole.MarkupLine($"[red]There's already an org {Markup.Escape(id)} ({Markup.Escape(there.Name)}); rename it with orchestrator orgs rename.[/]");
@@ -87,7 +87,7 @@ internal sealed class OrgsRenameCommand : Command<OrgsRenameCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         var db = Ctx.Store().Db;
-        if (db.LoadOrgs().Named(settings.Id) is not { } org || settings.Name.Trim().Length == 0)
+        if (MembersCommand.Read(() => db.LoadOrgs()).Named(settings.Id) is not { } org || settings.Name.Trim().Length == 0)
         {
             AnsiConsole.MarkupLine($"[red]No org {Markup.Escape(settings.Id)} (orchestrator orgs lists them), or no name given.[/]");
             return 1;
@@ -149,7 +149,7 @@ internal sealed class OrgsMemberCommand : Command<OrgsMemberCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         var db = Ctx.Store().Db;
-        if (db.LoadOrgs().Named(settings.Org) is not { } org)
+        if (MembersCommand.Read(() => db.LoadOrgs()).Named(settings.Org) is not { } org)
         {
             AnsiConsole.MarkupLine($"[red]No org {Markup.Escape(settings.Org)} (orchestrator orgs lists them).[/]");
             return 1;
@@ -198,7 +198,7 @@ internal sealed class OrgsRepoCommand : Command<OrgsRepoCommand.Settings>
     public override int Execute(CommandContext context, Settings settings)
     {
         var store = Ctx.Store();
-        var orgs = store.Db.LoadOrgs();
+        var orgs = MembersCommand.Read(() => store.Db.LoadOrgs());
         var routing = new OrgRouting(orgs, store.LoadSettings().RepoOrgs);
         if (string.IsNullOrWhiteSpace(settings.Repo))
         {

@@ -1,5 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
+using System.Text.Json.Nodes;
+using MindAttic.SideBar.Mesh;
 using MindAttic.SideBar.Settings;
 using MindAttic.SideBar.Setup;
 using MindAttic.SideBar.Term;
@@ -37,6 +39,7 @@ public sealed record Agent
 
 /// <summary>
 /// The <c>agents</c> table (M.ORCH-T1742): in a mesh the shared mesh database, so every node lists the same agents (M.ORCH-T3046),
+/// read from the hub on a spoke (<see cref="OrchestratorDb.SharedSnapshot"/>, M.ORCH-T5667),
 /// else <c>orchestrator.db</c> (SQL Server once configured, else the SQLite file), as <see cref="OrchestratorDb.OpenAgents"/> picks;
 /// behind <c>orchestrator agents new|list|pause|resume|retire</c> (M.ORCH-T1744).
 /// A retired agent's row is kept, state <see cref="Terminated"/>, so its id still names it. In the dump (M.ORCH-T3040): every node's dashboard
@@ -97,17 +100,24 @@ public sealed class AgentBook(OrchestratorDb db)
     /// <summary>The agent <paramref name="id"/> (any case); null when there's none.</summary>
     public Agent? Find(string id)
     {
-        using var connection = db.OpenAgents();
+        var snapshot = db.SharedSnapshot();
+        if (snapshot?.Agents is { } shared)
+            return shared.Select(Row).FirstOrDefault(a => a.Id.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase));
+        using var connection = snapshot is null ? db.OpenAgents() : db.OpenData();
         return Find(connection, null, id);
     }
 
     /// <summary>Every agent, retired ones last, each group newest first.</summary>
     public IReadOnlyList<Agent> All()
     {
-        using var connection = db.OpenAgents();
-        return [.. Sql.Read(connection, null, $"SELECT {Columns} FROM {Table};", Row)
-            .OrderBy(a => a.Terminated ? 1 : 0).ThenByDescending(a => a.CreatedUtc).ThenBy(a => a.Id, StringComparer.Ordinal)];
+        var snapshot = db.SharedSnapshot();
+        if (snapshot?.Agents is { } shared) return Listed(shared.Select(Row));
+        using var connection = snapshot is null ? db.OpenAgents() : db.OpenData();
+        return Listed(Sql.Read(connection, null, $"SELECT {Columns} FROM {Table};", Row));
     }
+
+    private static IReadOnlyList<Agent> Listed(IEnumerable<Agent> agents) =>
+        [.. agents.OrderBy(a => a.Terminated ? 1 : 0).ThenByDescending(a => a.CreatedUtc).ThenBy(a => a.Id, StringComparer.Ordinal)];
 
     /// <summary>
     /// Moves agent <paramref name="id"/> to <paramref name="state"/>, when <see cref="Problem"/> allows it; the agent as saved and
@@ -192,6 +202,20 @@ public sealed class AgentBook(OrchestratorDb db)
         Unit = Sql.OptionalText(r, 6),
         CreatedUtc = Parse(r.GetString(7)),
         StateUtc = Parse(r.GetString(8)),
+    };
+
+    /// <summary>The same agent from a row the hub answered (<see cref="OrchestratorDb.SharedSnapshot"/>, M.ORCH-T5667).</summary>
+    private static Agent Row(JsonObject r) => new()
+    {
+        Id = MeshOrgSnapshot.Text(r, "id"),
+        Role = MeshOrgSnapshot.Text(r, "role"),
+        Owner = MeshOrgSnapshot.Text(r, "owner"),
+        Runtime = MeshOrgSnapshot.Text(r, "runtime"),
+        State = MeshOrgSnapshot.Text(r, "state"),
+        HeartbeatUtc = MeshOrgSnapshot.OptionalText(r, "heartbeat_utc") is { } h ? Parse(h) : null,
+        Unit = MeshOrgSnapshot.OptionalText(r, "unit"),
+        CreatedUtc = Parse(MeshOrgSnapshot.Text(r, "created_utc")),
+        StateUtc = Parse(MeshOrgSnapshot.Text(r, "state_utc")),
     };
 
     private static DateTime Utc(DateTime t) => t.Kind switch

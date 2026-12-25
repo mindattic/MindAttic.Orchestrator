@@ -31,7 +31,7 @@ internal static class GatewayAcl
             foreach (var p in found) AnsiConsole.MarkupLine($"  {Markup.Escape(p.Label)}");
             return null;
         }
-        if (MemberRoster.Find(Db(), found[0].Email) is null)
+        if (MembersCommand.Read(() => MemberRoster.Find(Db(), found[0].Email)) is null)
         {
             AnsiConsole.MarkupLine($"[red]{Markup.Escape(found[0].Label)} isn't in the members table: orchestrator members add {Markup.Escape(found[0].Email)} first.[/]");
             return null;

@@ -1,8 +1,10 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
+using MindAttic.SideBar.Mesh.Transport;
 
 namespace MindAttic.SideBar.Mesh;
 
@@ -30,6 +32,24 @@ public sealed record MeshOrgSnapshot(
     /// <summary>How many rows it holds.</summary>
     [JsonIgnore]
     public int Count => Members.Count + Organizations.Count + OrgMembers.Count + (Agents?.Count ?? 0) + MeshMembers.Count;
+
+    /// <summary><paramref name="row"/>'s <paramref name="column"/> as text; null when it's NULL or not there.</summary>
+    internal static string? OptionalText(JsonObject row, string column) => row[column] is not { } v ? null
+        : v is JsonValue value && value.TryGetValue<string>(out var text) ? text : throw Unreadable(column);
+
+    /// <summary><paramref name="row"/>'s <paramref name="column"/>, which is never NULL, as text.</summary>
+    internal static string Text(JsonObject row, string column) => OptionalText(row, column) ?? throw Unreadable(column);
+
+    /// <summary><paramref name="row"/>'s <paramref name="column"/> as a number; null when it's NULL or not there.</summary>
+    internal static double? OptionalReal(JsonObject row, string column) => row[column] is not { } v ? null
+        : v.GetValueKind() == JsonValueKind.Number ? double.Parse(v.ToJsonString(), CultureInfo.InvariantCulture) : throw Unreadable(column);
+
+    /// <summary><paramref name="row"/>'s <paramref name="column"/>, which is never NULL, as a number.</summary>
+    internal static double Real(JsonObject row, string column) => OptionalReal(row, column) ?? throw Unreadable(column);
+
+    /// <summary>The hub's rows aren't the table's: no answer.</summary>
+    internal static MeshStoreException Unreadable(string column) =>
+        new(MeshStoreException.Unavailable, $"the hub's {column} column can't be read from its answer to {HubMeshStore.OrgSnapshot}");
 
     /// <summary>One row of <paramref name="r"/>, its columns in the query's order.</summary>
     internal static JsonObject Row(DbDataReader r)
@@ -72,7 +92,11 @@ public sealed partial class HubMeshStore
 
     public async Task<MeshOrgSnapshot> OrgSnapshotAsync(CancellationToken cancel = default)
     {
-        var answer = (await CallAsync(OrgSnapshot, [], cancel).ConfigureAwait(false)).Deserialize<MeshOrgSnapshot>(Json);
+        MeshOrgSnapshot? answer;
+        try { answer = (await CallAsync(OrgSnapshot, [], cancel).ConfigureAwait(false)).Deserialize<MeshOrgSnapshot>(Json); }
+        catch (JsonException) { throw new MeshStoreException(MeshStoreException.Unavailable, $"the hub's answer to {OrgSnapshot} can't be read"); }
+        // A hub whose build doesn't have the method yet.
+        catch (PeerRpcException e) when (e is not MeshStoreException) { throw new MeshStoreException(MeshStoreException.Unavailable, $"the hub couldn't answer {OrgSnapshot}: {e.Message}"); }
         // A table the answer leaves out is no answer, never an organization with nobody in it.
         return answer is { Members: not null, Organizations: not null, OrgMembers: not null, MeshMembers: not null }
             && (answer.Agents is not null || answer.Schema < MeshOrgTables.AgentsVersion) ? answer : throw NoAnswer(OrgSnapshot);

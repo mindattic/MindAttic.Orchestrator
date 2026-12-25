@@ -1,6 +1,8 @@
 using System.Data.Common;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 
 namespace MindAttic.SideBar.Settings;
@@ -225,6 +227,29 @@ public sealed class OrchestratorDb(string path)
     /// <summary>A throwaway mesh database for a test's scratch file, which the live mesh config never reaches.</summary>
     internal Mesh.MeshConfig? TestMesh { get; init; }
 
+    /// <summary>A test's stand-in for the hub <see cref="SharedSnapshot"/> asks; with <see cref="TestMesh"/> alone the shared
+    /// tables are that database's.</summary>
+    internal Mesh.HubMeshStore? TestHub { get; init; }
+
+    private JsonStore? meshSettings;
+
+    /// <summary>On a spoke (<see cref="Mesh.MeshConfig.Store"/> is the hub's, M.ORCH-T5667) the organization tables as the hub has
+    /// them now, no SQL opened and nothing seeded; null anywhere else, where <see cref="OpenShared"/> has them. Throws
+    /// <see cref="Mesh.MeshStoreException"/> when the hub can't answer, or when the settings that say which this machine is can't
+    /// be read: a spoke never goes to SQL on a guess.</summary>
+    public Mesh.MeshOrgSnapshot? SharedSnapshot()
+    {
+        if (MeshShare is not { } mesh) return null;
+        var hub = TestHub;
+        if (TestMesh is null)
+        {
+            if (!(meshSettings ??= new JsonStore(db: this)).TryLoad<OrchestratorSettings>(JsonStore.SettingsName, out var settings))
+                throw new Mesh.MeshStoreException(Mesh.MeshStoreException.Unavailable, "the settings that say how this machine reaches the shared organization tables can't be read");
+            hub = mesh.Store(settings) as Mesh.HubMeshStore;
+        }
+        return hub is null ? null : Task.Run(() => hub.OrgSnapshotAsync()).GetAwaiter().GetResult();
+    }
+
     /// <summary>An open connection to the organization tables (<see cref="Mesh.MeshOrgTables.Tables"/>): the shared mesh
     /// database in a mesh, else the store of the orchestrator's data (<see cref="OpenData"/>).</summary>
     public DbConnection OpenShared() => MeshShare is { } mesh ? Mesh.MeshOrgTables.Open(mesh, this) : OpenData();
@@ -289,15 +314,53 @@ public sealed class OrchestratorDb(string path)
 
     /// <summary>In a mesh, rewrites the dump from the shared tables (<see cref="SharedDumpTables"/>, M.ORCH-T2586). False,
     /// writing nothing, when this machine isn't in a mesh. Throws <see cref="DbException"/> when the shared database can't be
-    /// reached.</summary>
+    /// reached, and <see cref="Mesh.MeshStoreException"/> when a spoke's hub can't (<see cref="SharedSnapshot"/>).</summary>
     public bool WriteSharedDump()
     {
         if (MeshShare is not { } mesh) return false;
+        if (SharedSnapshot() is { } snapshot)
+        {
+            WriteDump(SharedDump(snapshot));
+            return true;
+        }
         using var connection = Mesh.MeshOrgTables.Open(mesh, this);
         WriteDump(Dump(connection, null, Mesh.MeshOrgTables.SharesAgents(mesh) ? [.. SharedDumpTables, (Sessions.AgentBook.Table, "id", "")] : SharedDumpTables,
             SharedDumpHeader));
         return true;
     }
+
+    /// <summary>The dump <see cref="WriteSharedDump"/> reads from SQL, byte for byte, made from the hub's rows, which come in the
+    /// dump's own column and row order.</summary>
+    internal static string SharedDump(Mesh.MeshOrgSnapshot snapshot)
+    {
+        var sb = new StringBuilder(SharedDumpHeader);
+        void Table(string table, IReadOnlyList<JsonObject> rows)
+        {
+            DumpTable(sb, table);
+            foreach (var row in rows)
+                DumpRow(sb, table, row.Select(c => c.Key), row.Select(c => c.Value switch
+                {
+                    null => "NULL",
+                    JsonValue v when v.GetValueKind() == JsonValueKind.Number => v.ToJsonString(),
+                    JsonValue v when v.TryGetValue<string>(out var text) => DumpText(text),
+                    _ => throw Mesh.MeshOrgSnapshot.Unreadable(c.Key),
+                }));
+        }
+        Table("members", snapshot.Members);
+        Table("organizations", snapshot.Organizations);
+        Table("org_members", snapshot.OrgMembers);
+        Table("mesh_members", snapshot.MeshMembers);
+        if (snapshot.Agents is { } agents) Table(Sessions.AgentBook.Table, agents);
+        return sb.ToString();
+    }
+
+    private static void DumpTable(StringBuilder sb, string table) => sb.Append("\n-- ").Append(table).Append('\n');
+
+    private static void DumpRow(StringBuilder sb, string table, IEnumerable<string> columns, IEnumerable<string> values) =>
+        sb.Append("INSERT INTO ").Append(table).Append(" (").Append(string.Join(", ", columns)).Append(") VALUES (")
+            .Append(string.Join(", ", values)).Append(");\n");
+
+    private static string DumpText(string text) => "'" + text.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     /// <summary>A transaction on <paramref name="connection"/> (SQL Server) holding the orchestrator's write lock.</summary>
     private static DbTransaction LockedTransaction(DbConnection connection)
@@ -1062,7 +1125,7 @@ public sealed class OrchestratorDb(string path)
         foreach (var t in tables)
         {
             var table = t.Table;
-            sb.Append("\n-- ").Append(table).Append('\n');
+            DumpTable(sb, table);
             if (all is not null && !first && !all.NextResult())
                 throw new InvalidOperationException($"The dump's read of {table} came back without a result.");
             first = false;
@@ -1076,16 +1139,12 @@ public sealed class OrchestratorDb(string path)
             var r = all ?? own!;
             var columns = Enumerable.Range(0, r.FieldCount).Select(r.GetName).ToList();
             while (r.Read())
-            {
-                sb.Append("INSERT INTO ").Append(table).Append(" (").Append(string.Join(", ", columns)).Append(") VALUES (");
-                sb.Append(string.Join(", ", Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? "NULL" : r.GetValue(i) switch
+                DumpRow(sb, table, columns, Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? "NULL" : r.GetValue(i) switch
                 {
                     long n => n.ToString(CultureInfo.InvariantCulture),
                     double d => d.ToString("R", CultureInfo.InvariantCulture),
-                    var v => "'" + v.ToString()!.Replace("'", "''", StringComparison.Ordinal) + "'",
-                })));
-                sb.Append(");\n");
-            }
+                    var v => DumpText(v.ToString()!),
+                }));
         }
         return sb.ToString();
     }

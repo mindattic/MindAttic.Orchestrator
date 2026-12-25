@@ -102,9 +102,12 @@ internal sealed class UsageReportCommand : Command<UsageReportCommand.Settings>
         try { settings = store.LoadSettings(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { settings = new OrchestratorSettings(); }
         var db = new OrchestratorDb(OrchestratorDb.LivePath);
-        MemberRoster.EnsureApiKey(db, now); // a real member, so its row isn't "(not a member)" (M.ORCH-T956)
-        return UsageReport.Gather(db, snapshot, new AccountDirs(), settings, now, since,
-            ReportedUsage.Load(now), ReportedUsage.DefaultDb,
-            WeeklyAllowances.Active(store, now), UsageCutoffs.Load(store), LoginLocks.Load(store));
+        return MembersCommand.Read(() =>
+        {
+            MemberRoster.EnsureApiKey(db, now); // a real member, so its row isn't "(not a member)" (M.ORCH-T956)
+            return UsageReport.Gather(db, snapshot, new AccountDirs(), settings, now, since,
+                ReportedUsage.Load(now), ReportedUsage.DefaultDb,
+                WeeklyAllowances.Active(store, now), UsageCutoffs.Load(store), LoginLocks.Load(store));
+        });
     }
 }
