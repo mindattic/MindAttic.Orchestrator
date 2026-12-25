@@ -40,8 +40,8 @@ answer, and a spoke refuses a hub whose major version differs from its own.
 4. **Request ids.** Every write operation takes a `requestId` (a GUID the caller makes once and reuses on retry). The hub
    keeps `mesh_hub_requests(request_id PK, node_id, op, answer, at)`. A repeated id from the same NodeId gets the stored
    answer back and does no work. The same id from a different NodeId, or for another op, is refused with `conflict`.
-   Until an operation needs an answer to outlive a Gateway restart (tickets `new` and `close`, M.ORCH-T5173, which adds the
-   table), the Gateway keeps them in memory. Rows older than
+   The Gateway keeps every answer in memory, and those of a durable operation (tickets `new`, `note` and `close`) in the
+   table too, so they outlive its restart. Rows older than
    `MeshHubRequestKeepMinutes` are pruned. Claims also pass the id as today's `request_id`. Mail uses it as the message
    id, so a retried insert lands once. Tickets `new` and `close` use the table. Upserts that are already idempotent (the
    keepers' publishes, `ui.set` by `op_id`) still take an id, but the hub need not store their answers.
@@ -203,17 +203,30 @@ dedup run on the hub unchanged, and the `set_by` trigger stamps the caller throu
 
 ### Tickets (M.ORCH-T5173, Tickets side M.TIX-T1045)
 
-The hub's Gateway runs the Tickets library against its own `MindAttic.Tickets` database. The tickets CLI on a spoke is a
-separate process with no link, so every node's Gateway serves a loopback route, `POST /hub/tickets/{op}`, that forwards to
-`store.tickets.<op>` over the link. It uses the same loopback-only rule as `/mesh/paths`. On the hub, the route calls the
-handler directly.
+The hub's Gateway runs the Tickets library against its own `MindAttic.Tickets` database (`GatewayHubTickets`, M.ORCH-T5598).
+The tickets CLI on a spoke is a separate process with no link, so it calls them through `POST /mesh/hub-call`.
 
 | op | params | answer | who |
 |---|---|---|---|
-| `store.tickets.list`, `.show`, `.queue` | as the CLI verbs | as the CLI's JSON output | any member; a kept node sees only its org's repos |
-| `store.tickets.new`, `.note`, `.link`, `.level`, `.priority`, `.label`, `.describe` | `{ requestId, ...verb args }` | the changed ticket | as above |
+| `store.tickets.list` | `{ repo?, status?, type?, since?, label?, query?, skip?, limit? }` | `{ tickets, next }` | any member; a kept node sees only its org's repos (not enforced yet) |
+| `store.tickets.queue` | `{ repo?, agent?, skip?, limit? }` | `{ tickets, next }` | as above |
+| `store.tickets.show` | `{ id }` | the ticket with its notes and history | as above |
+| `store.tickets.new` | `{ requestId, repo, type, summary, ref?, name?, description?, parent?, level?, approved?, labels[]? }` | the ticket | as above |
+| `store.tickets.note` | `{ requestId, id, markdown, author? }`, the author the caller's machine unless given | the ticket | as above |
+| `store.tickets.link` | `{ requestId, id, kind, to, note?, remove? }` | the ticket | as above |
+| `store.tickets.level`, `.priority` | `{ requestId, id, level }`, `{ requestId, id, priority, cascade? }` | the ticket | as above |
+| `store.tickets.label`, `.describe` | `{ requestId, id, add[]?, remove[]? }`, `{ requestId, id, text \| clear }` | the ticket | as above |
 | `store.tickets.close` | `{ requestId, id, ref, session }` | the ticket | as above. The hub runs the close and `MeshFence.CheckSql` in one transaction across the two databases on one instance, so a close is always fenced on the hub. Today a spoke on a different instance only warns. |
-| `store.tickets.changes` | `{ since }` | changed rows and the new version, for the spoke's SQLite mirror | any member |
+| `store.tickets.changes` | `{ since, mark?, after?, limit? }` | `{ version, next, tickets }`, for the spoke's SQLite mirror | any member |
+
+An operation refuses any param it doesn't name, so none of the CLI's options (`--root` among them) can be passed; a value is
+only data. A ticket in `list` and `queue` has the fields of the CLI's `--json`. `next` is the `skip` of the next page, null on
+the last. A page holds at most `MeshHubMaxBatchRows` tickets and stays under `MeshHubMaxRequestKb`. A ticket too big for that
+loses its oldest history, then its oldest notes, and has `truncated: true`.
+
+A `changes` version is the newest `ticket_events` number, not SQL Server's change-tracking version. While `next` isn't
+null, the spoke asks again with the same `since`, `mark` set to the first answer's `version` and `after` to `next`; it keeps
+`version` once the last page is in. A note alone records no event, so the feed doesn't show it.
 
 A spoke never runs Tickets DDL, test-database drops or `CREATE DATABASE`.
 
