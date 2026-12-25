@@ -56,14 +56,17 @@ inside UiHost and the Gateway; and `tools/check-cli-starters.ps1`, which `run.ps
 list of daemon-side files. The `orchestrator` CLI asks too (M.ORCH-T5105): `start` sends its tab request as
 `engine.cli.start`'s `pane`, `release-smoke` and `soak` start theirs undocked the same way and end them with `engine.cli.stop`,
 as `clis stop` does; with the daemon (`MindAttic.Orchestrator.Daemon.exe`) unreachable they fail saying so and start nothing.
-`claude auth` sign-ins (`AccountSwitch`, `LoginTokens`) stay outside on purpose: they open a login flow or read a token and
-end, never a working CLI session. Its exemptions still open: ChatHost's chats until CliHost's chat mode retires it, and the
+SideBar's sign-ins run in the daemon too, each in a CliHost of its own (`engine.logins.signIn`, M.ORCH-T5057). The `claude auth`
+calls themselves (`AccountSwitch`, `LoginTokens`), which `orchestrator login` makes, are not in the check: they open a login flow
+or read a token and end, never a working CLI session. Its exemptions still open: ChatHost's chats until CliHost's chat mode retires it, and the
 Launcher's own tabs (M.LNCH-T265 and M.LNCH-T266, which call `engine.cli.start`).
 
 | Method | Params | Result | Since |
 |---|---|---|---|
 | `engine.ping` | none | `apiVersion`, `version`, `pid`, `startedAt`, `machine` | M.ORCH-T5042 |
 | `engine.logins.list` | none | `logins`: each login's `email`, `alias`, `initials`, `tabColor`, `plan` as its sign-in names it, `planKind` (`ultra`, `team`, `other`, `none`), `signedIn` (as itself, not borrowed) and `locked`; read from `AccountDirs` and `LoginLook` (`EngineCatalog`) | M.ORCH-T5043 |
+| `engine.logins.signIn` | `email` | `ok`, `id` (the sign-in's CliHost session id) and `message` (what the person does next, or why it wasn't opened). The daemon runs `orchestrator login --account <email> --result <file>` in a CliHost of its own (`EngineSignIns`): `claude auth login` on that login's own config folder, its browser page in the login's own profile, the check of who signed in, and the long-lived token. One at a time; never the API key | M.ORCH-T5057 |
+| `engine.logins.signInState` | `id` | `state` (`waiting`, `signedIn`, `failed`), `message` and `plan` once signed in; a sign-in open longer than the setting `SignInWaitMinutes` is closed and failed. Never a token or a code | M.ORCH-T5057 |
 | `engine.projects.list` | none | `projects`: each roster repo's `name`, `path`, `repoUrl` and whether it is `cloned` here (`ProjectRoster`) | M.ORCH-T5043 |
 | `engine.cli.start` | `login` (an email, empty for the global login), `project` (a roster name or a full path), `mode` (`terminal` or `chat`); optional `provider`, `model`, `prompt`, `elevated`, `commandLine` and `title` (a raw command line on no login), or `pane`, a whole tab request (`PaneBroker`'s JSON) started exactly as given | `ok`, `id` (the CliHost session id, pipe `mindattic-term-<user>-<id>`, or the chat's id) and `message`. The daemon checks it as the New CLI dialog did (roster, checkout, lock, sign-in, memory and disk guards; `NewCli.StartHere`) and starts the CliHost itself with that login's environment, so it is the CliHost's only parent (`EngineCliOwner`); `chat` opens through ChatHost | M.ORCH-T5044 |
 | `engine.cli.stop` | `id` | `ok`, `message`; the CliHost and its CLI end (`CliHostKill`) | M.ORCH-T5044 |
@@ -157,7 +160,7 @@ sending a person's click as a command, are not decisions and are not listed.
 | Decision | Made today in | Owner | Ticket |
 |---|---|---|---|
 | Pace math: each login's cutoffs, weekly allowance, whether it has a 5-hour window, past cutoff, usage credits, off | UiHost: `Ui/Logins/LoginCardsFeed.cs`; `Ui/Flow/` grades logins from those cards | daemon | M.ORCH-T5674 |
-| Login state: signed in, locked, plan; and running a sign-in | UiHost reads `AccountDirs` and `LoginLocks` itself (`LoginCardsFeed`, `Ui/People/PeopleFeed.cs`, `Ui/Unattended/`, `Ui/NewCli.cs`) and signs in from `Ui/People/LoginCommands.cs` | daemon (`engine.logins.list`) | M.ORCH-T5675 |
+| Login state: signed in, locked, plan | UiHost reads `AccountDirs` and `LoginLocks` itself (`LoginCardsFeed`, `Ui/People/PeopleFeed.cs`, `Ui/Unattended/`, `Ui/NewCli.cs`); sign-ins run in the daemon (M.ORCH-T5057), started and followed from `Ui/People/LoginCommands.cs`, which still clears the browser session first, goes through Sign in all and signs out | daemon (`engine.logins.list`) | M.ORCH-T5675 |
 | CLI placement: which logins can take a new or moved CLI, why not, and the default login, provider and kind | renderer: `dialogs/newCli.ts`, `dialogs/openProject.ts`, `people/people.ts`, `tabs/drops.ts`, `tabs/LoginTabs.tsx` | daemon | M.ORCH-T5676 |
 | Ticket choice: the plan of what is queued, who may work it, what waits and each person's room | UiHost runs `Scheduler.Plan` (`Ui/Work/WorkFeed.cs`, `Ui/Notices/InboxFeed.cs`, `Ui/Work/QueueCommands.cs`, `ChatAllocator`) | daemon | M.ORCH-T5677 |
 | Ticket choice: which queued ticket each idle chat gets under `/allocate` | UiHost: `Chats/ChatAllocator.cs` runs `Scheduling/ChatAllocate.cs` | daemon | M.ORCH-T5678 |

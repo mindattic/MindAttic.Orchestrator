@@ -34,6 +34,7 @@ internal static class EngineApi
             var store = services.GetRequiredService<MindAttic.SideBar.Settings.JsonStore>();
             return new EngineCliOwner(store, new MindAttic.SideBar.Sessions.SessionControl(MindAttic.SideBar.OrchestratorOptions.Load(store)));
         });
+        builder.Services.AddSingleton<EngineSignIns>();
         builder.AddContract<IEngineMethods, EngineMethods>();
         var app = builder.Build();
         app.MapElectronHost();

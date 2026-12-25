@@ -23,6 +23,7 @@ $allowed = @(
     'MindAttic.SideBar.Core\Sessions\TermLauncher.cs'          # the one launcher, guarded by CliStarters.Check
     'MindAttic.SideBar.Core\Sessions\CliStarters.cs'           # the guard
     'MindAttic.SideBar.Core\Engine\EngineCliOwner.cs'          # engine.cli.start and stop, in the daemon
+    'MindAttic.SideBar.Core\Engine\EngineSignIns.cs'          # engine.logins.signIn, in the daemon
     'MindAttic.SideBar.Core\Sessions\CliHostKill.cs'          # the one stop, called by EngineCliOwner
     'MindAttic.SideBar.Core\Ui\Dashboard\NewCli.cs'            # StartHere and StartPane, called by EngineCliOwner only
     'MindAttic.SideBar.Core\Scheduling\Dispatcher.cs'          # /allocate dispatch, in the daemon

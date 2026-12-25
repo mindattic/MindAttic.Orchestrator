@@ -7,7 +7,7 @@ using MindAttic.SideBar.Engine.Contract;
 namespace MindAttic.SideBar.Engine;
 
 /// <summary>The Engine API's methods (docs/SERVICES.md, "Engine API"), run in the daemon.</summary>
-internal sealed class EngineMethods(EngineCliOwner owner) : IEngineMethods
+internal sealed class EngineMethods(EngineCliOwner owner, EngineSignIns signIns) : IEngineMethods
 {
     private static readonly DateTime Started = Process.GetCurrentProcess().StartTime.ToUniversalTime();
 
@@ -18,6 +18,12 @@ internal sealed class EngineMethods(EngineCliOwner owner) : IEngineMethods
 
     public Task<EngineLogins> LoginsListAsync(EngineLoginsListParams parameters, CancellationToken cancellationToken) =>
         Task.Run(() => EngineCatalog.Logins(), cancellationToken);
+
+    public Task<EngineSignInStarted> LoginsSignInAsync(EngineLoginsSignInParams parameters, CancellationToken cancellationToken) =>
+        Task.Run(() => signIns.Start(parameters.Email), cancellationToken);
+
+    public Task<EngineSignInState> LoginsSignInStateAsync(EngineLoginsSignInStateParams parameters, CancellationToken cancellationToken) =>
+        Task.Run(() => signIns.State(parameters.Id), cancellationToken);
 
     public Task<EngineProjects> ProjectsListAsync(EngineProjectsListParams parameters, CancellationToken cancellationToken) =>
         Task.Run(EngineCatalog.Projects, cancellationToken);

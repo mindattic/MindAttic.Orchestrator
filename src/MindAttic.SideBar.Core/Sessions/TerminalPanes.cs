@@ -52,6 +52,10 @@ public sealed record PaneRequest(string Title, string Directory)
     /// Terminals panel tabs, and it's shown without a provider bracket.</summary>
     public bool IsMenu { get; init; }
 
+    /// <summary>A login's sign-in (M.ORCH-T5057, <see cref="Engine.EngineSignIns"/>), not a CLI to work in: it is never saved with the
+    /// open CLIs or reopened, since a restart would open somebody's sign-in page again.</summary>
+    public bool IsSignIn { get; init; }
+
     /// <summary>Undocked (M.ORCH-T1448): its CLI runs on headless and no dashboard gives it a tab (not at start, resync or its
     /// host's own announce) until it's docked again.</summary>
     public bool Undocked { get; init; }

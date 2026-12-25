@@ -46,6 +46,10 @@ internal sealed class LoginCommand : Command<LoginCommand.Settings>
         [CommandOption("--sso")]
         [Description("Force the SSO login flow (it's used anyway when the account's org signs in through SSO).")]
         public bool Sso { get; init; }
+
+        [CommandOption("--result <FILE>", IsHidden = true)]
+        [Description("With --account, for the daemon's engine.logins.signIn: always sign in, and write how it went (one word) to this file.")]
+        public string? Result { get; init; }
     }
 
     /// <summary>The billing switch and the Launcher tabs it sees; tests point both elsewhere (never the real ~/.claude.json).</summary>
@@ -92,7 +96,9 @@ internal sealed class LoginCommand : Command<LoginCommand.Settings>
                 AnsiConsole.MarkupLine("[red]--account signs in a per-CLI login on its own: leave out the account argument and --api-key.[/]");
                 return 1;
             }
-            return SignInOwn(DirsOverride?.Invoke() ?? new AccountDirs(), settings.OwnLogin, settings.Sso, settings.NewToken);
+            var dirs = DirsOverride?.Invoke() ?? new AccountDirs();
+            return settings.Result is { } file ? SignInForDaemon(dirs, settings.OwnLogin, settings.Sso, file)
+                : SignInOwn(dirs, settings.OwnLogin, settings.Sso, settings.NewToken);
         }
         if (settings.ApiKey && settings.Account is not null)
         {
@@ -161,6 +167,41 @@ internal sealed class LoginCommand : Command<LoginCommand.Settings>
         if (!result.Ok) return 1;
         AnsiConsole.MarkupLine($"Start a CLI on it with [bold]orchestrator start <repo> --account {Markup.Escape(result.Email!)}[/]; every other CLI stays on the global login.");
         return MintFailed(result) ? 1 : 0;
+    }
+
+    /// <summary>The sign-in SideBar's Users asked the daemon for (M.ORCH-T5057): signs <paramref name="email"/> in even when it is signed
+    /// in already, the global login on its own config and any other in its own folder, never asking for a token to be pasted, and leaves
+    /// the outcome's name, nothing else, in <paramref name="file"/>. A token that couldn't be minted doesn't undo the sign-in.</summary>
+    internal static int SignInForDaemon(AccountDirs dirs, string email, bool sso, string file)
+    {
+        // The CLI inherits the daemon's environment: a credential in it would sign in as somebody else.
+        foreach (var name in LoginTokens.Outranking.Append(LoginTokens.EnvVar)) Environment.SetEnvironmentVariable(name, null);
+        var outcome = OwnLoginOutcome.Failed;
+        try
+        {
+            if (AccountDirs.Normalize(email) is { } login && string.Equals(AccountDirs.Normalize(LoginLook.GlobalEmail(dirs)), login, StringComparison.Ordinal))
+            {
+                AnsiConsole.MarkupLine($"Opening {Markup.Escape(login)}'s sign-in in the browser: sign in there as {Markup.Escape(login)}.");
+                outcome = AccountSwitch.Login(login, sso) == 0 ? OwnLoginOutcome.SignedIn : OwnLoginOutcome.Failed;
+            }
+            else
+            {
+                var result = OwnLogins.SignIn(dirs, email, sso, Opening, TokensOverride() is { } tokens ? new TokenMinting(tokens) : null);
+                Report(result);
+                outcome = result.Outcome;
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AnsiConsole.MarkupLine($"[red]Couldn't run claude's sign-in: {Markup.Escape(ex.Message)}[/]");
+        }
+        finally
+        {
+            var temp = file + ".tmp";
+            File.WriteAllText(temp, outcome.ToString());
+            File.Move(temp, file, overwrite: true);
+        }
+        return outcome is OwnLoginOutcome.SignedIn or OwnLoginOutcome.AlreadySignedIn ? 0 : 1;
     }
 
     /// <summary><c>login --all</c> (M.ORCH-T604): every roster account with no per-CLI login yet gets its own folder and its

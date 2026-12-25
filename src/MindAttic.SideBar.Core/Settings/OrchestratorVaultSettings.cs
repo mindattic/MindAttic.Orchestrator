@@ -3076,6 +3076,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 120)]
     public double EngineCliListWaitSeconds { get; set; } = 5;
 
+    /// <summary>Minutes a login's sign-in stays open for the person to finish it (M.ORCH-T5057).</summary>
+    [Setting("Sign-in wait (min)", Group = "Dashboard", Order = 13,
+        Help = "Minutes a login's sign-in stays open for the person to finish it in the browser; past it the daemon closes it and Users says it wasn't finished.")]
+    [SettingRange(1, 120)]
+    public double SignInWaitMinutes { get; set; } = 20;
+
+    /// <summary>Seconds between UiHost's reads of an open sign-in's state (M.ORCH-T5057).</summary>
+    [Setting("Read an open sign-in every (s)", Group = "Dashboard", Order = 13,
+        Help = "Seconds between SideBar's checks of whether a login's open sign-in has finished.")]
+    [SettingRange(1, 60)]
+    public double SignInPollSeconds { get; set; } = 2;
+
     /// <summary>Seconds between the dashboard's rereads of each login's meter state: when it was last read and who must sign in again.</summary>
     [Setting("Reread login meters every (s)", Group = "Dashboard", Order = 13,
         Help = "Seconds between the dashboard's rereads of each login's meter state: when it was last read and who must sign in again.")]
@@ -3624,6 +3636,8 @@ public sealed class OrchestratorVaultSettings
         ElevatedTermWaitSeconds = s.ElevatedTermWaitSeconds,
         EngineCliStartWaitSeconds = s.EngineCliStartWaitSeconds,
         EngineCliListWaitSeconds = s.EngineCliListWaitSeconds,
+        SignInWaitMinutes = s.SignInWaitMinutes,
+        SignInPollSeconds = s.SignInPollSeconds,
         MeterStatesSeconds = s.MeterStatesSeconds,
         BusyCountRefreshSeconds = s.BusyCountRefreshSeconds,
         UiStallLogMs = s.UiStallLogMs,
@@ -4193,6 +4207,8 @@ public sealed class OrchestratorVaultSettings
         ElevatedTermWaitSeconds = ElevatedTermWaitSeconds,
         EngineCliStartWaitSeconds = EngineCliStartWaitSeconds,
         EngineCliListWaitSeconds = EngineCliListWaitSeconds,
+        SignInWaitMinutes = SignInWaitMinutes,
+        SignInPollSeconds = SignInPollSeconds,
         MeterStatesSeconds = MeterStatesSeconds,
         BusyCountRefreshSeconds = BusyCountRefreshSeconds,
         UiStallLogMs = UiStallLogMs,

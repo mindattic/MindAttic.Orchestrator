@@ -85,7 +85,8 @@ public sealed class PeopleFeed(DashboardModel model, Func<LoginCardsRead, DateTi
             if (tab.IsApiKey || AccountDirs.Normalize(tab.Email ?? snapshot.GlobalEmail) is not { } email) continue;
             var running = tabs.Logins.FirstOrDefault(l => l.Login.Equals(email, StringComparison.OrdinalIgnoreCase))?.Tabs
                 .Where(t => !string.IsNullOrEmpty(t.Repo)).Select(t => t.Title).ToList() ?? [];
-            users.Add(new(email, tab.Title, tab.SignedIn, LoginLocks.For(cards.Locks, email) is not null, running));
+            users.Add(new(email, tab.Title, tab.SignedIn, LoginLocks.For(cards.Locks, email) is not null, running,
+                tab.SignedIn ? cards.Plans.GetValueOrDefault(email) ?? cards.Rows.FirstOrDefault(r => email.Equals(AccountDirs.Normalize(r.Email), StringComparison.Ordinal))?.Plan : null));
         }
         model.Users.SetUsers(users);
         if (read.Credentials is { } credentials) model.Users.SetCredentials(credentials);

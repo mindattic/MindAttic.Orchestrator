@@ -10,8 +10,8 @@ namespace MindAttic.SideBar.Ui.Dashboard.People;
 
 /// <summary>
 /// The login commands without a window (M.ORCH-T4036), on the code WPF's host ran for them: add a login and sign one in
-/// (<see cref="OwnLogins.SignIn"/>, its own browser sign-in, or <see cref="AccountSwitch.Login"/> for the global login), sign every
-/// login in (<see cref="OwnLogins.SignInAll"/>), sign one out (<see cref="AccountDirs.SignOut"/>, or the global login's
+/// (its own browser sign-in, which the daemon runs in a CliHost, <see cref="Engine.EngineSignIns"/>, M.ORCH-T5057), sign every
+/// login in, one after another, sign one out (<see cref="AccountDirs.SignOut"/>, or the global login's
 /// <see cref="AccountDirs.SignOutGlobal"/>), rename one (<see cref="LoginLook.Rename"/>) and write the usage report; lock, unlock and
 /// delete a login and save or delete a member's stored password (M.ORCH-T4037), which is never logged or handed back. Sign-ins run
 /// one at a time; no credential passes through the caller. The API key is never signed in, out or renamed here, and nothing
@@ -26,13 +26,14 @@ public sealed class LoginCommands(DashboardModel model, Func<AccountDirs>? dirs 
     private readonly Func<AccountDirs> dirs = dirs ?? (() => new AccountDirs());
     private int signingIn;
 
-    /// <summary>Signs a per-CLI login in; <see cref="OwnLogins.SignIn"/> by default.</summary>
-    public Func<AccountDirs, string, OwnLoginResult> SignInOwn { get; init; } =
-        (d, email) => OwnLogins.SignIn(d, email, sso: false, minting: new TokenMinting(LoginTokens.Default));
+    /// <summary>Raised as a sign-in opens in the browser (M.ORCH-T5057): the command answers then, and the users slice says how it goes on.</summary>
+    private event Action? Opened;
 
-    /// <summary>Signs every roster login in; <see cref="OwnLogins.SignInAll"/> by default.</summary>
-    public Func<AccountDirs, IReadOnlyList<AccountRow>, IReadOnlyList<OwnLoginResult>> SignInEvery { get; init; } =
-        (d, rows) => OwnLogins.SignInAll(d, rows, minting: new TokenMinting(LoginTokens.Default));
+    /// <summary>Signs a per-CLI login in; through the daemon (<see cref="SignInThroughDaemon"/>) when null.</summary>
+    public Func<AccountDirs, string, OwnLoginResult>? SignInOwn { get; init; }
+
+    /// <summary>Signs every roster login in; each one not signed in yet, in turn, as <see cref="SignInOwn"/> does, when null.</summary>
+    public Func<AccountDirs, IReadOnlyList<AccountRow>, IReadOnlyList<OwnLoginResult>>? SignInEvery { get; init; }
 
     /// <summary>Clears a login's saved claude.ai session before its own sign-in, so it starts fresh (M.ORCH-T5244); null when cleared,
     /// else why not. <see cref="LoginBrowser.ForgetSession"/> by default.</summary>
@@ -42,8 +43,8 @@ public sealed class LoginCommands(DashboardModel model, Func<AccountDirs>? dirs 
     /// by default.</summary>
     public Func<string, Task<bool>>? RestartTab { get; init; }
 
-    /// <summary>Opens the global login's browser sign-in; its exit code. <see cref="AccountSwitch.Login"/> by default.</summary>
-    public Func<string, int> SignInGlobal { get; init; } = email => AccountSwitch.Login(email, false);
+    /// <summary>Opens the global login's browser sign-in; its exit code. Through the daemon (<see cref="SignInThroughDaemon"/>) when null.</summary>
+    public Func<string, int>? SignInGlobal { get; init; }
 
     /// <summary>The roster rows Sign in all goes through; <see cref="AccountRoster.Load"/> by default.</summary>
     public Func<IReadOnlyList<AccountRow>> Rows { get; init; } = () => AccountRoster.Load(model.Aggregator.Db, null);
@@ -60,10 +61,10 @@ public sealed class LoginCommands(DashboardModel model, Func<AccountDirs>? dirs 
         var logins = new LoginCommands(model);
         commands.Handle<AddLoginCommand, bool>(AddLoginCommand.Name, (p, ct) => logins.IsPeer(p.Machine)
             ? logins.SignInOnPeerAsync(p.Machine!, p.Email, p.DisplayName, ct)
-            : Task.Run(() => logins.Add(p.Email, p.DisplayName), ct));
+            : logins.UntilOpenedAsync(() => logins.Add(p.Email, p.DisplayName)));
         commands.Handle<SignInCommand, bool>(SignInCommand.Name, (p, ct) => logins.IsPeer(p.Machine)
             ? logins.SignInOnPeerAsync(p.Machine!, p.Email, null, ct)
-            : Task.Run(() => logins.SignIn(p.Email), ct));
+            : logins.UntilOpenedAsync(() => logins.SignIn(p.Email)));
         commands.Handle<SignOutCommand, bool>(SignOutCommand.Name, (p, ct) => Task.Run(() => logins.SignOut(p.Email), ct));
         commands.Handle<RenameLoginCommand, bool>(RenameLoginCommand.Name, (p, ct) => Task.Run(() => logins.Rename(p.Email, p.NewName), ct));
         commands.Handle<WriteUsageReportCommand, HostInstruction>(WriteUsageReportCommand.Name, (_, ct) => Task.Run(logins.WriteUsageReport, ct));
@@ -95,14 +96,17 @@ public sealed class LoginCommands(DashboardModel model, Func<AccountDirs>? dirs 
             var log = OrchestratorLog.For("Dashboard");
             if (email is null)
             {
-                var results = SignInEvery(d, Rows());
+                var results = SignInEvery is { } every ? every(d, Rows()) : SignInRows(d, Rows());
                 log.Information("Sign in all: {Summary:l}", OwnLogins.Summary(results));
                 return true;
             }
             if (IsGlobal(d, email))
             {
-                var code = SignInGlobal(email);
-                if (code != 0) return No(email, $"{AccountSwitch.LoginCommand(email, false)} ended with exit code {code}");
+                if (SignInGlobal is not { } signInGlobal)
+                {
+                    if (SignInThroughDaemon(d, email) is { Ok: false } not) return No(email, not.Message);
+                }
+                else if (signInGlobal(email) is var code && code != 0) return No(email, $"{AccountSwitch.LoginCommand(email, false)} ended with exit code {code}");
                 RestartClisOf(email);
                 return Refreshed(true);
             }
@@ -110,12 +114,73 @@ public sealed class LoginCommands(DashboardModel model, Func<AccountDirs>? dirs 
             // cleared first, so the page starts fresh with this login's email filled in (the sign-in URL's login_hint).
             if (ForgetBrowserSession(d.For(email)) is { } kept)
                 log.Warning("Login {Email:l}: its saved claude.ai session couldn't be cleared ({Why:l}); close its sign-in window first", email, kept);
-            var result = SignInOwn(d, email);
+            var result = (SignInOwn ?? SignInThroughDaemon)(d, email);
             if (!result.Ok) return No(email, result.Message);
             RestartClisOf(email);
             return Refreshed(true);
         }
         finally { Volatile.Write(ref signingIn, 0); }
+    }
+
+    /// <summary>Runs <paramref name="signIn"/> in the background and answers once its browser step is open, true, or it ended first, as
+    /// it did (M.ORCH-T5057): a person takes longer to sign in than a caller waits for an answer.</summary>
+    private async Task<bool> UntilOpenedAsync(Func<bool> signIn)
+    {
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Open() => opened.TrySetResult();
+        Opened += Open;
+        try
+        {
+            var run = Task.Run(signIn);
+            if (await Task.WhenAny(run, opened.Task).ConfigureAwait(false) == run) return await run.ConfigureAwait(false);
+            _ = run.ContinueWith(t => OrchestratorLog.For("Dashboard").Error(t.Exception, "A sign-in failed; contained"),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            return true;
+        }
+        finally { Opened -= Open; }
+    }
+
+    /// <summary>Every roster row whose own folder isn't signed in yet, in turn, each through <see cref="SignInOwn"/>; an email once.</summary>
+    private List<OwnLoginResult> SignInRows(AccountDirs d, IReadOnlyList<AccountRow> rows) =>
+        [.. rows.Select(r => AccountDirs.Normalize(r.Email)).OfType<string>().Where(e => !ApiKeyPerson.Is(e)).Distinct(StringComparer.Ordinal)
+            .Where(e => !d.For(e).SignedIn).Select(e => (SignInOwn ?? SignInThroughDaemon)(d, e))];
+
+    /// <summary>
+    /// Has the daemon sign <paramref name="email"/> in (engine.logins.signIn, M.ORCH-T5057) in a CliHost of its own, and waits for it to end.
+    /// Meanwhile the users slice's sign-in says what to do in the browser and the sign-in's own window is open, for a page that gives a
+    /// code to paste; a failure stays in the slice until the next sign-in. The daemon decides how it went and when it has waited enough.
+    /// </summary>
+    private OwnLoginResult SignInThroughDaemon(AccountDirs d, string email)
+    {
+        var settings = model.Store.LoadSettings();
+        var wait = TimeSpan.FromSeconds(settings.EngineCliStartWaitSeconds);
+        var poll = TimeSpan.FromSeconds(settings.SignInPollSeconds);
+        OwnLoginResult Failed(string why)
+        {
+            model.Users.SetSignIn(new(email, why, false, null));
+            return new(email, email, null, OwnLoginOutcome.Failed, why, []);
+        }
+        model.Users.SetSignIn(new(email, $"Opening {email}'s sign-in...", true, null));
+        if (Engine.EngineDirect.SignIn(email, wait) is var started && started is not { Ok: true, Id: { } id }) return Failed(started.Message);
+        model.Users.SetSignIn(new(email, started.Message, true, id));
+        Opened?.Invoke();
+        model.TabsFeed.PassNow();
+        _ = Task.Run(() => NewCli.OpenOwnWindow(model, id));
+        // A daemon that restarts answers again soon; one that stays silent past the start wait, or the sign-in's own time, is given up.
+        var heard = DateTime.UtcNow;
+        while (true)
+        {
+            Thread.Sleep(poll);
+            if (Engine.EngineDirect.SignInState(id, TimeSpan.FromSeconds(settings.EngineCliListWaitSeconds)) is { } state)
+            {
+                heard = DateTime.UtcNow;
+                if (state.State == Engine.Contract.EngineSignInPhase.Waiting) continue;
+                if (state.State == Engine.Contract.EngineSignInPhase.Failed) return Failed(state.Message);
+                model.Users.SetSignIn(null);
+                return new(email, email, d.For(email).Directory, OwnLoginOutcome.SignedIn, state.Message, []);
+            }
+            if (DateTime.UtcNow - heard > wait) return Failed("the daemon (MindAttic.Orchestrator.Daemon.exe) stopped answering during the sign-in");
+        }
     }
 
     /// <summary>Whether <paramref name="machine"/> names another mesh machine than this one (M.ORCH-T4991): blank, or this machine's
@@ -325,7 +390,7 @@ public sealed class LoginCommands(DashboardModel model, Func<AccountDirs>? dirs 
     {
         var tabs = model.Tabs.TabsFor(email.Trim().ToLowerInvariant())
             .Concat(model.Tabs.TabsFor(email.Trim()))
-            .Where(t => t.Kind == TabKind.Terminal && t.Node is null)
+            .Where(t => t.Kind == TabKind.Terminal && t.Node is null && t.Provider != TabsFeed.ShellProvider)
             .Select(t => t.Id)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

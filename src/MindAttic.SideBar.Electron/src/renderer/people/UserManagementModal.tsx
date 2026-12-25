@@ -4,6 +4,7 @@ import { carryOut } from "../app/hostInstruction";
 import { closePanel, openRoute } from "../app/routes";
 import { host } from "../host";
 import { credentialState, emailProblem, type UserCredentialRow } from "./people";
+import { SignInStep } from "./SignInStep";
 import "./people.css";
 
 /**
@@ -76,6 +77,7 @@ export function UserManagementModal() {
             Report
           </Button>
         </div>
+        <SignInStep />
         <div className="orch-people__section">USER CREDENTIALS</div>
         <p className="orch-people__muted">
           Whether each roster member&apos;s email account password is kept in MindAttic Vault.

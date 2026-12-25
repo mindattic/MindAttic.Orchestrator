@@ -23,6 +23,14 @@ public interface IEngineMethods
     [HostMethod(EngineMethodNames.LoginsList)]
     Task<EngineLogins> LoginsListAsync(EngineLoginsListParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Opens a login's browser sign-in (claude auth login on that login's own config folder) in a CliHost of its own; one at a time. Never the API key.</summary>
+    [HostMethod(EngineMethodNames.LoginsSignIn)]
+    Task<EngineSignInStarted> LoginsSignInAsync(EngineLoginsSignInParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>How a sign-in stands.</summary>
+    [HostMethod(EngineMethodNames.LoginsSignInState)]
+    Task<EngineSignInState> LoginsSignInStateAsync(EngineLoginsSignInStateParams parameters, CancellationToken cancellationToken);
+
     /// <summary>The workspace's repos (the project roster).</summary>
     [HostMethod(EngineMethodNames.ProjectsList)]
     Task<EngineProjects> ProjectsListAsync(EngineProjectsListParams parameters, CancellationToken cancellationToken);

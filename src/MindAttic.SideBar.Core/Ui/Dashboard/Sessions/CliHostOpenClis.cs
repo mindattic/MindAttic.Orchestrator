@@ -224,7 +224,7 @@ public sealed class CliHostOpenClis(DashboardModel model, Func<IReadOnlyList<Ter
     {
         var running = new Dictionary<string, TermSessionRecord>(StringComparer.OrdinalIgnoreCase);
         foreach (var session in (sessions ?? TermSessions.Enumerate)())
-            if (!session.Exited && !session.IsMenu && session.Id.Length > 0) running[session.Id] = session;
+            if (!session.Exited && !session.IsMenu && session.Id.Length > 0 && TermPaneFile.Read(session.Id)?.IsSignIn != true) running[session.Id] = session;
         return running;
     }
 

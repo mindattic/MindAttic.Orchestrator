@@ -1495,6 +1495,7 @@ export default defineContract({
             signedIn: t.boolean(),
             locked: t.boolean(),
             runningClis: t.array(t.string()),
+            plan: t.optional(t.nullable(t.string().describe('The plan as its sign-in names it ("Ultra", "Team · Max"); null when signed out or not known yet.'))),
           }).named('UserRow'),
         ),
         credentials: t.array(
@@ -1505,6 +1506,14 @@ export default defineContract({
             message: t.string(),
           }).describe('Never the password.').named('UserCredentialRow'),
         ),
+        signIn: t.optional(t.nullable(
+          t.object({
+            email: t.string(),
+            text: t.string().describe('What the person does next, or why it ended without signing in. Never a token or a code.'),
+            waiting: t.boolean().describe('It is open: the person has still to finish it.'),
+            cliId: t.nullable(t.string().describe("Its CLI's tab, for cmd.cli.focus; null once it ended.")),
+          }).named('UserSignIn').describe('The sign-in open on this machine, or the last one that failed (M.ORCH-T5057); null once one worked.'),
+        )),
       })
       .describe("Every login's Users row and each roster member's credential state, read when User Management opens (Core's UsersModel).")
       .named('UsersSlice'),

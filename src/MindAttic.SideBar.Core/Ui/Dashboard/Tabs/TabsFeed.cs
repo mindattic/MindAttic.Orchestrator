@@ -266,7 +266,7 @@ public sealed class TabsFeed(DashboardModel model, Func<LoginCardsRead, DateTime
     /// <summary>What session <paramref name="id"/> runs, read once from its pane file: <see cref="ShellProvider"/> for a raw command
     /// line, else its provider; null for Claude and without a pane file.</summary>
     private static string? ProviderOf(string id) =>
-        Sidebar.SidebarRules.Engine(ProviderNames.GetOrAdd(id, key => TermPaneFile.Read(key) is not { } pane ? "" : pane.CommandLine is not null ? ShellProvider : pane.Provider));
+        Sidebar.SidebarRules.Engine(ProviderNames.GetOrAdd(id, key => TermPaneFile.Read(key) is not { } pane ? "" : pane.CommandLine is not null || pane.IsSignIn ? ShellProvider : pane.Provider));
 
     private static string NameOf(TermSessionRecord session) =>
         // A CLI opened by hand goes by its Claude session's name, as its window does (M.ORCH-T5266).

@@ -48,6 +48,8 @@ void test("a Users row says who, signed in or out, locked and running CLIs", () 
     userFacts({ ...user, signedIn: false, locked: true, runningClis: ["A", "B"] }),
     "jo@example.com · signed out · locked · 2 running CLIs",
   );
+  assert.equal(userFacts({ ...user, plan: "Team · Max" }), "jo@example.com · signed in · Team · Max");
+  assert.equal(userFacts({ ...user, signedIn: false, plan: "Ultra" }), "jo@example.com · signed out");
   assert.equal(loginCount([user]), "1 login.");
   assert.equal(loginCount([user, user]), "2 logins.");
 });

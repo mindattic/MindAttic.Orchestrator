@@ -1526,7 +1526,8 @@ public sealed record UserRow(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("signedIn")] bool SignedIn,
     [property: JsonPropertyName("locked")] bool Locked,
-    [property: JsonPropertyName("runningClis")] IReadOnlyList<string> RunningClis);
+    [property: JsonPropertyName("runningClis")] IReadOnlyList<string> RunningClis,
+    [property: JsonPropertyName("plan"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Plan = null);
 
 /// <summary>Never the password.</summary>
 public sealed record UserCredentialRow(
@@ -1535,10 +1536,20 @@ public sealed record UserCredentialRow(
     [property: JsonPropertyName("hasCredential")] bool HasCredential,
     [property: JsonPropertyName("message")] string Message);
 
+/// <summary>The sign-in open on this machine, or the last one that failed (M.ORCH-T5057); null once one worked.</summary>
+/// <param name="Text">What the person does next, or why it ended without signing in. Never a token or a code.</param>
+/// <param name="Waiting">It is open: the person has still to finish it.</param>
+public sealed record UserSignIn(
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("waiting")] bool Waiting,
+    [property: JsonPropertyName("cliId")] string? CliId);
+
 /// <summary>Every login's Users row and each roster member's credential state, read when User Management opens (Core's UsersModel).</summary>
 public sealed record UsersSlice(
     [property: JsonPropertyName("users")] IReadOnlyList<UserRow> Users,
-    [property: JsonPropertyName("credentials")] IReadOnlyList<UserCredentialRow> Credentials);
+    [property: JsonPropertyName("credentials")] IReadOnlyList<UserCredentialRow> Credentials,
+    [property: JsonPropertyName("signIn"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] UserSignIn? SignIn = null);
 
 /// <param name="Badge">The waiting count, empty at none.</param>
 public sealed record OrgRow(

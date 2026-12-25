@@ -3,6 +3,7 @@ import type contract from "@mindattic/orchestrator-contract";
 
 export type UsersSlice = StateOf<typeof contract, "users">;
 export type UserRow = UsersSlice["users"][number];
+export type UserSignIn = NonNullable<UsersSlice["signIn"]>;
 export type UserCredentialRow = UsersSlice["credentials"][number];
 export type OrgLimitParams = ParamsOf<typeof contract, "cmd.orgs.limit">;
 
@@ -51,12 +52,13 @@ export function limitParams(
   };
 }
 
-/** A Users row's line under its name: email, signed in or out, locked, and its running CLIs (WPF's UsersWindow.Row). */
+/** A Users row's line under its name: email, signed in or out, its plan, locked, and its running CLIs (WPF's UsersWindow.Row). */
 export function userFacts(user: UserRow): string {
   const count = user.runningClis.length;
   return [
     user.email,
     user.signedIn ? "signed in" : "signed out",
+    ...(user.signedIn && user.plan ? [user.plan] : []),
     ...(user.locked ? ["locked"] : []),
     ...(count > 0 ? [`${String(count)} running CLI${count === 1 ? "" : "s"}`] : []),
   ].join(" · ");

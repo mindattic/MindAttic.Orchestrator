@@ -7621,6 +7621,17 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "plan": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "The plan as its sign-in names it (\"Ultra\", \"Team · Max\"); null when signed out or not known yet."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -7660,6 +7671,48 @@
             "additionalProperties": false,
             "description": "Never the password."
           }
+        },
+        "signIn": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "What the person does next, or why it ended without signing in. Never a token or a code."
+                },
+                "waiting": {
+                  "type": "boolean",
+                  "description": "It is open: the person has still to finish it."
+                },
+                "cliId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Its CLI's tab, for cmd.cli.focus; null once it ended."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "email",
+                "text",
+                "waiting",
+                "cliId"
+              ],
+              "additionalProperties": false,
+              "description": "The sign-in open on this machine, or the last one that failed (M.ORCH-T5057); null once one worked."
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

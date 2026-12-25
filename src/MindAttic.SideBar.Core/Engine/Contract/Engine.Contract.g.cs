@@ -48,6 +48,34 @@ public sealed record EngineLogin(
 public sealed record EngineLogins(
     [property: JsonPropertyName("logins")] IReadOnlyList<EngineLogin> Logins);
 
+/// <param name="Email">The login to sign in.</param>
+public sealed record EngineLoginsSignInParams(
+    [property: JsonPropertyName("email")] string Email);
+
+/// <param name="Message">What the person does next, or why it was not opened.</param>
+public sealed record EngineSignInStarted(
+    [property: JsonPropertyName("ok")] bool Ok,
+    [property: JsonPropertyName("id")] string? Id,
+    [property: JsonPropertyName("message")] string Message);
+
+/// <param name="Id">engine.logins.signIn's id.</param>
+public sealed record EngineLoginsSignInStateParams(
+    [property: JsonPropertyName("id")] string Id);
+
+[JsonConverter(typeof(JsonStringEnumConverter<EngineSignInPhase>))]
+public enum EngineSignInPhase
+{
+    [JsonStringEnumMemberName("waiting")] Waiting,
+    [JsonStringEnumMemberName("signedIn")] SignedIn,
+    [JsonStringEnumMemberName("failed")] Failed,
+}
+
+/// <param name="Message">What the person does next, or how it ended. Never a token or a code.</param>
+public sealed record EngineSignInState(
+    [property: JsonPropertyName("state")] EngineSignInPhase State,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("plan")] string? Plan);
+
 public sealed record EngineProjectsListParams();
 
 /// <param name="Path">Its checkout on this machine.</param>
@@ -122,6 +150,8 @@ public static class EngineMethodNames
 {
     public const string Ping = "engine.ping";
     public const string LoginsList = "engine.logins.list";
+    public const string LoginsSignIn = "engine.logins.signIn";
+    public const string LoginsSignInState = "engine.logins.signInState";
     public const string ProjectsList = "engine.projects.list";
     public const string CliStart = "engine.cli.start";
     public const string CliStop = "engine.cli.stop";

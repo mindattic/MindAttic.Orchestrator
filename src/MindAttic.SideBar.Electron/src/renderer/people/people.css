@@ -49,3 +49,8 @@
 .orch-people__error {
   color: var(--ma-bad);
 }
+
+.orch-people__step {
+  flex: 1;
+  min-width: 0;
+}

@@ -4,6 +4,7 @@ import { closePanel } from "../app/routes";
 import { openNewCliDialog } from "../dialogs/NewCliDialog";
 import { host } from "../host";
 import { deleteLoginTip, loginCount, loginWindowsOf, startClisProblem, userFacts, windowsFact } from "./people";
+import { SignInStep } from "./SignInStep";
 import { UserSettingsModal } from "./UserSettingsModal";
 import "./people.css";
 
@@ -13,7 +14,8 @@ import "./people.css";
  * and Sign out signs it out, both run by Core (M.ORCH-T4036); Lock or Unlock and Delete (after a confirm, only with no CLI
  * running) run cmd.users.lock and cmd.users.delete (M.ORCH-T4037). Each row also says how many of its CLIs have their own window
  * open (the tabs slice), and Start CLIs… opens the New CLI dialog on that login, one terminal CLI per repo ticked; Sign in all
- * signs in every roster account with no login yet (M.ORCH-T4986).
+ * signs in every roster account with no login yet (M.ORCH-T4986). While a sign-in is open, or after one failed, SignInStep says what to
+ * do (M.ORCH-T5057); a signed-in row names its plan.
  */
 export function UsersWindow() {
   const users = host.useHostState("users")?.users ?? [];
@@ -58,6 +60,7 @@ export function UsersWindow() {
             Every login on this PC. Lock stops a login opening a CLI or taking work until it&apos;s unlocked; Delete
             removes it for good.
           </p>
+          <SignInStep />
           <p>{loginCount(users)}</p>
           {users.map((user) => (
             <div key={user.email} className="orch-people__row">

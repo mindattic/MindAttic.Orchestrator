@@ -4,11 +4,16 @@ using MindAttic.SideBar.Sessions;
 namespace MindAttic.SideBar.Ui.Dashboard.People;
 
 /// <summary>One login's row in Settings &gt; Users (M.ORCH-T2184): its email, its tab's title, whether it's signed in and locked, and
-/// the titles of its running project CLIs (a login can't be deleted while any run).</summary>
-public sealed record UserRow(string Email, string Title, bool SignedIn, bool Locked, IReadOnlyList<string> RunningClis);
+/// the titles of its running project CLIs (a login can't be deleted while any run) and its plan as its sign-in names it.</summary>
+public sealed record UserRow(string Email, string Title, bool SignedIn, bool Locked, IReadOnlyList<string> RunningClis, string? Plan = null);
 
-/// <summary>The users slice (M.ORCH-T3689): every login's row, and each roster member's stored email-account credential.</summary>
-public sealed record UsersSlice(IReadOnlyList<UserRow> Users, IReadOnlyList<UserCredentialRow> Credentials)
+/// <summary>The sign-in open on this machine, or the last one that failed (M.ORCH-T5057): what the person does next or why it ended,
+/// never a token or a code, and while it is open its CLI's tab.</summary>
+public sealed record UserSignIn(string Email, string Text, bool Waiting, string? CliId);
+
+/// <summary>The users slice (M.ORCH-T3689): every login's row, each roster member's stored email-account credential, and the open or
+/// failed sign-in (null once one worked).</summary>
+public sealed record UsersSlice(IReadOnlyList<UserRow> Users, IReadOnlyList<UserCredentialRow> Credentials, UserSignIn? SignIn = null)
 {
     public static UsersSlice Empty { get; } = new([], []);
 }

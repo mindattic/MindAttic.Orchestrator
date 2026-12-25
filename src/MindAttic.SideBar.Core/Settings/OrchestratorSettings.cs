@@ -2334,6 +2334,15 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double EngineCliListWaitSeconds { get; init; } = 5;
 
+    /// <summary>Minutes a login's sign-in (engine.logins.signIn, M.ORCH-T5057) stays open for the person to finish it in the browser, its
+    /// long-lived token's page included, before the daemon closes it.</summary>
+    [MeshShared]
+    public double SignInWaitMinutes { get; init; } = 20;
+
+    /// <summary>Seconds between UiHost's reads of an open sign-in's state (engine.logins.signInState, M.ORCH-T5057).</summary>
+    [MeshShared]
+    public double SignInPollSeconds { get; init; } = 2;
+
     /// <summary>Seconds between the dashboard's rereads of each login's meter state (when it was last read, who must sign in again).</summary>
     [MeshShared]
     public double MeterStatesSeconds { get; init; } = 30;

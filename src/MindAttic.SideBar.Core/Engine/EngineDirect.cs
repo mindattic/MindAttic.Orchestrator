@@ -83,6 +83,30 @@ public static class EngineDirect
         }
     }
 
+    /// <summary>Asks the daemon to open <paramref name="email"/>'s sign-in (engine.logins.signIn, M.ORCH-T5057); a daemon that isn't
+    /// running or doesn't answer within <paramref name="wait"/> is a sign-in not opened, saying so, never a throw.</summary>
+    public static EngineSignInStarted SignIn(string email, TimeSpan wait, string role = "uihost")
+    {
+        try { return Task.Run(() => CallAsync<EngineSignInStarted>(EngineMethodNames.LoginsSignIn, new EngineLoginsSignInParams(email), role, timeout: wait)).GetAwaiter().GetResult(); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or InvalidDataException or OperationCanceledException
+            or System.Net.WebSockets.WebSocketException or UnauthorizedAccessException or JsonException)
+        {
+            return new(false, null, $"the daemon (MindAttic.Orchestrator.Daemon.exe) didn't open it: start the daemon and try again ({ex.Message})");
+        }
+    }
+
+    /// <summary>How sign-in <paramref name="id"/> stands (engine.logins.signInState, M.ORCH-T5057); null when the daemon isn't
+    /// running or doesn't answer within <paramref name="wait"/>.</summary>
+    public static EngineSignInState? SignInState(string id, TimeSpan wait, string role = "uihost")
+    {
+        try { return Task.Run(() => CallAsync<EngineSignInState>(EngineMethodNames.LoginsSignInState, new EngineLoginsSignInStateParams(id), role, timeout: wait)).GetAwaiter().GetResult(); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or InvalidDataException or OperationCanceledException
+            or System.Net.WebSockets.WebSocketException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The daemon's list of running CLIs (engine.cli.list, M.ORCH-T5049), waiting up to <paramref name="wait"/>; null
     /// when the daemon isn't running or doesn't answer.</summary>
     public static EngineClis? ListClis(TimeSpan wait, string role = "uihost")

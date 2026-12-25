@@ -120,6 +120,101 @@
         "additionalProperties": false
       }
     },
+    "engine.logins.signIn": {
+      "description": "Opens a login's browser sign-in (claude auth login on that login's own config folder) in a CliHost of its own; one at a time. Never the API key.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The login to sign in."
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The sign-in's CliHost session id."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "What the person does next, or why it was not opened."
+          }
+        },
+        "required": [
+          "ok",
+          "id",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "engine.logins.signInState": {
+      "description": "How a sign-in stands.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "engine.logins.signIn's id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "signedIn",
+              "failed"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "What the person does next, or how it ended. Never a token or a code."
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The plan as the sign-in names it, once signed in."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "plan"
+        ],
+        "additionalProperties": false
+      }
+    },
     "engine.projects.list": {
       "description": "The workspace's repos (the project roster).",
       "params": {

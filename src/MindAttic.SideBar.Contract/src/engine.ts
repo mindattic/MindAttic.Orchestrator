@@ -48,6 +48,28 @@ export default defineContract({
         .named('EngineLogins'),
       "This machine's logins under .claude-accounts, by email.",
     ),
+    'engine.logins.signIn': method(
+      t.object({ email: t.string().describe('The login to sign in.') }),
+      t
+        .object({
+          ok: t.boolean(),
+          id: t.nullable(t.string().describe("The sign-in's CliHost session id.")),
+          message: t.string().describe('What the person does next, or why it was not opened.'),
+        })
+        .named('EngineSignInStarted'),
+      "Opens a login's browser sign-in (claude auth login on that login's own config folder) in a CliHost of its own; one at a time. Never the API key.",
+    ),
+    'engine.logins.signInState': method(
+      t.object({ id: t.string().describe("engine.logins.signIn's id.") }),
+      t
+        .object({
+          state: t.enum(['waiting', 'signedIn', 'failed']).named('EngineSignInPhase'),
+          message: t.string().describe('What the person does next, or how it ended. Never a token or a code.'),
+          plan: t.nullable(t.string().describe('The plan as the sign-in names it, once signed in.')),
+        })
+        .named('EngineSignInState'),
+      'How a sign-in stands.',
+    ),
     'engine.projects.list': method(
       t.object({}),
       t
