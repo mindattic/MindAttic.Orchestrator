@@ -47,7 +47,7 @@ public sealed class ClaudeLaunchEnvTests
     private ClaudeLaunchEnv Env(string? vaultKey = VaultKey) => new()
     {
         Tokens = tokens, Dirs = dirs, VaultKey = () => vaultKey, ClaudeExePath = () => @"C:\bin\claude.exe",
-        Inherited = name => inherited.GetValueOrDefault(name), UtcNow = () => Now,
+        UtcNow = () => Now,
     };
 
     private string ConfigDir => dirs.For(Email).Directory;
@@ -110,15 +110,16 @@ public sealed class ClaudeLaunchEnvTests
     }
 
     [Test]
-    public void An_API_key_choice_with_no_key_in_the_Vault_records_what_it_inherits_as_its_pane_does()
+    public void With_no_key_in_the_Vault_an_inherited_key_is_never_billed_as_its_pane_does()
     {
         var env = Env(vaultKey: null);
 
+        foreach (var launch in new[] { env.For(Email, null, "api"), env.For(MindAttic.SideBar.Billing.ApiKeyPerson.Email, null, null) })
+        {
+            Assert.That(launch.Env["ANTHROPIC_API_KEY"], Is.Null, "the key comes from the Vault only");
+            Assert.That(launch.Billing, Is.EqualTo(ClaudeLaunchEnv.Login));
+        }
         Assert.That(Final(env.For(Email, null, "api").Env), Is.EqualTo(Pane(env, usesApiKey: true)));
-        inherited.Remove("ANTHROPIC_API_KEY");
-        var launch = env.For(Email, null, "api");
-        Assert.That(Final(launch.Env), Is.EqualTo(Pane(env, usesApiKey: true)));
-        Assert.That(launch.Billing, Is.EqualTo(ClaudeLaunchEnv.Login));
     }
 
     [Test]

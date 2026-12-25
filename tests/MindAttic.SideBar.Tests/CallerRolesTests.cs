@@ -105,7 +105,7 @@ public sealed class CallerRolesTests
         {
             Tokens = tokens,
             Dirs = new AccountDirs(Path.Combine(root, ".claude-accounts"), Path.Combine(root, ".claude"), Path.Combine(root, ".claude.json")),
-            VaultKey = () => VaultKey, ClaudeExePath = () => @"C:\bin\claude.exe", Inherited = _ => null, UtcNow = () => Now,
+            VaultKey = () => VaultKey, ClaudeExePath = () => @"C:\bin\claude.exe", UtcNow = () => Now,
         };
         return UiHostTestHost.StartAsync(temps, build: builder => builder.Services.AddSingleton(launchEnv));
     }

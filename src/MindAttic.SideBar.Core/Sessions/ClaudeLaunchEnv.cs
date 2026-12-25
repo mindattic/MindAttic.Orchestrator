@@ -50,9 +50,6 @@ public sealed class ClaudeLaunchEnv
     /// <summary>claude.exe's path (M.ORCH-T3320's lookup); the bare name when it isn't found.</summary>
     internal Func<string> ClaudeExePath { get; init; } = () => ClaudeExe.Resolve().Path ?? ClaudeExe.FileName;
 
-    /// <summary>A variable of the starting process's own environment, which the CLI inherits unless it's set or removed.</summary>
-    internal Func<string, string?> Inherited { get; init; } = Environment.GetEnvironmentVariable;
-
     /// <summary>Where the per-CLI login folders are.</summary>
     internal AccountDirs Dirs { get; init; } = new();
 
@@ -79,8 +76,10 @@ public sealed class ClaudeLaunchEnv
         {
             env[LoginTokens.EnvVar] = null;
             env["ANTHROPIC_AUTH_TOKEN"] = null;
-            if (VaultKey() is { } key) env["ANTHROPIC_API_KEY"] = key;
-            billing = (env.TryGetValue("ANTHROPIC_API_KEY", out var set) ? set : Inherited("ANTHROPIC_API_KEY")) is { Length: > 0 } ? Api : Login;
+            // From the Vault only (M.ORCH-T5058): with none there an inherited key is removed, never billed in its place.
+            var key = VaultKey();
+            env["ANTHROPIC_API_KEY"] = key;
+            billing = key is { Length: > 0 } ? Api : Login;
         }
         else
         {
@@ -135,15 +134,15 @@ public sealed class ClaudeLaunchEnv
               $"if [ -n \"${LoginTokens.EnvVar}\" ]; then export {PaneRequest.BillingVariable}={Token}; else export {PaneRequest.BillingVariable}={Login}; fi; ");
 
     /// <summary>A pane's CliHost environment (M.ORCH-T3431, M.ORCH-T3550): <paramref name="environment"/> with the Vault key as
-    /// <c>ANTHROPIC_API_KEY</c> when the pane bills it (none in the Vault leaves it unset), and with every variable that outranks a
+    /// <c>ANTHROPIC_API_KEY</c> when the pane bills it (none in the Vault removes an inherited one, M.ORCH-T5058), and with every variable that outranks a
     /// Claude login removed when a direct claude.exe pane bills its login. Where the pane's shell can't unseal
     /// <paramref name="configDir"/>'s token itself (<see cref="IGeneratedScripts.UnsealEnv"/> null: macOS, Linux) it's unsealed
     /// here and set as <see cref="LoginTokens.EnvVar"/>, or that variable removed when there's none to bill (M.ORCH-T4764).</summary>
     internal IReadOnlyDictionary<string, string?> HostEnvironment(IReadOnlyDictionary<string, string?> environment, bool directClaude, bool usesApiKey, string? configDir = null)
     {
         if (directClaude && !usesApiKey) return WithToken(WithoutApiKey(environment), configDir);
-        if (!usesApiKey || VaultKey() is not { } key) return environment;
-        return new Dictionary<string, string?>(environment) { ["ANTHROPIC_API_KEY"] = key };
+        if (!usesApiKey) return environment;
+        return new Dictionary<string, string?>(environment) { ["ANTHROPIC_API_KEY"] = VaultKey() };
     }
 
     /// <summary><paramref name="environment"/> as it is where the pane's script unseals the token; else with the token of
