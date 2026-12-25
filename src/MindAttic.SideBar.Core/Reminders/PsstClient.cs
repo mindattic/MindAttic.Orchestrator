@@ -17,6 +17,12 @@ public sealed class PsstClient(IProcessRunner runner, string exe = "psst")
     public static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(30);
     /// <summary>How long one <c>psst sms</c> may run before the send counts as timed out.</summary>
     public static readonly TimeSpan SendTimeout = TimeSpan.FromMinutes(2);
+    /// <summary>How long one <c>psst scheduled cancel</c> may run before it counts as timed out.</summary>
+    public static readonly TimeSpan CancelTimeout = TimeSpan.FromMinutes(1);
+
+    /// <summary>Where Psst keeps a file about each job it scheduled, removed once the job is cancelled or has run.</summary>
+    public static string DefaultScheduledDirectory { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Psst", "scheduled");
 
     /// <summary>Psst's contact book, for checking a <c>--to</c> name when the reminder is made rather than at its time.</summary>
     public static string DefaultContactsPath { get; } = Path.Combine(
@@ -53,6 +59,17 @@ public sealed class PsstClient(IProcessRunner runner, string exe = "psst")
         catch (Win32Exception) { return (false, "Psst isn't installed (no psst.exe on the PATH)", false); }
         if (r.TimedOut) return (false, $"psst sms didn't finish in {SendTimeout.TotalMinutes:0} minutes", true);
         return (r.ExitCode == 0, FirstLine(r), false);
+    }
+
+    /// <summary>Cancels the job <paramref name="name"/> Psst scheduled; Gone is whether Psst no longer holds it (one it didn't have
+    /// counts), Detail what it said, TimedOut whether it was stopped at <see cref="CancelTimeout"/>.</summary>
+    public (bool Gone, string Detail, bool TimedOut) CancelScheduled(string name)
+    {
+        ProcessResult r;
+        try { r = runner.Run(exe, ["scheduled", "cancel", name], CancelTimeout); }
+        catch (Win32Exception) { return (false, "Psst isn't installed (no psst.exe on the PATH)", false); }
+        if (r.TimedOut) return (false, $"psst scheduled cancel didn't finish in {CancelTimeout.TotalSeconds:0}s", true);
+        return (r.ExitCode == 0 || r.Error.Contains($"No job '{name}'", StringComparison.OrdinalIgnoreCase), FirstLine(r), false);
     }
 
     /// <summary>True when Psst would take <paramref name="to"/>: a US number (10 digits, optionally +1, no letters) or a name

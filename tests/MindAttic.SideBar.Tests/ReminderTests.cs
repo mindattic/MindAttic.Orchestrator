@@ -293,6 +293,96 @@ public sealed class ReminderTests
         Assert.That(ReminderBook.Pending(Store), Is.Empty);
     }
 
+    // ---- gateway token renewals (M.ORCH-T5694) ----
+
+    private const string Member = "a.b@example.com";
+
+    /// <summary>A file about a scheduled job, as <c>psst remind</c> writes it, for a token expiring in <paramref name="expiresIn"/> days.</summary>
+    private string PsstJob(string scheduled, int days, int expiresIn, string? message = null)
+    {
+        var expires = DateTime.Now.Date.AddDays(expiresIn);
+        var name = $"gateway-token-a-b-example-com-{days}d";
+        Directory.CreateDirectory(scheduled);
+        File.WriteAllText(Path.Combine(scheduled, name + ".json"), System.Text.Json.JsonSerializer.Serialize(new
+        {
+            id = name,
+            fireTime = expires.AddDays(-days).AddHours(9).ToString("yyyy-MM-ddTHH:mm:ss"),
+            recipient = "default recipient",
+            message = message ?? $"Renew the Orchestrator gateway token for {Member}: it expires {expires:yyyy-MM-dd} (in {days} {(days == 1 ? "day" : "days")}). Run: orchestrator gateway token {Member}",
+        }));
+        return name;
+    }
+
+    private ReminderSender Takeover(IProcessRunner runner, string scheduled) =>
+        new(Store, new OwnerMessages(Store, runner, (level, line) => said.Add((level, line)), (_, _, _) => { }), (level, line) => said.Add((level, line)), scheduled);
+
+    [Test]
+    public void Minting_again_replaces_only_that_members_pending_renewals()
+    {
+        var utc = DateTime.UtcNow;
+        ReminderBook.Add(Store, "mine", utc.AddDays(1), null, utc);
+        GatewayTokenReminders.Schedule(Store, "other@example.com", utc.AddDays(365), utc);
+        GatewayTokenReminders.Schedule(Store, Member, utc.AddDays(365), utc);
+        Assert.That(GatewayTokenReminders.Schedule(Store, Member, utc.AddDays(400), utc), Is.EqualTo(7));
+
+        var pending = ReminderBook.Pending(Store);
+        Assert.That(pending, Has.Count.EqualTo(15));
+        var expires = utc.AddDays(400).ToLocalTime();
+        Assert.That(pending.Where(r => r.Text.Contains(Member)).Select(r => r.Text).Distinct().Single(), Does.Contain($"{expires:yyyy-MM-dd}"));
+    }
+
+    [Test]
+    public void A_renewal_psst_holds_moves_to_the_book_and_is_cancelled_there()
+    {
+        var scheduled = Path.Combine(dir, "scheduled");
+        var name = PsstJob(scheduled, 7, 60);
+        PsstJob(scheduled, 3, 60, "Renew my passport"); // the name alone isn't enough
+        var psst = Psst();
+        var sender = Takeover(psst, scheduled);
+        sender.Tick(DateTime.UtcNow);
+        sender.Tick(DateTime.UtcNow);
+        Assert.That(psst.Calls.Single(), Is.EqualTo(new[] { "scheduled", "cancel", name }));
+        var r = ReminderBook.Pending(Store).Single();
+        Assert.That(r.DueUtc, Is.EqualTo(DateTime.Now.Date.AddDays(53).AddHours(9).ToUniversalTime()));
+    }
+
+    [Test]
+    public void A_renewal_from_before_a_new_mint_is_cancelled_and_not_kept()
+    {
+        var scheduled = Path.Combine(dir, "scheduled");
+        PsstJob(scheduled, 7, 60);
+        var utc = DateTime.UtcNow;
+        GatewayTokenReminders.Schedule(Store, Member, utc.AddDays(365), utc);
+        var psst = Psst();
+        Takeover(psst, scheduled).Tick(utc);
+        Assert.That(psst.Calls, Has.Count.EqualTo(1));
+        Assert.That(ReminderBook.Pending(Store), Has.Count.EqualTo(7));
+    }
+
+    [Test]
+    public void A_renewal_psst_cant_cancel_is_said_and_kept_in_the_book_once()
+    {
+        var scheduled = Path.Combine(dir, "scheduled");
+        PsstJob(scheduled, 7, 60);
+        var psst = Psst(sms: _ => new ProcessResult(1, "", "error: access denied", false));
+        Takeover(psst, scheduled).Tick(DateTime.UtcNow);
+        Takeover(psst, scheduled).Tick(DateTime.UtcNow); // the daemon restarted
+        Assert.That(ReminderBook.Pending(Store), Has.Count.EqualTo(1));
+        Assert.That(said.Where(s => s.Level == LogEventLevel.Warning).Select(s => s.Line), Has.All.Contain("access denied"));
+        Assert.That(said, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void A_renewal_already_past_is_left_to_psst()
+    {
+        var scheduled = Path.Combine(dir, "scheduled");
+        PsstJob(scheduled, 7, 5);
+        var psst = Psst();
+        Takeover(psst, scheduled).Tick(DateTime.UtcNow);
+        Assert.That(psst.Calls, Is.Empty);
+        Assert.That(ReminderBook.Pending(Store), Is.Empty);
+    }
+
     // ---- orchestrator remind ----
 
     private string RunCli(out int code, params string[] args)

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using MindAttic.SideBar;
 using MindAttic.SideBar.Budget;
+using MindAttic.SideBar.Reminders;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
 using MindAttic.SideBar.Term;
@@ -244,9 +245,17 @@ internal sealed class GatewayTokenCommand : Command<GatewayTokenCommand.Settings
             "revoke them, or replace the gateway's signing key, to cut it off at once.");
         if (settings.Minutes is null)
         {
-            var (scheduled, problem) = GatewayTokenReminders.Schedule(OrchestratorOptions.Load().WorkspaceRoot, email, expires);
-            Console.Error.WriteLine($"Scheduled {scheduled} Psst renewal reminder{(scheduled == 1 ? "" : "s")} before it expires (M.ORCH-T1057)." +
-                (problem is null ? "" : $" {problem}"));
+            try
+            {
+                var kept = GatewayTokenReminders.Schedule(Ctx.Store(), email, expires, now);
+                Console.Error.WriteLine($"The daemon will send you {kept} renewal reminder{(kept == 1 ? "" : "s")} before it expires, in place of any " +
+                    $"still pending for {email}; orchestrator remind --list shows them.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException)
+            {
+                // The token is good either way, so this is said and the command still succeeds.
+                Console.Error.WriteLine($"Its renewal reminders couldn't be saved ({ex.Message}); any earlier ones stand. Renew it by {expires.ToLocalTime():yyyy-MM-dd}.");
+            }
         }
         return 0;
     }

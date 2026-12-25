@@ -26,6 +26,8 @@ public sealed record Reminder
     public int Failures { get; init; }
     /// <summary>Why the latest send failed; cleared once it's sent.</summary>
     public string? LastError { get; init; }
+    /// <summary>What it's for, when code made it and may replace it (<see cref="ReminderBook.Replace"/>); null for one a person made.</summary>
+    public string? Key { get; init; }
 
     /// <summary>Whether it's still to be sent.</summary>
     public bool Pending => SentUtc is null;
@@ -36,6 +38,9 @@ public sealed record Reminder
     /// <summary>The text Psst sends: prefixed, so a reminder reads as one on the phone and never starts like a psst flag.</summary>
     public string Message => $"Reminder: {Text}";
 }
+
+/// <summary>A reminder code makes for the owner: the key it's replaced by, what it says and when it's due.</summary>
+public sealed record KeyedReminder(string Key, string Text, DateTime DueUtc);
 
 /// <summary>
 /// The reminders the daemon owns, in one file (<c>reminders.json</c> in the orchestrator's store) rather than a Task
@@ -57,22 +62,50 @@ public static class ReminderBook
     public static Reminder Add(JsonStore store, string text, DateTime dueUtc, string? to, DateTime nowUtc)
     {
         Reminder added = null!;
+        store.Update<List<Reminder>>(Name, list => list.Add(added = new Reminder
+        {
+            Id = NewId(list),
+            Text = text.Trim(),
+            DueUtc = dueUtc,
+            To = string.IsNullOrWhiteSpace(to) ? null : to.Trim(),
+            CreatedUtc = nowUtc,
+        }));
+        return added;
+    }
+
+    /// <summary>Drops every pending reminder whose key starts with <paramref name="keyPrefix"/> and saves <paramref name="reminders"/>
+    /// to the owner instead, in one write, so there's never a moment with neither or both.</summary>
+    public static void Replace(JsonStore store, string keyPrefix, IReadOnlyList<KeyedReminder> reminders, DateTime nowUtc) =>
         store.Update<List<Reminder>>(Name, list =>
         {
-            string id;
-            do id = Guid.NewGuid().ToString("N")[..6];
-            while (list.Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase)));
-            added = new Reminder
-            {
-                Id = id,
-                Text = text.Trim(),
-                DueUtc = dueUtc,
-                To = string.IsNullOrWhiteSpace(to) ? null : to.Trim(),
-                CreatedUtc = nowUtc,
-            };
-            list.Add(added);
+            list.RemoveAll(r => r.Pending && r.Key?.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase) == true);
+            foreach (var k in reminders) list.Add(Keyed(list, k, nowUtc));
         });
-        return added;
+
+    /// <summary>Whether the book holds a reminder with <paramref name="reminder"/>'s key, pending or sent; when it doesn't and
+    /// <paramref name="mayAdd"/>, it's added first.</summary>
+    internal static bool Ensure(JsonStore store, KeyedReminder reminder, bool mayAdd, DateTime nowUtc)
+    {
+        var held = false;
+        store.UpdateIfChanged<List<Reminder>>(Name, list =>
+        {
+            held = list.Any(r => string.Equals(r.Key, reminder.Key, StringComparison.OrdinalIgnoreCase));
+            if (held || !mayAdd) return;
+            list.Add(Keyed(list, reminder, nowUtc));
+            held = true;
+        });
+        return held;
+    }
+
+    private static Reminder Keyed(List<Reminder> list, KeyedReminder k, DateTime nowUtc) =>
+        new() { Id = NewId(list), Key = k.Key, Text = k.Text, DueUtc = k.DueUtc, CreatedUtc = nowUtc };
+
+    private static string NewId(List<Reminder> list)
+    {
+        string id;
+        do id = Guid.NewGuid().ToString("N")[..6];
+        while (list.Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase)));
+        return id;
     }
 
     /// <summary>Removes the pending reminder <paramref name="id"/> (any case); false when there's none.</summary>

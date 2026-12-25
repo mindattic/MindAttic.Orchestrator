@@ -8,9 +8,15 @@ namespace MindAttic.SideBar.Reminders;
 /// machine slept or the daemon was off) is texted through Psst and marked sent; one Psst couldn't send is counted and tried
 /// again next tick. When Psst isn't installed or can't send, or a reminder for the owner finds no owner's number, the
 /// reminders wait and you're alerted once, not every tick; sent ones are dropped after <see cref="ReminderBook.KeepSent"/>.
+/// Each tick first takes over the gateway token reminders Psst still holds (<see cref="GatewayTokenTakeover"/>).
 /// </summary>
-public sealed class ReminderSender(JsonStore store, OwnerMessages owner, Action<LogEventLevel, string> say)
+/// <param name="psstScheduled">The folder of Psst's own scheduled jobs. Null is the user's real one for the live store alone: a
+/// scratch store (tests, a folder of its own) never takes a real reminder from Psst.</param>
+public sealed class ReminderSender(JsonStore store, OwnerMessages owner, Action<LogEventLevel, string> say, string? psstScheduled = null)
 {
+    private readonly GatewayTokenTakeover? takeover =
+        (psstScheduled ?? (store.Vault is null ? null : PsstClient.DefaultScheduledDirectory)) is { } jobs ? new(store, owner, say, jobs) : null;
+
     /// <summary>The lease one daemon holds to send them: two daemons would text each reminder twice.</summary>
     public const string LeaseName = "reminders.lock";
 
@@ -31,6 +37,12 @@ public sealed class ReminderSender(JsonStore store, OwnerMessages owner, Action<
     /// failures, and drops sent ones past <see cref="ReminderBook.KeepSent"/>; one daemon tick's worth.</summary>
     public void Tick(DateTime nowUtc)
     {
+        try { takeover?.Tick(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException)
+        {
+            say(LogEventLevel.Warning, $"reminders: couldn't take over the gateway token reminders Psst holds (they stay Psst's; retrying next tick): {ex.Message}");
+        }
+
         if (!store.TryLoad<List<Reminder>>(ReminderBook.Name, out var all))
         {
             if (!unreadable) say(LogEventLevel.Warning, $"reminders: {ReminderBook.PathOf(store)} couldn't be read; none are sent until it can be");

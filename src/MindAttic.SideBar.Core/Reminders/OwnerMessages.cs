@@ -85,6 +85,9 @@ public sealed class OwnerMessages(JsonStore store, IProcessRunner runner, Action
     /// its time, and <see cref="ReminderSender"/> marks each one sent.</summary>
     public (bool Sent, string Detail, bool TimedOut) SendTimed(string to, string text) => psst.Send(to, text);
 
+    /// <summary>Cancels a job Psst itself scheduled, for the reminders the daemon took over (<see cref="GatewayTokenTakeover"/>).</summary>
+    internal (bool Gone, string Detail, bool TimedOut) CancelScheduled(string name) => psst.CancelScheduled(name);
+
     /// <summary>Pushes a test alert to <paramref name="url"/>, whatever the hour: the owner is asking for it now.</summary>
     public Task<bool> Test(string url) => notifier.SendAsync(url, "MindAttic SideBar", "Alerts will arrive here.");
 
