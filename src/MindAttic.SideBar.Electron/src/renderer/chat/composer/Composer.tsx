@@ -125,7 +125,10 @@ export function Composer({ chatId, transcript, info, onSent }: ComposerProps) {
           detail: c.description,
         }));
 
+  // Asking for commands starts the chat's process (M.ORCH-T5436), so only once "/" asks for them.
+  const slashing = popup?.kind === "slash";
   useEffect(() => {
+    if (!slashing) return;
     let live = true;
     client
       .commands(chatId)
@@ -136,7 +139,7 @@ export function Composer({ chatId, transcript, info, onSent }: ComposerProps) {
     return () => {
       live = false;
     };
-  }, [client, chatId, transcript.model]);
+  }, [client, chatId, transcript.model, slashing]);
 
   useEffect(() => {
     if (mentionQuery === null) return;

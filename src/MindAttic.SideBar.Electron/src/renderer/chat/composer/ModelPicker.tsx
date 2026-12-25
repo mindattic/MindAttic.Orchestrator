@@ -16,7 +16,14 @@ export interface ModelPickerProps {
 export function ModelPicker({ chatId, model, disabled, onError }: ModelPickerProps) {
   const [models, setModels] = useState<readonly ChatModel[]>([]);
 
+  // Asking for models starts the chat's process (M.ORCH-T5436), so only once the picker is reached.
+  const [wanted, setWanted] = useState(false);
+  const want = () => {
+    setWanted(true);
+  };
+
   useEffect(() => {
+    if (!wanted) return;
     let live = true;
     chatClient(chatId)
       .models(chatId)
@@ -27,7 +34,7 @@ export function ModelPicker({ chatId, model, disabled, onError }: ModelPickerPro
     return () => {
       live = false;
     };
-  }, [chatId]);
+  }, [chatId, wanted]);
 
   return (
     <Select
@@ -38,6 +45,8 @@ export function ModelPicker({ chatId, model, disabled, onError }: ModelPickerPro
       disabled={disabled}
       title="Model"
       aria-label="Model"
+      onFocus={want}
+      onClick={want}
       emptyText="No models yet"
       onValueChange={(next) => {
         pickModel(chatClient(chatId), chatId, model, next).catch((e: unknown) => {
