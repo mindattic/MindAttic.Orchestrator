@@ -96,6 +96,9 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
     internal ProviderLogReader OtherProviders { get; init; } = ProviderLogReader.Default();
     private readonly ProviderLimitsState providerLimits = new();
 
+    /// <summary>The chats ChatHost's index lists as open; replaceable for tests.</summary>
+    internal Func<IReadOnlyList<Chats.OpenChatEntry>> OpenChats { get; init; } = () => Chats.ChatIndexFile.Open();
+
     /// <summary>Claude's own usage report (claude-usage.json); null reads the real one. Replaceable for tests.</summary>
     internal string? ReportedUsagePath { get; init; }
 
@@ -717,7 +720,9 @@ public sealed class StatusAggregator(OrchestratorOptions options, JsonStore? sto
             // The tickets the last-resort cool-off aborted (M.ORCH-T786): first in the queue for the next round.
             Requeued = AgentAbort.Requeued(Store, now),
             // The host's branch tickets waiting on their pushed branch (M.ORCH-T1661): open, but not handed out again meanwhile.
-            AwaitingBranch = BranchBuilds.AwaitingTickets(Store) };
+            AwaitingBranch = BranchBuilds.AwaitingTickets(Store),
+            // A ticket's Codex chat works it while it's open (M.ORCH-T5630).
+            CodexChats = [.. OpenChats().Where(c => c.IsCodex)] };
 
         RepoStatus Repo(string name, string path, IReadOnlyList<MindAttic.Tickets.Log.Ticket> open)
         {

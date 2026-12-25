@@ -3,7 +3,18 @@ using System.Text.Json;
 namespace MindAttic.SideBar.Chats;
 
 /// <summary>One open chat as ChatHost's <c>chats.json</c> lists it (M.ORCH-T4861).</summary>
-public sealed record OpenChatEntry(string ChatId, string Cwd, string Title, string? AgentId);
+public sealed record OpenChatEntry(string ChatId, string Cwd, string Title, string? AgentId)
+{
+    /// <summary>The CLI it runs (M.ORCH-T5630); null for Claude.</summary>
+    public string? Provider { get; init; }
+
+    /// <summary>Its CLI's own session (Codex's thread); null before its first turn.</summary>
+    public string? SdkSessionId { get; init; }
+
+    /// <summary>Whether it runs Codex.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsCodex => string.Equals(Provider, Providers.Codex, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// ChatHost's chat index, <c>chats/chats.json</c> under its data folder (<see cref="ChatHostLaunches.DiscoveryFolder"/>), read from
@@ -29,7 +40,10 @@ public static class ChatIndexFile
                 if (e.ValueKind != JsonValueKind.Object) continue;
                 if (e.TryGetProperty("closedAt", out var closed) && closed.ValueKind == JsonValueKind.String) continue;
                 if (Str(e, "chatId") is not { Length: > 0 } id || Str(e, "cwd") is not { Length: > 0 } cwd) continue;
-                open.Add(new(id, cwd, Str(e, "title") ?? "", Str(e, "agentId")));
+                open.Add(new(id, cwd, Str(e, "title") ?? "", Str(e, "agentId"))
+                {
+                    Provider = Str(e, "provider"), SdkSessionId = Str(e, "sdkSessionId") is { Length: > 0 } session ? session : null,
+                });
             }
             return open;
         }

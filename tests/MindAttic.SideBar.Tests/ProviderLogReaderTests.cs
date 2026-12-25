@@ -49,6 +49,28 @@ public sealed class ProviderLogReaderTests
         "{\"timestamp\":\"" + Ts(at) + "\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s1\",\"cwd\":\"D:\\\\W\\\\Repo\"}}";
 
     [Test]
+    public void A_codex_session_works_the_ticket_its_latest_dispatch_prompt_names()
+    {
+        // M.ORCH-T5630.
+        var now = DateTime.UtcNow;
+        var day = Path.Combine(dir, "codex", now.ToLocalTime().ToString("yyyy"), now.ToLocalTime().ToString("MM"), now.ToLocalTime().ToString("dd"));
+        Directory.CreateDirectory(day);
+        var file = Path.Combine(day, "rollout-a.jsonl");
+        string User(string text) => "{\"timestamp\":\"" + Ts(now) + "\",\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"" + text + "\"}]}}\n";
+        var reader = new ProviderLogReader(Path.Combine(dir, "codex"), Path.Combine(dir, "gemini"));
+
+        File.WriteAllText(file, CodexMeta(now) + "\n" + User("# AGENTS.md instructions for D: Work on ticket A-T9 (fix)"));
+        Assert.That(reader.Poll(now.AddDays(-1)), Is.Empty, "the repo's own instructions name no ticket of its");
+
+        File.AppendAllText(file, User("Work on ticket A-T1 (fix): mend it"));
+        var s = reader.Poll(now.AddDays(-1)).Single();
+        Assert.That((s.TicketId, s.TicketType, s.Events.Count), Is.EqualTo(("A-T1", "fix", 0)), "seen before its first turn reports usage");
+
+        File.AppendAllText(file, User("go on") + User("Work on ticket A-T2 (feature): add it"));
+        Assert.That(reader.Poll(now.AddDays(-1)).Single().TicketId, Is.EqualTo("A-T2"));
+    }
+
+    [Test]
     public void A_second_poll_reads_only_what_was_appended_and_waits_for_an_unfinished_line()
     {
         var now = DateTime.UtcNow;

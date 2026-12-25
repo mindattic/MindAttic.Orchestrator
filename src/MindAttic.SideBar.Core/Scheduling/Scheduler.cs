@@ -389,7 +389,7 @@ public static partial class Scheduler
             queue.Count(q => q.Repo == repo && q.IsAssigned));
         var busy = snapshot.Repos.Where(x => x.State != RepoState.Dormant).Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var worked = WorkedBy(snapshot);
+        var worked = WorkedBy(snapshot, [.. assignments.Where(a => StaleSince(a) is null)]);
         var workedIds = worked.Select(w => w.TicketId).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var proposals = new List<Proposal>();
@@ -515,13 +515,16 @@ public static partial class Scheduler
     /// Open tickets live agents are working, assigned or not (M.ORCH-T255): one a session's transcript filed in the turn it's
     /// still in (an agent that hits a bug files it and fixes it), and one a session or its subagent was started on (its
     /// prompt or worktree names it). A transcript quiet for <see cref="WorkingWithin"/> no longer holds anything.
+    /// A Codex session counts as a Claude one does, and an open Codex chat works the latest of <paramref name="claims"/> made for
+    /// it (M.ORCH-T5630), a turn that writes nothing for longer included.
     /// </summary>
-    internal static IReadOnlyList<WorkedTicket> WorkedBy(Snapshot snapshot)
+    /// <param name="claims">The assignments that haven't gone stale; null for none.</param>
+    internal static IReadOnlyList<WorkedTicket> WorkedBy(Snapshot snapshot, IReadOnlyList<Assignment>? claims = null)
     {
         var open = snapshot.Repos.SelectMany(r => r.OpenTickets).Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool Live(DateTime lastUtc) => snapshot.TakenUtc - lastUtc < WorkingWithin;
         var worked = new List<WorkedTicket>();
-        foreach (var s in snapshot.Repos.SelectMany(r => r.Sessions).Where(s => s.Provider == Providers.Claude))
+        foreach (var s in snapshot.Repos.SelectMany(r => r.Sessions).Where(s => s.Provider is Providers.Claude or Providers.Codex))
         {
             // Its own ticket first: a session that was started on a ticket and filed it too is working it, not just its filer.
             if (s.TicketId is { } own && Live(s.LastWriteUtc)) worked.Add(new(own, s.SessionId, null, "started on it"));
@@ -532,6 +535,10 @@ public static partial class Scheduler
                 foreach (var id in sub.Tickets)
                     worked.Add(new(id, s.SessionId, sub.AgentId, $"its subagent {sub.AgentId} was handed it"));
         }
+        // Its claim names the chat: by the agent id it was opened with (Dispatcher), or by the chat's own id (ChatDispatch).
+        foreach (var chat in snapshot.CodexChats)
+            if (claims?.Where(a => a.CliSession == chat.ChatId || (a.AgentId is { Length: > 0 } agent && agent == chat.AgentId)).MaxBy(a => a.StartedUtc) is { } claim)
+                worked.Add(new(claim.TicketId, chat.SdkSessionId ?? chat.ChatId, null, "its Codex chat is open"));
         return [.. worked.Where(w => open.Contains(w.TicketId)).DistinctBy(w => (w.TicketId.ToUpperInvariant(), w.SessionId, w.AgentId))];
     }
 

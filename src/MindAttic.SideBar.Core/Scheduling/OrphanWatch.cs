@@ -76,8 +76,15 @@ public sealed class OrphanWatch(JsonStore store)
     /// <summary>The most uncommitted paths a record keeps and a prompt names.</summary>
     internal const int MaxPaths = OrchestratorSettings.DefaultOrphanWatchMaxPaths;
 
-    /// <summary>Whether a CLI process still runs (seam).</summary>
-    internal Func<int, bool> CliRunning { get; init; } = ContextCycler.IsClaude;
+    /// <summary>Whether a CLI process still runs, Claude's or Codex's (M.ORCH-T5630) (seam).</summary>
+    internal Func<int, bool> CliRunning { get; init; } = pid => ContextCycler.IsClaude(pid) || IsCodex(pid);
+
+    private static bool IsCodex(int pid)
+    {
+        if (pid <= 0) return false;
+        try { using var p = System.Diagnostics.Process.GetProcessById(pid); return p.ProcessName.Equals("codex", StringComparison.OrdinalIgnoreCase); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
 
     /// <summary>Whether a live CliHost runs a CLI in a folder (seam; M.ORCH-T928): a hosted CLI outlives a dashboard restart, so its
     /// tab vanishing from the dashboard (no Launcher tab seen) never makes its ticket dark. With a ticket (the repo's shared
@@ -143,8 +150,10 @@ public sealed class OrphanWatch(JsonStore store)
             var ownerGone = a.Cli is { } cli ? !cliRunning(cli)
                 : !snapshot.Repos.Any(r => r.Hosts.Any(h => TicketActivity.Hosts(h, a, byFolder))) && hostedIn?.Invoke(a.Directory, byFolder ? null : a.TicketId) != true;
             if (!ownerGone) continue;
-            // Another live session working it (not the dead CLI's own, whose subagents died with it).
-            if (plan.Worked.Any(w => Same(w.TicketId, q.Id) && (a.CliSession is null || w.SessionId != a.CliSession))) continue;
+            // Another live session working it (not the dead CLI's own, whose subagents died with it). A Codex claim with no CLI
+            // recorded is a chat's or a tab's: whatever Codex works it now is its own, and alive (M.ORCH-T5630).
+            var codexOwn = a.Cli is null && a.Provider == Providers.Codex;
+            if (plan.Worked.Any(w => Same(w.TicketId, q.Id) && (codexOwn || a.CliSession is null || w.SessionId != a.CliSession))) continue;
             if (TicketActivity.Active(a, snapshot, at => snapshot.TakenUtc - at < quiet)) continue;
             dark.Add(q);
         }

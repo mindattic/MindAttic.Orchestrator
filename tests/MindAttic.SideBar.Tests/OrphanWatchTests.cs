@@ -225,6 +225,36 @@ public sealed class OrphanWatchTests
     }
 
     [Test]
+    public void A_live_codex_session_or_open_codex_chat_keeps_its_ticket_worked_and_never_dark()
+    {
+        // M.ORCH-T5630.
+        var quiet = TimeSpan.FromMinutes(5);
+        var claim = new Assignment("A-T1", "A", Repo, Providers.Codex, Now.AddHours(-1), true);
+        (IReadOnlyList<WorkedTicket> Worked, int Dark) Look(Snapshot s, params Assignment[] claims)
+        {
+            var plan = Scheduler.Plan(s, Settings, claims);
+            return (plan.Worked, OrphanWatch.Dark(plan, s, _ => false, quiet).Count);
+        }
+        Snapshot With(params Chats.OpenChatEntry[] chats) => Snap(Now) with { CodexChats = chats };
+        Chats.OpenChatEntry Chat(string id, string? agent) => new(id, Repo, "a chat", agent) { Provider = Providers.Codex };
+
+        var session = new TranscriptSession("thread", Repo, Now.AddMinutes(-10), default, null) { Provider = Providers.Codex, TicketId = "A-T1" };
+        var live = Look(Snap(Now, sessions: [session]), claim);
+        Assert.That((live.Worked.Single().SessionId, live.Dark), Is.EqualTo(("thread", 0)), "a Codex session started on it");
+        Assert.That(Look(Snap(Now, sessions: [session with { LastWriteUtc = Now.AddMinutes(-40) }]), claim).Dark, Is.EqualTo(1), "a quiet one with no chat is dark");
+
+        Assert.That(Look(With(Chat("c1", "agent-1")), claim with { AgentId = "agent-1" }).Dark, Is.Zero, "the chat opened for the claim");
+        var sent = claim with { CliSession = "c1" };
+        Assert.That(Look(With(Chat("c1", null)), sent).Dark, Is.Zero, "the open chat the ticket was sent to");
+        Assert.That(Look(With(Chat("c2", null)), sent).Dark, Is.EqualTo(1), "another chat isn't its own");
+        Assert.That(Look(With(Chat("c1", null)), sent with { StartedUtc = Now.AddDays(-2) }).Worked, Is.Empty, "a stale claim isn't held by an idle chat");
+
+        var two = Snap(Now, null, null, T("A-T1"), T("A-T2")) with { CodexChats = [Chat("c1", null)] };
+        Assert.That(Look(two, sent, sent with { TicketId = "A-T2", StartedUtc = Now.AddMinutes(-20) }).Worked.Single().TicketId, Is.EqualTo("A-T2"),
+            "a chat works only the ticket it was sent last");
+    }
+
+    [Test]
     public void In_the_shared_checkout_only_what_works_its_own_ticket_keeps_it_from_going_dark()
     {
         // M.ORCH-T1122: other agents, and you, work in the same checkout; their tabs and sessions say nothing about A-T1.

@@ -324,6 +324,10 @@ public sealed record Snapshot(DateTime TakenUtc, IReadOnlyList<RepoStatus> Repos
     /// aren't handed out again, until a failed run hands one back or the host's merge closes it.</summary>
     public IReadOnlySet<string> AwaitingBranch { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The Codex chats open in ChatHost (M.ORCH-T5630): each works the ticket last claimed for it while it's open, however
+    /// quiet its log is.</summary>
+    public IReadOnlyList<Chats.OpenChatEntry> CodexChats { get; init; } = [];
+
     /// <summary>Tickets labelled <c>source:auto</c> (M.ORCH-T2349): filed by automation (nightly, soaks, bughunt, milestone
     /// steward), so even a fix among them waits for the owner's approval.</summary>
     public IReadOnlySet<string> AutoFiled { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

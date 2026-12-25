@@ -7,7 +7,8 @@ namespace MindAttic.SideBar.Activity;
 /// <summary>
 /// The other agents' session logs, read incrementally like <see cref="TranscriptReader"/>: Codex's
 /// <c>~/.codex/sessions/yyyy/MM/dd/rollout-*.jsonl</c> (a <c>session_meta</c> line with the cwd, then a
-/// <c>token_count</c> event per turn, carrying Codex's own limit percentages) and Gemini CLI's
+/// <c>token_count</c> event per turn, carrying Codex's own limit percentages; a user message with the
+/// dispatch prompt names the ticket it works, M.ORCH-T5630) and Gemini CLI's
 /// <c>~/.gemini/tmp/&lt;project&gt;/chats/*.jsonl</c> (the cwd is in <c>.project_root</c>; each reply
 /// carries its tokens). Kimi writes no local session log, so it isn't counted.
 /// </summary>
@@ -26,6 +27,8 @@ public sealed class ProviderLogReader(string codexSessionsDir, string geminiTmpD
         public string Provider = "";
         public string? Cwd;
         public string? SessionId;
+        public string? TicketId;
+        public string? TicketType;
         public DateTime LastWriteUtc;
         public long LastTotal;
         public readonly List<UsageEvent> Events = [];
@@ -40,7 +43,7 @@ public sealed class ProviderLogReader(string codexSessionsDir, string geminiTmpD
     public IReadOnlyList<ProviderLimit> Limits => [.. limits.Values];
 
     /// <summary>Reads what the Codex and Gemini logs gained since the last poll and returns every session with a known cwd and
-    /// usage since <paramref name="sinceUtc"/>; a new <paramref name="sinceUtc"/> starts the count over.</summary>
+    /// usage since <paramref name="sinceUtc"/> or a ticket it was started on (its first turn has reported no usage yet); a new <paramref name="sinceUtc"/> starts the count over.</summary>
     public IReadOnlyList<TranscriptSession> Poll(DateTime sinceUtc)
     {
         if (sinceUtc != countingSinceUtc) { files.Clear(); countingSinceUtc = sinceUtc; }
@@ -65,12 +68,13 @@ public sealed class ProviderLogReader(string codexSessionsDir, string geminiTmpD
         foreach (var gone in files.Keys.Where(k => !present.Contains(k)).ToList()) files.Remove(gone);
 
         return [.. files.Values
-            .Where(s => s.Cwd is not null && s.Events.Count > 0)
+            .Where(s => s.Cwd is not null && (s.Events.Count > 0 || s.TicketId is not null))
             .GroupBy(s => (s.Provider, s.SessionId ?? s.GetHashCode().ToString(System.Globalization.CultureInfo.InvariantCulture)))
-            .Select(g => new TranscriptSession(g.Key.Item2, g.First().Cwd!, g.Max(s => s.LastWriteUtc), default, null)
+            .Select(g => (g.Key, Files: g, Ticketed: g.Where(s => s.TicketId is not null).MaxBy(s => s.LastWriteUtc)))
+            .Select(g => new TranscriptSession(g.Key.Item2, g.Files.First().Cwd!, g.Files.Max(s => s.LastWriteUtc), default, null)
             {
-                Provider = g.Key.Provider,
-                Events = [.. g.SelectMany(s => s.Events).OrderBy(e => e.AtUtc)],
+                Provider = g.Key.Provider, TicketId = g.Ticketed?.TicketId, TicketType = g.Ticketed?.TicketType,
+                Events = [.. g.Files.SelectMany(s => s.Events).OrderBy(e => e.AtUtc)],
             })];
     }
 
@@ -110,7 +114,7 @@ public sealed class ProviderLogReader(string codexSessionsDir, string geminiTmpD
     private void ReadAppended(string path, FileState state, DateTime sinceUtc)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (stream.Length < state.Offset) { state.Offset = 0; state.Events.Clear(); state.Seen.Clear(); state.LastTotal = 0; }
+        if (stream.Length < state.Offset) { state.Offset = 0; state.Events.Clear(); state.Seen.Clear(); state.LastTotal = 0; (state.TicketId, state.TicketType) = (null, null); }
         if (stream.Length == state.Offset) return;
         // A log can be hundreds of MB the first time it is seen: read it in bounded chunks (M.ORCH-T1607), never one buffer
         // the size of everything unread plus its decoded string and split lines.
@@ -167,6 +171,11 @@ public sealed class ProviderLogReader(string codexSessionsDir, string geminiTmpD
             state.SessionId ??= Str(payload, "id");
             return;
         }
+        if (type == "response_item")
+        {
+            if (TicketOf(payload) is { } ticket) (state.TicketId, state.TicketType) = ticket;
+            return;
+        }
         if (type != "event_msg" || Str(payload, "type") != "token_count") return;
 
         if (payload.TryGetProperty("rate_limits", out var rl) && rl.ValueKind == JsonValueKind.Object)
@@ -190,6 +199,19 @@ public sealed class ProviderLogReader(string codexSessionsDir, string geminiTmpD
         var cached = Num(last, "cached_input_tokens");
         // OpenAI counts cached input inside input_tokens (and reasoning inside output_tokens).
         state.Events.Add(new UsageEvent(at, new TokenUsage(Math.Max(0, input - cached), Num(last, "cache_write_input_tokens"), cached, Num(last, "output_tokens"))));
+    }
+
+    /// <summary>The ticket a user message's dispatch prompt names (M.ORCH-T5630); the latest is the one worked, as a chat is sent
+    /// its tickets one after another. The AGENTS.md text and the tagged context Codex adds as user messages of its own don't count.</summary>
+    private static (string Id, string Type)? TicketOf(JsonElement payload)
+    {
+        if (Str(payload, "type") != "message" || Str(payload, "role") != "user" ||
+            !payload.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return null;
+        foreach (var part in content.EnumerateArray())
+            if (part.ValueKind == JsonValueKind.Object && Str(part, "text") is { } text && !text.StartsWith('<') &&
+                !text.StartsWith("# AGENTS.md instructions", StringComparison.Ordinal) && TicketAttribution.FromPrompt(text) is { } ticket)
+                return ticket;
+        return null;
     }
 
     private static void Gemini(JsonElement root, DateTime at, FileState state, DateTime sinceUtc)
