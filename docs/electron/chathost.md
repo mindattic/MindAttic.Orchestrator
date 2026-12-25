@@ -102,6 +102,19 @@ are `@path` mentions in the text. Codex asks nothing in exec mode, so the permis
 bypassPermissions runs unsandboxed, the rest write inside the workspace. A Claude login's credentials from `chat.launchEnv` are
 removed from its environment. `MINDATTIC_CODEX_EXE` names the exe, else `codex` on PATH.
 
+## Asking Codex from a Claude chat
+
+Every Claude chat has a tool that puts a question to Codex (M.ORCH-T5641): `mcp__orchestrator__ask_codex`, input
+`{ question }`, on an in-process MCP server named `orchestrator` that `ChatSession` sets as the query's `mcpServers`
+(`src/engines/askCodex.ts`). Codex, Antigravity and Kimi chats don't get it. Each call runs `codex exec -s read-only
+--skip-git-repo-check -C <the chat's folder> --output-last-message <temp file> -` with the question on stdin, and the tool's result
+is the text of that file: Codex's last message. The run is read-only, so Codex reads and searches the folder but changes nothing,
+and it has no thread, so it knows only the question; the tool's description tells Claude to put the context in it. A question
+gets 10 minutes (`askCodexTimeoutMs`), after which Codex's process tree is ended; a timeout, a non-zero exit (with the tail of
+Codex's stderr) or an empty answer comes back as the tool's error result. The Claude login's credentials are removed from Codex's
+environment and `MINDATTIC_CODEX_EXE` names the exe, as for a Codex chat. The tool is asked for like any other: `canUseTool`
+sends it to the chat's permission prompt, and a chat in bypassPermissions runs it unasked.
+
 ## Antigravity and Kimi chats
 
 The Gemini provider (which runs Google Antigravity, `agy`) and Kimi are chats too (M.ORCH-T4887, M.ORCH-T4888), on one engine for

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CanUseTool, Options, Query, SDKMessage, SDKUserMessage, SettingSource } from "@anthropic-ai/claude-agent-sdk";
 import { BridgeError } from "@mindattic/electron-bridge";
+import { chatTools, chatToolsServer } from "../engines/askCodex.js";
 import { ChatEventLog } from "../events/ChatEvent.js";
 import { Normalizer } from "../events/normalize.js";
 import type { Logger } from "../log.js";
@@ -447,6 +448,8 @@ export class ChatSession {
       includePartialMessages: true,
       canUseTool: this.#canUseTool,
     };
+    // Only a Claude chat takes tools from ChatHost: the other engines run their own CLI, which reads no mcpServers.
+    if ((this.#options.provider ?? "") === "") options.mcpServers = { [chatToolsServer]: chatTools(options.cwd ?? cwd) };
     if (this.#options.elevated === true) options.spawnClaudeCodeProcess = elevatedSpawn;
     if (model !== undefined) options.model = model;
     if (permissionMode !== undefined) {
