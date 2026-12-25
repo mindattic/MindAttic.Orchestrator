@@ -23,6 +23,8 @@ try
     if (InstallRun.WantsUi(args)) return InstallRun.OpenUi();
     using var host = DaemonHost.Start();
     if (host is null) return 0;
+    // Scheduler's job starts this below normal, with low disk and memory priority, and every CLI would inherit it (M.ORCH-T4999).
+    if (NormalPriority.Restore() is { } raised) log.Information("{Raised:l}", raised);
     // The Engine API (M.ORCH-T5042): only the daemon holding the mutex serves it.
     await using var engine = await MindAttic.SideBar.Engine.EngineApi.StartAsync(log);
     // Installer.StopInstalledCopies signals this before it would kill us, so a planned stop logs its marker and a start with no

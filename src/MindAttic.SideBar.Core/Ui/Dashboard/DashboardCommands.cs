@@ -315,7 +315,8 @@ public sealed class DashboardCommands
         Presence.BroadcastPause.Add(commands, Presence.BroadcastPause.For(model));
         PresenceModel.Add(commands, model.Presence);
         commands.Declare<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, "tray > Restart Daemon (Tray.RestartDaemon)");
-        commands.Handle<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, _ =>
+        // Off the model's thread: asking the daemon's owner waits for it to be up (M.ORCH-T4999).
+        commands.Handle<RestartDaemonCommand, bool>(RestartDaemonCommand.Name, (_, ct) => Task.Run(() =>
         {
             var installer = new MindAttic.SideBar.Setup.Installer();
             try
@@ -331,7 +332,7 @@ public sealed class DashboardCommands
                     new Notices.ToastRow("Couldn't restart the daemon", ex.Message, "over", DateTime.UtcNow));
                 return false;
             }
-        });
+        }, ct));
         commands.Declare<OpenProjectCommand, bool>(OpenProjectCommand.Name, "Projects menu > Open Project…, a login's + Add (OpenProjectWindow)",
             p => [.. Email(p.Login), .. Blank(p.Kind, "provider"), .. p.Repo is null ? [] : Blank(p.Repo, "repo")]);
         commands.Declare<RefreshProjectsCommand, bool>(RefreshProjectsCommand.Name, "Git menu and a login's menu > Refresh projects (RefreshProjectListAsync)",

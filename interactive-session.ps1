@@ -82,6 +82,23 @@ function Start-Interactive([string]$Path, [string]$Arguments, [int]$WaitSeconds 
     return $true
 }
 
+# Starts the daemon through its owner, Scheduler's logon job (M.ORCH-T4999, docs/SERVICES.md section 1b), which runs it in this
+# user's desktop session. $true when a daemon came up there, or when nobody is signed in and the job starts it at the next logon;
+# $false when there is no such job, it is disabled, or it brought none up, and the caller starts the daemon itself.
+function Start-DaemonByOwner([int]$WaitSeconds = 30) {
+    $task = Get-ScheduledTask -TaskPath '\MindAttic\Scheduler\' -TaskName 'Orchestrator.Daemon' -ErrorAction SilentlyContinue
+    if ($null -eq $task -or $task.State -eq 'Disabled') { return $false }
+    if ($null -eq (Get-InteractiveUserSession)) { Write-Host 'Nobody is signed in: Scheduler''s Orchestrator.Daemon job starts the daemon at the next logon.' -ForegroundColor Yellow; return $true }
+    try { $task | Start-ScheduledTask -ErrorAction Stop }
+    catch { Write-Host "Scheduler's Orchestrator.Daemon job didn't start: $($_.Exception.Message)" -ForegroundColor Yellow; return $false }
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Get-AppProcesses 'MindAttic.Orchestrator.Daemon' | Where-Object { $_.SessionId -gt 0 }) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
 # Removes the at-logon start tasks an earlier redeploy left while nobody was signed in, once someone is.
 function Remove-AtLogonStarts {
     if ($null -eq (Get-InteractiveUserSession)) { return }
@@ -111,7 +128,7 @@ function Repair-InteractiveApps([string]$InstallDir, [int]$GatewayWaitSeconds = 
     $daemonExe = Join-Path $InstallDir 'MindAttic.Orchestrator.Daemon.exe'
     if (-not (Test-Path -LiteralPath $daemonExe)) { $daemonExe = $dashboardExe }
     if (-not (Get-AppProcesses 'MindAttic.Orchestrator.Daemon' | Where-Object { $_.SessionId -gt 0 }) -and (Test-Path -LiteralPath $daemonExe)) {
-        $null = Start-Interactive $daemonExe '--daemon'
+        if (-not (Start-DaemonByOwner)) { $null = Start-Interactive $daemonExe '--daemon' }
     }
     # M.ORCH-T4830: the frontend a remote deploy opens is Electron, the reference UI; the old WPF dashboard only when Electron
     # isn't installed. Before this the old WPF always opened, so a node showed the OLD icon with the new frontends installed.

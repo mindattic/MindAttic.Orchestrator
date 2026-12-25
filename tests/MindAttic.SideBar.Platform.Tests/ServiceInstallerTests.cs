@@ -16,12 +16,14 @@ public class ServiceInstallerTests
         var tasks = new WindowsScheduledTasks((file, args) => { calls.Add(file + " " + string.Join(' ', args)); return 0; });
 
         Assert.That(tasks.JobExists("MindAttic.Scheduler.Daemon"), Is.True);
+        Assert.That(tasks.RunJob("MindAttic.Scheduler.Daemon"), Is.True);
         tasks.EndJob("MindAttic Orchestrator");
         tasks.DeleteJob("MindAttic Orchestrator");
 
         Assert.That(calls, Is.EqualTo(new[]
         {
             "schtasks /Query /TN MindAttic.Scheduler.Daemon",
+            "schtasks /Run /TN MindAttic.Scheduler.Daemon",
             "schtasks /End /TN MindAttic Orchestrator",
             "schtasks /Delete /TN MindAttic Orchestrator /F",
         }));

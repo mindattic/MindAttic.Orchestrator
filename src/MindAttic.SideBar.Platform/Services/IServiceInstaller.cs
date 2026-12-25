@@ -23,6 +23,10 @@ public interface IServiceInstaller
     /// <summary>Whether a scheduled job <paramref name="name"/> exists (another app's, such as Scheduler's daemon job).</summary>
     bool JobExists(string name);
 
+    /// <summary>Asks the OS to run scheduled job <paramref name="name"/> now (M.ORCH-T4999), returning whether it took the request. A job
+    /// already running is left as it is. The job's program starts on its own time: true doesn't mean it is up yet.</summary>
+    bool RunJob(string name);
+
     /// <summary>Ends the running instance of scheduled job <paramref name="name"/>, if any.</summary>
     void EndJob(string name);
 

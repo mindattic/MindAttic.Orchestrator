@@ -162,6 +162,27 @@ public sealed class Installer
 
     private static bool Dispose(IDisposable d) { d.Dispose(); return true; }
 
+    /// <summary>Exists while an install or a database move keeps the daemon down on purpose (M.ORCH-T4999). Global, so a deploy over SSH
+    /// (session 0) is seen from the desktop session.</summary>
+    public const string DaemonHoldMutex = @"Global\MindAttic.Orchestrator.DaemonHold";
+
+    /// <summary>Keeps <see cref="EnsureDaemon"/>, in every process, from asking for a daemon until disposed; the OS drops it if this
+    /// process dies. Not reentrant: a caller that then wants the daemon back disposes it first.</summary>
+    public static IDisposable? HoldDaemon()
+    {
+        // Another user's or an elevated process's hold is a hold all the same.
+        try { return new Mutex(false, DaemonHoldMutex); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException) { return null; }
+    }
+
+    /// <summary>Whether something holds the daemon down (<see cref="HoldDaemon"/>).</summary>
+    public static bool DaemonHeld()
+    {
+        try { return Mutex.TryOpenExisting(DaemonHoldMutex, out var m) && Dispose(m); }
+        catch (UnauthorizedAccessException) { return true; }
+        catch (IOException) { return false; }
+    }
+
     /// <summary>The Orchestrator's daemon mutex, the one a daemon its own build started holds.</summary>
     public const string LegacyDaemonMutex = DaemonMutex;
 
@@ -194,6 +215,7 @@ public sealed class Installer
     {
         if (!force && NewerInstalled(runningExe) is { } why) throw new IOException($"Not installing: {why}. Pass --force to install it anyway.");
         Directory.CreateDirectory(InstallDir);
+        using var hold = HoldDaemon();
         StopInstalledCopies();
         // Chosen before the copy: a copy that fails partway can leave a truncated file at InstalledExe, which is no exe to restart.
         var old = File.Exists(InstalledExe) ? InstalledExe : LegacyExe;
@@ -232,6 +254,7 @@ public sealed class Installer
             && File.GetLastWriteTimeUtc(InstalledDaemonExe) > File.GetLastWriteTimeUtc(runningDaemonExe))
             throw new IOException($"Not installing: the installed {InstalledDaemonExe} is newer than this build. Pass --force to install it anyway.");
         Directory.CreateDirectory(InstallDir);
+        using var hold = HoldDaemon();
         StopInstalledCopies();
         if (!SamePath(runningDaemonExe, InstalledDaemonExe))
         {
@@ -436,14 +459,16 @@ public sealed class Installer
         }
     }
 
-    /// <summary>Starts the daemon from <paramref name="exe"/> when none is running, as Scheduler would at logon: after an upgrade
-    /// stopped it, pacing and the hooks' holds don't stay off until the next logon. Registers nothing (M.ORCH-T475).
-    /// Returns what it did, or null when one was already up.</summary>
+    /// <summary>Has the daemon started when none is running: asks its owner, Scheduler's job (M.ORCH-T4999), and starts
+    /// <paramref name="exe"/> itself only when there is no such job or it brings no daemon up. Every start path but the logon job comes
+    /// through here (docs/SERVICES.md, section 1b). It may wait <see cref="OrchestratorSettings.DaemonAskWaitSeconds"/>, so call it off
+    /// a UI thread. Registers nothing (M.ORCH-T475). Returns what it did, or null when one was already up.</summary>
     public string? EnsureDaemon(string exe)
     {
         // The host runs it (M.ORCH-T1473).
         if (DaemonRunning() || !MachineTopology.Current.RunsDaemon) return null;
         if (OrchestratorDaemonRunning()) return OrchestratorDaemonDefers;
+        if (DaemonHeld()) return "left the daemon down: an install or a database move is holding it";
         StartDaemon(exe);
         return "started the daemon";
     }
@@ -505,9 +530,42 @@ public sealed class Installer
 
     internal static void DefaultStartDaemon(string exe)
     {
+        if (AskOwner(exe)) return;
         // Outside the caller's job (M.ORCH-T1691): an install run from a hosted CLI leaves a daemon that outlives that CLI.
         try { Term.Breakaway.Start(DaemonStartInfo(exe)); }
         catch (System.ComponentModel.Win32Exception ex) { throw new InvalidOperationException($"Couldn't start the daemon: {ex.Message}", ex); }
+    }
+
+    /// <summary>The job that owns the daemon: Scheduler's on Windows, the daemon's own systemd unit or launchd agent elsewhere
+    /// (<see cref="EnsureLogonStart"/>). A Windows PC without Scheduler has only a Run value, which nothing can ask.</summary>
+    private static string OwnerJob => OperatingSystem.IsWindows() ? SchedulerDaemonTask : LogonValueName;
+
+    /// <summary>
+    /// Asks <see cref="OwnerJob"/> to run and waits for a daemon to be up (M.ORCH-T4999). False when the caller must start
+    /// <paramref name="exe"/> itself: it isn't the install the job runs, there is no job, it refused (disabled), or no daemon came up
+    /// in time (the job's own start may still land later; the daemon's mutex then keeps it to one). Two callers asking at once are one
+    /// start: the job ignores a second run.
+    /// </summary>
+    private static bool AskOwner(string exe)
+    {
+        if (!ServiceInstaller.Available || !SamePath(Path.GetDirectoryName(exe) ?? "", new Installer().InstallDir)) return false;
+        var services = ServiceInstaller.Current;
+        if (!services.JobExists(OwnerJob)) return false;
+        var log = OrchestratorLog.For("Installer");
+        if (!services.RunJob(OwnerJob))
+        {
+            log.Warning("The job {Job:l} refused to start the daemon; starting it directly", OwnerJob);
+            return false;
+        }
+        var wait = Sessions.SessionTimings.DaemonAskWait;
+        for (var asked = System.Diagnostics.Stopwatch.StartNew(); asked.Elapsed < wait; Thread.Sleep(250))
+            if (DaemonRunning() || OrchestratorDaemonRunning())
+            {
+                log.Information("The job {Job:l} started the daemon", OwnerJob);
+                return true;
+            }
+        log.Warning("The job {Job:l} brought no daemon up in {Seconds:0}s; starting it directly", OwnerJob, wait.TotalSeconds);
+        return false;
     }
 
     /// <summary>The shortcut files this installer owns, one per place it puts <see cref="ShortcutName"/>.</summary>

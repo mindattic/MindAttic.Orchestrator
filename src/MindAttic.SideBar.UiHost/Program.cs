@@ -30,17 +30,9 @@ try
     // This process's edge on the app bus (M.ORCH-T4121), taken once before anything sends or follows.
     AppBusFlow.Use(AppBusFlow.UiHost, app.Services.GetService<FlowRegistry>());
     // Every frontend stands alone (M.ORCH-T4615): whichever one started this UiHost also gets the daemon (pacing, the hooks'
-    // holds, the Gateway), as only the frozen WPF app did at its start. Off the startup path; a missing install is only logged.
-    _ = Task.Run(() =>
-    {
-        try
-        {
-            var installer = new MindAttic.SideBar.Setup.Installer();
-            if (!File.Exists(installer.InstalledDaemonExe)) { log.Warning("No daemon exe at {Exe:l}; the daemon is not started", installer.InstalledDaemonExe); return; }
-            if (installer.EnsureDaemon(installer.InstalledDaemonExe) is { } did) log.Information("UiHost {Did:l}", did);
-        }
-        catch (Exception ex) { log.Warning(ex, "Ensuring the daemon failed; contained"); }
-    });
+    // holds, the Gateway), asked for at the start and again whenever it is gone (M.ORCH-T4999). Off the startup path.
+    var daemonWatch = new MindAttic.SideBar.Setup.DaemonWatch(line => log.Information("UiHost {Did:l}", line));
+    _ = Task.Run(() => daemonWatch.RunAsync(app.Lifetime.ApplicationStopping));
     app.MapElectronHost();
     app.MapTermSocket();
     app.MapPeerChatSocket();

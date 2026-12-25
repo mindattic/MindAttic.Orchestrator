@@ -1723,6 +1723,16 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 86400)]
     public double DaemonRestartMaxSeconds { get; set; } = 300;
 
+    /// <summary>How long whoever asks Scheduler's job for the daemon waits for it to be up before starting it directly.</summary>
+    [Setting("Daemon start wait (s)", Group = "Scheduler", Order = 91, Help = "How long whoever asks Scheduler's Orchestrator.Daemon job for the daemon waits for it to be up before starting it directly.")]
+    [SettingRange(5, 600)]
+    public double DaemonAskWaitSeconds { get; set; } = 30;
+
+    /// <summary>Seconds between UiHost's and the gateway's checks that a daemon runs; one missing at two checks in a row is asked for.</summary>
+    [Setting("Daemon watch (s)", Group = "Scheduler", Order = 91, Help = "Seconds between UiHost's and the gateway's checks that a daemon runs. One missing at two checks in a row is asked for from Scheduler's job.")]
+    [SettingRange(5, 3600)]
+    public double DaemonWatchSeconds { get; set; } = 30;
+
     /// <summary>Seconds between the daemon's scans for tool processes (find, git, node, dotnet...) that dead agents left behind.</summary>
     [Setting("Reap leaked tool processes every (s)", Group = "Scheduler", Order = 93,
         Help = "Seconds between the daemon's scans for tool processes (find, git, node, dotnet...) that dead agents left behind. Each scan is a WMI query.")]
@@ -3557,6 +3567,8 @@ public sealed class OrchestratorVaultSettings
         LedgerSweepHistoryDays = s.LedgerSweepHistoryDays,
         DaemonRestartSeconds = s.DaemonRestartSeconds,
         DaemonRestartMaxSeconds = s.DaemonRestartMaxSeconds,
+        DaemonAskWaitSeconds = s.DaemonAskWaitSeconds,
+        DaemonWatchSeconds = s.DaemonWatchSeconds,
         DbBusyRetries = s.DbBusyRetries,
         ReapEverySeconds = s.ReapEverySeconds,
         ReapMaxHandles = s.ReapMaxHandles,
@@ -4128,6 +4140,8 @@ public sealed class OrchestratorVaultSettings
         LedgerSweepHistoryDays = LedgerSweepHistoryDays,
         DaemonRestartSeconds = DaemonRestartSeconds,
         DaemonRestartMaxSeconds = DaemonRestartMaxSeconds,
+        DaemonAskWaitSeconds = DaemonAskWaitSeconds,
+        DaemonWatchSeconds = DaemonWatchSeconds,
         DbBusyRetries = DbBusyRetries,
         ReapEverySeconds = ReapEverySeconds,
         ReapMaxHandles = ReapMaxHandles,

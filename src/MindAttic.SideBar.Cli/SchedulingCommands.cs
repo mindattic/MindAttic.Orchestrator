@@ -310,9 +310,9 @@ internal sealed class DaemonCommand : Command<DaemonCommand.Settings>
         }
         try
         {
-            // Outside this CLI's job (M.ORCH-T1691), as Installer.EnsureDaemon starts it: the daemon outlives this command.
-            var started = MindAttic.SideBar.Term.Breakaway.Start(MindAttic.SideBar.Setup.Installer.DaemonStartInfo(exe));
-            AnsiConsole.MarkupLine($"Started the headless daemon (pid {started.Pid}, {Markup.Escape(exe)}). [grey]Log: {Markup.Escape(OrchestratorLog.DbPath)}; `orchestrator daemon --here` runs one in this console instead.[/]");
+            // Through the daemon's owner, Scheduler's job (M.ORCH-T4999); a direct start is outside this CLI's job (M.ORCH-T1691).
+            var did = new MindAttic.SideBar.Setup.Installer().EnsureDaemon(exe) ?? "the daemon is already running";
+            AnsiConsole.MarkupLine($"{Markup.Escape(did)} ({Markup.Escape(exe)}). [grey]Log: {Markup.Escape(OrchestratorLog.DbPath)}; `orchestrator daemon --here` runs one in this console instead.[/]");
             return 0;
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)

@@ -87,6 +87,15 @@ public static class SessionTimings
     /// <summary><see cref="OrchestratorSettings.GatewayTicketsMinutes"/>.</summary>
     public static TimeSpan GatewayTicketsTimeout => TimeSpan.FromMinutes(settings.GatewayTicketsMinutes);
 
+    /// <summary><see cref="OrchestratorSettings.DaemonAskWaitSeconds"/>.</summary>
+    public static TimeSpan DaemonAskWait => TimeSpan.FromSeconds(Math.Clamp(settings.DaemonAskWaitSeconds, 5, 600));
+
+    /// <summary><see cref="OrchestratorSettings.DaemonWatchSeconds"/>.</summary>
+    public static TimeSpan DaemonWatchEvery => TimeSpan.FromSeconds(Math.Clamp(settings.DaemonWatchSeconds, 5, 3600));
+
+    /// <summary><see cref="OrchestratorSettings.DaemonRestartMaxSeconds"/>.</summary>
+    public static TimeSpan DaemonRestartMax => TimeSpan.FromSeconds(Math.Clamp(settings.DaemonRestartMaxSeconds, 1, 86400));
+
     /// <summary><see cref="OrchestratorSettings.GatewayFirstRetryMinutes"/>.</summary>
     public static TimeSpan GatewayFirstRetry => TimeSpan.FromMinutes(settings.GatewayFirstRetryMinutes);
 

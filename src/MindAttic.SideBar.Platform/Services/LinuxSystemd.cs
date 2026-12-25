@@ -88,6 +88,8 @@ public sealed partial class LinuxSystemd(string? unitFolder = null, Func<string,
 
     public bool JobExists(string name) => run("systemctl", ["--user", "cat", UnitName(name)]).Code == 0;
 
+    public bool RunJob(string name) => run("systemctl", ["--user", "start", UnitName(name)]).Code == 0;
+
     public void EndJob(string name) => Systemctl("stop", UnitName(name));
 
     public void DeleteJob(string name) => RemoveLogonStart(name);

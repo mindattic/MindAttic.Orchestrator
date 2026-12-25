@@ -264,6 +264,10 @@ try
         log.Write($"gateway {GatewayApp.Version} listening on https://{options.Bind}:{options.Port} for {options.Owner}, certificate " +
                   $"{(options.UsesDevCert ? "self-signed dev" : "configured")} SHA-256 {pin}, Tailscale {(MeshOverlayChoice.ForbidTailscale ? "forbidden" : "allowed")}");
     });
+    // The daemon restarts this gateway; this gateway asks for a daemon that is gone, so with no frontend open one still comes back
+    // (M.ORCH-T4999). Only the gateway the daemon started: node run restarts its own daemon.
+    if (Environment.GetEnvironmentVariable(TermGateway.ManagedVariable) == "1")
+        _ = Task.Run(() => new MindAttic.SideBar.Setup.DaemonWatch(log.Write).RunAsync(app.Lifetime.ApplicationStopping));
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
     var joining = Task.WhenAll(joinMailboxes.Select(m => m.RunAsync(app.Lifetime.ApplicationStopping)));
     // M.ORCH-T5183: and a joiner on this network, with no rendezvous, reaches the same enrol step at a join listener on the mesh QUIC

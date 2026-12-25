@@ -126,6 +126,8 @@ public sealed partial class MacLaunchd(
 
     public bool JobExists(string name) => State(name).Loaded;
 
+    public bool RunJob(string name) => Launchctl("kickstart", Target(name)) == 0;
+
     public void EndJob(string name) => Launchctl("kill", "SIGTERM", Target(name));
 
     public void DeleteJob(string name) => RemoveLogonStart(name);

@@ -64,6 +64,7 @@ internal sealed class DbCutoverCommand : Command<DbCutoverCommand.Settings>
     {
         private readonly OrchestratorDb db = new(OrchestratorDb.LivePath);
         private (string Connection, string Saved)? target;
+        private IDisposable? hold;
 
         public string Database => OrchestratorServer.DefaultDatabase + "." + mesh.Machine;
 
@@ -122,6 +123,8 @@ internal sealed class DbCutoverCommand : Command<DbCutoverCommand.Settings>
         public bool Stop()
         {
             var dashboard = Installer.DashboardProcessNames.SelectMany(Process.GetProcessesByName).Any();
+            // UiHost and the gateway ask for a daemon that is gone (M.ORCH-T4999); not while the data moves.
+            hold = Installer.HoldDaemon();
             new Installer().StopInstalledCopies();
             for (var i = 0; i < 20 && Installer.DaemonRunning(); i++) Thread.Sleep(500);
             if (Installer.DaemonRunning()) throw new InvalidOperationException("the daemon is still running after being asked to stop");
@@ -156,12 +159,14 @@ internal sealed class DbCutoverCommand : Command<DbCutoverCommand.Settings>
 
         public string Restart(bool dashboard)
         {
+            hold?.Dispose();
+            hold = null;
             var installer = new Installer();
             var did = new List<string>();
             if (Installer.DaemonRunning()) did.Add("the daemon was already running");
             else if (Installer.OrchestratorDaemonRunning()) did.Add(Installer.OrchestratorDaemonDefers);
             else if (File.Exists(installer.InstalledDaemonExe))
-                did.Add($"started the daemon (pid {Breakaway.Start(Installer.DaemonStartInfo(installer.InstalledDaemonExe)).Pid})");
+                did.Add(installer.EnsureDaemon(installer.InstalledDaemonExe) ?? "the daemon was already running");
             else throw new InvalidOperationException($"no installed daemon at {installer.InstalledDaemonExe} to start");
             if (dashboard)
             {

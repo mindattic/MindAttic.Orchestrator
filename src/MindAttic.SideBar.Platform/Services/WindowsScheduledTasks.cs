@@ -40,6 +40,8 @@ public sealed class WindowsScheduledTasks(Func<string, IReadOnlyList<string>, in
 
     public bool JobExists(string name) => run("schtasks", QueryArgs(name)) == 0;
 
+    public bool RunJob(string name) => run("schtasks", RunArgs(name)) == 0;
+
     public void EndJob(string name) => run("schtasks", EndArgs(name));
 
     public void DeleteJob(string name) => run("schtasks", DeleteArgs(name));
@@ -51,6 +53,8 @@ public sealed class WindowsScheduledTasks(Func<string, IReadOnlyList<string>, in
         args.Count == 0 ? $"\"{exe}\"" : $"\"{exe}\" {string.Join(' ', args)}";
 
     public static IReadOnlyList<string> QueryArgs(string name) => ["/Query", "/TN", name];
+
+    public static IReadOnlyList<string> RunArgs(string name) => ["/Run", "/TN", name];
 
     public static IReadOnlyList<string> EndArgs(string name) => ["/End", "/TN", name];
 

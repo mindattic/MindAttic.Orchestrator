@@ -1805,6 +1805,16 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double DaemonRestartMaxSeconds { get; init; } = 300;
 
+    /// <summary>How long whoever asks Scheduler's job for the daemon waits for it to be up before starting it directly
+    /// (seconds, M.ORCH-T4999).</summary>
+    [MeshShared]
+    public double DaemonAskWaitSeconds { get; init; } = 30;
+
+    /// <summary>Seconds between UiHost's and the gateway's checks that a daemon runs; one missing at two checks in a row is asked
+    /// for (M.ORCH-T4999).</summary>
+    [MeshShared]
+    public double DaemonWatchSeconds { get; init; } = 30;
+
     /// <summary>How many extra times a database write retries after SQL Server's write lock stayed busy (M.ORCH-T1620; was the
     /// const <see cref="OrchestratorDb.BusyRetries"/>, 3 then 6 under M.ORCH-T1617). A live store pushes it into that static.</summary>
     [MeshShared]
