@@ -17,9 +17,6 @@ namespace MindAttic.SideBar.Scheduling;
 /// </summary>
 public sealed partial class BranchBuilds(JsonStore store)
 {
-    /// <summary>One daemon builds the branches: two would build each one twice in the same worktree.</summary>
-    public const string LeaseName = "branch-builds.lock";
-
     /// <summary>The store's record of every work branch: its head, and what it was last built at and how that went.</summary>
     public const string StateName = "branch-builds";
 

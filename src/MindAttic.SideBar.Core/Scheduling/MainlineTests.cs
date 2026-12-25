@@ -19,9 +19,6 @@ namespace MindAttic.SideBar.Scheduling;
 /// </summary>
 public sealed partial class MainlineTests(JsonStore store)
 {
-    /// <summary>One daemon runs the suites: two would run each one twice.</summary>
-    public const string LeaseName = "mainline-tests.lock";
-
     /// <summary>The store's record of each repo's last tested and last green commit.</summary>
     public const string StateName = "mainline-tests";
 

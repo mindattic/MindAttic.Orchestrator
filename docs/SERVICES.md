@@ -217,7 +217,7 @@ boundary.
 
 | Tangle | What runs in the loop today | Boundary | Ticket |
 |---|---|---|---|
-| Repo gates | mainline suite, branch builds and merges, feature gate, milestone checks, release gate, the audit | one gate runner with its own lease, status row and thread, off the pacing loop | M.ORCH-T4995 |
+| Repo gates | nothing since M.ORCH-T4995: the mainline suite, branch builds and merges, feature gate, milestone checks, release gate and audit run in `GateRunner` | one gate runner with its own lease, status row and thread, off the pacing loop (section 3b) | M.ORCH-T4995, done |
 | Machine care | RAM and pagefile watch, the SQL Server memory cap, disk watch and cleanup, temp and extraction pruning, the resource-ledger sweep, health probes and health rows | one machine-care service whose readings the daemon, UiHost and the mesh read | M.ORCH-T4996 |
 | Starting other processes | the gateway (`GatewaySupervisor`), fallback viewers (off since M.ORCH-T5116: under choice B a CLI's own Windows Terminal window, opened from the sidebar, replaces the life raft), hook repair (`EnsureHooks`), relaunches (`TermRelaunch`) | one starter and one restarter per process, in section 1b; anything else asks the owner | M.ORCH-T4999 |
 | Claims | `/allocate` claims in the `claims` row, the ticket's `working` field and `mesh_claims`, kept in step by the loop | one claim authority | M.ORCH-T2547 |
@@ -226,9 +226,8 @@ boundary.
 ## 3a. Data sync: one owner per store
 
 The database and git chores run in `DataSync` (`Core/DataSync*.cs`, M.ORCH-T4997), inside the daemon process on a thread of
-its own, so none of them is a step of the pacing tick. Only the holder of the `git-chores` lease runs them (the audit, still in the
-loop, asks for the same lease). A pass comes at the daemon's own refresh interval and runs the chores one after another, so no two
-overlap; each keeps its own interval, and one run is stopped past `SyncTimeoutSeconds`, all
+its own, so none of them is a step of the pacing tick. Only the holder of the `git-chores` lease runs them. A pass comes
+at the daemon's own refresh interval and runs the chores one after another, so no two overlap; each keeps its own interval, and one run is stopped past `SyncTimeoutSeconds`, all
 Vault settings. A chore that fails is said in the daemon's log and the next one still runs.
 
 | Store | The one writer | When |
@@ -243,6 +242,23 @@ Vault settings. A chore that fails is said in the daemon's log and the next one 
 | Tickets filed from GitHub issues | `DataSync.RunGitHubIntakeIfDue` | `GitHubIntakeMinutes` while `GitHubIntake` is on |
 
 A reconcile that starts while a sync already runs isn't held back from here: that takes a lock in the `tickets` CLI.
+
+## 3b. The repo gates: one runner
+
+The gates run in `GateRunner` (`Core/GateRunner*.cs`, M.ORCH-T4995), inside the daemon process on a thread of its own, so a slow
+gate never delays pacing, wakes or the bus. The daemon's tick only hands it the latest snapshot.
+
+- **Lease:** `mainline-tests`, one for all of them (the name the suites' lease always had). Only its holder starts a suite, build,
+  merge, check or audit, and it's asked again as each suite, build or merge starts. A daemon that stops with one still running keeps the
+  lease until that ends. `DataSync`'s `git-chores` lease is separate, and neither service asks for the other's.
+- **Status:** the machine-local `gate-runner` state row (`GateRunnerStatus`): which daemon runs the gates and when it last did,
+  and each gate's last step, what it has running and why it last failed. Nothing reads it yet.
+- **A pass** comes at the daemon's refresh interval and gives each gate one step, in order; the milestone checks and the audit run
+  beside the rest. A gate still in its last step gets no other. A gate that takes longer than `GateStepWaitSeconds` is left to
+  finish while the others go on; past `GateHungMinutes` it counts as hung and the lease is let go for a while. A gate that
+  throws is said in the daemon's log and the others still run.
+- **What may start** is as before: `MainTestsEnabled` (suites, bisects and the feature gate), `RemoteBranchBuilds` and
+  `AuditEveryHours`, read afresh each pass; no suite or build starts while memory is short or the disk is under its floor.
 
 ## 4. Duplicated between the Launcher and the engine
 

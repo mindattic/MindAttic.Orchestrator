@@ -15,7 +15,7 @@ namespace MindAttic.SideBar;
 /// </summary>
 public sealed partial class DataSync(JsonStore store, Action<LogEventLevel, string, Exception?> say, TimeSpan interval) : IDisposable
 {
-    /// <summary>The lease of the git chores: only the daemon holding it audits, syncs the databases, mirrors and files GitHub intake.
+    /// <summary>The lease of the git chores: only the daemon holding it syncs the databases, mirrors and files GitHub intake.
     /// Two in the same checkout collide on index.lock (M.ORCH-T722).</summary>
     public const string GitChoresLeaseName = "git-chores.lock";
 

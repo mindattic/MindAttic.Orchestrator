@@ -2439,6 +2439,14 @@ public sealed record OrchestratorSettings
     [MeshShared]
     public double FeatureGateTimeoutMinutes { get; init; } = 90;
 
+    /// <summary>Seconds the daemon's gate runner waits for one repo gate's step before the other gates go on without it (M.ORCH-T4995).</summary>
+    [MeshShared]
+    public double GateStepWaitSeconds { get; init; } = 300;
+
+    /// <summary>Minutes a repo gate's step may run before it's taken for hung and the gates' lease is let go for another daemon (M.ORCH-T4995).</summary>
+    [MeshShared]
+    public double GateHungMinutes { get; init; } = 180;
+
     /// <summary>Readings of the 5-hour chart closer together than this many seconds are thinned to one point (was
     /// UtilizationSeries.MinSpacing).</summary>
     [MeshShared]

@@ -157,24 +157,9 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         // The health probe CLIs on their intervals (M.ORCH-T2037); one daemon runs them.
         using var probeLease = new DispatchLease(store.Directory, HealthProbeLeaseName, store.Db);
         var apiCost = new Billing.ApiCostWatch(store.Directory, (level, line) => Say(level, line));
-        // Each repo's full suite on its main line after a landing, with no LLM (M.ORCH-T561); one daemon runs them.
-        using var testsLease = new DispatchLease(store.Directory, MainlineTests.LeaseName, store.Db);
-        // One suite at a time, and none while RAM is short (M.ORCH-T1496) or the disk is under its floor (M.ORCH-T1679): each
-        // is a whole dotnet test of several GB, in its own worktree.
-        var mainTests = new MainlineTests(store)
-        {
-            MaxRunning = 1,
-            Held = () => (mainTestsOff ? MainTestsOffReason : null) ?? MachineHeld() ?? (featureGate?.Running is { } gated ? $"the feature gate is running {gated}'s suite" : null),
-            StartLock = suiteStartLock,
-        };
-        // The remote host's work-branch builds (M.ORCH-T1501), off unless RemoteBranchBuilds; one daemon builds them.
-        using var branchLease = new DispatchLease(store.Directory, BranchBuilds.LeaseName, store.Db);
-        var branchBuilds = new BranchBuilds(store)
-        {
-            Held = MachineHeld,
-        };
-        // And their merge into main once a local test run signs one off (M.ORCH-T1636), by the same lease holder.
-        var branchMerges = new BranchMerges(store);
+        // The repo gates (main-line suites, milestone checks, feature and release gates, branch builds and merges, the audit), on their
+        // own thread and lease (M.ORCH-T4995).
+        using var gates = new GateRunner(store, Say, interval) { Alert = (title, message) => Alert(title, message) };
         var reminders = new Reminders.ReminderSender(store, Owner, (level, line) => Say(level, line));
         string? lastPaused = null;
         cycler.Prune(DateTime.UtcNow);
@@ -222,6 +207,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         var beside = StartOffTickRefresh(refresher, () => { RefreshNow(); GatewayBeside(); }, cancel);
         var foreman = StartForeman(cycler, cancel);
         dataSync.Start();
+        gates.Start();
         // Subscribed only once setup can no longer throw (every tick below is caught), so a Run that fails and is restarted
         // (M.ORCH-T1615) never leaves a handler on a disposed status stream behind.
         ClaudeMeterProbe.ReadingLanded += OnReading;
@@ -285,6 +271,8 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 try { WatchDisk(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk space watch: couldn't read it (retrying next tick): {ex.Message}"); }
                 try { CleanDiskIfLow(s, DateTime.UtcNow, options.WorkspaceRoot); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk self-cleanup: couldn't check it (retrying next tick): {ex.Message}"); }
                 try { WatchDiskHold(s); } catch (Exception ex) { Say(LogEventLevel.Warning, $"disk floor: couldn't read it (retrying next tick): {ex.Message}"); }
+                // Only now: the gates hold on this tick's disk judgment.
+                gates.Offer(new(snapshot, options));
                 tick.Lap("hooks, machine health and disk space");
                 try { if (ledgerLease.TryAcquire()) ledger.Tick(DateTime.UtcNow); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say(LogEventLevel.Warning, $"pace ledger: couldn't update it (retrying next minute): {ex.Message}"); }
@@ -561,9 +549,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 ReportUnderTarget(snapshot, plan, cycler.AllocateClis());
                 tick.Lap("keep-going, alerts and reminders");
 
-                if (dataSync.Owns()) RunAuditIfDue(options, s);
-                tick.Lap("audit");
-
                 ReportAllocate(allocate.Tick(plan, snapshot, s, DateTime.UtcNow));
                 tick.Lap("allocate");
                 // Who works each ticket, in the ticket database for Tickets Desktop's link back (M.ORCH-T766): kept in step with the
@@ -580,20 +565,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
                 prompts.Poke();
                 // M.ORCH-T2940: the local login locks imported into the shared book once it's caught up, and mirrored back from it.
                 if (wakeLease.TryAcquire()) ShareLoginLocks(s);
-                RunMainlineTests(mainTests, testsLease, snapshot, s, options.WorkspaceRoot);
-                tick.Lap("main-line tests");
-                RunMilestoneChecks(testsLease.TryAcquire(), mainTests.Running.Count > 0, snapshot, s, options.WorkspaceRoot);
-                tick.Lap("milestone checks");
-                RunFeatureGateInBackground(testsLease.TryAcquire(), mainTests, snapshot, s, options.WorkspaceRoot);
-                tick.Lap("feature gate");
-                RunReleaseGate(testsLease.TryAcquire(), mainTests.Running.Count > 0, s, options.WorkspaceRoot);
-                tick.Lap("release gate");
-                // Off (the default): nothing; turned off mid-build, the builds running are still recorded, none start.
-                // Where a merged branch's ticket is closed (M.ORCH-T1661): branch tickets stay open until the host's merge.
-                branchMerges.WorkspaceRoot = options.WorkspaceRoot;
-                if (s.RemoteBranchBuilds || branchBuilds.Running.Count > 0 || branchMerges.Running)
-                    RunBranchBuilds(branchBuilds, branchMerges, s.RemoteBranchBuilds && branchLease.TryAcquire(), snapshot, s);
-                tick.Lap("branch builds");
+                tick.Lap("shared UI state, prompts and login locks");
                 // Keyed without its numbers: a hold whose percent ticks 93 → 94 is the same hold, not a new line (found live: 46 lines in 2h).
                 var pausedKey = allocate.Paused is null ? null : Digits().Replace(allocate.Paused, "#");
                 if (allocate.On && pausedKey != lastPaused)
@@ -629,6 +601,7 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         beside?.Join();
         foreman?.Join();
         DrainChores();
+        gates.Stop();
         // A change made since the last sync isn't left for the next start (M.ORCH-T2200).
         dataSync.Stop(final: true);
         ClaudeMeterProbe.ReadingLanded -= OnReading;
@@ -705,70 +678,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         try { watchedDirs = new AccountDirs().All(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // the last list read
         return [new(null, ReportedUsage.DefaultPath, null), .. (watchedDirs ?? []).Select(d => new Status.StatusStreamServer.WatchedUsage(d.Email, d.UsagePath, d.SignedIn))];
-    }
-
-    /// <summary>Why the main-line tests hold while <see cref="OrchestratorSettings.MainTestsEnabled"/> is off (M.ORCH-T4325).</summary>
-    private const string MainTestsOffReason = "main tests are off by setting (MainTestsEnabled)";
-
-    /// <summary>Whether that setting was off at the last tick: read by the suites' hold, which stops a bisect under way before its
-    /// next step, and said in the log once each time it changes.</summary>
-    private volatile bool mainTestsOff;
-
-    /// <summary>
-    /// Starts each repo's full suite on its main line once something landed there, and reports the runs that finished, failing
-    /// tests filed as fix tickets (<see cref="MainlineTests"/>). Runs go on their own threads: the tick only reads refs. Finished
-    /// runs are reported whoever holds the lease; only its holder starts new ones.
-    /// </summary>
-    private void RunMainlineTests(MainlineTests tests, DispatchLease lease, Snapshot snapshot, OrchestratorSettings s, string workspaceRoot)
-    {
-        try
-        {
-            if (mainTestsOff != !s.MainTestsEnabled)
-            {
-                mainTestsOff = !s.MainTestsEnabled;
-                Say(LogEventLevel.Information, mainTestsOff
-                    ? "main tests: off by setting (MainTestsEnabled): no main-line suite, bisect or feature gate run starts; a run in flight finishes and finished runs are still reported"
-                    : "main tests: on again by setting (MainTestsEnabled); suites due start again");
-            }
-            var repos = snapshot.Repos.Where(r => r.Path.Length > 0 && !r.Name.StartsWith('('))
-                .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.First().Path));
-            tests.LockRetries = (int)Math.Clamp(s.MainTestsLockRetries, 0, 10);
-            tests.LockRetryDelay = OrchestratorSettings.SecondsSpan(s.MainTestsLockRetrySeconds, 0);
-            tests.Timeout = MainlineTests.TimeoutOf(s);
-            tests.Runner = MainlineTests.RunnerOf(s);
-            tests.BisectMaxSteps = MainlineTests.BisectMaxStepsOf(s);
-            tests.BisectTimeout = MainlineTests.BisectTimeoutOf(s);
-            foreach (var line in tests.Tick(repos, s.WorktreeRoot, () => MindAttic.Tickets.Data.TicketsDb.OpenIfMigrated(workspaceRoot), DateTime.UtcNow, s.MainTestsEnabled && lease.TryAcquire()))
-                Say(line.Warn ? LogEventLevel.Warning : LogEventLevel.Information, line.Text);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
-        {
-            Say(LogEventLevel.Warning, $"main tests: {ex.Message}");
-        }
-    }
-
-    /// <summary>Builds each repo's <c>origin/work/*</c> branches that moved, each in its own worktree, and records the builds that
-    /// finished (<see cref="BranchBuilds"/>, M.ORCH-T1501), then merges the ones a local test run signed off into main
-    /// (<see cref="BranchMerges"/>, M.ORCH-T1636). Only <paramref name="mayStart"/> (setting on, lease held) starts either.</summary>
-    private void RunBranchBuilds(BranchBuilds builds, BranchMerges merges, bool mayStart, Snapshot snapshot, OrchestratorSettings s)
-    {
-        try
-        {
-            var repos = snapshot.Repos.Where(r => r.Path.Length > 0 && !r.Name.StartsWith('('))
-                .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.First().Path)).ToList();
-            builds.MaxRunning = (int)Math.Clamp(double.IsFinite(s.BranchBuildsMaxRunning) ? s.BranchBuildsMaxRunning : 1, 1, 32);
-            builds.Timeout = OrchestratorSettings.SecondsSpan(s.BranchBuildsTimeoutMinutes * 60, 60);
-            builds.CheckEvery = OrchestratorSettings.SecondsSpan(s.BranchBuildsCheckSeconds, 5);
-            foreach (var line in builds.Tick(repos, s.WorktreeRoot, DateTime.UtcNow, mayStart))
-                Say(line.Warn ? LogEventLevel.Warning : LogEventLevel.Information, line.Text);
-            merges.CheckEvery = builds.CheckEvery;
-            foreach (var line in merges.Tick(repos, s.WorktreeRoot, DateTime.UtcNow, mayStart))
-                Say(line.Warn ? LogEventLevel.Warning : LogEventLevel.Information, line.Text);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
-        {
-            Say(LogEventLevel.Warning, $"branch builds: {ex.Message}");
-        }
     }
 
     /// <summary>Logs each CLI nudged after its window reset and raises the Needs-you alert: nothing is typed into a CLI's box, so an
@@ -1393,9 +1302,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
         waiter.Wait(interval, cancel);
     }
 
-    /// <summary>The scheduled audit: when the last one is older than <see cref="OrchestratorSettings.AuditEveryHours"/>, run it and report what's new.</summary>
-    private DateTime auditTriedUtc;
-
     /// <summary>The stale claims' ticket IDs, kept in the store for the context gate (see <see cref="Setup.AgentGate"/>'s workable()).</summary>
     public const string StaleTicketsName = "stale-tickets";
 
@@ -1407,35 +1313,6 @@ public sealed partial class Daemon(JsonStore store, Action<LogEventLevel, string
     public sealed record AllocateHolds(bool Quiet, IReadOnlyList<Scheduling.WorkedTicket> Worked, IReadOnlyList<string> LivePilot, string? Disk = null);
     private IReadOnlyList<string>? publishedStale;
     private DateTime publishedStaleUtc;
-
-    private void RunAuditIfDue(OrchestratorOptions options, OrchestratorSettings s)
-    {
-        if (s.AuditEveryHours <= 0) return;
-        // Capped at a century: a huge value typed to mean "never" overflowed and ended every tick here, before allocate's turn.
-        var every = TimeSpan.FromHours(Math.Min(s.AuditEveryHours, 36_525 * 24));
-        var runner = new Audit.AuditRunner(options, store);
-        // A failed read isn't "no audit yet": running now would diff against nothing and hide what's new, so wait for a readable one.
-        if (!runner.TryLatest(out var before)) return;
-        if (before is not null && DateTime.UtcNow - before.RanUtc < every) return;
-        // A run whose save failed isn't retried every tick (it scans the whole workspace), and the failure doesn't end
-        // the tick before allocate's turn: it's said, and tried again when the next one is due.
-        if (DateTime.UtcNow - auditTriedUtc < every) return;
-        auditTriedUtc = DateTime.UtcNow;
-        Audit.AuditReport after;
-        try { after = runner.Run(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Say(LogEventLevel.Warning, $"audit: couldn't save it (trying again in {s.AuditEveryHours}h): {ex.Message}");
-            return;
-        }
-        var news = Audit.AuditNews.Between(before, after);
-        if (news.Any)
-        {
-            Say(LogEventLevel.Warning, $"audit: {news}");
-            Alert("Audit found something new", news.ToString());
-        }
-        else Say(LogEventLevel.Information, $"audit: nothing new ({after.Drift.Count} drifted files, {after.Duplicates.Count} duplicate groups, {after.Took.TotalSeconds:0}s)");
-    }
 
     private DateTime reapedUtc;
 

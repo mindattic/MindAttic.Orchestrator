@@ -65,10 +65,11 @@ public sealed partial class Daemon
     private void PruneSessionTempInBackground(string workspaceRoot) =>
         (sessionTempChore ??= new("ended sessions' temp folders", (level, line) => Say(level, line))).Start(() => PruneSessionTempIfDue(workspaceRoot));
 
-    /// <summary>Waits out the chores still running as the daemon stops, so none is cut off mid-write (the syncs are <see cref="DataSync.Stop"/>'s).</summary>
+    /// <summary>Waits out the chores still running as the daemon stops, so none is cut off mid-write (the syncs are <see cref="DataSync.Stop"/>'s,
+    /// the gates <see cref="GateRunner.Stop"/>'s).</summary>
     private void DrainChores()
     {
-        foreach (var chore in new[] { workingChore, remindersChore, sessionTempChore, featureGateChore })
+        foreach (var chore in new[] { workingChore, remindersChore, sessionTempChore })
             chore?.Drain(SyncTimeout);
     }
 }

@@ -1920,6 +1920,18 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(1, 1440)]
     public double FeatureGateTimeoutMinutes { get; set; } = 90;
 
+    /// <summary>Seconds the repo gates wait for one gate's step before the others go on without it.</summary>
+    [Setting("Repo gates: wait for one gate (s)", Group = "Scheduler", Order = 116,
+        Help = "Seconds the daemon's repo gates (main-line suites, feature and release gates, branch builds) wait for one gate to look for work before the others go on without it. A suite or build it starts isn't waited for.")]
+    [SettingRange(5, 3600)]
+    public double GateStepWaitSeconds { get; set; } = 300;
+
+    /// <summary>Minutes a repo gate's step may run before it's taken for hung.</summary>
+    [Setting("Repo gates: hung after (minutes)", Group = "Scheduler", Order = 117,
+        Help = "Minutes one repo gate's step may run before it's taken for hung and the gates' lease is let go for a while, so another daemon can run them. Milestone checks build inside their step, so keep it above how long those take.")]
+    [SettingRange(10, 1440)]
+    public double GateHungMinutes { get; set; } = 180;
+
     /// <summary>Seconds tickets db sync, and the git calls that commit orchestrator.db, may run before they're killed, so a hung push can't stall the daemon.</summary>
     [Setting("Stop a ticket db sync after (s)", Group = "Scheduler", Order = 104,
         Help = "Seconds tickets db sync, and the git calls that commit orchestrator.db, may run before they're killed, so a hung push can't stall the daemon.")]
@@ -3681,6 +3693,8 @@ public sealed class OrchestratorVaultSettings
         AssignedDispatchCheckSeconds = s.AssignedDispatchCheckSeconds,
         FeatureGateCheckSeconds = s.FeatureGateCheckSeconds,
         FeatureGateTimeoutMinutes = s.FeatureGateTimeoutMinutes,
+        GateStepWaitSeconds = s.GateStepWaitSeconds,
+        GateHungMinutes = s.GateHungMinutes,
         ApiCostReadMinutes = s.ApiCostReadMinutes,
         TeamCreditStandardSeatUsd = s.TeamCreditStandardSeatUsd,
         TeamCreditPremiumSeatUsd = s.TeamCreditPremiumSeatUsd,
@@ -4257,6 +4271,8 @@ public sealed class OrchestratorVaultSettings
         AssignedDispatchCheckSeconds = AssignedDispatchCheckSeconds,
         FeatureGateCheckSeconds = FeatureGateCheckSeconds,
         FeatureGateTimeoutMinutes = FeatureGateTimeoutMinutes,
+        GateStepWaitSeconds = GateStepWaitSeconds,
+        GateHungMinutes = GateHungMinutes,
         ApiCostReadMinutes = ApiCostReadMinutes,
         TeamCreditStandardSeatUsd = TeamCreditStandardSeatUsd,
         TeamCreditPremiumSeatUsd = TeamCreditPremiumSeatUsd,

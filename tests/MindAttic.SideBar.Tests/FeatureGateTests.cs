@@ -126,19 +126,4 @@ public sealed class FeatureGateTests
         Assert.That(back.Where(l => l.Text.Contains("reading the gated tickets again")).Single().Warn, Is.False);
         Assert.That(At(6).Select(l => l.Text), Has.None.Contains("reading the gated tickets again"));
     }
-
-    [Test]
-    public void The_daemon_runs_the_feature_gate_off_its_tick()
-    {
-        var said = new List<(LogEventLevel Level, string Line)>();
-        var daemon = new Daemon(store, (level, line) => { lock (said) said.Add((level, line)); });
-        var mainTests = new MainlineTests(store);
-        var snapshot = new Snapshot(Now, [], []);
-
-        Assert.That(daemon.RunFeatureGateInBackground(mayStart: false, mainTests, snapshot, new OrchestratorSettings(), dir), Is.True);
-        Assert.That(daemon.FeatureGatePass, Is.Not.Null);
-        Assert.That(daemon.FeatureGatePass!.Wait(TimeSpan.FromSeconds(10)), Is.True);
-        Assert.That(daemon.FeatureGatePass.IsFaulted, Is.False);
-        Assert.That(said, Has.None.Matches<(LogEventLevel Level, string Line)>(x => x.Line.Contains("feature gate failed")));
-    }
 }
