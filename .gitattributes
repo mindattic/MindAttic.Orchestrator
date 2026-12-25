@@ -2,3 +2,6 @@
 run.ps1 text eol=lf
 # A systemd unit is copied to Linux hosts as it is checked out.
 *.service text eol=lf
+# The contract generator writes LF; a CRLF checkout would make every regeneration mark the build dirty.
+**/Contract/*.g.cs text eol=lf
+**/Contract/contract.schema.json text eol=lf
