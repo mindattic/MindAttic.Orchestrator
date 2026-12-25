@@ -23,6 +23,9 @@ internal sealed class GatewayServices
     public required ISessionSource Sessions { get; init; }
     public required IPipeConnector Pipes { get; init; }
     public required GatewayLog Log { get; init; }
+
+    /// <summary>Whose machine this is (M.ORCH-T5007), asked on each request that would start something here.</summary>
+    public Func<MindAttic.SideBar.Mesh.Transport.NodeOwnership> Ownership { get; init; } = MindAttic.SideBar.Mesh.Transport.NodeOwnership.Here;
     public LoginThrottle Throttle { get; } = new();
     public LoginThrottle PeerAddressThrottle { get; } = new(maxFailures: LoginThrottle.MaxPeerKeyFailuresPerAddress);
 
@@ -379,6 +382,7 @@ internal static partial class GatewayApp
             return Task.CompletedTask;
         }));
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+        UseKeptNodeRefusals(app, services);
         Map(app, services);
         return app;
     }
