@@ -227,7 +227,7 @@ public sealed class OrchestratorDb(string path)
     /// <summary>A throwaway mesh database for a test's scratch file, which the live mesh config never reaches.</summary>
     internal Mesh.MeshConfig? TestMesh { get; init; }
 
-    /// <summary>A test's stand-in for the hub <see cref="SharedSnapshot"/> asks; with <see cref="TestMesh"/> alone the shared
+    /// <summary>A test's stand-in for the hub <see cref="SharedSnapshot"/> and <see cref="HubWrite"/> ask; with <see cref="TestMesh"/> alone the shared
     /// tables are that database's.</summary>
     internal Mesh.HubMeshStore? TestHub { get; init; }
 
@@ -237,17 +237,30 @@ public sealed class OrchestratorDb(string path)
     /// them now, no SQL opened and nothing seeded; null anywhere else, where <see cref="OpenShared"/> has them. Throws
     /// <see cref="Mesh.MeshStoreException"/> when the hub can't answer, or when the settings that say which this machine is can't
     /// be read: a spoke never goes to SQL on a guess.</summary>
-    public Mesh.MeshOrgSnapshot? SharedSnapshot()
+    public Mesh.MeshOrgSnapshot? SharedSnapshot() =>
+        Hub() is { } hub ? Task.Run(() => hub.OrgSnapshotAsync()).GetAwaiter().GetResult() : null;
+
+    /// <summary>On a spoke, one change to the organization tables made by the hub (<c>store.org.write</c>, M.ORCH-T5652):
+    /// <paramref name="verb"/> is one of <see cref="Mesh.MeshOrgWrites"/>' and <paramref name="row"/> its columns, no SQL opened. The
+    /// dump is rewritten once it changed anything. Null anywhere else, where <see cref="WriteShared"/> makes the change. It's sent
+    /// once: the hub has already waited for its lock, and what it refuses it would refuse again. Throws
+    /// <see cref="Mesh.MeshStoreException"/> as <see cref="SharedSnapshot"/> does, and with the hub's words when it refuses.</summary>
+    internal Mesh.MeshOrgWrites.Written? HubWrite(string verb, JsonObject row)
+    {
+        if (Hub() is not { } hub) return null;
+        var written = Task.Run(() => hub.OrgWriteAsync(Guid.NewGuid().ToString("N"), verb, row)).GetAwaiter().GetResult();
+        if (written.Changed) TryWriteSharedDump();
+        return written;
+    }
+
+    /// <summary>The hub this machine reaches the organization tables through; null when it isn't a spoke.</summary>
+    private Mesh.HubMeshStore? Hub()
     {
         if (MeshShare is not { } mesh) return null;
-        var hub = TestHub;
-        if (TestMesh is null)
-        {
-            if (!(meshSettings ??= new JsonStore(db: this)).TryLoad<OrchestratorSettings>(JsonStore.SettingsName, out var settings))
-                throw new Mesh.MeshStoreException(Mesh.MeshStoreException.Unavailable, "the settings that say how this machine reaches the shared organization tables can't be read");
-            hub = mesh.Store(settings) as Mesh.HubMeshStore;
-        }
-        return hub is null ? null : Task.Run(() => hub.OrgSnapshotAsync()).GetAwaiter().GetResult();
+        if (TestMesh is not null) return TestHub;
+        if (!(meshSettings ??= new JsonStore(db: this)).TryLoad<OrchestratorSettings>(JsonStore.SettingsName, out var settings))
+            throw new Mesh.MeshStoreException(Mesh.MeshStoreException.Unavailable, "the settings that say how this machine reaches the shared organization tables can't be read");
+        return mesh.Store(settings) as Mesh.HubMeshStore;
     }
 
     /// <summary>An open connection to the organization tables (<see cref="Mesh.MeshOrgTables.Tables"/>): the shared mesh
@@ -255,7 +268,8 @@ public sealed class OrchestratorDb(string path)
     public DbConnection OpenShared() => MeshShare is { } mesh ? Mesh.MeshOrgTables.Open(mesh, this) : OpenData();
 
     /// <summary>Runs <paramref name="change"/> to the organization tables in one write transaction: on the shared mesh database
-    /// under its write lock in a mesh, else as <see cref="WriteData(Action{DbConnection, DbTransaction}, bool)"/>.</summary>
+    /// under its write lock in a mesh, else as <see cref="WriteData(Action{DbConnection, DbTransaction}, bool)"/>. A spoke's go
+    /// through <see cref="HubWrite"/> instead, and are refused here before any SQL.</summary>
     public void WriteShared(Action<DbConnection, DbTransaction> change) => WriteSharedIf((connection, tx) => { change(connection, tx); return true; });
 
     /// <summary><see cref="WriteShared"/>, the change saying whether it changed anything.</summary>
@@ -283,6 +297,8 @@ public sealed class OrchestratorDb(string path)
             WriteDataIf(change);
             return;
         }
+        if (Hub() is not null)
+            throw new Mesh.MeshStoreException(Mesh.MeshStoreException.Refused, "this machine changes the shared organization tables through the hub, not in SQL");
         var unshared = false;
         var changed = WithBusyRetry(() =>
         {
@@ -299,9 +315,14 @@ public sealed class OrchestratorDb(string path)
             return c;
         });
         if (unshared) WriteDataIf(change);
-        else if (changed)
-            try { WriteSharedDump(); }
-            catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
+        else if (changed) TryWriteSharedDump();
+    }
+
+    /// <summary><see cref="WriteSharedDump"/> after a change; one that can't be written now is left for the next.</summary>
+    private void TryWriteSharedDump()
+    {
+        try { WriteSharedDump(); }
+        catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>What the dump holds in a mesh (M.ORCH-T2586): the shared tables alone, each machine's own staying out of what's
@@ -413,13 +434,14 @@ public sealed class OrchestratorDb(string path)
 
     /// <summary>Runs <paramref name="attempt"/>, retrying it (waiting <see cref="BusyRetryDelay"/> longer each time) whenever it
     /// throws because SQL Server's write lock stayed busy past its timeout, up to <see cref="BusyRetries"/> extra times. The
-    /// exception from the last try is thrown as is once every retry still finds it busy.</summary>
+    /// exception from the last try is thrown as is once every retry still finds it busy. What a hub answered
+    /// (<see cref="Mesh.MeshStoreException"/>, an <see cref="IOException"/> too) is thrown at once (M.ORCH-T5652).</summary>
     internal static T WithBusyRetry<T>(Func<T> attempt)
     {
         for (var retry = 0; ; retry++)
         {
             try { return attempt(); }
-            catch (IOException) when (retry < BusyRetries)
+            catch (IOException ex) when (ex is not Mesh.MeshStoreException && retry < BusyRetries)
             {
                 Thread.Sleep(BusyRetryDelay * (retry + 1));
             }

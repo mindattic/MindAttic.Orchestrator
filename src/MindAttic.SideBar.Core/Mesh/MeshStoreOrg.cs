@@ -49,7 +49,7 @@ public sealed record MeshOrgSnapshot(
 
     /// <summary>The hub's rows aren't the table's: no answer.</summary>
     internal static MeshStoreException Unreadable(string column) =>
-        new(MeshStoreException.Unavailable, $"the hub's {column} column can't be read from its answer to {HubMeshStore.OrgSnapshot}");
+        new(MeshStoreException.Unavailable, $"the hub's {column} column can't be read from its answer about the organization tables");
 
     /// <summary>One row of <paramref name="r"/>, its columns in the query's order.</summary>
     internal static JsonObject Row(DbDataReader r)
@@ -100,5 +100,17 @@ public sealed partial class HubMeshStore
         // A table the answer leaves out is no answer, never an organization with nobody in it.
         return answer is { Members: not null, Organizations: not null, OrgMembers: not null, MeshMembers: not null }
             && (answer.Agents is not null || answer.Schema < MeshOrgTables.AgentsVersion) ? answer : throw NoAnswer(OrgSnapshot);
+    }
+
+    /// <summary><c>store.org.write</c> (M.ORCH-T5652): one <see cref="MeshOrgWrites"/> verb on its row, made by the hub. What it
+    /// can't do is a <see cref="MeshStoreException"/> in the words the hub's own command says.</summary>
+    public async Task<MeshOrgWrites.Written> OrgWriteAsync(string requestId, string verb, JsonObject row, CancellationToken cancel = default)
+    {
+        JsonNode? answer;
+        try { answer = await CallAsync(OrgWrite, new() { ["requestId"] = requestId, ["verb"] = verb, ["row"] = row }, cancel).ConfigureAwait(false); }
+        // A hub whose build doesn't have the method yet.
+        catch (PeerRpcException e) when (e is not MeshStoreException) { throw new MeshStoreException(MeshStoreException.Unavailable, $"the hub couldn't answer {OrgWrite}: {e.Message}"); }
+        return answer is JsonObject o && o["changed"] is JsonValue c && c.TryGetValue<bool>(out var changed) && o["row"] is null or JsonObject
+            ? new(changed, o["row"] as JsonObject) : throw NoAnswer(OrgWrite);
     }
 }

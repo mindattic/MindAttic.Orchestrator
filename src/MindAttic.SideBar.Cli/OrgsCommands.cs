@@ -65,7 +65,8 @@ internal sealed class OrgsAddCommand : Command<OrgsAddCommand.Settings>
             AnsiConsole.MarkupLine($"[red]There's already an org {Markup.Escape(id)} ({Markup.Escape(there.Name)}); rename it with orchestrator orgs rename.[/]");
             return 1;
         }
-        db.SaveOrg(new Organization(id, settings.Name.Trim(), orgs.Orgs.Count));
+        var org = new Organization(id, settings.Name.Trim(), orgs.Orgs.Count);
+        MembersCommand.Write(() => { db.SaveOrg(org); return true; });
         AnsiConsole.MarkupLine($"Added {Markup.Escape(settings.Name.Trim())} ({Markup.Escape(id)}). Add people with [blue]orchestrator orgs member {Markup.Escape(id)} \"<person>\" <email>[/].");
         return 0;
     }
@@ -92,7 +93,7 @@ internal sealed class OrgsRenameCommand : Command<OrgsRenameCommand.Settings>
             AnsiConsole.MarkupLine($"[red]No org {Markup.Escape(settings.Id)} (orchestrator orgs lists them), or no name given.[/]");
             return 1;
         }
-        db.SaveOrg(org with { Name = settings.Name.Trim() });
+        MembersCommand.Write(() => { db.SaveOrg(org with { Name = settings.Name.Trim() }); return true; });
         AnsiConsole.MarkupLine($"{Markup.Escape(org.Id)} is now called {Markup.Escape(settings.Name.Trim())}.");
         return 0;
     }
@@ -114,7 +115,7 @@ internal sealed class OrgsRemoveCommand : Command<OrgsRemoveCommand.Settings>
             AnsiConsole.MarkupLine("[red]The default org can't be removed; rename it instead.[/]");
             return 1;
         }
-        if (!Ctx.Store().Db.RemoveOrg(settings.Id.Trim()))
+        if (!MembersCommand.Write(() => Ctx.Store().Db.RemoveOrg(settings.Id.Trim())))
         {
             AnsiConsole.MarkupLine($"[red]No org {Markup.Escape(settings.Id)}.[/]");
             return 1;
@@ -162,7 +163,7 @@ internal sealed class OrgsMemberCommand : Command<OrgsMemberCommand.Settings>
         }
         try
         {
-            var m = db.SetMember(new OrgMember(org.Id, settings.Person, settings.Login, provider));
+            var m = MembersCommand.Write(() => db.SetMember(new OrgMember(org.Id, settings.Person, settings.Login, provider)));
             AnsiConsole.MarkupLine($"{Markup.Escape(m.Login.Length == 0 ? "The global login" : m.Login)} ({Markup.Escape(m.Provider)}) is {Markup.Escape(m.Person)}'s, in {Markup.Escape(org.Name)}.");
             return 0;
         }
@@ -254,7 +255,7 @@ internal sealed class OrgsUnmemberCommand : Command<OrgsUnmemberCommand.Settings
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        if (!Ctx.Store().Db.RemoveMember(settings.Provider, settings.Login))
+        if (!MembersCommand.Write(() => Ctx.Store().Db.RemoveMember(settings.Provider, settings.Login)))
         {
             AnsiConsole.MarkupLine($"[red]No org names {Markup.Escape(settings.Login)}: it's the default org's already.[/]");
             return 1;

@@ -199,11 +199,13 @@ public static class OrgStore
     public static void SaveOrg(this OrchestratorDb db, Organization org)
     {
         CheckOrg(org);
-        db.WriteShared((connection, tx) => SaveOrgRow(connection, tx, org));
+        if (db.HubWrite(MeshOrgWrites.OrgSet, new() { ["id"] = org.Id, ["name"] = org.Name, ["position"] = org.Position }) is null)
+            db.WriteShared((connection, tx) => SaveOrgRow(connection, tx, org));
         StoreChanges.Note(db, StoreChanges.Orgs);
     }
 
-    // Each write's checks and SQL in the caller's transaction, run here or on the hub for a spoke (MeshOrgWrites, M.ORCH-T5651).
+    // Each write's checks and SQL in the caller's transaction, run here or on the hub for a spoke (MeshOrgWrites, M.ORCH-T5651),
+    // which asks for it with OrchestratorDb.HubWrite; a refused one is its MeshStoreException.
 
     /// <exception cref="ArgumentException">No id or no name.</exception>
     internal static void CheckOrg(Organization org)
@@ -254,7 +256,8 @@ public static class OrgStore
     {
         CheckRemovable(id);
         var removed = false;
-        db.WriteShared((connection, tx) => removed = RemoveOrgRow(connection, tx, id));
+        if (db.HubWrite(MeshOrgWrites.OrgRemove, new() { ["id"] = id }) is { } written) removed = written.Changed;
+        else db.WriteShared((connection, tx) => removed = RemoveOrgRow(connection, tx, id));
         if (removed) StoreChanges.Note(db, StoreChanges.Orgs);
         return removed;
     }
@@ -263,7 +266,8 @@ public static class OrgStore
     public static OrgMember SetMember(this OrchestratorDb db, OrgMember member)
     {
         var m = CheckMember(member);
-        db.WriteShared((connection, tx) => SetMemberRow(connection, tx, m));
+        if (db.HubWrite(MeshOrgWrites.OrgMemberSet, new() { ["orgId"] = m.OrgId, ["person"] = m.Person, ["login"] = m.Login, ["provider"] = m.Provider }) is null)
+            db.WriteShared((connection, tx) => SetMemberRow(connection, tx, m));
         StoreChanges.Note(db, StoreChanges.Orgs);
         return m;
     }
@@ -272,8 +276,10 @@ public static class OrgStore
     public static bool RemoveMember(this OrchestratorDb db, string provider, string login)
     {
         var p = OrgMember.NormalizeProvider(provider);
+        var l = OrgMember.NormalizeLogin(p, login);
         var removed = false;
-        db.WriteShared((connection, tx) => removed = RemoveMemberRow(connection, tx, p, OrgMember.NormalizeLogin(p, login)));
+        if (db.HubWrite(MeshOrgWrites.OrgMemberRemove, new() { ["provider"] = p, ["login"] = l }) is { } written) removed = written.Changed;
+        else db.WriteShared((connection, tx) => removed = RemoveMemberRow(connection, tx, p, l));
         if (removed) StoreChanges.Note(db, StoreChanges.Orgs);
         return removed;
     }

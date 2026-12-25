@@ -39,7 +39,8 @@ public sealed record Agent
 
 /// <summary>
 /// The <c>agents</c> table (M.ORCH-T1742): in a mesh the shared mesh database, so every node lists the same agents (M.ORCH-T3046),
-/// read from the hub on a spoke (<see cref="OrchestratorDb.SharedSnapshot"/>, M.ORCH-T5667),
+/// read from the hub on a spoke (<see cref="OrchestratorDb.SharedSnapshot"/>, M.ORCH-T5667) and changed there
+/// (<see cref="OrchestratorDb.HubWrite"/>, M.ORCH-T5652),
 /// else <c>orchestrator.db</c> (SQL Server once configured, else the SQLite file), as <see cref="OrchestratorDb.OpenAgents"/> picks;
 /// behind <c>orchestrator agents new|list|pause|resume|retire</c> (M.ORCH-T1744).
 /// A retired agent's row is kept, state <see cref="Terminated"/>, so its id still names it. In the dump (M.ORCH-T3040): every node's dashboard
@@ -70,12 +71,24 @@ public sealed class AgentBook(OrchestratorDb db)
     {
         CheckNew(role, owner, id);
         Agent added = null!;
-        db.WriteAgentsIf((connection, tx) =>
+        return Write(new() { ["id"] = id, ["role"] = role, ["owner"] = owner, ["runtime"] = runtime, ["unit"] = unit }, (connection, tx) =>
         {
             added = NewRow(connection, tx, role, owner, nowUtc, runtime, unit, id);
             return true;
-        });
-        return added;
+        }) ?? added;
+    }
+
+    /// <summary>Makes one change to the agents where <see cref="All"/> reads them: on a spoke whose hub shares them, <paramref
+    /// name="row"/> is sent to it (<c>agent.set</c>) and the agent it saved is returned; else <paramref name="change"/> runs, in this
+    /// machine's own store on a spoke whose hub doesn't, and null is returned.</summary>
+    private Agent? Write(JsonObject row, Func<DbConnection, DbTransaction, bool> change)
+    {
+        var snapshot = db.SharedSnapshot();
+        if (snapshot?.Agents is not null && db.HubWrite(MeshOrgWrites.AgentSet, row) is { } written)
+            return Row(written.Row ?? throw MeshOrgSnapshot.Unreadable("id"));
+        if (snapshot is null) db.WriteAgentsIf(change);
+        else db.WriteDataIf(change);
+        return null;
     }
 
     /// <summary>What <see cref="New"/> checks before it opens anything.</summary>
@@ -141,11 +154,15 @@ public sealed class AgentBook(OrchestratorDb db)
     {
         Agent? saved = null;
         string? problem = null;
-        db.WriteAgentsIf((connection, tx) =>
+        try
         {
-            (saved, problem) = SetStateRow(connection, tx, id, state, nowUtc);
-            return saved is not null;
-        });
+            saved = Write(new() { ["id"] = id.Trim(), ["state"] = state }, (connection, tx) =>
+            {
+                (saved, problem) = SetStateRow(connection, tx, id, state, nowUtc);
+                return saved is not null;
+            }) ?? saved;
+        }
+        catch (MeshStoreException e) when (e.Reason == MeshStoreException.Refused) { return (null, e.Message); }
         return (saved, problem);
     }
 

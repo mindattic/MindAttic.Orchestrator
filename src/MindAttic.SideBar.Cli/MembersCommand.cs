@@ -39,6 +39,17 @@ internal sealed class MembersCommand : Command<MembersCommand.Settings>
         }
     }
 
+    /// <summary>What <paramref name="write"/> changes in the organization's tables, a hub that refuses it or doesn't answer said once
+    /// as <see cref="Read"/> says one (M.ORCH-T5652).</summary>
+    internal static T Write<T>(Func<T> write)
+    {
+        try { return write(); }
+        catch (MindAttic.SideBar.Mesh.MeshStoreException ex)
+        {
+            throw new InvalidDataException($"The mesh's hub didn't change the organization's tables: {ex.Message}", ex);
+        }
+    }
+
     public override int Execute(CommandContext context, Settings settings)
     {
         if (OrgChoice.Resolve(settings.Org) is not { } scope) return 1;
@@ -118,7 +129,7 @@ internal sealed class MembersCommand : Command<MembersCommand.Settings>
     {
         try
         {
-            AnsiConsole.MarkupLine(change());
+            AnsiConsole.MarkupLine(Write(change));
             return 0;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)

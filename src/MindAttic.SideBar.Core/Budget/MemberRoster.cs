@@ -71,7 +71,8 @@ public static class MemberRoster
         foreach (var member in Load(store.Db).Where(m => m.Status == LegacyDisabled))
         {
             LoginLocks.Lock(store, member.Email, member.Name ?? member.Email, LoginLocks.ReasonManual, DisabledLockBy, null, nowUtc);
-            store.Db.WriteShared((connection, tx) => Upsert(connection, tx, member with { Status = Statuses[0], UpdatedUtc = nowUtc }));
+            if (store.Db.HubWrite(MeshOrgWrites.MemberSet, new() { ["email"] = member.Email, ["status"] = Statuses[0] }) is null)
+                store.Db.WriteShared((connection, tx) => Upsert(connection, tx, member with { Status = Statuses[0], UpdatedUtc = nowUtc }));
             moved.Add(member.Email);
         }
         if (moved.Count > 0) StoreChanges.Note(store.Db, StoreChanges.Members);
@@ -110,13 +111,30 @@ public static class MemberRoster
     public static Member Add(OrchestratorDb db, string email, string? name, string role, string tier, string? status, DateTime nowUtc, string? alias = null)
     {
         var member = Check(email, name, role, tier, status ?? Statuses[0], alias) with { JoinedUtc = nowUtc, UpdatedUtc = nowUtc };
-        db.WriteShared((connection, tx) =>
-        {
-            if (AddRow(connection, tx, member) is { } problem) throw new InvalidOperationException(problem);
-        });
+        if (HubWrite(db, MeshOrgWrites.MemberAdd, new()
+            {
+                ["email"] = member.Email, ["name"] = member.Name, ["alias"] = member.Alias, ["role"] = member.Role, ["tier"] = member.Tier, ["status"] = member.Status,
+            }) is { } written)
+            member = Saved(written);
+        else
+            db.WriteShared((connection, tx) =>
+            {
+                if (AddRow(connection, tx, member) is { } problem) throw new InvalidOperationException(problem);
+            });
         StoreChanges.Note(db, StoreChanges.Members);
         return member;
     }
+
+    /// <summary><see cref="OrchestratorDb.HubWrite"/> (M.ORCH-T5652) for <see cref="Add"/> and <see cref="Set"/>, a refused write
+    /// thrown as the <see cref="InvalidOperationException"/> they throw for one refused here.</summary>
+    private static MeshOrgWrites.Written? HubWrite(OrchestratorDb db, string verb, JsonObject row)
+    {
+        try { return db.HubWrite(verb, row); }
+        catch (MeshStoreException e) when (e.Reason == MeshStoreException.Refused) { throw new InvalidOperationException(e.Message, e); }
+    }
+
+    /// <summary>The member the hub saved.</summary>
+    private static Member Saved(MeshOrgWrites.Written written) => Row(written.Row ?? throw MeshOrgSnapshot.Unreadable("email"));
 
     /// <summary><see cref="Add"/>'s checks and write in the caller's transaction, here or on the hub for a spoke
     /// (<see cref="MeshOrgWrites"/>, M.ORCH-T5651): null once added, else why it can't be.</summary>
@@ -142,7 +160,9 @@ public static class MemberRoster
         try { member = Find(db, email) ?? Add(db, email, Billing.ApiKeyPerson.Name, Roles[^1], Tiers[^1], null, nowUtc); }
         catch (InvalidOperationException) { return Find(db, email); }
         if (!db.LoadOrgs().Members.Any(m => m.IsClaude && m.Login == email))
-            db.SetMember(new OrgMember(Organization.DefaultId, Billing.ApiKeyPerson.Name, email));
+            try { db.SetMember(new OrgMember(Organization.DefaultId, Billing.ApiKeyPerson.Name, email)); }
+            // A node the hub takes no organization change from still lists its members.
+            catch (MeshStoreException e) when (e.Reason == MeshStoreException.Refused) { }
         return member;
     }
 
@@ -157,11 +177,17 @@ public static class MemberRoster
         var key = Key(email);
         Member? result = null;
         var changed = false;
-        db.WriteSharedIf((connection, tx) =>
-        {
-            (result, changed, var problem) = SetRow(connection, tx, key, name, role, tier, status, nowUtc, unique, alias, seat);
-            return problem is null ? changed : throw new InvalidOperationException(problem);
-        });
+        if (HubWrite(db, MeshOrgWrites.MemberSet, new()
+            {
+                ["email"] = key, ["name"] = name, ["alias"] = alias, ["role"] = role, ["tier"] = tier, ["status"] = status, ["seat"] = seat, ["unique"] = unique,
+            }) is { } written)
+            (result, changed) = (Saved(written), written.Changed);
+        else
+            db.WriteSharedIf((connection, tx) =>
+            {
+                (result, changed, var problem) = SetRow(connection, tx, key, name, role, tier, status, nowUtc, unique, alias, seat);
+                return problem is null ? changed : throw new InvalidOperationException(problem);
+            });
         if (changed) StoreChanges.Note(db, StoreChanges.Members);
         return result!;
     }
@@ -186,29 +212,42 @@ public static class MemberRoster
 
     /// <summary>Writes claude.ai's <paramref name="profile"/> over its member's row (M.ORCH-T701): its name and role, when
     /// claude.ai gave them, and active, since the member has signed in. Whether anything changed; false when the login isn't a
-    /// member (members are still added by hand). A row still marked disabled is left for <see cref="MigrateDisabled"/> to lock.</summary>
+    /// member (members are still added by hand). A row still marked disabled is left for <see cref="MigrateDisabled"/> to lock.
+    /// A spoke asks the hub only for a change its snapshot shows is due (M.ORCH-T5652): the hub refuses one to a member that isn't
+    /// there or is still disabled.</summary>
     /// <exception cref="ArgumentException">Not an email address.</exception>
     public static bool Sync(OrchestratorDb db, ClaudeProfile profile, DateTime nowUtc)
     {
         var key = Key(profile.Email);
         var changed = false;
-        db.WriteSharedIf((connection, tx) =>
+        if (db.SharedSnapshot() is { } snapshot)
         {
-            if (Rows(connection, tx).FirstOrDefault(m => m.Email == key) is not { } was) return false;
-            var next = was with
+            if (snapshot.Members.Select(Row).FirstOrDefault(m => m.Email == key) is not { } was || was.Status == LegacyDisabled) return false;
+            var next = Synced(was, profile);
+            changed = next != was && db.HubWrite(MeshOrgWrites.MemberSet,
+                new() { ["email"] = key, ["name"] = next.Name, ["role"] = next.Role, ["status"] = next.Status }) is { Changed: true };
+        }
+        else
+            db.WriteSharedIf((connection, tx) =>
             {
-                Name = string.IsNullOrWhiteSpace(profile.Name) ? was.Name : profile.Name.Trim(),
-                Role = Canonical(profile.Role, Roles) ?? was.Role,
-                // Signed in is joined, but a legacy disabled waits for MigrateDisabled to become a lock (M.ORCH-T2183).
-                Status = was.Status == LegacyDisabled ? was.Status : Statuses[0],
-            };
-            if (next == was) return false;
-            Upsert(connection, tx, next with { UpdatedUtc = nowUtc });
-            return changed = true;
-        });
+                if (Rows(connection, tx).FirstOrDefault(m => m.Email == key) is not { } was) return false;
+                var next = Synced(was, profile);
+                if (next == was) return false;
+                Upsert(connection, tx, next with { UpdatedUtc = nowUtc });
+                return changed = true;
+            });
         if (changed) StoreChanges.Note(db, StoreChanges.Members);
         return changed;
     }
+
+    /// <summary><paramref name="was"/> with what claude.ai's <paramref name="profile"/> says of it.</summary>
+    private static Member Synced(Member was, ClaudeProfile profile) => was with
+    {
+        Name = string.IsNullOrWhiteSpace(profile.Name) ? was.Name : profile.Name.Trim(),
+        Role = Canonical(profile.Role, Roles) ?? was.Role,
+        // Signed in is joined, but a legacy disabled waits for MigrateDisabled to become a lock (M.ORCH-T2183).
+        Status = was.Status == LegacyDisabled ? was.Status : Statuses[0],
+    };
 
     /// <summary>Removes a member; false when <paramref name="email"/> wasn't one.</summary>
     /// <exception cref="ArgumentException">Not an email address.</exception>
@@ -216,7 +255,8 @@ public static class MemberRoster
     {
         var key = Key(email);
         var removed = false;
-        db.WriteSharedIf((connection, tx) => removed = RemoveRow(connection, tx, key));
+        if (db.HubWrite(MeshOrgWrites.MemberRemove, new() { ["email"] = key }) is { } written) removed = written.Changed;
+        else db.WriteSharedIf((connection, tx) => removed = RemoveRow(connection, tx, key));
         if (removed) StoreChanges.Note(db, StoreChanges.Members);
         return removed;
     }

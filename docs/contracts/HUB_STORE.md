@@ -230,6 +230,9 @@ dedup run on the hub unchanged, and the `set_by` trigger stamps the caller throu
 | `orgMember.remove` | `{ provider?, login }` | | `OrgStore.RemoveMember` |
 | `agent.set` | `{ role, owner, runtime?, unit?, id? }` adds one; `{ id, state }` moves one | the id is taken; no such agent, or its state can't move there | `AgentBook.New`, `SetState` |
 
+- On a spoke `MemberRoster`, `OrgStore` and `AgentBook` send these through `OrchestratorDb.HubWrite` (M.ORCH-T5652), each once: what the
+  hub refuses or can't answer is said, never retried, and `WriteShared` and `WriteAgentsIf` are refused there before any SQL. `Sync` asks
+  only for a change the snapshot shows is due. The spoke then rewrites its own dump from the snapshot.
 - `refused` carries the words the same command says on the hub. A column the verb doesn't take is `refused`, before any SQL. The
   times in a row are the hub's. Removing what isn't there is `changed: false`.
 - Its answers are kept in `mesh_hub_requests`, since a retried `agent.set` with no `id` would add a second agent.
