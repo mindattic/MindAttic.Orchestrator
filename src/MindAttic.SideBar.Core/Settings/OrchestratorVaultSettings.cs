@@ -1552,6 +1552,12 @@ public sealed class OrchestratorVaultSettings
     [SettingRange(5, 3600)]
     public int StatusSilentSeconds { get; set; } = OrchestratorSettings.DefaultStatusSilentSeconds;
 
+    /// <summary>The longest wait between tries to connect to the status stream again.</summary>
+    [Setting("Status stream reconnect wait (seconds)", Group = "Dashboard", Order = 20,
+        Help = "The longest wait between tries to connect to the daemon's status stream again. The first wait is 1 second, doubled after each failed try up to this.")]
+    [SettingRange(1, 3600)]
+    public int StatusReconnectMaxSeconds { get; set; } = OrchestratorSettings.DefaultStatusReconnectMaxSeconds;
+
     /// <summary>How old a hook's taken mail is before it is stale.</summary>
     [Setting("Hook mail taken stale after (minutes)", Group = "Scheduler", Order = 20,
         Help = "Mail a hook took this long ago is not marked read, it is offered again.")]
@@ -3165,6 +3171,12 @@ public sealed class OrchestratorVaultSettings
     [SettingChoices("Lowest", "BelowNormal", "Normal")]
     public string SideBarPollPriority { get; set; } = OrchestratorSettings.DefaultSideBarPollPriority;
 
+    /// <summary>Milliseconds a SideBar feed gathers change notices for before it reads once (M.ORCH-T5727).</summary>
+    [Setting("SideBar gathers changes for (ms)", Group = "Dashboard", Order = 8,
+        Help = "When something changes, SideBar waits this long for more changes and then reads once for all of them. Lower shows a change sooner; higher makes fewer reads in a burst.")]
+    [SettingRange(1, 10000)]
+    public int SideBarPushGatherMs { get; set; } = OrchestratorSettings.DefaultSideBarPushGatherMs;
+
     /// <summary>Seconds between the login cards' passes, when that is longer than <see cref="SideBarPollSeconds"/>.</summary>
     [Setting("Refresh every (s)", Group = "Dashboard", Order = 8,
         Help = "Seconds between reads of the login cards and what is worked out with them (tabs, charts, resources). The SideBar poll setting applies instead when it is longer.")]
@@ -3670,6 +3682,7 @@ public sealed class OrchestratorVaultSettings
         BillingSwitchRetryMinutes = s.BillingSwitchRetryMinutes,
         StatusHeartbeatSeconds = s.StatusHeartbeatSeconds,
         StatusSilentSeconds = s.StatusSilentSeconds,
+        StatusReconnectMaxSeconds = s.StatusReconnectMaxSeconds,
         MailStaleMinutes = s.MailStaleMinutes,
         MailEverySeconds = s.MailEverySeconds,
         ConventionAuditMinRepos = s.ConventionAuditMinRepos,
@@ -3787,6 +3800,7 @@ public sealed class OrchestratorVaultSettings
         GitHubIntakeMinutes = s.GitHubIntakeMinutes,
         SideBarPollSeconds = s.SideBarPollSeconds,
         SideBarPollPriority = s.SideBarPollPriority,
+        SideBarPushGatherMs = s.SideBarPushGatherMs,
         DashboardPollSeconds = s.DashboardPollSeconds,
         DashboardHiddenPollSeconds = s.DashboardHiddenPollSeconds,
         DashboardHiddenHolderPollSeconds = s.DashboardHiddenHolderPollSeconds,
@@ -4269,6 +4283,7 @@ public sealed class OrchestratorVaultSettings
         BillingSwitchRetryMinutes = BillingSwitchRetryMinutes,
         StatusHeartbeatSeconds = StatusHeartbeatSeconds,
         StatusSilentSeconds = StatusSilentSeconds,
+        StatusReconnectMaxSeconds = StatusReconnectMaxSeconds,
         MailStaleMinutes = MailStaleMinutes,
         MailEverySeconds = MailEverySeconds,
         ConventionAuditMinRepos = ConventionAuditMinRepos,
@@ -4384,6 +4399,7 @@ public sealed class OrchestratorVaultSettings
         GitHubIntakeMinutes = GitHubIntakeMinutes,
         SideBarPollSeconds = SideBarPollSeconds,
         SideBarPollPriority = SideBarPollPriority,
+        SideBarPushGatherMs = SideBarPushGatherMs,
         DashboardPollSeconds = DashboardPollSeconds,
         DashboardHiddenPollSeconds = DashboardHiddenPollSeconds,
         DashboardHiddenHolderPollSeconds = DashboardHiddenHolderPollSeconds,

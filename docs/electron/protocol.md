@@ -242,6 +242,13 @@ interval from `preferences.pollSeconds` and run in idle callbacks. What is pushe
 and terminal output) and a refresh a command asks for don't wait for a poll. The exception is a member PC's look for consent requests,
 every `HubConsentPollSeconds` (5), since one lapses after 30 seconds.
 
+A feed that is told when its data changes is a `PushedRead` instead (M.ORCH-T5727), and has no interval. It reads at its start, when
+one of its topics is signalled on `DashboardModel.Topics`, and on `Soon()`. Signals within `SideBarPushGatherMs` (50) make one read;
+one that comes during a read makes one more. The topics are the bus's `changed` notices ([app-bus.md](../app-bus.md)) plus `agent-state`,
+`activity` and `mesh-poke`, which no notice numbers. After a reconnect only a topic with a newer number is read again; a daemon with
+another epoch makes every pushed feed read, and the three kinds with no number are read on every connect. What UiHost writes itself
+signals its own feeds directly, so they follow it with no daemon running. Polls move to pushed reads one by one.
+
 | Slice | Driven by | Follow-up |
 |---|---|---|
 | `phases` (and the `plans` Roadmap percent) | Core: `DashboardModel.Roadmap` (`RoadmapWatch`) reads the Roadmap while the model runs, again when the ticket database's change version moves; WPF pokes it on each ticket change | - |

@@ -2399,6 +2399,14 @@ public sealed record OrchestratorSettings
     /// <summary>The default <see cref="SideBarPollPriority"/>.</summary>
     public const string DefaultSideBarPollPriority = "Lowest";
 
+    /// <summary>Milliseconds a SideBar feed gathers change notices for before it reads once for all of them (M.ORCH-T5727,
+    /// <see cref="Ui.Dashboard.PushedRead"/>).</summary>
+    [MeshShared]
+    public int SideBarPushGatherMs { get; init; } = DefaultSideBarPushGatherMs;
+
+    /// <summary>The default <see cref="SideBarPushGatherMs"/>.</summary>
+    public const int DefaultSideBarPushGatherMs = 50;
+
     /// <summary>Seconds between the login cards' passes, when that is longer than <see cref="SideBarPollSeconds"/>.</summary>
     [MeshShared]
     public double DashboardPollSeconds { get; init; } = 5;
@@ -3221,6 +3229,14 @@ public sealed record OrchestratorSettings
 
     /// <summary>The default <see cref="StatusSilentSeconds"/>.</summary>
     public const int DefaultStatusSilentSeconds = 65;
+
+    /// <summary>The longest wait between tries to connect to the status stream again (M.ORCH-T5727); the first wait is 1 second,
+    /// doubled after each failed try.</summary>
+    [MeshShared]
+    public int StatusReconnectMaxSeconds { get; init; } = DefaultStatusReconnectMaxSeconds;
+
+    /// <summary>The default <see cref="StatusReconnectMaxSeconds"/>.</summary>
+    public const int DefaultStatusReconnectMaxSeconds = 10;
 
     /// <summary>How old a hook's taken mail is before it is stale. (M.ORCH-T2366 made it a setting).</summary>
     [MeshShared]

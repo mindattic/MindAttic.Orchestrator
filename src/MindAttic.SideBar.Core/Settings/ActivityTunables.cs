@@ -40,6 +40,9 @@ public static class ActivityTunables
     public static ThreadPriority SideBarPollPriority =>
         Enum.TryParse<ThreadPriority>(settings.SideBarPollPriority, ignoreCase: true, out var priority) && priority <= ThreadPriority.Normal ? priority : ThreadPriority.Lowest;
 
+    /// <summary><see cref="OrchestratorSettings.SideBarPushGatherMs"/> as a span.</summary>
+    public static TimeSpan SideBarPushGather => TimeSpan.FromMilliseconds(settings.SideBarPushGatherMs > 0 ? settings.SideBarPushGatherMs : OrchestratorSettings.DefaultSideBarPushGatherMs);
+
     /// <summary><see cref="OrchestratorSettings.LoopDetectorWindow"/>.</summary>
     public static int LoopDetectorWindow => settings.LoopDetectorWindow > 0 ? settings.LoopDetectorWindow : OrchestratorSettings.DefaultLoopDetectorWindow;
 
@@ -69,6 +72,9 @@ public static class ActivityTunables
 
     /// <summary><see cref="OrchestratorSettings.StatusSilentSeconds"/> as a span.</summary>
     public static TimeSpan StatusSilent => TimeSpan.FromSeconds(settings.StatusSilentSeconds > 0 ? settings.StatusSilentSeconds : OrchestratorSettings.DefaultStatusSilentSeconds);
+
+    /// <summary><see cref="OrchestratorSettings.StatusReconnectMaxSeconds"/> as a span.</summary>
+    public static TimeSpan StatusReconnectMax => TimeSpan.FromSeconds(settings.StatusReconnectMaxSeconds > 0 ? settings.StatusReconnectMaxSeconds : OrchestratorSettings.DefaultStatusReconnectMaxSeconds);
 
     /// <summary><see cref="OrchestratorSettings.MailStaleMinutes"/> as a span.</summary>
     public static TimeSpan MailStale => TimeSpan.FromMinutes(settings.MailStaleMinutes > 0 ? settings.MailStaleMinutes : OrchestratorSettings.DefaultMailStaleMinutes);

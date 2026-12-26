@@ -134,6 +134,9 @@ public sealed class StatusInbox : IDisposable
         }
     }
 
+    /// <summary>Told of each message this process sends the inbox, before it's sent and whether or not a daemon runs (M.ORCH-T5727).</summary>
+    internal static event Action<StatusEnvelope>? Sending;
+
     /// <summary>
     /// Writes <paramref name="envelope"/> to the inbox: best effort, for writers in .NET (the hooks are Python and write the same
     /// line themselves). No daemon, every listener busy, or a write that fails returns false at once; nothing is thrown.
@@ -144,6 +147,7 @@ public sealed class StatusInbox : IDisposable
         flow ??= AppBusFlow.Counter;
         try
         {
+            Sending?.Invoke(envelope);
             using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? StatusStream.InboxPipeName), PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(timeoutMs);
             var bytes = Encoding.UTF8.GetBytes(StatusStream.Serialize(envelope) + "\n");

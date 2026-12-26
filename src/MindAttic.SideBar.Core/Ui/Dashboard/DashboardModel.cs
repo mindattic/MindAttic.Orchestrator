@@ -120,25 +120,33 @@ public sealed class DashboardModel : IUiSliceSource
     /// follows nothing.</summary>
     public Func<Action<StatusMessage>, CancellationToken, Task>? FollowStatus { get; init; }
 
+    /// <summary>The bus topics the feeds' <see cref="PushedRead"/>s follow (M.ORCH-T5727): signalled by <see cref="Bus"/>, and by what this
+    /// process publishes itself while the model runs.</summary>
+    public PushedTopics Topics { get; } = new();
+
     private StatusBus? bus;
 
     /// <summary>What the model does with each kind of the daemon's stream: a status message's meter readings are laid over the login
     /// cards (<see cref="Dashboard.Logins.LoginCardsFeed.ApplyStatus"/>, M.ORCH-T4051), and a peer's <c>mesh-ui</c> hint catches
     /// <see cref="MeshUi"/>'s replica up at once rather than at <see cref="MeshFeed"/>'s next read (M.ORCH-T4097), as WPF's window does,
-    /// and the daemon's Flow counters go to <see cref="Flow.DaemonFlow.Process"/> (M.ORCH-T4487).</summary>
+    /// and the daemon's Flow counters go to <see cref="Flow.DaemonFlow.Process"/> (M.ORCH-T4487). Each <c>changed</c> notice, and each kind
+    /// none is sent for, signals its topic on <see cref="Topics"/> (M.ORCH-T5727).</summary>
     public StatusBus Bus => LazyInitializer.EnsureInitialized(ref bus, () =>
     {
         var made = new StatusBus();
         foreach (var kind in (string[])[StatusMessage.State, StatusMessage.Usage, StatusMessage.Snapshot, StatusMessage.Heartbeat])
             made.On<StatusMessage>(kind, (e, m) => LoginsFeed.ApplyStatus(StatusMessage.From(e, m)), StatusMessage.Version);
         made.On<Flow.DaemonFlow.Report>(Flow.DaemonFlow.ReportKind, (_, report) => Flow.DaemonFlow.Process.Take(report), Flow.DaemonFlow.Version);
+        made.On<ChangeNotice>(AppBus.Changed, (_, notice) => Topics.Take(notice), ChangeBus.Version);
+        // Only that one came matters, whatever its payload's version.
+        foreach (var kind in PushedTopics.Unnumbered) made.On<object>(kind, (e, _) => Topics.Signal(e.Kind), int.MaxValue);
         return made.On<Term.MeshPokeEvent>(Term.MeshPokeBus.UiKind, (_, hint) => MeshUi.Hinted(hint.Rev, hint.Epoch), Term.MeshPokeBus.Version);
     });
 
     /// <summary>Follows the daemon's status stream until <paramref name="ct"/> is cancelled, handing each message to <see cref="Bus"/>;
     /// UiHost runs it while it hosts the model.</summary>
     public Task FollowStatusAsync(CancellationToken ct) =>
-        FollowStatus is { } follow ? follow(LoginsFeed.ApplyStatus, ct) : StatusStreamClient.RunAsync(Bus.Dispatch, static _ => { }, ct);
+        FollowStatus is { } follow ? follow(LoginsFeed.ApplyStatus, ct) : StatusStreamClient.RunAsync(Bus.Dispatch, Topics.Connected, ct);
 
     /// <summary>The sidebar's machines > logins > CLIs tree (M.ORCH-T3683).</summary>
     public Sidebar.SidebarModel Sidebar { get; } = new();
@@ -310,13 +318,16 @@ public sealed class DashboardModel : IUiSliceSource
     {
         var was = Interlocked.CompareExchange(ref state, 1, 0);
         if (was == 2) throw new InvalidOperationException("A stopped dashboard model can't start again.");
-        if (was == 0) _ = Roadmap.WatchAsync(stopping.Token);
+        if (was != 0) return;
+        StatusInbox.Sending += Topics.Sending;
+        _ = Roadmap.WatchAsync(stopping.Token);
     }
 
     /// <summary>Stops the model and gives up the dispatch lease if it holds it. Safe to call more than once.</summary>
     public void Stop()
     {
         if (Interlocked.Exchange(ref state, 2) == 2) return;
+        StatusInbox.Sending -= Topics.Sending;
         stopping.Cancel();
         Lease.Dispose();
     }

@@ -592,7 +592,7 @@ public static class StatusStreamClient
         FlowCounter? flow = null)
     {
         flow ??= AppBusFlow.Counter;
-        var wait = TimeSpan.FromSeconds(1);
+        var wait = FirstWait();
         string? lastError = null;
         while (!ct.IsCancellationRequested)
         {
@@ -602,7 +602,7 @@ public static class StatusStreamClient
                 using var pipe = new NamedPipeClientStream(".", IpcPipes.Name(pipeName ?? StatusStream.PipeName), PipeDirection.In, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.ConnectAsync(2000, ct).ConfigureAwait(false);
                 up = true;
-                wait = TimeSpan.FromSeconds(1);
+                wait = FirstWait();
                 if (lastError is not null) log.Information("The status stream is connected again");
                 lastError = null;
                 Notify(() => connected(true));
@@ -644,8 +644,10 @@ public static class StatusStreamClient
             }
             if (up) Notify(() => connected(false));
             try { await Task.Delay(wait, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
-            wait = TimeSpan.FromSeconds(Math.Min(10, wait.TotalSeconds * 2));
+            wait = TimeSpan.FromSeconds(Math.Min(Settings.ActivityTunables.StatusReconnectMax.TotalSeconds, wait.TotalSeconds * 2));
         }
+
+        static TimeSpan FirstWait() => TimeSpan.FromSeconds(Math.Min(1, Settings.ActivityTunables.StatusReconnectMax.TotalSeconds));
 
         static void Notify(Action action)
         {
