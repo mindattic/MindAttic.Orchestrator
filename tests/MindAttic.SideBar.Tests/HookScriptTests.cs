@@ -1149,13 +1149,47 @@ public sealed class HookScriptTests
                                   "git -c rebase.autostash pull", "git merge --autostash origin/main", "git pull --rebase --autostash",
                                   "git reset --hard origin/main", "git checkout -- .", "git checkout origin/main -- :/", "git restore .",
                                   "git restore --worktree .", "git clean -fd", "git config merge.autostash true", "cd x && git stash" })
-            Assert.That(Gate(Bash(c, shared)).Output, Does.Contain("\"deny\"").And.Contain("orchestrator land-sync"), c);
+            Assert.That(Gate(Bash(c, shared)).Output, Does.Contain("\"deny\"").And.Contain("orchestrator land-merge"), c);
         foreach (var c in new[] { "git stash list", "git stash show -p x", "git merge --no-edit origin/main", "git -c merge.autoStash=false merge origin/main",
                                   "git reset --soft HEAD~1", "git checkout HEAD -- src/a.cs", "git restore --staged .", "git restore src/a.cs",
                                   "git config merge.autostash", "git commit -m \"never git stash; land with merge\" -- a.cs", "echo git stash" })
             Assert.That(Gate(Bash(c, shared)).Output, Does.Not.Contain("shared by agents"), c);
         Assert.That(Gate(Bash("git stash", Path.Combine(dir, "elsewhere"))).Output, Does.Not.Contain("shared by agents"),
             "a folder outside the workspace isn't a shared checkout");
+    }
+
+    /// <summary>M.ORCH-T5766: a merge of a diverged branch in a dirty tree can reset it, so only land-merge does that.</summary>
+    [Test]
+    public void A_plain_merge_of_a_diverged_branch_is_refused_only_while_the_shared_tree_is_dirty()
+    {
+        var shared = Path.Combine(ws, "MindAttic.Tickets");
+        Directory.CreateDirectory(shared);
+        void Git(params string[] args)
+        {
+            var (code, output) = Dispatcher.Git(shared, ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", .. args]);
+            Assert.That(code, Is.Zero, output);
+        }
+        void Commit(string file)
+        {
+            File.WriteAllText(Path.Combine(shared, file), file);
+            Git("add", "--", file);
+            Git("commit", "-qm", file, "--", file);
+        }
+        string Ask(string command) => Gate(new { tool_name = "Bash", tool_input = new { command }, cwd = shared }).Output;
+        Git("init", "-q", "-b", "main");
+        Commit("base.txt");
+        Git("branch", "theirs");
+        Commit("mine.txt");
+        Git("checkout", "-q", "theirs");
+        Commit("up.txt");
+        Git("checkout", "-q", "main");
+
+        Assert.That(Ask("git merge --no-edit theirs"), Does.Not.Contain("shared by agents"), "a clean tree has nothing to lose");
+        File.WriteAllText(Path.Combine(shared, "base.txt"), "another agent's edit");
+        foreach (var c in new[] { "git merge --no-edit theirs", "git fetch origin main && git merge --no-edit origin/main", "git pull" })
+            Assert.That(Ask(c), Does.Contain("\"deny\"").And.Contain("orchestrator land-merge"), c);
+        foreach (var c in new[] { "git merge --ff-only theirs", "git merge --abort", "git pull --ff-only", "git merge --no-edit HEAD~1" })
+            Assert.That(Ask(c), Does.Not.Contain("shared by agents"), c);
     }
 
     [Test]

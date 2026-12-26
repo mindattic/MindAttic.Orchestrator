@@ -385,3 +385,21 @@ internal sealed class LandSyncCommand : Command
         return 0;
     }
 }
+
+/// <summary>An agent's landing merge in a shared checkout, one that never resets the tree (LandSync.Merge, M.ORCH-T5766).</summary>
+internal sealed class LandMergeCommand : Command<LandMergeCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "[REF]")]
+        public string? Ref { get; init; }
+    }
+
+    public override int Execute(CommandContext context, Settings settings)
+    {
+        var cwd = Directory.GetCurrentDirectory();
+        var result = LandSync.Merge(ProcessRunner.Default, cwd, TimeSpan.FromSeconds(60), settings.Ref ?? $"origin/{Dispatcher.Mainline(cwd)}");
+        AnsiConsole.MarkupLine(Markup.Escape(result.Message));
+        return result.Merged ? 0 : 1;
+    }
+}

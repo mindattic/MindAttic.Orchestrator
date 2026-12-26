@@ -287,16 +287,13 @@ public static partial class ProjectCommit
             var push = Git("push", "-q");
             for (var attempt = 0; attempt < 3 && push.ExitCode != 0 && !push.TimedOut && IsBehindRemote(push.Error); attempt++)
             {
-                // The remote moved ahead: fetch and merge it (never a rebase or stash: the checkout is shared with other
-                // agents' uncommitted work, which a merge leaves alone and refuses safely), then push again (M.ORCH-T2060).
+                // The remote moved ahead: fetch and merge it (never a rebase, stash or plain merge: the checkout is shared with
+                // other agents' uncommitted work), then push again (M.ORCH-T2060, M.ORCH-T5766).
                 var fetch = Git("fetch", "-q", "origin", "main");
                 if (fetch.ExitCode != 0 || fetch.TimedOut) return Fail("Synced the ticket database locally, but fetching origin", fetch);
-                var merge = Git("merge", "--no-edit", "-q", "origin/main");
-                if (merge.ExitCode != 0 || merge.TimedOut)
-                {
-                    Git("merge", "--abort");
-                    return Fail("Synced the ticket database locally, but merging origin/main", merge);
-                }
+                var merge = LandSync.Merge(runner, path, GitTimeout);
+                if (!merge.Merged)
+                    return new(project, ProjectCommitOutcome.Failed, $"Synced the ticket database locally, but merging origin/main failed: {merge.Message}", ticketId);
                 push = Git("push", "-q");
             }
             if (push.ExitCode != 0 || push.TimedOut) return Fail("Synced the ticket database locally, but the push", push);

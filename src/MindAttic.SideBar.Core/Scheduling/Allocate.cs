@@ -294,9 +294,10 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         $"(not /commit, whose gate runs the test suite), with {item.Id} at the end of the subject; Never reuse .git/COMMIT_EDITMSG (no git commit -F .git/COMMIT_EDITMSG, -c or --amend off it): this checkout is shared, so it holds whatever message another agent wrote last; pass your own -m, or a message file in ORCH_SCRATCH. no push yet, the steps below do that, so keep going. " +
         // M.ORCH-T563: a Sonnet ticket's big or risky diff gets one Opus review of the diff alone before it lands.
         (model is { IsSonnet: true } ? "3. " + ReviewStep(item.Id) : "") +
-        $"{(model is { IsSonnet: true } ? 4 : 3)}. Land it on {item.Repo}'s main line, {mainline}: git fetch origin {mainline}, then orchestrator land-sync (puts origin/{mainline}'s copy of data/orchestrator.sql and .db in place if the sync left them dirty, so they can't block the merge), then git merge --no-edit origin/{mainline} " +
-        // M.ORCH-T1482: --autostash stashes EVERY agent's uncommitted work in the shared checkout and, when its reset --hard hit a locked file, left 34 files of others' work reverted.
-        "(never git pull --rebase --autostash, git stash or git reset here: they sweep other agents' uncommitted work; a merge leaves it alone and git refuses it safely if incoming changes touch a file someone has dirty, so wait a moment and retry; resolve any conflicts in your own files, then rebuild), " +
+        $"{(model is { IsSonnet: true } ? 4 : 3)}. Land it on {item.Repo}'s main line, {mainline}: git fetch origin {mainline}, then orchestrator land-merge " +
+        // M.ORCH-T1482, M.ORCH-T5766: --autostash, and a plain merge that refuses over dirty work, both reset the shared tree.
+        "(never git merge, git pull, git stash or git reset here: they can sweep other agents' uncommitted work; land-merge never resets the tree and changes " +
+        "nothing when an incoming change touches a file someone has dirty, so wait a moment and retry; if it reports conflicts in your own files, resolve them as it says, then rebuild), " +
         $"then git push origin HEAD:{mainline}. " +
         // Found live (M.ORCH-T178): chained after the push, a rejected push (main moved) still closed the ticket, unlanded, on a pre-rebase hash.
         $"If the push is rejected because {mainline} moved, fetch and merge again (still no stash) and push again. " +
@@ -413,7 +414,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
             $"(not /commit, whose gate runs the test suite), with {item.Id} at the end of the subject; no push yet, the steps below do that, so keep going. " +
             (sonnet ? "3. " + ReviewStep(item.Id) : "") +
             $"{(sonnet ? 4 : 3)}. Push it to its own branch, never to {mainline}: git push origin HEAD:{b.Branch}. " +
-            $"If the push is rejected because origin/{b.Branch} moved, git fetch origin {b.Branch}, git merge --no-edit origin/{b.Branch} (never a stash), rebuild and push again. " +
+            $"If the push is rejected because origin/{b.Branch} moved, git fetch origin {b.Branch}, orchestrator land-merge origin/{b.Branch} (never git merge or a stash), rebuild and push again. " +
             $"Don't merge it into {mainline} yourself: the host does that once its local test run passes. " +
             // M.ORCH-T1661: the ticket stays open until the host merges the branch (BranchMerges closes it then, with the merged
             // commit as its ref), so a failed local run can hand it back without the Tickets library needing a reopen.
@@ -630,7 +631,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         : $"Start all {claimed} now: one subagent per ticket above, all in one message, each with its own prompt and on the model it names " +
           "(the Agent tool's model: sonnet or opus). Don't hold one back " +
           "because its files overlap another's: they share the repo's checkout on main, each staging only its own files by path, " +
-          "and each lands with git fetch + git merge --no-edit origin/main (never a stash, M.ORCH-T1417) as it lands. Claimed, they're this CLI's to work: nothing else will.";
+          "and each lands with git fetch + orchestrator land-merge (never git merge or a stash, M.ORCH-T5766) as it lands. Claimed, they're this CLI's to work: nothing else will.";
 
     /// <summary>
     /// The next tickets a CLI running <c>/allocate</c> hands to its own subagents (M.ORCH-T164): workable ones (fixes and

@@ -91,6 +91,25 @@ public sealed class LandSyncTests
         Assert.That(File.ReadAllText(Path.Combine(repo, "data", "orchestrator.sql")), Is.EqualTo("-- local dump\n"));
     }
 
+    [Test]
+    public void A_diverged_merge_leaves_every_other_agents_staged_and_unstaged_work()
+    {
+        File.WriteAllText(Path.Combine(repo, "mine.txt"), "mine\n");
+        Git(repo, "add", "--", "mine.txt");
+        Git(repo, "commit", "-qm", "mine", "--", "mine.txt");
+        File.WriteAllText(Path.Combine(repo, "staged.txt"), "staged\n");
+        Git(repo, "add", "--", "staged.txt");
+        File.WriteAllText(Path.Combine(repo, "other.txt"), "an agent's edit\n");
+
+        var result = LandSync.Merge(ProcessRunner.Default, repo, Timeout);
+
+        Assert.That(result.Merged, Is.True, result.Message);
+        Assert.That(Dispatcher.Git(repo, "merge-base", "--is-ancestor", "origin/main", "HEAD").Code, Is.Zero);
+        Assert.That(Dispatcher.Git(repo, "diff", "--cached", "--name-only").Output.Trim(), Is.EqualTo("staged.txt"));
+        Assert.That(File.ReadAllText(Path.Combine(repo, "other.txt")), Is.EqualTo("an agent's edit\n"));
+        Assert.That(File.ReadAllText(Path.Combine(repo, "data", "orchestrator.sql")), Is.EqualTo("-- synced\n"));
+    }
+
     private string Clone(string name)
     {
         var path = Path.Combine(dir, name);

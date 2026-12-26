@@ -1,5 +1,8 @@
 namespace MindAttic.SideBar;
 
+/// <summary>How <see cref="LandSync.Merge"/> ended: whether HEAD now holds the other side, and what happened.</summary>
+public sealed record LandMergeResult(bool Merged, string Message);
+
 /// <summary>
 /// The step before an agent's <c>git merge origin/main</c> (M.ORCH-T3110): the sync daemon rewrites <c>data/orchestrator.sql</c>
 /// and <c>data/orchestrator.db</c> in every checkout, so they are often dirty, and a merge that brings in a sync commit aborts
@@ -37,6 +40,49 @@ public static class LandSync
             if (Ok(Git("checkout", "HEAD", "--", path))) replaced.Add(path);
         }
         return replaced;
+    }
+
+    /// <summary>
+    /// Brings <paramref name="remoteRef"/> into the checked-out branch of a shared checkout without ever resetting its tree
+    /// (M.ORCH-T5766). A plain <c>git merge</c> of a diverged branch that refuses over someone's uncommitted work runs
+    /// <c>git reset --hard</c> and re-applies a stash, which can fail and leave every agent's work reverted. Here the merge is
+    /// built outside the tree (<c>merge-tree</c>, <c>commit-tree</c>) and then only fast-forwarded to, which git refuses
+    /// before touching anything when an incoming file is dirty. Staged and unstaged work on other files stays as it is.
+    /// </summary>
+    public static LandMergeResult Merge(IProcessRunner runner, string repo, TimeSpan timeout, string remoteRef = "origin/main")
+    {
+        ProcessResult Git(params string[] args) => runner.Run("git", ["-C", repo, .. args], timeout);
+        LandMergeResult Failed(string what) => new(false, what + " Nothing in the checkout changed.");
+        if (Ok(Git("rev-parse", "--verify", "-q", "MERGE_HEAD"))) return Failed("A merge is already under way here.");
+        var resolved = Git("rev-parse", "--verify", "-q", remoteRef + "^{commit}");
+        if (!Ok(resolved)) return Failed($"There is no {remoteRef}.");
+        var theirs = resolved.Output.Trim();
+        DiscardDirtyDataFiles(runner, repo, timeout, remoteRef);
+        var error = "";
+        // Another agent's commit between the merge being built and the fast-forward makes it refuse: build it again.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var head = Git("rev-parse", "HEAD").Output.Trim();
+            if (Ok(Git("merge-base", "--is-ancestor", theirs, head))) return new(true, $"Already holds {remoteRef}.");
+            var target = theirs;
+            if (!Ok(Git("merge-base", "--is-ancestor", head, theirs)))
+            {
+                var tree = Git("merge-tree", "--write-tree", "--name-only", "--no-messages", head, theirs);
+                var lines = tree.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (tree.ExitCode == 1 && lines.Length > 1)
+                    return Failed($"{remoteRef} conflicts with local commits in {string.Join(", ", lines.Skip(1))}; "
+                        + "resolve it with git merge once nothing in the checkout is uncommitted.");
+                if (!Ok(tree) || lines.Length == 0) return Failed($"git merge-tree failed: {tree.Error.Trim()}.");
+                var commit = Git("commit-tree", lines[0], "-p", head, "-p", theirs, "-m", $"Merge remote-tracking branch '{remoteRef}'");
+                if (!Ok(commit)) return Failed($"git commit-tree failed: {commit.Error.Trim()}.");
+                target = commit.Output.Trim();
+            }
+            var forward = Git("merge", "--ff-only", "--no-autostash", "-q", target);
+            if (Ok(forward)) return new(true, $"Merged {remoteRef}.");
+            error = forward.Error.Trim();
+            if (Git("rev-parse", "HEAD").Output.Trim() == head) break;
+        }
+        return Failed($"Can't merge {remoteRef} yet (wait a moment and retry): {error}");
     }
 
     private static bool Ok(ProcessResult r) => r.ExitCode == 0 && !r.TimedOut;

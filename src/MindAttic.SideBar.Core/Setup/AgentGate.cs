@@ -2628,9 +2628,35 @@ public static class AgentGate
             raise SystemExit(0)
 
         # M.ORCH-T3198: the git commands that sweep a shared checkout's uncommitted work (every agent's, not just the caller's).
-        SHARED_TREE_LAND = ("Land with git fetch origin main, then orchestrator land-sync, then git merge --no-edit origin/main "
-                            "(git refuses that merge safely when an incoming change touches a file someone has dirty: wait a moment "
-                            "and retry); undo your own edits file by file (git checkout HEAD -- <your path>).")
+        SHARED_TREE_LAND = ("Land with git fetch origin main, then orchestrator land-merge (it never resets the tree, and changes "
+                            "nothing when an incoming change touches a file someone has dirty: wait a moment and retry); undo your "
+                            "own edits file by file (git checkout HEAD -- <your path>).")
+        # M.ORCH-T5766: a merge of a diverged branch that git refuses over uncommitted work runs reset --hard and re-applies a
+        # stash, which can fail and leave the tree reverted. moved: the same command fetches or commits first, so whether the
+        # branches have diverged by then can't be known here.
+        def plain_merge_resets(where, sub, words, moved):
+            if any(w in ("--abort", "--continue", "--quit", "--ff-only") for w in words):
+                return False
+            if sub == "pull" and any(w in ("-r", "--rebase") or w.startswith("--rebase=") for w in words):
+                return False
+            try:
+                import subprocess
+                git = lambda *a: subprocess.run(["git", "-C", where, *a], capture_output=True, text=True, timeout=10,
+                                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if not git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+                    return False
+                if sub == "pull" or moved or "--no-ff" in words:
+                    return True
+                targets, skip = [], False
+                for w in words:
+                    if skip or w.startswith("-") or ">" in w:
+                        skip = w in ("-m", "-s", "-X", "-F", "--into-name")
+                        continue
+                    targets.append(w)
+                target = targets[0] if targets else "@{u}"
+                return all(git("merge-base", "--is-ancestor", x, y).returncode == 1 for x, y in ((target, "HEAD"), ("HEAD", target)))
+            except Exception:
+                return False
         def shared_tree_refusal(command, cwd):
             # A heredoc's body is data, and a separator inside quotes (a commit message) doesn't start a command.
             c = re.sub(r"<<-?\s*([\"']?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)", "", command, flags=re.S)
@@ -2638,6 +2664,7 @@ public static class AgentGate
             c = re.sub(r"\"[^\"]*\"|'[^']*'", lambda m: re.sub(r"[;\n|&]", " ", m.group(0)), c)
             whole = re.compile(r"[\"']?(?:\.|\./|\.\\|\*|:/|:/\*|:\(top\)|:\(top\)\*|:/\.)[\"']?")
             truthy = lambda v: v is None or v.strip("\"'").lower() not in ("false", "no", "off", "0")
+            moved = False
             for segment in re.split(r"[;\n|]|&&", c):
                 m = re.match(r"\s*(?:&\s*)?['\"]?git(?:\.exe)?['\"]?((?:\s+(?:-C\s+(?:\"[^\"]*\"|'[^']*'|\S+)|-c\s+\S+|--?[\w-]+(?:=\S+)?))*)\s+([\w-]+)(.*)", segment, re.S)
                 if not m:
@@ -2680,6 +2707,10 @@ public static class AgentGate
                         why = "git restore on the whole tree throws away every agent's uncommitted edits, not just yours"
                 elif sub == "clean" and any(w == "--force" or re.fullmatch(r"-[A-Za-z]*f[A-Za-z]*", w) for w in words):
                     why = "git clean deletes every agent's new, not yet added files in the shared tree"
+                elif sub in ("merge", "pull") and plain_merge_resets(where, sub, words, moved):
+                    why = (f"git {sub} here, with uncommitted changes and branches that have (or may have) diverged, can reset --hard "
+                           "the tree and lose them")
+                moved = moved or sub in ("fetch", "commit")
                 if why:
                     return (f"Refused in a checkout shared by agents ({repo_of(where, worktrees=False)}): {why}. Never stash, autostash, "
                             f"reset --hard, or check out or restore the whole tree here. " + SHARED_TREE_LAND)
