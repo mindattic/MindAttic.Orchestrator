@@ -27,6 +27,8 @@ public sealed record ChangeNotice
 /// hub numbers the notice, sends it to every subscriber and keeps the latest per topic for one that connects later. The hub says a
 /// topic itself when one of the kinds that already carries it goes out: <see cref="Ticket"/>, <see cref="Snapshot"/>,
 /// <see cref="Usage"/>, <see cref="Clis"/>, <see cref="Logins"/> and each of <see cref="StateBus.Kinds"/>, whose topic is its own name.
+/// Every other value saved to the store is said by <see cref="StateBus"/> as it commits: <see cref="Assignments"/>,
+/// <see cref="Agents"/> and each state row (<see cref="StoreRow"/>).
 /// </summary>
 public static class ChangeBus
 {
@@ -44,6 +46,15 @@ public static class ChangeBus
 
     /// <summary>The logins on the machine changed.</summary>
     public const string Logins = AppBus.Logins;
+
+    /// <summary>The tickets handed to sessions changed (<see cref="MindAttic.SideBar.Settings.JsonStore.AssignmentsName"/>).</summary>
+    public const string Assignments = "assignments";
+
+    /// <summary>The <c>agents</c> table changed (<see cref="Sessions.AgentBook"/>).</summary>
+    public const string Agents = "agents";
+
+    /// <summary>The topic of the store's state row <paramref name="name"/> (M.ORCH-T5726): <c>store:</c> and its name, lower case.</summary>
+    public static string StoreRow(string name) => TopicOf("store:" + name);
 
     /// <summary>The version of the <see cref="AppBus.Changed"/> payload.</summary>
     public const int Version = 1;

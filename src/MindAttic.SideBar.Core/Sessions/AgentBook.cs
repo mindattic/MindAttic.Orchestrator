@@ -85,9 +85,15 @@ public sealed class AgentBook(OrchestratorDb db)
     {
         var snapshot = db.SharedSnapshot();
         if (snapshot?.Agents is not null && db.HubWrite(MeshOrgWrites.AgentSet, row) is { } written)
+        {
+            StoreChanges.Note(db, StoreChanges.Agents);
             return Row(written.Row ?? throw MeshOrgSnapshot.Unreadable("id"));
-        if (snapshot is null) db.WriteAgentsIf(change);
-        else db.WriteDataIf(change);
+        }
+        var changed = false;
+        bool Noted(DbConnection connection, DbTransaction tx) => changed = change(connection, tx);
+        if (snapshot is null) db.WriteAgentsIf(Noted);
+        else db.WriteDataIf(Noted);
+        if (changed) StoreChanges.Note(db, StoreChanges.Agents);
         return null;
     }
 

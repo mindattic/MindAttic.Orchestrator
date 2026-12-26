@@ -334,6 +334,15 @@ The daemon also says a topic itself, straight after a kind that already carries 
 | `clis`, `logins` | each message of that kind |
 | `members`, `orgs`, `settings`, `reminders`, `usage-cutoffs`, `weekly-allowances`, `login-locks` | each message of that kind from the daemon's own store |
 
+Every other value saved to the live store is said as it commits, by the process that saved it (`StateBus`, M.ORCH-T5726). A write
+that leaves the value as it was says nothing:
+
+| Topic | Said when |
+|---|---|
+| `store:<name>` | the state row `<name>` is saved, updated or deleted, e.g. `store:machine-care`; `reminders`, `usage-cutoffs`, `weekly-allowances` and `login-locks` are state rows too, so they say this one as well |
+| `assignments` | the tickets handed to sessions change |
+| `agents` | an agent is added, paused, resumed or retired |
+
 Reading: keep the last `epoch` and `seq` you saw per `machine` and `topic`. When the epoch is the same and `seq` is one
 higher, reading `key` alone is enough. When a number was skipped, the epoch is another, or you have just connected, you may
 have missed changes, so read the whole topic.

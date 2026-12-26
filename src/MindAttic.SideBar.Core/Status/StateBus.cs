@@ -16,6 +16,8 @@ namespace MindAttic.SideBar.Status;
 /// (<see cref="StoreChanges"/>): the dashboard and the <c>orchestrator</c> CLI through the daemon's inbox, the daemon straight to
 /// its hub. The daemon keeps the latest of each and hands them to every subscriber as it connects, after the state. Every payload
 /// names its <see cref="StatePayload.Store"/> (the database it was read from) so a subscriber applies only its own store's.
+/// Every other value saved goes out as a change notice, which says what changed but not what it is now (<see cref="TopicOf"/>,
+/// M.ORCH-T5726). A notice names no store, so only the live store's are sent.
 /// Best effort and never throws: with no daemon nothing is sent, and a dashboard that isn't connected polls the store as before.
 /// </summary>
 public static class StateBus
@@ -86,7 +88,7 @@ public static class StateBus
     }
 
     private static readonly object gate = new();
-    private static readonly Dictionary<string, (string Kind, StoreChange Change)> waiting = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, StoreChange> waiting = new(StringComparer.OrdinalIgnoreCase);
     private static bool draining, inBackground;
 
     /// <summary>
@@ -114,18 +116,39 @@ public static class StateBus
             _ => null,
         };
 
+    /// <summary>The <see cref="ChangeBus"/> topic a change is said under: a state row's own (<see cref="ChangeBus.StoreRow"/>), one
+    /// of <see cref="Kinds"/> included, the assignments' or the agents'; null for the settings, members and orgs, whose topic the hub
+    /// says as their kind goes out.</summary>
+    internal static string? TopicOf(StoreChange change) => change switch
+    {
+        { Store: null, Row: false } => change.Name == StoreChanges.Agents ? ChangeBus.Agents : null,
+        { Name: JsonStore.SettingsName, Store: not null } => null,
+        { Name: JsonStore.AssignmentsName, Store: not null } => ChangeBus.Assignments,
+        _ => ChangeBus.StoreRow(change.Name),
+    };
+
+    /// <summary>Whether a store's change notices are sent: the live one's, which the daemon and every app here read; tests swap it.</summary>
+    internal static Func<OrchestratorDb, bool> Says { get; set; } = IsLiveStore;
+
+    internal static bool IsLiveStore(OrchestratorDb db) => SameStore(StoreOf(db), OrchestratorDb.LivePath);
+
+    private static void Send(StoreChange change)
+    {
+        if (KindOf(change) is { } kind) Publish(kind, change.Db, change.Store);
+        if (TopicOf(change) is { } topic && Says(change.Db)) ChangeBus.Say(topic);
+    }
+
     private static void OnChanged(StoreChange change)
     {
-        if (KindOf(change) is not { } kind) return;
         if (!inBackground)
         {
-            Publish(kind, change.Db, change.Store);
+            Send(change);
             return;
         }
-        // One sender at a time, in order, each kind read once however many writes came meanwhile: the read is the newest.
+        // One sender at a time, in order, each change sent once however many writes came meanwhile: a kind's read is the newest.
         lock (gate)
         {
-            waiting[kind + "|" + change.Db.Path] = (kind, change);
+            waiting[$"{change.Name}|{change.Store is not null}|{change.Row}|{change.Db.Path}"] = change;
             if (draining) return;
             draining = true;
         }
@@ -136,14 +159,18 @@ public static class StateBus
     {
         while (true)
         {
-            List<(string Kind, StoreChange Change)> batch;
+            List<StoreChange> batch;
             lock (gate)
             {
                 if (waiting.Count == 0) { draining = false; return; }
                 batch = [.. waiting.Values];
                 waiting.Clear();
             }
-            foreach (var (kind, change) in batch) Publish(kind, change.Db, change.Store);
+            foreach (var change in batch)
+            {
+                try { Send(change); }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { log.Debug(ex, "Saying a change to {Name:l} failed", change.Name); }
+            }
         }
     }
 

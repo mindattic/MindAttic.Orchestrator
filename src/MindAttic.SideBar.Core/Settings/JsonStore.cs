@@ -198,14 +198,15 @@ public sealed class JsonStore
     public void Save<T>(string name, T value)
     {
         var node = JsonSerializer.SerializeToNode(value, Options);
+        var changed = false;
         Guard(() => WriteTo(name, (connection, tx) =>
         {
-            Write(connection, tx, name, node);
+            changed = Write(connection, tx, name, node);
             if (name == SettingsName && value is OrchestratorSettings s) WriteVault(connection, tx, s);
         }));
         if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
-        StoreChanges.Note(this, name);
+        if (changed) StoreChanges.Note(this, name);
     }
 
     /// <summary>
@@ -234,7 +235,7 @@ public sealed class JsonStore
 
     private void Change<T>(string name, Func<T, T> change, bool onlyIfChanged = false) where T : new()
     {
-        var written = true;
+        var changed = false;
         Guard(() => WriteTo(name, (connection, tx) =>
         {
             T value;
@@ -246,14 +247,14 @@ public sealed class JsonStore
                 value = (T)(object)Overlay(row, ReadSynced(connection, tx), out _, out _);
             value = change(value);
             var after = JsonSerializer.SerializeToNode(value, Options);
-            written = !onlyIfChanged || kept is null || !JsonNode.DeepEquals(kept, after);
-            if (!written) return;
-            Write(connection, tx, name, after);
-            if (name == SettingsName && value is OrchestratorSettings changed) WriteVault(connection, tx, changed);
+            changed = false; // a busy retry runs this again
+            if (onlyIfChanged && kept is not null && JsonNode.DeepEquals(kept, after)) return;
+            changed = Write(connection, tx, name, after);
+            if (name == SettingsName && value is OrchestratorSettings s) WriteVault(connection, tx, s);
         }));
         if (name == SettingsName) ForgetSettings();
         // Committed: the status bus pushes it to every dashboard (M.ORCH-T891).
-        if (written) StoreChanges.Note(this, name);
+        if (changed) StoreChanges.Note(this, name);
     }
 
     /// <summary>The orchestrator's settings; the defaults when none are saved or they can't be read now (<see cref="TryLoadSettings"/> says which).</summary>
@@ -641,22 +642,24 @@ public sealed class JsonStore
         }
     }
 
-    /// <summary>Replaces <paramref name="name"/>'s value with <paramref name="node"/> (null keeps nothing for it).</summary>
-    private static void Write(DbConnection connection, DbTransaction tx, string name, JsonNode? node)
+    /// <summary>Replaces <paramref name="name"/>'s value with <paramref name="node"/> (null keeps nothing for it); whether it's
+    /// another value than the one kept. A settings write always counts: the Vault file can change where the rows don't.</summary>
+    private static bool Write(DbConnection connection, DbTransaction tx, string name, JsonNode? node)
     {
         switch (name)
         {
             case SettingsName:
                 Sql.Run(connection, tx, "DELETE FROM settings;");
-                if (node is not JsonObject settings) break;
+                if (node is not JsonObject settings) return true;
                 foreach (var (key, value) in settings)
                     if (value is not null) // left out, as the file left nulls out
                         Sql.Run(connection, tx, "INSERT INTO settings (name, value) VALUES (@name, @value);",
                             ("@name", key), ("@value", value.ToJsonString(Compact)));
-                break;
+                return true;
             case AssignmentsName:
+                var before = Read(connection, tx, name);
                 Sql.Run(connection, tx, "DELETE FROM assignments;");
-                if (node is not JsonArray list) break;
+                if (node is not JsonArray list) return before is not null;
                 var position = 0L;
                 foreach (var item in list.OfType<JsonObject>())
                 {
@@ -666,11 +669,10 @@ public sealed class JsonStore
                         $"VALUES (@position, {string.Join(", ", values.Select(v => v.Name))});",
                         [("@position", position++), .. values]);
                 }
-                break;
+                return !JsonNode.DeepEquals(before, Read(connection, tx, name));
             default:
-                if (node is null) OrchestratorDb.DeleteState(connection, tx, name);
-                else OrchestratorDb.WriteState(connection, tx, name, node.ToJsonString(Options));
-                break;
+                return node is null ? OrchestratorDb.DeleteState(connection, tx, name)
+                    : OrchestratorDb.WriteState(connection, tx, name, node.ToJsonString(Options));
         }
     }
 

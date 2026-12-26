@@ -30,6 +30,7 @@ public sealed class StateBusTests
     public void TearDown()
     {
         StateBus.Disable();
+        StateBus.Says = StateBus.IsLiveStore;
         AppBusClient.Send = wasSend;
         temps.DeleteAll();
     }
@@ -102,6 +103,88 @@ public sealed class StateBusTests
         Assert.That(orgs.OrgOfClaude("amy@example.com"), Is.EqualTo("sales"));
 
         Assert.That(sent.Where(e => StateBus.IsStateKind(e.Kind)).Select(e => e.V), Is.All.EqualTo(StateBus.Version));
+    }
+
+    /// <summary>The topics said since the last call.</summary>
+    private string[] Topics()
+    {
+        lock (sent)
+        {
+            string[] topics = [.. sent.Where(e => e.Kind == AppBus.Changed).Select(e => e.PayloadAs<ChangeNotice>()!.Topic)];
+            sent.Clear();
+            return topics;
+        }
+    }
+
+    [Test]
+    public void A_state_row_saved_updated_or_deleted_says_its_topic_once_and_an_unchanged_one_nothing()
+    {
+        var store = Scratch();
+        StateBus.Says = db => db == store.Db;
+        StateBus.Enable(background: false);
+
+        store.Db.SaveState("machine-care", "{\"a\":1}");
+        Assert.That(Topics(), Is.EqualTo(new[] { "store:machine-care" }));
+        store.Db.SaveState("machine-care", "{\"a\":1}");
+        Assert.That(Topics(), Is.Empty);
+        store.Db.SaveState("machine-care", "{\"a\":2}");
+        Assert.That(Topics(), Is.EqualTo(new[] { "store:machine-care" }));
+        store.Db.DeleteState("machine-care");
+        Assert.That(Topics(), Is.EqualTo(new[] { "store:machine-care" }));
+        store.Db.DeleteState("machine-care");
+        Assert.That(Topics(), Is.Empty);
+        store.Db.SaveState(Health.DaemonTick.StateName, "{}");
+        Assert.That(Topics(), Is.EqualTo(new[] { ChangeBus.StoreRow(Health.DaemonTick.StateName) }), "a machine-local row too");
+
+        store.Save("notes", new List<string> { "a" });
+        Assert.That(Topics(), Is.EqualTo(new[] { "store:notes" }));
+        store.Save("notes", new List<string> { "a" });
+        store.Update<List<string>>("notes", _ => { });
+        store.UpdateIfChanged<List<string>>("notes", _ => { });
+        Assert.That(Topics(), Is.Empty);
+        store.Update<List<string>>("notes", n => n.Add("b"));
+        Assert.That(Topics(), Is.EqualTo(new[] { "store:notes" }));
+    }
+
+    [Test]
+    public void The_assignments_and_the_agents_each_say_their_own_topic()
+    {
+        var store = Scratch();
+        StateBus.Says = db => db == store.Db;
+        StateBus.Enable(background: false);
+
+        store.UpdateAssignments(a => a.Add(new Assignment("M.ORCH-T1", "MindAttic.Orchestrator", "", "claude", Now, false)));
+        Assert.That(Topics(), Is.EqualTo(new[] { ChangeBus.Assignments }));
+        store.SaveAssignments(store.LoadAssignments());
+        Assert.That(Topics(), Is.Empty);
+        store.SaveAssignments([]);
+        Assert.That(Topics(), Is.EqualTo(new[] { ChangeBus.Assignments }));
+
+        var book = new AgentBook(store.Db);
+        var agent = book.New("builder", "amy@example.com", Now);
+        Assert.That(Topics(), Is.EqualTo(new[] { ChangeBus.Agents }));
+        Assert.That(book.SetState(agent.Id, AgentBook.Paused, Now).Problem, Is.Null);
+        Assert.That(Topics(), Is.EqualTo(new[] { ChangeBus.Agents }));
+        Assert.That(book.SetState(agent.Id, AgentBook.Paused, Now).Problem, Is.Not.Null);
+        Assert.That(Topics(), Is.Empty);
+    }
+
+    [Test]
+    public void The_settings_members_and_orgs_leave_their_topic_to_the_hub_and_a_scratch_store_says_none()
+    {
+        var store = Scratch();
+        StateBus.Enable(background: false);
+        store.Db.SaveState("machine-care", "{}");
+        store.Save("notes", new List<string> { "a" });
+        store.SaveAssignments([new Assignment("M.ORCH-T1", "MindAttic.Orchestrator", "", "claude", Now, false)]);
+        Assert.That(sent, Is.Empty, "a scratch store publishes nothing the hub couldn't tell from the live one's");
+
+        StateBus.Says = db => db == store.Db;
+        store.SaveSettings(new OrchestratorSettings { WarnPercent = 70 });
+        MemberRoster.Add(store.Db, "amy@example.com", "Amy", "member", "standard", null, Now);
+        store.Db.SaveOrg(new Organization("sales", "Sales", 1));
+        Assert.That(sent.Select(e => e.Kind), Does.Contain(StateBus.Settings).And.Contain(StateBus.Members).And.Contain(StateBus.Orgs));
+        Assert.That(Topics(), Is.Empty);
     }
 
     [Test]

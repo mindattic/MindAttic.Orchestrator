@@ -29,6 +29,8 @@ try
 
     // This process's edge on the app bus (M.ORCH-T4121), taken once before anything sends or follows.
     AppBusFlow.Use(AppBusFlow.UiHost, app.Services.GetService<FlowRegistry>());
+    // What the dashboard saves is pushed as it commits, as a CLI command's is (M.ORCH-T5726), off the writer's thread.
+    StateBus.Enable(background: true);
     // Every frontend stands alone (M.ORCH-T4615): whichever one started this UiHost also gets the daemon (pacing, the hooks'
     // holds, the Gateway), asked for at the start and again whenever it is gone (M.ORCH-T4999). Off the startup path.
     var daemonWatch = new MindAttic.SideBar.Setup.DaemonWatch(line => log.Information("UiHost {Did:l}", line));

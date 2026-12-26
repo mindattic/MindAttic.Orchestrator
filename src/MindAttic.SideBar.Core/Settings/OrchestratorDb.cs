@@ -975,17 +975,20 @@ public sealed class OrchestratorDb(string path)
                 r => (r.GetString(0), Sql.Real(r, 1)), ("@name", name), MachineParameter)
             .Select(row => ((string, double)?)row).FirstOrDefault();
 
-    /// <summary>Replaces <paramref name="name"/>'s <c>state</c> value on <paramref name="connection"/> (see <see cref="ReadState"/>).</summary>
-    internal static void WriteState(DbConnection connection, DbTransaction tx, string name, string value)
+    /// <summary>Replaces <paramref name="name"/>'s <c>state</c> value on <paramref name="connection"/> (see <see cref="ReadState"/>);
+    /// whether it's another value than the one kept.</summary>
+    internal static bool WriteState(DbConnection connection, DbTransaction tx, string name, string value)
     {
+        var changed = ReadState(connection, tx, name)?.Value != value;
         var at = (DateTime.UtcNow - DateTime.UnixEpoch).Ticks / (double)TimeSpan.TicksPerSecond;
         if (StateTable(connection, name) == "state") Sql.Upsert(connection, tx, "state", ["name"], ("name", name), ("value", value), ("written_at", at));
         else Sql.Upsert(connection, tx, "machine_state", ["machine", "name"], ("machine", MachineKey), ("name", name), ("value", value), ("written_at", at));
+        return changed;
     }
 
-    /// <summary>Drops <paramref name="name"/>'s <c>state</c> value on <paramref name="connection"/> (see <see cref="ReadState"/>).</summary>
-    internal static void DeleteState(DbConnection connection, DbTransaction tx, string name) =>
-        Sql.Run(connection, tx, $"DELETE FROM {StateTable(connection, name)} WHERE {StateKey(connection, name)};", ("@name", name), MachineParameter);
+    /// <summary>Drops <paramref name="name"/>'s <c>state</c> value on <paramref name="connection"/> (see <see cref="ReadState"/>); whether one was kept.</summary>
+    internal static bool DeleteState(DbConnection connection, DbTransaction tx, string name) =>
+        Sql.Run(connection, tx, $"DELETE FROM {StateTable(connection, name)} WHERE {StateKey(connection, name)};", ("@name", name), MachineParameter) > 0;
 
     private static string StateTable(DbConnection connection, string name) => Sql.IsServer(connection) && IsLocal(name) ? "machine_state" : "state";
 
@@ -1237,10 +1240,18 @@ public sealed class OrchestratorDb(string path)
     }
 
     /// <summary>Replaces <paramref name="name"/>'s <c>state</c> value (a volatile one without rewriting the dump).</summary>
-    public void SaveState(string name, string json) => WriteStateRow(name, (connection, tx) => WriteState(connection, tx, name, json));
+    public void SaveState(string name, string json) => ChangeState(name, (connection, tx) => WriteState(connection, tx, name, json));
 
     /// <summary>Drops <paramref name="name"/>'s <c>state</c> value.</summary>
-    public void DeleteState(string name) => WriteStateRow(name, (connection, tx) => DeleteState(connection, tx, name));
+    public void DeleteState(string name) => ChangeState(name, (connection, tx) => DeleteState(connection, tx, name));
+
+    /// <summary><see cref="WriteStateRow"/>, said as it commits when <paramref name="change"/> says the value changed (M.ORCH-T5726).</summary>
+    private void ChangeState(string name, Func<DbConnection, DbTransaction, bool> change)
+    {
+        var changed = false;
+        WriteStateRow(name, (connection, tx) => changed = change(connection, tx));
+        if (changed) StoreChanges.NoteRow(this, name);
+    }
 
     /// <summary>Runs <paramref name="change"/> in one write transaction on <see cref="OpenState"/>'s store for
     /// <paramref name="name"/>; only a saved (not volatile) row rewrites the dump.</summary>
