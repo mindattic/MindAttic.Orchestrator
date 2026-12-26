@@ -2639,24 +2639,28 @@ public static class AgentGate
                 return False
             if sub == "pull" and any(w in ("-r", "--rebase") or w.startswith("--rebase=") for w in words):
                 return False
+            dirty = False
             try:
                 import subprocess
                 git = lambda *a: subprocess.run(["git", "-C", where, *a], capture_output=True, text=True, timeout=10,
                                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                if not git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+                dirty = bool(git("status", "--porcelain", "--untracked-files=no").stdout.strip())
+                if not dirty:
                     return False
                 if sub == "pull" or moved or "--no-ff" in words:
                     return True
                 targets, skip = [], False
                 for w in words:
                     if skip or w.startswith("-") or ">" in w:
-                        skip = w in ("-m", "-s", "-X", "-F", "--into-name")
+                        skip = not skip and (w in ("-m", "-s", "-X", "-F", "--into-name") or w.endswith(">"))
                         continue
                     targets.append(w)
-                target = targets[0] if targets else "@{u}"
-                return all(git("merge-base", "--is-ancestor", x, y).returncode == 1 for x, y in ((target, "HEAD"), ("HEAD", target)))
+                targets = targets or ["@{u}"]
+                # Only a target known to be in HEAD, or a single one HEAD can fast-forward to, is safe: a ref git can't resolve may have diverged.
+                held = lambda x, y: git("merge-base", "--is-ancestor", x, y).returncode == 0
+                return not (all(held(t, "HEAD") for t in targets) or (len(targets) == 1 and held("HEAD", targets[0])))
             except Exception:
-                return False
+                return dirty
         def shared_tree_refusal(command, cwd):
             # A heredoc's body is data, and a separator inside quotes (a commit message) doesn't start a command.
             c = re.sub(r"<<-?\s*([\"']?)(\w+)\1[^\n]*\n.*?\n\s*\2\s*(?=\n|$)", "", command, flags=re.S)

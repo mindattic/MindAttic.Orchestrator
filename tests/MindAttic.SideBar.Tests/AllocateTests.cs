@@ -851,7 +851,7 @@ public sealed class AllocateTests
         var prompt = Allocate.PromptFor(item, @"D:\W\A", "master");
 
         var push = prompt.IndexOf("git push origin HEAD:master", StringComparison.Ordinal);
-        var retry = prompt.IndexOf("If the push is rejected because master moved, fetch and merge again (still no stash) and push again", StringComparison.Ordinal);
+        var retry = prompt.IndexOf("If the push is rejected because master moved, fetch and run orchestrator land-merge again (never git merge or a stash), then push again", StringComparison.Ordinal);
         var onlyOnce = prompt.IndexOf("Only once the push has succeeded, as its own step", StringComparison.Ordinal);
         var close = prompt.IndexOf("tickets ticket close A-T1 --ref", StringComparison.Ordinal);
         Assert.That(new[] { push, retry, onlyOnce, close }, Has.All.GreaterThanOrEqualTo(0), prompt);

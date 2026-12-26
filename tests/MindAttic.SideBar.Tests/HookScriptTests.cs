@@ -1166,7 +1166,7 @@ public sealed class HookScriptTests
         Directory.CreateDirectory(shared);
         void Git(params string[] args)
         {
-            var (code, output) = Dispatcher.Git(shared, ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", .. args]);
+            var (code, output) = Scheduling.Dispatcher.Git(shared, ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", .. args]);
             Assert.That(code, Is.Zero, output);
         }
         void Commit(string file)
@@ -1186,7 +1186,7 @@ public sealed class HookScriptTests
 
         Assert.That(Ask("git merge --no-edit theirs"), Does.Not.Contain("shared by agents"), "a clean tree has nothing to lose");
         File.WriteAllText(Path.Combine(shared, "base.txt"), "another agent's edit");
-        foreach (var c in new[] { "git merge --no-edit theirs", "git fetch origin main && git merge --no-edit origin/main", "git pull" })
+        foreach (var c in new[] { "git merge --no-edit theirs", "git fetch origin main && git merge --no-edit origin/main", "git pull", "git merge -m \"Merge it\" theirs", "git merge no-such-ref" })
             Assert.That(Ask(c), Does.Contain("\"deny\"").And.Contain("orchestrator land-merge"), c);
         foreach (var c in new[] { "git merge --ff-only theirs", "git merge --abort", "git pull --ff-only", "git merge --no-edit HEAD~1" })
             Assert.That(Ask(c), Does.Not.Contain("shared by agents"), c);

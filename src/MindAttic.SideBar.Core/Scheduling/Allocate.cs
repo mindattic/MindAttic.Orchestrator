@@ -300,7 +300,7 @@ public sealed class Allocate(JsonStore store, ContextCycler sessions, DispatchLe
         "nothing when an incoming change touches a file someone has dirty, so wait a moment and retry; if it reports conflicts in your own files, resolve them as it says, then rebuild), " +
         $"then git push origin HEAD:{mainline}. " +
         // Found live (M.ORCH-T178): chained after the push, a rejected push (main moved) still closed the ticket, unlanded, on a pre-rebase hash.
-        $"If the push is rejected because {mainline} moved, fetch and merge again (still no stash) and push again. " +
+        $"If the push is rejected because {mainline} moved, fetch and run orchestrator land-merge again (never git merge or a stash), then push again. " +
         // M.ORCH-T2874: the T2132 private-index route (GIT_INDEX_FILE + read-tree + commit-tree + update-ref HEAD) moved HEAD without touching the real index or worktree,
         // leaving every file origin changed stale on disk and staged as a revert, and a GIT_INDEX_FILE set in one shell call made bare commits of the real index in the next.
         "Commit only with plain git commit -m \"<subject>\" -- <paths>; never git update-ref or symbolic-ref HEAD, git read-tree, git checkout-index, git commit-tree or GIT_INDEX_FILE in this shared checkout. " +

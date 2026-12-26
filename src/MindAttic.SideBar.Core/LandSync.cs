@@ -57,7 +57,6 @@ public static class LandSync
         var resolved = Git("rev-parse", "--verify", "-q", remoteRef + "^{commit}");
         if (!Ok(resolved)) return Failed($"There is no {remoteRef}.");
         var theirs = resolved.Output.Trim();
-        DiscardDirtyDataFiles(runner, repo, timeout, remoteRef);
         var error = "";
         // Another agent's commit between the merge being built and the fast-forward makes it refuse: build it again.
         for (var attempt = 0; attempt < 3; attempt++)
@@ -71,18 +70,19 @@ public static class LandSync
                 var lines = tree.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (tree.ExitCode == 1 && lines.Length > 1)
                     return Failed($"{remoteRef} conflicts with local commits in {string.Join(", ", lines.Skip(1))}; "
-                        + "resolve it with git merge once nothing in the checkout is uncommitted.");
-                if (!Ok(tree) || lines.Length == 0) return Failed($"git merge-tree failed: {tree.Error.Trim()}.");
+                        + "git merge can resolve that only once nothing in the checkout is uncommitted; until then, leave the ticket open and report it.");
+                if (!Ok(tree) || lines.Length == 0) return Failed($"git merge-tree failed (it needs git 2.38 or later): {tree.Error.Trim()}.");
                 var commit = Git("commit-tree", lines[0], "-p", head, "-p", theirs, "-m", $"Merge remote-tracking branch '{remoteRef}'");
                 if (!Ok(commit)) return Failed($"git commit-tree failed: {commit.Error.Trim()}.");
                 target = commit.Output.Trim();
             }
+            DiscardDirtyDataFiles(runner, repo, timeout, remoteRef);
             var forward = Git("merge", "--ff-only", "--no-autostash", "-q", target);
             if (Ok(forward)) return new(true, $"Merged {remoteRef}.");
             error = forward.Error.Trim();
             if (Git("rev-parse", "HEAD").Output.Trim() == head) break;
         }
-        return Failed($"Can't merge {remoteRef} yet (wait a moment and retry): {error}");
+        return new(false, $"Can't merge {remoteRef} yet (wait a moment and retry): {error}");
     }
 
     private static bool Ok(ProcessResult r) => r.ExitCode == 0 && !r.TimedOut;
