@@ -71,6 +71,7 @@ internal sealed class DashboardModelService(DashboardModel model, IElectronEvent
         model.NoticesFeed.Dispose();
         model.InboxFeed.Dispose();
         model.PresenceFeed.Dispose();
+        model.Presence.End();
         model.Consents.Dispose();
         sidebar.Dispose();
         model.Stop();
