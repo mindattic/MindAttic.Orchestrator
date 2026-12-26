@@ -198,6 +198,15 @@ public sealed partial class GatewayTests
         Assert.That(TermBridge.OwnerFlags(interactive, owner: false), Is.EqualTo(interactive));
     }
 
+    [Test]
+    public void A_viewer_cannot_ask_the_host_for_text_the_masking_would_miss()
+    {
+        // M.ORCH-T5774: a Screen or Typed frame would reach the viewer as the host sent it.
+        const byte asks = (byte)(TermHelloFlags.Interactive | TermHelloFlags.ScreenText | TermHelloFlags.Typed | TermHelloFlags.WatchScreen);
+        Assert.That(TermBridge.OwnerFlags(asks, owner: false), Is.EqualTo((byte)TermHelloFlags.Interactive));
+        Assert.That(TermBridge.OwnerFlags(asks, owner: true), Is.EqualTo((byte)(TermHelloFlags.Interactive | TermHelloFlags.Owner)));
+    }
+
     // ── the HTTP surface and the bridge, on a TestServer ────────────────────────
 
     [Test]

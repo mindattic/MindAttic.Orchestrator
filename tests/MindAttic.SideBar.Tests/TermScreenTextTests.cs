@@ -124,7 +124,7 @@ public sealed class TermScreenTextTests
         Assert.That((hello.WatchScreen, hello.ScreenText, hello.Interactive, hello.Owner), Is.EqualTo((true, true, false, false)));
         Assert.That((hello.Protocol, hello.Cols, hello.Rows, hello.ViewerId), Is.EqualTo((TermProtocol.ScreenTextVersion, (ushort)4, (ushort)0, "PC/wall")));
         Assert.That(TermProtocol.ReadViewerHello(TermScreenText.Hello("PC/wall"))!.WatchScreen, Is.False);
-        Assert.That(MindAttic.SideBar.Gateway.TermBridge.OwnerFlags(payload[6], owner: false), Is.EqualTo((byte)TermHelloFlags.ScreenText));
+        Assert.That(MindAttic.SideBar.Gateway.TermBridge.OwnerFlags(payload[6], owner: false), Is.Zero);
     }
 
     [Test]

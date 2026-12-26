@@ -201,9 +201,10 @@ internal static class TermBridge
 
     /// <summary>A viewer's Hello flags with <see cref="TermHelloFlags.Owner"/> set when <paramref name="owner"/>, cleared otherwise
     /// (M.ORCH-T2806): only the gateway, which knows whose token it is, says a remote viewer is the owner's.
-    /// <see cref="TermHelloFlags.WatchScreen"/> is always cleared (M.ORCH-T5749): its screens would pass the pause and the masking by.</summary>
+    /// <see cref="TermHelloFlags.ScreenText"/>, <see cref="TermHelloFlags.Typed"/> and <see cref="TermHelloFlags.WatchScreen"/> are
+    /// always cleared (M.ORCH-T5749, M.ORCH-T5774): what the host answers them with would pass the pause and the masking by.</summary>
     internal static byte OwnerFlags(byte flags, bool owner) =>
-        (byte)((owner ? flags | (byte)TermHelloFlags.Owner : flags & ~(byte)TermHelloFlags.Owner) & ~(byte)TermHelloFlags.WatchScreen);
+        (byte)((owner ? flags | (byte)TermHelloFlags.Owner : flags & ~(byte)TermHelloFlags.Owner) & ~(byte)(TermHelloFlags.ScreenText | TermHelloFlags.Typed | TermHelloFlags.WatchScreen));
 
     /// <summary>Whether a frame after Hello goes on to the host: input, resizing and taking the size (M.ORCH-T930) only from an
     /// interactive viewer, and nothing that isn't a viewer's kind (a second Hello included).</summary>
