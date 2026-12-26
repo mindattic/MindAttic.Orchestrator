@@ -2,17 +2,19 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
+using MindAttic.SideBar.Settings;
 
 namespace MindAttic.SideBar.Mesh;
 
 /// <summary>
-/// Points this machine's two shared-database connections at another server after the databases moved
+/// Points this machine's shared-database connections at another server after the databases moved
 /// (<c>tools/mesh-move.ps1</c>, M.ORCH-T2719): the mesh <c>database.json</c> and the Tickets one keep their login, database,
 /// timeouts and application name; only the address changes, spelled as setup-node writes it (<c>tcp:&lt;tailnet IP&gt;,&lt;port&gt;</c>).
 /// The password stays sealed in <c>sql-login.json</c>. The old server's pinned certificate can't match the new server, so the pin
 /// is replaced by the new server's certificate when one is given, and otherwise cleared (encrypted, not yet verified) until
-/// setup-node.ps1 or <c>orchestrator mesh tls --apply</c> pins it. <see cref="Tunnel"/> instead points both at this machine's
-/// db tunnel (M.ORCH-T4516), keeping the pin.
+/// setup-node.ps1 or <c>orchestrator mesh tls --apply</c> pins it. <see cref="Tunnel"/> instead points them at this machine's
+/// db tunnel (M.ORCH-T4516), keeping the pin. The node's own store goes along when it is on the mesh's server
+/// (<see cref="IsNodeStore"/>, M.ORCH-T5218).
 /// </summary>
 public static class MeshRepoint
 {
@@ -55,6 +57,33 @@ public static class MeshRepoint
         }
         b.DataSource = $"tcp:{TunnelAddress},{port}";
         return b.ConnectionString;
+    }
+
+    /// <summary>Whether <paramref name="connection"/> is <paramref name="machine"/>'s own store on the mesh's server
+    /// (<c>MindAttic.Orchestrator.&lt;machine&gt;</c>, <see cref="OrchestratorServer.ForMesh"/>), which moves with the shared
+    /// databases; a store on this machine's own SQL Server doesn't.</summary>
+    public static bool IsNodeStore(string connection, string machine)
+    {
+        try
+        {
+            return !MeshConfig.IsLocalConnection(connection) && string.Equals(new SqlConnectionStringBuilder(connection).InitialCatalog,
+                OrchestratorServer.DefaultDatabase + "." + machine, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException) { return false; }
+    }
+
+    /// <summary>Whether the server answers <paramref name="connection"/> but won't open its database (SQL error 4060: not
+    /// restored there, or its user not remapped). False when it opens, and when the server doesn't answer at all.</summary>
+    public static bool RefusesDatabase(string connection, int timeoutSeconds)
+    {
+        try
+        {
+            using var c = new SqlConnection(timeoutSeconds > 0
+                ? new SqlConnectionStringBuilder(connection) { ConnectTimeout = timeoutSeconds }.ConnectionString : connection);
+            c.Open();
+            return false;
+        }
+        catch (SqlException ex) { return ex.Number == 4060; }
     }
 
     /// <summary>The <c>Server</c> the mesh file at <paramref name="file"/> names (setup-node writes it), or null; null too when its

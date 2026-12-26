@@ -1320,7 +1320,8 @@ and migration come first. There is no authority machine and no failover to build
   anything is repointed, this node repointed, restore epoch bumped through `orchestrator mesh restore-epoch --bump` (so
   `MarkRecovered` runs too, M.ORCH-T2720), the command for every other node and rollback notes printed.
   `orchestrator mesh repoint <server> [--address] [--cert]` (`Mesh/MeshRepoint.cs`) rewrites only the address in both
-  `database.json` files and re-pins. Runbook: MESH_OPERATIONS.md "Moving the shared databases".
+  `database.json` files and re-pins; the Orchestrator's own goes along when it names `MindAttic.Orchestrator.<machine>` on
+  the mesh's server, unless the new server won't open that database (M.ORCH-T5218; `mesh-move.ps1` doesn't move it). Runbook: MESH_OPERATIONS.md "Moving the shared databases".
 - **Backups of a Windows host (M.ORCH-T2720).** `tools/mesh-backup-log.ps1`, run on every node by the Scheduler jobs
   `Orchestrator.Mesh.BackupLog` (every 5 minutes) and `Orchestrator.Mesh.BackupFull` (nightly, `-Full`), does nothing
   unless `database.json` points at this node; there it keeps FULL recovery, backs the logs up every

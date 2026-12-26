@@ -74,6 +74,14 @@ public sealed class MeshRepointTests
         Assert.That((tb.DataSource, tb.InitialCatalog), Is.EqualTo(("tcp:100.64.0.20,1433", "MindAttic.Tickets")));
     }
 
+    [TestCase("tcp:100.64.0.9,1433", "MindAttic.Orchestrator.node_a", true)]
+    [TestCase("tcp:127.0.0.1,14330", "MindAttic.Orchestrator.node_a", true)]
+    [TestCase("localhost", "MindAttic.Orchestrator.node_a", false)]
+    [TestCase("tcp:100.64.0.9,1433", "MindAttic.Orchestrator", false)]
+    [TestCase("tcp:100.64.0.9,1433", "MindAttic.Orchestrator.node_b", false)]
+    public void IsNodeStore_OnlyThisMachinesOwnDatabaseOnAnotherServer(string server, string database, bool expected) =>
+        Assert.That(MeshRepoint.IsNodeStore($"Data Source={server};Initial Catalog={database};User ID=mesh_test", "node_a"), Is.EqualTo(expected));
+
     [Test]
     public void RewriteFile_SecondRun_ChangesNothing_MissingFileIgnored()
     {
