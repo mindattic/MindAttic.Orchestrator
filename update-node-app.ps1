@@ -191,9 +191,32 @@ function Initialize-OrchestratorBuild([string]$checkout) {
     }
 }
 
+# M.ORCH-T5214: check-electron.ps1's npm ci is --offline and a fresh npm cache holds none of the pinned packages, so each
+# lockfile is installed once with --prefer-offline. The mark sits in the cache itself: a cleared cache or a changed lock warms again.
+function Initialize-NpmCache([string]$checkout) {
+    $cache = Get-NativeOutput { cmd.exe /d /c 'npm config get cache' } | Select-Object -First 1
+    if (-not $cache) { Say '  npm gave no cache folder; not warming it' 'Yellow'; return }
+    foreach ($part in 'Contract', 'Electron', 'ChatHost') {
+        $dir = Join-Path $checkout "src\MindAttic.SideBar.$part"
+        $lock = Join-Path $dir 'package-lock.json'
+        if (-not (Test-Path -LiteralPath $lock)) { continue }
+        $mark = Join-Path $cache "_cacache\mindattic-warmed-$((Get-FileHash -LiteralPath $lock).Hash)"
+        if (Test-Path -LiteralPath $mark) { continue }
+        Say "  warming the npm cache from $part's lockfile"
+        Push-Location -LiteralPath $dir
+        try { Invoke-Logged { cmd.exe /d /c 'npm ci --prefer-offline --no-audit --no-fund' }; $code = $LASTEXITCODE } finally { Pop-Location }
+        if ($code -ne 0) { Say "  warming from $part's lockfile failed; the build will say what it lacks" 'Yellow'; continue }
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path $mark -Parent)
+        $null = New-Item -ItemType File -Force -Path $mark
+    }
+}
+
 $run = Join-Path $checkout 'run.ps1'
 if (-not (Test-Path $run)) { Stop-Update 8 "$App has no run.ps1." }
-if ($App -eq 'MindAttic.Orchestrator' -and -not $Staged) { Initialize-OrchestratorBuild $checkout }
+if ($App -eq 'MindAttic.Orchestrator' -and -not $Staged) {
+    Initialize-OrchestratorBuild $checkout
+    Initialize-NpmCache $checkout
+}
 $runArgs = @('-Redeploy')
 # A run.ps1 that builds origin/main rather than its checkout (SideBar's) builds exactly -Commit (M.ORCH-T2739).
 if ((Get-Command $run).Parameters.ContainsKey('Commit')) { $runArgs += @('-Commit', $sha) }
