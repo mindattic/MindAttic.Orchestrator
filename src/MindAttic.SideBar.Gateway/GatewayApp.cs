@@ -173,6 +173,12 @@ internal sealed class GatewayServices
     /// by default, and then, or until its first snapshot, the endpoint answers 503.</summary>
     public MeshUiMirror? MeshUi { get; init; }
 
+    /// <summary>This machine's topics, sent on <c>GET /mesh/ui/stream</c> to a peer that asks for them (M.ORCH-T5753); none by default.</summary>
+    public MindAttic.SideBar.Mesh.PeerTopics? Topics { get; init; }
+
+    /// <summary>Hands the topics a peer sent up <c>GET /mesh/ui/stream</c> to this machine's daemon (M.ORCH-T5753); none by default.</summary>
+    public Action<IReadOnlyList<MindAttic.SideBar.Status.ChangeNotice>> TopicsTaken { get; init; } = _ => { };
+
     /// <summary>The session owners' consents to other members' interact grants (hub phase 2, M.ORCH-T1641), in memory.</summary>
     public GatewayConsents Consents { get; init; } = new();
 
@@ -314,7 +320,8 @@ internal sealed record TokenResponse(
 /// a branch moved on that machine's push, so it goes on the daemon's inbox, which dedupes it by event id. <c>GET /mesh/repo-heads</c>
 /// with a peer's token: the daemon's last event per repo and branch, for a peer back from offline to compare its checkouts with.</item>
 /// <item><c>GET /mesh/ui/stream</c>, a WebSocket, with a peer's token (M.ORCH-T3030): the shared UI state's rows, a catch-up from
-/// the client's epoch and watermark and then each row as it commits (<see cref="GatewayUiStream"/>, <see cref="MeshUiStreamWire"/>).</item>
+/// the client's epoch and watermark and then each row as it commits (<see cref="GatewayUiStream"/>, <see cref="MeshUiStreamWire"/>), and both machines' topics with their
+/// numbers (M.ORCH-T5753).</item>
 /// <item><c>GET /mesh/capture</c> with a peer's token (M.ORCH-T2792): a PNG of this machine's dashboard, which renders itself
 /// (<c>orchestrator mesh capture</c>), the sidebar's <c>x,y,width,height</c> in its <c>X-Sidebar</c> header; 503 and why when none.</item>
 /// <item><c>GET /mesh/ui-dump</c> with a peer's token (M.ORCH-T2997): this machine's shared UI state as <c>orchestrator ui dump
@@ -1575,7 +1582,8 @@ internal static partial class GatewayApp
         }).ConfigureAwait(false);
         g.Log.Write($"UI stream to peer {peer} from {RemoteOf(http)}");
         string? Refused() => g.Tokens.Validate(token) is not { } p ? "token expired or revoked" : IsRevokedPeer(g, p) ? "its mesh peer key was revoked" : null;
-        await GatewayUiStream.ServeAsync(socket, mirror, Refused, g.AuditInterval, http.RequestAborted).ConfigureAwait(false);
+        await GatewayUiStream.ServeAsync(socket, mirror, Refused, g.AuditInterval, http.RequestAborted, g.Topics,
+            notices => g.TopicsTaken(MindAttic.SideBar.Mesh.PeerTopics.From(peer, notices))).ConfigureAwait(false);
         g.Log.Write($"UI stream to peer {peer} ended");
     }
 

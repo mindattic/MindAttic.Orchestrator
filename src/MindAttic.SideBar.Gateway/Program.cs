@@ -93,6 +93,10 @@ try
         // M.ORCH-T5007: a version the owner's deploy announced reaches the kept nodes' keepers with the roster's exchange.
         _ = gossip.WatchUpdatesAsync(meshLinks.Manager, options.MeshLinks.KeepAlive);
     }
+    // M.ORCH-T5753: this machine's topics, from its daemon's status stream, for the peers on both peer streams.
+    var topicStore = new MindAttic.SideBar.Settings.JsonStore();
+    var topics = new MindAttic.SideBar.Mesh.PeerTopics(Environment.MachineName,
+        () => TimeSpan.FromMilliseconds((topicStore.TryLoadSettings(out var s) ? s : new()).MeshPokeDebounceMs));
     // M.ORCH-T3802: the shared UI rows synced peer to peer over those links, from a replica on this machine's own kept copy (the
     // orchestrator.db state row the dashboard, daemon and CLI keep): rows they take in reach the peers, and the peers' rows reach them.
     // M.ORCH-T3803: replica.sync = sql leaves the rows to the shared database alone.
@@ -100,7 +104,13 @@ try
     if (meshLinks is not null && options.MeshUiSync.Mode != MindAttic.SideBar.Mesh.Transport.ReplicaSyncChoice.Sql)
     {
         uiSync = new MindAttic.SideBar.Mesh.Transport.PeerReplicaSync(
-            new MindAttic.SideBar.Mesh.MeshUiReplica(new MindAttic.SideBar.Settings.JsonStore()), options.MeshUiSync, log.Write);
+            new MindAttic.SideBar.Mesh.MeshUiReplica(new MindAttic.SideBar.Settings.JsonStore()), options.MeshUiSync, log.Write) { Topics = topics };
+        var topicRoster = new MindAttic.SideBar.Mesh.Transport.RosterStore(MindAttic.SideBar.Mesh.Transport.RosterStore.DefaultFile);
+        uiSync.TopicsCame += (nodeId, notices) =>
+        {
+            if (topicRoster.Roster?.Members.FirstOrDefault(m => m.NodeId == nodeId) is { } peer)
+                MindAttic.SideBar.Mesh.PeerTopics.Publish(MindAttic.SideBar.Mesh.PeerTopics.From(peer.Machine, notices));
+        };
         // M.ORCH-T4209: a peer's rows or edits taken over ui-sync are in the kept copy now, so this machine's UI stream feed, daemon
         // and dashboards are hinted as a peer's ui poke hints them, instead of reading them at their next timed pass.
         uiSync.Absorbed += (rev, epoch) =>
@@ -175,6 +185,8 @@ try
             MeshPokeBus.TrySend(poke);
         },
         MeshUi = meshUi,
+        Topics = topics,
+        TopicsTaken = MindAttic.SideBar.Mesh.PeerTopics.Publish,
         // M.ORCH-T3355: a peer's repo-pushed event goes on the daemon's inbox, which dedupes it; the daemon's last events are served
         // from its heads file in this folder, for a peer back from offline.
         RepoPushed = (message, eventId) => MeshRepoPushWire.TrySend(message, eventId),
@@ -274,6 +286,8 @@ try
     if (Environment.GetEnvironmentVariable(TermGateway.ManagedVariable) == "1")
         _ = Task.Run(() => new MindAttic.SideBar.Setup.DaemonWatch(log.Write).RunAsync(app.Lifetime.ApplicationStopping));
     var feeding = meshUiFeed.RunAsync(app.Lifetime.ApplicationStopping);
+    services.Consents.Changed += () => MindAttic.SideBar.Status.ChangeBus.Say(MindAttic.SideBar.Mesh.PeerTopics.Consents);
+    var topicsFed = MindAttic.SideBar.Status.StatusStreamClient.RunAsync((MindAttic.SideBar.Status.StatusEnvelope e) => topics.Take(e), _ => { }, app.Lifetime.ApplicationStopping);
     var joining = Task.WhenAll(joinMailboxes.Select(m => m.RunAsync(app.Lifetime.ApplicationStopping)));
     // M.ORCH-T5183: and a joiner on this network, with no rendezvous, reaches the same enrol step at a join listener on the mesh QUIC
     // port that is there only while a code is live; its wrong tries count with /mesh/enrol's.
@@ -286,7 +300,7 @@ try
             from => services.Throttle.TryBegin(from, out var attempt) ? () => services.Throttle.Succeeded(from, attempt) : null,
             log.Write).RunAsync(app.Lifetime.ApplicationStopping);
     await app.RunAsync().ConfigureAwait(false);
-    await Task.WhenAny(Task.WhenAll(feeding, joining, joiningLan), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+    await Task.WhenAny(Task.WhenAll(feeding, joining, joiningLan, topicsFed), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
     foreach (var client in joinRendezvous) client.Dispose();
     uiSync?.Dispose();
     if (meshLinks is not null) await meshLinks.DisposeAsync().ConfigureAwait(false);

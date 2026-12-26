@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MindAttic.SideBar.Settings;
+using MindAttic.SideBar.Status;
 
 namespace MindAttic.SideBar.Mesh.Transport;
 
@@ -35,11 +36,13 @@ public sealed record UiSyncRange(string From, string? To, int Count, string Hash
 
 /// <summary>One message of the ui-sync channel: a <c>digest</c> (part of the keys and revisions held; <see cref="Last"/> on its final
 /// part, and <see cref="Ask"/> there when the sender wants the other's digest back), <c>ranges</c> (key ranges and their hashes,
-/// M.ORCH-T3915), <c>rows</c> or <c>edits</c> (edits made without the store, M.ORCH-T3803), always for one scope and restore epoch.
+/// M.ORCH-T3915), <c>rows</c> or <c>edits</c> (edits made without the store, M.ORCH-T3803), always for one scope and restore epoch,
+/// or <c>topics</c> (the sender's change notices, M.ORCH-T5753), taken whatever the scope and epoch; an older node ignores those.
 /// A digest with <see cref="From"/> covers only the keys from it up to <see cref="To"/>; one without, every key.</summary>
 public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch, IReadOnlyList<UiSyncKey>? Digest = null,
     IReadOnlyList<MeshUiState.Row>? Rows = null, bool Last = false, bool Ask = false, IReadOnlyList<PeerEdit>? Edits = null,
-    IReadOnlyList<UiSyncRange>? Ranges = null, string? From = null, string? To = null);
+    IReadOnlyList<UiSyncRange>? Ranges = null, string? From = null, string? To = null,
+    IReadOnlyList<ChangeNotice?>? Topics = null);
 
 /// <summary>
 /// Carries <see cref="MeshUiReplica"/>'s rows peer to peer on the <see cref="ChannelKinds.UiSync"/> channel (M.ORCH-T3704,
@@ -66,7 +69,9 @@ public sealed record UiSyncMessage(int V, string Type, string Scope, long Epoch,
 /// instead of ranges. With <c>peer</c> the store never answers them, so a
 /// stamped edit leaves the outbox and stands as the peer edit (M.ORCH-T3913). As an <see cref="IReplicaSync"/>, <see cref="Flush"/>
 /// stamps and <see cref="CatchUp"/> re-reads the kept copy and asks every live peer for its digest. Each message of a peer's that
-/// changes what the replica holds raises <see cref="Absorbed"/> (M.ORCH-T4209).
+/// changes what the replica holds raises <see cref="Absorbed"/> (M.ORCH-T4209). Each side also sends its machine's
+/// <see cref="Topics"/> on the channel, the latest of each as it opens and then those that move (M.ORCH-T5753). A link with a
+/// member's own node on it has no ui-sync channel (<see cref="MemberNodeScope"/>), so no other machine's topics reach one.
 /// </summary>
 public sealed class PeerReplicaSync : IReplicaSync, IDisposable
 {
@@ -111,6 +116,27 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
     /// the store never numbered) and the replica's restore epoch. The gateway puts a <c>mesh-ui</c> hint on this machine's bus
     /// for each, so the dashboards and the daemon read the kept copy at once instead of at their next timed pass.</summary>
     public event Action<long?, long>? Absorbed;
+
+    /// <summary>This machine's topics for the peers (M.ORCH-T5753); null sends none.</summary>
+    public PeerTopics? Topics { get; init; }
+
+    /// <summary>Raised with a peer's node id and the change notices it sent, as they came (<see cref="PeerTopics.From"/>).</summary>
+    public event Action<string, IReadOnlyList<ChangeNotice?>>? TopicsCame;
+
+    private void RaiseTopics(string peerNodeId, IReadOnlyList<ChangeNotice?> notices)
+    {
+        try { TopicsCame?.Invoke(peerNodeId, notices); }
+        catch (Exception e) when (e is not OutOfMemoryException) { log?.Invoke($"ui sync: taking a peer's topics failed: {e.Message}"); }
+    }
+
+    private async Task FollowTopicsAsync(PeerChannel channel, PeerTopics topics, CancellationToken cancel)
+    {
+        try { await topics.FollowAsync(async notices => await SendAsync(channel, new UiSyncMessage(Version, "topics", replica.Scope, replica.Epoch, Topics: notices), cancel), cancel); }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or ArgumentOutOfRangeException)
+        {
+            log?.Invoke($"ui sync topics to {Short(channel.PeerNodeId)} failed: {e.Message}");
+        }
+    }
 
     private void RaiseAbsorbed(long? rev)
     {
@@ -158,6 +184,7 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
         outboxes[channel] = outbox;
         _ = DrainAsync(channel, outbox.Reader, writing.Token);
         live[channel] = 0;
+        if (Topics is { } topics) _ = FollowTopicsAsync(channel, topics, writing.Token);
         try
         {
             StampPending();
@@ -165,7 +192,13 @@ public sealed class PeerReplicaSync : IReplicaSync, IDisposable
             var theirs = new Dictionary<(string?, string?), Dictionary<string, long>>();
             while (await channel.ReceiveAsync(cancel) is { } bytes)
             {
-                if (JsonSerializer.Deserialize<UiSyncMessage>(bytes, Json) is not { V: Version } message || message.Scope != replica.Scope) continue;
+                if (JsonSerializer.Deserialize<UiSyncMessage>(bytes, Json) is not { V: Version } message) continue;
+                if (message.Type == "topics")
+                {
+                    if (message.Topics is { Count: > 0 } notices) RaiseTopics(channel.PeerNodeId, notices);
+                    continue;
+                }
+                if (message.Scope != replica.Scope) continue;
                 var found = message.Type == "digest" && message.From is null && older.TryAdd(channel, 0);
                 if (message.Epoch != replica.Epoch) continue;
                 if (message.Type == "digest")

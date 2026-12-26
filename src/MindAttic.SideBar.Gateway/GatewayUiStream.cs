@@ -1,5 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
+using MindAttic.SideBar.Mesh;
+using MindAttic.SideBar.Status;
 using MindAttic.SideBar.Term;
 
 namespace MindAttic.SideBar.Gateway;
@@ -63,27 +65,46 @@ internal sealed class MeshUiMirror
 /// upgraded: reads its <see cref="MeshUiStreamHello"/>, sends the catch-up from it, then a batch each time the mirror moves past what
 /// it last sent (a snapshot when the epoch changed). Access is checked again on every change and every <c>recheck</c>, so a revoked
 /// peer key or an expired token closes it with 1008; the client redials with a fresh token. WebSocket Ping/Pong (set on the accept)
-/// finds a dead peer.
+/// finds a dead peer. A hello asking for topics also gets this machine's (<see cref="PeerTopics.FollowAsync"/>, M.ORCH-T5753), and
+/// topics the client sends go to <c>took</c>, so changes go both ways on a stream only the client can open.
 /// </summary>
 internal static class GatewayUiStream
 {
-    public static async Task ServeAsync(WebSocket socket, MeshUiMirror mirror, Func<string?> refused, TimeSpan recheck, CancellationToken ct)
+    public static async Task ServeAsync(WebSocket socket, MeshUiMirror mirror, Func<string?> refused, TimeSpan recheck, CancellationToken ct,
+        PeerTopics? topics = null, Action<IReadOnlyList<ChangeNotice?>>? took = null)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var following = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        using var sending = new SemaphoreSlim(1, 1);
+        var topicsSent = Task.CompletedTask;
+        async Task SendAsync(string text)
+        {
+            await sending.WaitAsync(stop.Token).ConfigureAwait(false);
+            try { await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, endOfMessage: true, stop.Token).ConfigureAwait(false); }
+            finally { sending.Release(); }
+        }
+        // A close is a send too, so the topics stop first.
+        async Task EndAsync(WebSocketCloseStatus status, string why)
+        {
+            await following.CancelAsync().ConfigureAwait(false);
+            await topicsSent.ConfigureAwait(false);
+            await CloseAsync(socket, status, why).ConfigureAwait(false);
+        }
         try
         {
             var hello = MeshUiStreamWire.ParseHello(await ReceiveTextAsync(socket, MeshUiStreamWire.MaxHelloBytes, stop.Token).ConfigureAwait(false));
             if (hello is null) { await CloseAsync(socket, WebSocketCloseStatus.InvalidPayloadData, "bad hello").ConfigureAwait(false); return; }
-            var reading = DrainAsync(socket, stop.Token);
+            var reading = DrainAsync(socket, notices => { if (refused() is null) took?.Invoke(notices); }, stop.Token);
+            if (topics is not null && hello.Topics)
+                topicsSent = topics.FollowAsync(notices => refused() is null ? SendAsync(PeerTopics.Write(notices)) : Task.CompletedTask, following.Token);
             var (epoch, watermark, first) = (hello.Epoch, hello.Watermark, true);
             while (!stop.IsCancellationRequested)
             {
                 var next = mirror.Changed;
-                if (refused() is { } why) { await CloseAsync(socket, WebSocketCloseStatus.PolicyViolation, why).ConfigureAwait(false); return; }
+                if (refused() is { } why) { await EndAsync(WebSocketCloseStatus.PolicyViolation, why).ConfigureAwait(false); return; }
                 if (mirror.CatchUp(epoch, watermark) is { } batch && (first || batch.Rows.Count > 0 || batch.Epoch != epoch))
                 {
-                    var bytes = Encoding.UTF8.GetBytes(MeshUiStreamWire.Write(batch));
-                    await socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, stop.Token).ConfigureAwait(false);
+                    await SendAsync(MeshUiStreamWire.Write(batch)).ConfigureAwait(false);
                     (epoch, watermark, first) = (batch.Epoch, batch.To, false);
                 }
                 using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -91,10 +112,15 @@ internal static class GatewayUiStream
                 await wait.CancelAsync().ConfigureAwait(false);
                 if (done == reading) break;
             }
-            await CloseAsync(socket, WebSocketCloseStatus.NormalClosure, "done").ConfigureAwait(false);
+            await EndAsync(WebSocketCloseStatus.NormalClosure, "done").ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
-        finally { await stop.CancelAsync().ConfigureAwait(false); }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            try { await topicsSent.ConfigureAwait(false); }
+            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
+        }
     }
 
     /// <summary>One whole text message of at most <paramref name="max"/> bytes; null for anything else.</summary>
@@ -112,14 +138,28 @@ internal static class GatewayUiStream
         return null;
     }
 
-    /// <summary>Reads and drops whatever the client sends after its hello, ending when it closes or the socket fails.</summary>
-    private static async Task DrainAsync(WebSocket socket, CancellationToken ct)
+    /// <summary>Reads what the client sends after its hello, ending when it closes or the socket fails: topics messages go to
+    /// <paramref name="took"/>, anything else and one over <see cref="PeerTopics.MaxMessageBytes"/> is dropped.</summary>
+    private static async Task DrainAsync(WebSocket socket, Action<IReadOnlyList<ChangeNotice?>> took, CancellationToken ct)
     {
-        var buffer = new byte[1024];
+        var buffer = new byte[PeerTopics.MaxMessageBytes];
+        var (count, tooLong) = (0, false);
         try
         {
             while (socket.State == WebSocketState.Open)
-                if ((await socket.ReceiveAsync(buffer, ct).ConfigureAwait(false)).MessageType == WebSocketMessageType.Close) return;
+            {
+                var result = await socket.ReceiveAsync(buffer.AsMemory(count), ct).ConfigureAwait(false);
+                if (result.MessageType == WebSocketMessageType.Close) return;
+                count += result.Count;
+                if (!result.EndOfMessage)
+                {
+                    if (count == buffer.Length) (count, tooLong) = (0, true);
+                    continue;
+                }
+                if (!tooLong && result.MessageType == WebSocketMessageType.Text && PeerTopics.Parse(Encoding.UTF8.GetString(buffer, 0, count)) is { } notices)
+                    took(notices);
+                (count, tooLong) = (0, false);
+            }
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException) { }
     }

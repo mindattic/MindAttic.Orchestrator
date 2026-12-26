@@ -85,6 +85,9 @@ internal sealed class GatewayConsents(Func<DateTime>? clock = null)
     private readonly Dictionary<string, ConsentRequest> pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (bool Allow, DateTime AtUtc)> answers = new(StringComparer.Ordinal);
 
+    /// <summary>Raised after a new request or an answer (M.ORCH-T5753).</summary>
+    public event Action? Changed;
+
     /// <summary>Where the consent <paramref name="key"/> names stands now.</summary>
     public ConsentState State(string key)
     {
@@ -101,6 +104,7 @@ internal sealed class GatewayConsents(Func<DateTime>? clock = null)
     /// null once it was answered.</summary>
     public ConsentRequest? Ask(string key, string sessionOwner, string viewer, string session, TimeSpan window)
     {
+        ConsentRequest request;
         lock (gate)
         {
             if (answers.ContainsKey(key)) return null;
@@ -108,10 +112,11 @@ internal sealed class GatewayConsents(Func<DateTime>? clock = null)
             if (pending.Values.FirstOrDefault(p => p.Key == key) is { } waiting) return waiting;
             while (pending.Count >= MaxPending) pending.Remove(pending.Values.OrderBy(p => p.AskedUtc).First().Id);
             var at = now();
-            var request = new ConsentRequest(Guid.NewGuid().ToString("N")[..12], session, viewer, sessionOwner, at, at + window) { Key = key };
+            request = new ConsentRequest(Guid.NewGuid().ToString("N")[..12], session, viewer, sessionOwner, at, at + window) { Key = key };
             pending[request.Id] = request;
-            return request;
         }
+        Changed?.Invoke();
+        return request;
     }
 
     /// <summary>The requests waiting on <paramref name="sessionOwner"/>'s answer, oldest first.</summary>
@@ -130,15 +135,17 @@ internal sealed class GatewayConsents(Func<DateTime>? clock = null)
     public ConsentRequest? Answer(string id, string sessionOwner, bool allow)
     {
         var who = TermMemberKeys.Normalize(sessionOwner);
+        ConsentRequest? request;
         lock (gate)
         {
             Prune();
-            if (!pending.TryGetValue(id.Trim(), out var request) || request.Owner != who) return null;
+            if (!pending.TryGetValue(id.Trim(), out request) || request.Owner != who) return null;
             pending.Remove(request.Id);
             while (answers.Count >= MaxAnswers) answers.Remove(answers.OrderBy(a => a.Value.AtUtc).First().Key);
             answers[request.Key] = (allow, now());
-            return request;
         }
+        Changed?.Invoke();
+        return request;
     }
 
     /// <summary>Lets lapsed requests go: their viewers stay watching, and a later attach asks again.</summary>

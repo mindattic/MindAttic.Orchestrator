@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using MindAttic.SideBar.Platform.Ipc;
 using MindAttic.SideBar.Sessions;
 using MindAttic.SideBar.Settings;
+using MindAttic.SideBar.Status;
 using MindAttic.SideBar.Term;
 
 namespace MindAttic.SideBar.Mesh;
@@ -11,7 +12,8 @@ namespace MindAttic.SideBar.Mesh;
 /// <c>POST /mesh/poke</c> on each peer's gateway with this machine's peer key, so each dashboard there reads the mesh at once instead
 /// of at its next <c>MeshDashboardReadSeconds</c>. Changes within <c>MeshPokeDebounceMs</c> are gathered into one poke per peer;
 /// each peer gets <c>MeshPokeTimeoutSeconds</c>. Never blocks its caller and never throws: a miss is only logged, as the timed
-/// read stays the fallback.
+/// read stays the fallback. The same change is said on this machine's bus as a topic (M.ORCH-T5753), which the gateway's open peer
+/// streams carry (<see cref="PeerTopics"/>); the poke still goes, for a peer on an older build or with no stream open.
 /// </summary>
 public static class MeshPoker
 {
@@ -19,7 +21,7 @@ public static class MeshPoker
     private static readonly Lock gate = new();
     private static readonly HashSet<string> waiting = new(StringComparer.Ordinal);
     private static Func<OrchestratorSettings>? settingsFor;
-    private static Task pending = Task.CompletedTask;
+    private static Task pending = Task.CompletedTask, said = Task.CompletedTask;
     private static bool scheduled;
 
     /// <summary>Queues a poke saying <paramref name="what"/> (<see cref="MeshPokeBus.Members"/>, <see cref="MeshPokeBus.Sessions"/> or
@@ -31,6 +33,7 @@ public static class MeshPoker
         {
             waiting.Add(what);
             settingsFor = settings;
+            said = Task.WhenAll(said, Task.Run(() => ChangeBus.Say(what)));
             if (scheduled) return;
             scheduled = true;
             pending = Task.Run(SendAsync);
@@ -162,7 +165,7 @@ public static class MeshPoker
     public static void Flush(OrchestratorSettings settings)
     {
         Task last;
-        lock (gate) last = Task.WhenAll(pending, uiPokes.Pending);
+        lock (gate) last = Task.WhenAll(pending, said, uiPokes.Pending);
         try { last.Wait(TimeSpan.FromMilliseconds(Math.Max(0, Math.Max(settings.MeshPokeDebounceMs, settings.MeshUiPokeCoalesceMs))) + TimeSpan.FromSeconds(Math.Max(1, settings.MeshPokeTimeoutSeconds) + 1)); }
         catch (Exception ex) when (ex is AggregateException or ObjectDisposedException) { }
     }

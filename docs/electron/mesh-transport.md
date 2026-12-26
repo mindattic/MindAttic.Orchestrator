@@ -462,6 +462,15 @@ reads, so two nodes answering each other's digest inline with more than a window
 good. A row or edit too big for one channel message on its own (`MeshChannelMessageKb`) isn't sent to peers; it is logged
 once and still travels through the shared database. A write that fails ends the channel, and the link opens a new one.
 
+**Topics over peers (M.ORCH-T5753).** Each side also sends `topics` messages on the ui-sync channel: its machine's change
+notices (`changed` in [app-bus.md](../app-bus.md)), the latest per topic as the channel opens, then those that moved, gathered
+for `MeshPokeDebounceMs`. Both sides send, so a link only the spoke can dial carries changes both ways. Only `sessions`,
+`usage`, `stats`, `members`, `ticket` and `consents` go, and only the sender's own: nothing is passed on from another peer. The
+receiving Gateway files them under the machine the roster names for the link's node, whatever the message says, and puts them on
+its daemon's bus. A member's own node has no ui-sync channel, so it sees only its own topics. An older node ignores the message
+and still gets the `POST /mesh/poke`; so does every peer with `replica.sync = sql`, where no channel opens. `/mesh/ui/stream`
+carries the same as `{"topics":[...]}`: down to a client whose hello says `"topics":true`, and up from any client after its hello.
+
 **Which process runs what (M.ORCH-T4097).** The ui-sync channel and `PeerReplicaSync` run only in the Gateway; UiHost, the WPF
 dashboard and the daemon open no mesh link. Each of those three keeps its own `MeshUiReplica` under a `MeshUiFollower`
 (UiHost's is `DashboardModel.MeshUi`), which reads the shared database through `SqlReplicaSync` and, in the same process,

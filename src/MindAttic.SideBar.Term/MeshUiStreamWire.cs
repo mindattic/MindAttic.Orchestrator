@@ -23,6 +23,9 @@ public sealed record MeshUiStreamHello
 {
     [JsonPropertyName("epoch")] public long Epoch { get; init; }
     [JsonPropertyName("watermark")] public long Watermark { get; init; }
+
+    /// <summary>Whether the client reads topics messages (M.ORCH-T5753); an older one, which would take them for batches, never says so.</summary>
+    [JsonPropertyName("topics")] public bool Topics { get; init; }
 }
 
 /// <summary>Every message the server sends: the rows above <see cref="From"/> up to <see cref="To"/> in restore epoch
@@ -42,6 +45,8 @@ public sealed record MeshUiStreamBatch
 /// The wire of <c>GET /mesh/ui/stream</c> (docs/research/MESH_UI_SYNC.md 3.5 stage 2, M.ORCH-T3030): a WebSocket of UTF-8 JSON text
 /// messages. The client sends one <see cref="MeshUiStreamHello"/>; the server answers with the catch-up from it, then a
 /// <see cref="MeshUiStreamBatch"/> each time rows above what it last sent commit, a snapshot whenever the restore epoch changed.
+/// Between them, to a client whose hello asks for <see cref="MeshUiStreamHello.Topics"/>, it sends topics messages (M.ORCH-T5753,
+/// Core's <c>PeerTopics</c>); the client may send the same after its hello, with its own machine's.
 /// </summary>
 public static class MeshUiStreamWire
 {
